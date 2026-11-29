@@ -54,6 +54,12 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
       &&(!query||[store.name,store.platform,store.site,store.type].some(value=>value.toLocaleLowerCase().includes(query)));
   };
   const visibleStores=stores.filter(matchesStore);
+   useEffect(()=>{
+    if(typeof window==="undefined")return;
+    const query=new URLSearchParams(window.location.hash.split("?").slice(1).join("?")||window.location.search.slice(1));
+    const storeId=query.get("storeId");
+    if(storeId&&stores.some(store=>store.id===storeId))setDetailStoreId(storeId);
+   },[organizationId,memberId]);
   const storeScope=bindings.visible.filter(s=>!s.archived&&matchesStore({...s,site:s.region}));
   const storeRestricted=activeFilters.platform!=="全部平台"||activeFilters.site!=="全部站点"||activeFilters.type!=="全部店铺类型"||Boolean(activeFilters.search.trim());
   const [ordersRevision,setOrdersRevision]=useState(0);
