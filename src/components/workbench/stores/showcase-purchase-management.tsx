@@ -1,24 +1,19 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useState,useRef} from "react";
 import {Clock3,Package,Truck,CheckCircle2,Search,ClipboardList} from "lucide-react";
+import {useRouter} from "next/navigation";
+import {purchaseStatusOf,type PurchaseFields} from "../showcase-procurement-model";
 import {readDemoStoreBindings,type DemoStoreBinding} from "../store-binding-demo";
 import {readDemoOrders,type Order} from "./showcase-order-demo";
 import css from "./showcase-store-center.module.css";
 import tableCss from "./showcase-order-demo.module.css";
 import purchaseCss from "./showcase-purchase-management.module.css";
 
-type PurchaseOrder=Order&{purchaseAmountCny?:number;purchasePayment?:{method:string;amountCny:number;paidAt:string;status:string};purchaseStatus?:string;purchaseCreatedAt?:string};
+type PurchaseOrder=Order&PurchaseFields;
 const statusTabs=["全部采购","待支付","待发货","运输中","已完成","已关闭","售后中"] as const;
 type StatusTab=typeof statusTabs[number];
 const cards=[{label:"待支付",icon:Clock3,tone:"orange"},{label:"待发货",icon:Package,tone:"purple"},{label:"运输中",icon:Truck,tone:"blue"},{label:"已完成",icon:CheckCircle2,tone:"green"}] as const;
-function statusOf(o:PurchaseOrder):Exclude<StatusTab,"全部采购">|"待核对"{
- if(o.purchaseStatus==="已关闭"||o.purchaseStatus==="售后中")return o.purchaseStatus;
- if(o.purchaseStatus==="待支付")return "待支付";
- if(o.purchaseStatus==="已完成"||o.stage===4)return "已完成";
- if(o.purchaseStatus==="运输中"||o.stage===3)return "运输中";
- if(o.purchasePayment?.status==="模拟支付成功"||o.purchaseStatus==="待发货"||o.stage===2)return "待发货";
- return "待核对";
-}
+const statusOf=purchaseStatusOf;
 const money=(v:number|undefined)=>typeof v==="number"&&Number.isFinite(v)?"¥"+v.toFixed(2):"未记录";
 const localDay=(v:string)=>{const d=new Date(v);if(!Number.isFinite(d.getTime()))return "";return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 const purchaseDate=(o:PurchaseOrder)=>o.purchaseCreatedAt||o.purchasePayment?.paidAt||"";
@@ -27,6 +22,8 @@ export function ShowcasePurchaseManagement({organizationId,memberId,administrato
  const [records,setRecords]=useState<PurchaseOrder[]>([]),[stores,setStores]=useState<DemoStoreBinding[]>([]);
  const [tab,setTab]=useState<StatusTab>("全部采购"),[draft,setDraft]=useState(blank),[applied,setApplied]=useState(blank),[page,setPage]=useState(1),[error,setError]=useState("");
  const [loaded,setLoaded]=useState(false);
+ const router=useRouter();const [selected,setSelected]=useState<string|null>(null);const dialog=useRef<HTMLDialogElement>(null);
+ const [actionError,setActionError]=useState("");
  useEffect(()=>{
   const refresh=()=>{
    const accessible=readDemoStoreBindings(organizationId).filter(s=>!s.archived&&(administrator||s.ownerMemberId===memberId));
@@ -39,6 +36,14 @@ export function ShowcasePurchaseManagement({organizationId,memberId,administrato
   return()=>{window.removeEventListener("shuomi:demo-orders-updated",refresh);window.removeEventListener("storage",refresh)};
  },[organizationId,memberId,administrator]);
  const storeOf=(o:PurchaseOrder)=>stores.find(s=>s.id===o.storeId);
+ const detail=records.find(o=>o.purchaseId===selected);
+ useEffect(()=>{const d=dialog.current;if(selected&&detail&&d&&!d.open)d.showModal();else if(!selected&&d?.open)d.close()},[selected,detail]);
+ const close=()=>{setSelected(null);setActionError("")};
+ const resume=(o:PurchaseOrder)=>{const store=storeOf(o);if(!store||!o.supplyProductId||!o.supplySkuId)return; if(o.fulfillmentSource!=="硕米优选"){setActionError("硕米自营支付接口待接入。");return}try{sessionStorage.setItem("shuomi:order-purchase:"+organizationId+":"+memberId,JSON.stringify({orderId:o.id,storeId:o.storeId,productId:o.supplyProductId,skuId:o.supplySkuId,quantity:o.purchaseCost?.quantity??1,source:o.fulfillmentSource,org:organizationId,member:memberId,storeName:store.name,region:store.region,destinationCountry:store.region.replace(/站$/,""),orderAmount:o.amount,orderCreated:o.created}));router.push("/workbench/supply/selected?preview=1")}catch{setActionError("无法打开采购支付，请重试。")}};
+ const changeStatus=(o:PurchaseOrder,next:"已关闭"|"运输中"|"已完成")=>{
+  setActionError("");
+  try{const store=storeOf(o);if(!store)throw Error("无权操作该采购单");const key="shuomi:demo-orders:"+organizationId+":"+o.storeId;const rows=JSON.parse(localStorage.getItem(key)||"[]") as PurchaseOrder[];const fresh=rows.find(r=>r.id===o.id&&r.purchaseId===o.purchaseId);if(!fresh)throw Error("采购单不存在");const before=statusOf(fresh);if(next==="已关闭"?before!=="待支付":next==="运输中"?before!=="待发货"||!fresh.purchasePayment:before!=="运输中")throw Error("当前状态不允许该操作");const now=new Date().toISOString();const patch=next==="运输中"?{stage:3,carrier:"演示物流",trackingNumber:"SIM-TRACK-"+fresh.id,shippedAt:now,platformSync:"模拟同步成功" as const}:next==="已完成"?{stage:4,purchaseCompletedAt:now}:{};localStorage.setItem(key,JSON.stringify(rows.map(r=>r.id===fresh.id?{...r,...patch,purchaseStatus:next}:r)));window.dispatchEvent(new Event("shuomi:demo-orders-updated"))}catch(e){setActionError(e instanceof Error?e.message:"保存失败")}
+ };
  const base=records.filter(o=>{
   const date=localDay(purchaseDate(o)),store=storeOf(o);
   return (applied.store==="全部店铺"||o.storeId===applied.store)&&(applied.source==="全部来源"||o.fulfillmentSource===applied.source)&&(!applied.from||Boolean(date)&&date>=applied.from)&&(!applied.until||Boolean(date)&&date<=applied.until)&&[o.purchaseId,o.id,o.name,o.sku,store?.name,o.fulfillmentSource].join(" ").toLowerCase().includes(applied.query.toLowerCase());
@@ -61,11 +66,17 @@ export function ShowcasePurchaseManagement({organizationId,memberId,administrato
  <label className={purchaseCss.search}><Search size={17}/><input aria-label="搜索采购记录" placeholder="采购单号 / 订单号 / 商品 / SKU" value={draft.query} onChange={e=>update("query",e.target.value)}/></label>
  <button type="button" onClick={reset}>重置</button><button type="submit" className={css.primary}>确认</button>
  </form>{error&&<p role="alert" className={purchaseCss.error}>{error}</p>}
- <header className={purchaseCss.listHead}><h2>采购列表</h2><span>共 {visible.length} 条{base.some(o=>statusOf(o)==="待核对")?" · 含待核对记录":""}</span></header>
- <div className={css.productDataTable+" "+purchaseCss.table}><table><thead><tr><th>采购单号 / 采购时间</th><th>商品 / SKU</th><th>关联销售订单</th><th>所属店铺 / 站点</th><th>供货来源</th><th>采购金额</th><th>支付记录</th><th>采购状态</th></tr></thead><tbody>
- {visible.slice((current-1)*10,current*10).map(o=>{const store=storeOf(o),status=statusOf(o);return <tr key={o.storeId+":"+o.purchaseId}><td><strong title={o.purchaseId}>{o.purchaseId}</strong><small className={tableCss.sub}>{purchaseDate(o)?new Date(purchaseDate(o)).toLocaleString("zh-CN",{hour12:false}):"时间未记录"}</small></td><td><div className={css.productCachedIdentity}>{o.image?<img src={o.image} alt={o.name} loading="lazy"/>:<span className={purchaseCss.placeholder}><Package size={20}/></span>}<div><strong>{o.name}</strong><small>{o.sku}</small></div></div></td><td>{o.id}</td><td><strong>{store?.name||"未记录"}</strong><small className={tableCss.sub}>{store?.platform} · {store?.region}</small></td><td>{o.fulfillmentSource}</td><td className={purchaseCss.amount}>{money(o.purchaseAmountCny??o.purchasePayment?.amountCny)}</td><td>{o.purchasePayment?.status==="模拟支付成功"?<><strong>{o.purchasePayment.method}</strong><small className={tableCss.sub}>模拟支付成功</small></>:"未记录"}</td><td><span className={purchaseCss.status} data-status={status}>{status}</span></td></tr>})}
- {!visible.length&&<tr><td colSpan={8}><div className={purchaseCss.empty}><ClipboardList size={28}/><strong>{loaded?"暂无符合条件的采购记录":"正在读取采购记录"}</strong><span>{loaded?"可调整筛选条件，或从订单履约发起采购。":""}</span></div></td></tr>}
+ <header className={purchaseCss.listHead}><h2>采购列表</h2><span>共 {visible.length} 条</span></header>
+ <div className={css.productDataTable+" "+purchaseCss.table}><table><thead><tr><th>采购单号 / 采购时间</th><th>商品 / SKU</th><th>关联销售订单</th><th>所属店铺 / 站点</th><th>供货来源</th><th>采购金额</th><th>支付记录</th><th>采购状态</th><th>操作</th></tr></thead><tbody>
+ {visible.slice((current-1)*10,current*10).map(o=>{const store=storeOf(o),status=statusOf(o);return <tr key={o.storeId+":"+o.purchaseId}><td><strong title={o.purchaseId}>{o.purchaseId}</strong><small className={tableCss.sub}>{purchaseDate(o)?new Date(purchaseDate(o)).toLocaleString("zh-CN",{hour12:false}):"时间未记录"}</small></td><td><div className={css.productCachedIdentity}>{o.image?<img src={o.image} alt={o.name} loading="lazy"/>:<span className={purchaseCss.placeholder}><Package size={20}/></span>}<div><strong>{o.name}</strong><small>{o.sku}</small></div></div></td><td>{o.id}</td><td><strong>{store?.name||"未记录"}</strong><small className={tableCss.sub}>{store?.platform} · {store?.region}</small></td><td>{o.fulfillmentSource}</td><td className={purchaseCss.amount}>{money(o.purchaseAmountCny??o.purchasePayment?.amountCny)}</td><td>{o.purchasePayment?.status==="模拟支付成功"?<><strong>{o.purchasePayment.method}</strong><small className={tableCss.sub}>模拟支付成功</small></>:"未记录"}</td><td><span className={purchaseCss.status} data-status={status}>{status}</span></td><td><button type="button" className={purchaseCss.viewButton} onClick={()=>{setSelected(o.purchaseId||null);setActionError("")}}>查看详情</button></td></tr>})}
+ {!visible.length&&<tr><td colSpan={9}><div className={purchaseCss.empty}><ClipboardList size={28}/><strong>{loaded?"暂无符合条件的采购记录":"正在读取采购记录"}</strong><span>{loaded?"可调整筛选条件，或从订单履约发起采购。":""}</span></div></td></tr>}
  </tbody></table></div>
  <div className={tableCss.pagination+" "+purchaseCss.pagination}><span>共 {visible.length} 条 · 每页10条 · 第 {current} / {pages} 页</span><button type="button" disabled={current<=1} onClick={()=>setPage(current-1)}>上一页</button><button type="button" disabled={current>=pages} onClick={()=>setPage(current+1)}>下一页</button></div>
- </section></main>
+ </section>
+ <dialog ref={dialog} className={purchaseCss.detail} aria-label="采购详情" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>{detail&&<div className={purchaseCss.detailBody}><header><h2>采购单详情</h2><button type="button" onClick={close}>关闭</button></header><section><div className={purchaseCss.detailHead}><strong>{detail.purchaseId}</strong><span className={purchaseCss.status} data-status={statusOf(detail)}>{statusOf(detail)}</span></div><dl className={purchaseCss.facts}>{[["关联销售订单",detail.id],["所属店铺",storeOf(detail)?.name],["平台 / 站点",storeOf(detail)?.platform+" · "+storeOf(detail)?.region],["供货来源",detail.fulfillmentSource],["供应商",detail.purchaseSupplier],["采购时间",purchaseDate(detail)?new Date(purchaseDate(detail)).toLocaleString("zh-CN",{hour12:false}):"未记录"]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||"未记录"}</dd></div>)}</dl></section>
+ <section><h3>商品及配送信息</h3><div className={css.productCachedIdentity}>{detail.image&&<img src={detail.image} alt={detail.name}/>}<div><strong>{detail.name}</strong><small>{detail.sku} · {detail.purchaseCost?.quantity??1} 件 · {detail.purchaseCost?.country||storeOf(detail)?.region}</small></div></div></section>
+ <section><h3>采购费用及支付</h3><dl className={purchaseCss.facts}>{(detail.purchaseCost?[["商品供货价",money(detail.purchaseCost.supplyPrice*detail.purchaseCost.quantity)],["质检 / 打包 / 贴标",money((detail.purchaseCost.inspection+detail.purchaseCost.packing+detail.purchaseCost.labeling)*detail.purchaseCost.quantity)],["国际运费",money(detail.purchaseCost.freight*detail.purchaseCost.quantity)]]:[]).concat([["采购金额",money(detail.purchaseAmountCny)],["支付方式",detail.purchasePayment?.method||"未支付"],["支付状态",detail.purchasePayment?.status||"未支付"],["支付时间",detail.purchasePayment?.paidAt?new Date(detail.purchasePayment.paidAt).toLocaleString("zh-CN",{hour12:false}):"未支付"]]).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
+ <section><h3>采购履约进度</h3><dl className={purchaseCss.facts}>{[["当前状态",statusOf(detail)],["物流商",detail.carrier||"未发货"],["运单号",detail.trackingNumber||"未发货"],["发货时间",detail.shippedAt?new Date(detail.shippedAt).toLocaleString("zh-CN",{hour12:false}):"未发货"],["完成时间",detail.purchaseCompletedAt?new Date(detail.purchaseCompletedAt).toLocaleString("zh-CN",{hour12:false}):"未完成"]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
+ <small>演示采购记录，不产生真实支付、发货或平台回传。</small>{actionError&&<p role="alert">{actionError}</p>}<footer>{statusOf(detail)==="待支付"&&<><button type="button" onClick={()=>changeStatus(detail,"已关闭")}>取消采购</button>{detail.fulfillmentSource==="硕米优选"&&<button type="button" className={css.primary} onClick={()=>resume(detail)}>去支付</button>}</>}{statusOf(detail)==="待发货"&&detail.purchasePayment&&<button type="button" className={css.primary} onClick={()=>changeStatus(detail,"运输中")}>模拟供应商发货</button>}{statusOf(detail)==="运输中"&&<button type="button" className={css.primary} onClick={()=>changeStatus(detail,"已完成")}>模拟签收完成</button>}<button type="button" onClick={close}>关闭</button></footer></div>}</dialog>
+ </main>
 }

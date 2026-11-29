@@ -7,6 +7,8 @@ import {selectedCatalogFixtures,type SelectedCatalogProduct} from "./showcase-se
 import {readDemoCollectionBatches,addSelectedCatalogProducts,type DemoCollectedProduct,type DemoCollectionBatch} from "./showcase-collection-batches";
 import {QrCode} from "lucide-react";
 import {readDemoStoreBindings} from "./store-binding-demo";
+import {quotePurchase,type PurchaseFields} from "./showcase-procurement-model";
+import {getDemoMembership} from "../../../showcase/demo-identity";
 import css from "./showcase-selected-market.module.css";
 
 const pagesize=8;
@@ -119,7 +121,7 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
   }));
   return [...selectedCatalogFixtures,...own];
  },[owned,organizationId]);
- useEffect(()=>{try{const k="shuomi:order-purchase:"+organizationId+":"+memberId;const raw=sessionStorage.getItem(k);if(!raw)return;const p=JSON.parse(raw);if(p.org!==organizationId||p.member!==memberId||p.source!=="硕米优选")return;const item=items.find(x=>x.id===p.productId&&x.skus.some(s=>s.id===p.skuId));if(!item){setNotice("订单关联的货盘商品或SKU已不可用，请核对供货来源。");sessionStorage.removeItem(k);return}const store=readDemoStoreBindings(organizationId).find(s=>s.id===p.storeId&&s.ownerMemberId===memberId);if(!store){setNotice("订单所属店铺不可访问。");sessionStorage.removeItem(k);return}const destinationCountry=store.region.replace(/站$/,"");setPurchase({...p,storeName:store.name,region:store.region,destinationCountry});setTargetCountry(destinationCountry);setPurchaseError("");setActive(item.id);setActiveSku(p.skuId);setPhotoIndex(0);setImageFailed(false);sessionStorage.removeItem(k)}catch{}},[organizationId,memberId,items]);
+ useEffect(()=>{try{const k="shuomi:order-purchase:"+organizationId+":"+memberId;const raw=sessionStorage.getItem(k);if(!raw)return;const p=JSON.parse(raw);if(p.org!==organizationId||p.member!==memberId||p.source!=="硕米优选")return;const item=items.find(x=>x.id===p.productId&&x.skus.some(s=>s.id===p.skuId));if(!item){setNotice("订单关联的货盘商品或SKU已不可用，请核对供货来源。");sessionStorage.removeItem(k);return}const store=readDemoStoreBindings(organizationId).find(s=>s.id===p.storeId&&!s.archived&&(s.ownerMemberId===memberId||memberId==="admin"||getDemoMembership({organizationId,memberId})?.role==="管理员"));if(!store){setNotice("订单所属店铺不可访问。");sessionStorage.removeItem(k);return}const destinationCountry=store.region.replace(/站$/,"");setPurchase({...p,storeName:store.name,region:store.region,destinationCountry});setTargetCountry(destinationCountry);setPurchaseError("");setActive(item.id);setActiveSku(p.skuId);setPhotoIndex(0);setImageFailed(false);sessionStorage.removeItem(k)}catch{}},[organizationId,memberId,items]);
  const categories=["全部类目",...new Set(items.map(p=>p.category))];
  const origins=[...new Set(items.map(p=>p.warehouseCountry).filter((value):value is string=>Boolean(value)))].sort();
  const destinations=[...new Set(items.flatMap(p=>p.shipToCountries??[]))].sort();
@@ -161,25 +163,28 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
  // Exactly the active member's batches from 我的数据, including manually-created batches.
  const ownedBatches=batches.filter(b=>b.organizationId===organizationId&&b.ownerMemberId===memberId&&!archivedBatchIds.has(b.id));
  const purchaseTotal=selectedCost?.unitTotal!=null&&selectedCost.currency==="CNY"&&purchase?Math.round(selectedCost.unitTotal*purchase.quantity*100)/100:null;
+ const persistPurchase=(paid:boolean)=>{
+  if(!purchase||!current||current.id!==purchase.productId||selectedSku?.id!==purchase.skuId)throw Error("采购商品或SKU不匹配。");
+  const quote=quotePurchase(current,selectedSku.id,targetCountry,purchase.quantity);
+  if(!quote||purchaseTotal===null||quote.total!==purchaseTotal||targetCountry!==purchase.destinationCountry||(terms?.moq??current.moq)>purchase.quantity||selectedSku.stock<purchase.quantity)throw Error("订单供货条件或配送报价不完整，不能采购。");
+  const store=readDemoStoreBindings(organizationId).find(s=>s.id===purchase.storeId&&!s.archived&&(s.ownerMemberId===memberId||memberId==="admin"||getDemoMembership({organizationId,memberId})?.role==="管理员")&&s.region.replace(/站$/,"")===targetCountry);
+  if(!store)throw Error("订单所属店铺或目标国家不匹配。");
+  const key="shuomi:demo-orders:"+organizationId+":"+purchase.storeId;
+  const rows=JSON.parse(localStorage.getItem(key)||"[]") as (PurchaseFields&{id:string;storeId:string;stage:number;supplyProductId?:string;supplySkuId?:string})[];
+  const order=rows.find(o=>o.id===purchase.orderId&&o.storeId===purchase.storeId&&o.stage<3&&(!o.purchaseId||o.purchaseStatus==="待支付"||o.purchaseStatus==="已关闭")&&o.supplyProductId===purchase.productId&&o.supplySkuId===purchase.skuId);
+  if(!order)throw Error("订单不可采购或已采购。");
+  const id=order.purchaseStatus==="已关闭"?"SIM-PURCHASE-"+order.id+"-"+Date.now():order.purchaseId||"SIM-PURCHASE-"+order.id;
+  const now=new Date().toISOString();
+  if(order.purchaseStatus==="待支付"&&order.purchaseAmountCny!==quote.total)throw Error("采购报价已变化，请取消原采购单后重新发起。");
+  if(paid&&order.purchaseStatus!=="待支付")throw Error("请先创建待支付采购单。");
+  localStorage.setItem(key,JSON.stringify(rows.map(o=>o.id===order.id?{...o,purchaseId:id,purchaseCreatedAt:order.purchaseStatus==="待支付"?order.purchaseCreatedAt||now:now,purchaseAmountCny:quote.total,purchaseCost:quote,purchaseSupplier:current.supplierName,purchaseStatus:paid?"待发货":"待支付",purchasePayment:paid?{id,method:paymentMethod,paidAt:now,amountCny:quote.total,status:"模拟支付成功",demo:true}:undefined,stage:paid?1:o.stage}:o)));
+  window.dispatchEvent(new Event("shuomi:demo-orders-updated"));
+ };
+ const beginPayment=()=>{setPurchaseError("");try{persistPurchase(false);refreshPayment("微信支付");setPaymentOpen(true)}catch(e){setPurchaseError(e instanceof Error?e.message:"采购单创建失败")}};
  const confirmPurchase=()=>{
   // Only the explicit demonstration callback can complete this local purchase.
   if(!paymentOpen||Date.now()>=paymentExpires){setPaymentError("支付二维码已过期，请刷新。");return}
-  setPurchaseError("");
-  if(!purchase||!current||current.id!==purchase.productId||selectedSku?.id!==purchase.skuId)return;
-  if(!Number.isSafeInteger(purchase.quantity)||purchase.quantity<=0||(terms?.moq??current.moq)>purchase.quantity||selectedSku.stock<purchase.quantity||selectedSku.price<=0||targetCountry!==purchase.destinationCountry||!selectedCost?.complete||purchaseTotal===null||purchaseTotal<=0){setPurchaseError("订单供货条件或配送报价不完整，不能采购。");return}
-  try{
-   const store=readDemoStoreBindings(organizationId).find(s=>s.id===purchase.storeId&&s.ownerMemberId===memberId&&!s.archived&&s.region.replace(/站$/,"")===targetCountry);
-   if(!store)throw Error("订单所属店铺或目标国家不匹配。");
-   const key="shuomi:demo-orders:"+organizationId+":"+purchase.storeId;
-   const rows=JSON.parse(localStorage.getItem(key)||"[]");
-   const order=rows.find((o:{id:string;storeId:string;stage:number;purchaseId?:string;supplyProductId?:string;supplySkuId?:string})=>o.id===purchase.orderId&&o.storeId===purchase.storeId&&o.stage<3&&!o.purchaseId&&o.supplyProductId===purchase.productId&&o.supplySkuId===purchase.skuId);
-   if(!order)throw Error("订单不可采购或已采购。");
-   const id="SIM-PURCHASE-"+order.id;
-   // Store payment receipt and order state in the same local record; never touch wallet ledger.
-   localStorage.setItem(key,JSON.stringify(rows.map((o:{id:string})=>o.id===order.id?{...o,fulfillmentSource:"硕米优选",supplyProductId:purchase.productId,supplySkuId:purchase.skuId,purchaseId:id,purchaseAmountCny:purchaseTotal,purchasePayment:{id,method:paymentMethod,paidAt:new Date().toISOString(),amountCny:purchaseTotal,status:"模拟支付成功",demo:true},stage:1}:o)));
-   closePayment();
-   window.dispatchEvent(new Event("shuomi:demo-orders-updated"));setPurchase(null);setActive(null);router.push("/workbench/store-orders?preview=1");
-  }catch(e){setPaymentError(e instanceof Error?e.message:"采购保存失败")}
+  try{persistPurchase(true);closePayment();setPurchase(null);setActive(null);router.push("/workbench/store-orders?preview=1")}catch(e){setPaymentError(e instanceof Error?e.message:"采购保存失败")}
  };
  const submit=()=>{
   setError("");
@@ -272,7 +277,7 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
     {!terms?.countries.length?<tr><td colSpan={4}>当前 SKU 可配送国家及物流报价待供应商提供</td></tr>:null}
     </tbody></table></div><p>运输时效不包含备货 / 出库时间；具体费用需按 SKU、数量、目的地邮编与计费重量核算。</p></section>
    {purchase&&purchase.productId===current.id?<section className={css.purchaseSummary} aria-label="关联订单及采购结算"><header><h3>关联订单</h3><span>订单信息自动关联 · 演示采购</span></header><div className={css.purchaseTable}><table><thead><tr><th>订单编号</th><th>所属店铺 / 站点</th><th>商品 / SKU</th><th>配送国家</th><th>数量</th><th>订单金额</th></tr></thead><tbody><tr><td>{purchase.orderId}</td><td>{purchase.storeName} · {purchase.region}</td><td>{current.name} · {selectedSku?.label}</td><td>{purchase.destinationCountry}</td><td>{purchase.quantity} 件</td><td>{purchase.orderAmount||"—"}</td></tr></tbody></table></div><div className={css.purchaseTotals} data-external-payment="true"><div><span>采购数量</span><strong>{purchase.quantity} 件</strong></div><div><span>本次采购应付</span><strong>{purchaseTotal===null?"待报价":formatMoney(purchaseTotal,"CNY")}</strong></div></div><small>支持微信或支付宝扫码支付，不使用企业钱包。当前为演示流程，不产生真实支付。</small>{purchaseError?<p role="alert">{purchaseError}</p>:null}</section>:null}
-   <footer><button type="button" onClick={()=>{setActive(null);setPurchase(null);setPurchaseError("")}}>取消</button>{purchase&&purchase.productId===current.id?<button type="button" className={css.primary} disabled={selectedSku?.id!==purchase.skuId||!selectedSku||(terms?.moq??current.moq)>purchase.quantity||selectedSku.stock<purchase.quantity||purchaseTotal===null||purchaseTotal<=0} onClick={()=>{refreshPayment("微信支付");setPaymentOpen(true)}}>确认支付</button>:<button type="button" className={css.primary} onClick={()=>{setChosen([current.id]);setExcludedSkus([]);setCollectOpen(true);setError("")}}>加入采集批次</button>}</footer>
+   <footer><button type="button" onClick={()=>{setActive(null);setPurchase(null);setPurchaseError("")}}>取消</button>{purchase&&purchase.productId===current.id?<button type="button" className={css.primary} disabled={selectedSku?.id!==purchase.skuId||!selectedSku||(terms?.moq??current.moq)>purchase.quantity||selectedSku.stock<purchase.quantity||purchaseTotal===null||purchaseTotal<=0} onClick={beginPayment}>确认支付</button>:<button type="button" className={css.primary} onClick={()=>{setChosen([current.id]);setExcludedSkus([]);setCollectOpen(true);setError("")}}>加入采集批次</button>}</footer>
   </section></div>:null}
   {paymentOpen&&purchase&&purchaseTotal!==null?<dialog ref={paymentDialog} className={css.paymentDialog} aria-label="扫码支付" onCancel={e=>{e.preventDefault();closePayment()}}><form onSubmit={e=>e.preventDefault()}><header><h2>确认支付</h2><button type="button" aria-label="关闭支付确认" onClick={closePayment}>×</button></header><div className={css.paymentAmount}><span>本次采购应付</span><strong>{formatMoney(purchaseTotal,"CNY")}</strong><small>商品采购 · {purchase.quantity} 件</small></div><div className={css.paymentMethods}>{(["微信支付","支付宝"] as const).map(method=><button key={method} type="button" aria-pressed={method===paymentMethod} onClick={()=>refreshPayment(method)}><span style={{color:method==="微信支付"?"#07c160":"#1677ff"}}>●</span> {method}</button>)}</div><div className={css.paymentQr}><div className={css.paymentQrPreview}><QrCode size={112} color="#222"/><span>演示 · 不可扫码</span></div><strong>{paymentRemaining?"请使用"+paymentMethod+"扫码支付":"二维码已过期"}</strong><small>{paymentRemaining?"等待支付 · "+Math.floor(paymentRemaining/60)+":"+String(paymentRemaining%60).padStart(2,"0"):"请刷新二维码后重试"}</small><button type="button" onClick={()=>refreshPayment(paymentMethod)}>刷新二维码</button></div><small className={css.paymentHint}>尚未接入真实商户接口。以下按钮仅用于模拟第三方支付成功回调。</small>{paymentError?<p role="alert">{paymentError}</p>:null}<footer><button type="button" onClick={closePayment}>取消支付</button><button type="button" className={css.primary} disabled={!paymentRemaining} onClick={confirmPurchase}>模拟支付成功</button></footer></form></dialog>:null}
   {collectOpen?<div className={css.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setCollectOpen(false)}}><section className={css.modal} role="dialog" aria-modal="true" aria-label="加入我的采集批次">
