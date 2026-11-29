@@ -230,14 +230,18 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
    </tbody>
   </table></section>
   {mySkillRows.length>10&&<div className={styles.skillPagination}><span>每页10条 · 第 {currentSkillPage} / {totalSkillPages} 页</span><div><button type="button" disabled={currentSkillPage<=1} onClick={()=>setSkillPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={currentSkillPage>=totalSkillPages} onClick={()=>setSkillPage(p=>Math.min(totalSkillPages,p+1))}>下一页</button></div></div>}
-  {selectedMoreSkill&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMoreSkill(null)}}><section className={styles.groupDialog} role="dialog" aria-modal="true" aria-label="技能更多操作">
-    <header><h2>技能管理</h2><button type="button" onClick={()=>setMoreSkill(null)} aria-label="关闭更多操作">×</button></header>
-    <p>{selectedMoreSkill.name}</p>
-    {selectedMoreSkill.source==="我的创建"&&<button type="button" onClick={()=>openSkillEditor(selectedMoreSkill.name)}>编辑技能内容</button>}
-    <label className={styles.groupField}>移动到分组<select aria-label="移动技能分组" value={moveSkillGroup} onChange={e=>setMoveSkillGroup(e.target.value)}><option value="">未分组</option>{groupState.groups.map(g=><option key={g} value={g}>{g}</option>)}</select></label>
-    {selectedMoreSkill.source==="官方技能"&&<button type="button" onClick={()=>{toggle(selectedMoreSkill.name);setMoreSkill(null)}}>停用并移出我的技能</button>}
-    {selectedMoreSkill.source==="我的创建"&&<button type="button" className={styles.dangerButton} onClick={()=>{setRemoveSkillKey(selectedMoreSkill.key);setMoreSkill(null)}}>移出我的技能</button>}
-    <footer><button type="button" onClick={()=>setMoreSkill(null)}>取消</button><button type="button" className={styles.primary} onClick={()=>{commitGroups({...groupState,assignments:{...groupState.assignments,[selectedMoreSkill.key]:moveSkillGroup}},"所属分组已更新");setMoreSkill(null)}}>确认移动</button></footer>
+  {selectedMoreSkill&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMoreSkill(null)}}><section className={`${styles.groupDialog} ${styles.skillManageDialog}`} role="dialog" aria-modal="true" aria-label="技能更多操作">
+    <header className={styles.skillDialogHeader}><div><small>我的技能 / 管理</small><h2>技能管理</h2></div><button type="button" onClick={()=>setMoreSkill(null)} aria-label="关闭更多操作">×</button></header>
+    <div className={styles.skillManageBody}><div className={styles.skillSubject}><small>当前技能</small><strong>{selectedMoreSkill.name}</strong><span>{selectedMoreSkill.source==="我的创建"?"我的技能":"官方技能"}</span></div>
+    <section className={styles.skillManageSection}><h3>常用操作</h3>
+      {selectedMoreSkill.source==="我的创建"&&<button type="button" onClick={()=>openSkillEditor(selectedMoreSkill.name)}>编辑技能内容</button>}
+      <label className={styles.groupField}>移动到分组<select aria-label="移动技能分组" value={moveSkillGroup} onChange={e=>setMoveSkillGroup(e.target.value)}><option value="">未分组</option>{groupState.groups.map(g=><option key={g} value={g}>{g}</option>)}</select></label>
+      <button type="button" className={styles.primary} disabled={moveSkillGroup===(groupState.assignments[selectedMoreSkill.key]||"")} onClick={()=>{commitGroups({...groupState,assignments:{...groupState.assignments,[selectedMoreSkill.key]:moveSkillGroup}},"所属分组已更新");setMoreSkill(null)}}>确认移动</button>
+    </section>
+    <section className={styles.skillDangerSection}><h3>{selectedMoreSkill.source==="官方技能"?"停用官方技能":"危险操作"}</h3><p>{selectedMoreSkill.source==="官方技能"?"停用后将从我的技能列表移出；官方模板仍可再次启用。":"移出后技能不再显示。若项目正在引用，将阻止移出。"}</p>
+      {selectedMoreSkill.source==="官方技能"?<button type="button" className={styles.dangerButton} onClick={()=>{toggle(selectedMoreSkill.name);setMoreSkill(null)}}>停用并移出我的技能</button>:<button type="button" className={styles.dangerButton} onClick={()=>{setRemoveSkillKey(selectedMoreSkill.key);setMoreSkill(null)}}>移出我的技能</button>}
+    </section></div>
+    <footer className={styles.skillDialogFooter}><button type="button" onClick={()=>setMoreSkill(null)}>关闭</button></footer>
    </section></div>}
   {groupOpen&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setGroupOpen(false)}}>
    <section className={styles.groupDialog} role="dialog" aria-modal="true" aria-label="管理技能分组">
