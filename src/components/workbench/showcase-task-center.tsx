@@ -8,7 +8,8 @@ import extra from "./showcase-task-center.module.css";
 import chat from "./chat-new-preview.module.css";
 import {demoProjectTasks} from "./showcase-project-data";
 import {readPodPrintLineage} from "./pod-print-lineage";
-import {isShowcasePODScope,showcasePODReviewPrints} from "./pod-showcase-print-demo";
+import {isShowcasePODScope,showcasePODReviewPrints,SHOWCASE_SDS_POD_BATCH_ID} from "./pod-showcase-print-demo";
+import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {readPersonalPreviewSkills} from "./showcase-skill-library";
 import {readKnowledgeState} from "./showcase-knowledge-groups";
 import {readPreviewReports} from "./showcase-report-center";
@@ -39,9 +40,13 @@ function withPodSourceStatus(list:ShowcaseTask[],org:string,member:string):Showc
  "；以 POD 素材管理工具的逐图审核记录为准";
  const validBindings=current.bindings.filter(binding=>current.reviews.some(review=>review.printId===binding.printId&&review.version===binding.printVersion&&review.status==="审核通过"));
  const associatedSkus=new Set(validBindings.map(binding=>binding.productId+"@"+binding.variantId));
+ const batch=readDemoCollectionBatches(org,member).find(item=>item.id===SHOWCASE_SDS_POD_BATCH_ID);
+ const expected=new Set((batch?.products??[]).flatMap(product=>(product.variantDetails??[]).map(variant=>product.id+"@"+variant.sku)));
+ const matched=[...associatedSkus].filter(id=>expected.has(id)).length;
+ const totalSkus=expected.size;
  return list.map(t=>{
   if(t.id===task.id)return {...t,state,progress:Math.round(approved/total*100),time:"来源：POD印花审核记录",result:summary,description:summary,businessPath:"/workbench/tools/mine?tool=pod&tab=review&printId="+encodeURIComponent(nextPrint.printId)+"&version="+nextPrint.version,businessLabel:"POD素材管理工具 · 印花审核"};
-  if(t.id==="demo-task-pod-sku-bind")return {...t,state:associatedSkus.size?"completed" as const:"pending" as const,progress:associatedSkus.size?100:0,time:"来源：SKU印花绑定记录",description:"已关联 "+associatedSkus.size+" 个商品SKU。仅代表已通过审核的印花完成绑定，不代表产品图或刊登通过。",result:"来源于POD绑定表；具体关联SKU数量："+associatedSkus.size,businessPath:"/workbench/tools/mine?tool=pod&tab=review",businessLabel:"POD素材管理工具 · SKU印花关联"};
+  if(t.id==="demo-task-pod-sku-bind")return {...t,state:totalSkus>0&&matched===totalSkus?"completed" as const:matched>0?"running" as const:"pending" as const,progress:totalSkus?Math.round(matched/totalSkus*100):0,time:"来源：SKU印花绑定记录",description:"SKU关联 "+matched+"/"+totalSkus+"。仅代表已通过审核的印花完成绑定，不代表产品图或刊登通过。",result:"来源于POD绑定表；已关联有效SKU："+matched+"/"+totalSkus,businessPath:"/workbench/tools/mine?tool=pod&tab=review",businessLabel:"POD素材管理工具 · SKU印花关联"};
   return t;
  });
 }
