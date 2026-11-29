@@ -308,7 +308,7 @@ function ToolModal({info,onClose,onConfirm,organizationId,memberId}:{info:Dialog
   const title=info.type==="download"?"下载商品采集插件":info.type==="disable"?"确认停用工具":info.type==="launch"?info.name:info.name;
   if(isAcquisition&&info.type==="download")return <AcquisitionSimulator mode="local" onClose={onClose} organizationId={organizationId} memberId={memberId}/>;
   if(isAcquisition&&info.type==="launch")return <FigmaOnlineCollection onClose={onClose} organizationId={organizationId} memberId={memberId}/>;
-  if(info.type==="launch"&&info.name==="POD素材管理工具")return <PodManagementWorkspace onClose={onClose}/>;
+  if(info.type==="launch"&&info.name==="POD素材管理工具")return <PodManagementWorkspace onClose={onClose} organizationId={organizationId} memberId={memberId} initialTab={new URLSearchParams(typeof window!=="undefined"?(window.location.hash.split("?").slice(1).join("?")||window.location.search.slice(1)):"").get("tab")==="review"?"产品图审核":"我的素材库"}/>;
   if(info.type==="launch"&&info.name==="自有商品刊登工具")return <ShowcaseOwnProductListingDialog onClose={onClose} organizationId={organizationId} memberId={memberId}/>;
   return <dialog ref={ref} className={`${styles.dialog} ${info.type==="launch"?styles.launchDialog:""} ${info.type==="launch"&&(info.name==="POD素材管理工具"||info.name==="自有商品刊登工具")?styles.figmaToolDialog:""}`} aria-labelledby={id} onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
     <header><h2 id={id}>{title}</h2><button type="button" onClick={onClose} aria-label="关闭弹窗">×</button></header>
@@ -363,6 +363,7 @@ export function ShowcaseToolMarket({pathname,navigate,organizationId,memberId}:{
   const [category,setCategory]=useState("全部"),[search,setSearch]=useState(""),[applied,setApplied]=useState(""),[dialog,setDialog]=useState<Dialog|null>(null);
   const [enabled,setEnabled]=useState<string[]>(restoreEnabled);
   const [notice,setNotice]=useState("");
+  useEffect(()=>{if(!pathname.endsWith("/mine"))return;const params=new URLSearchParams(window.location.hash.split("?").slice(1).join("?")||window.location.search.slice(1));if(params.get("tool")==="pod")setDialog({type:"launch",name:"POD素材管理工具"});},[pathname]);
   const goto=(x:string)=>navigate("/workbench/tools"+x+"?preview=1");
   const persist=(names:string[])=>{setEnabled(names);try{sessionStorage.setItem(activationStorage,JSON.stringify(names));}catch{}};
   const enable=(name:string)=>{persist([...enabled.filter(x=>x!==name),name]);setNotice(name+"：仅在此浏览器的演示列表中启用。");};
