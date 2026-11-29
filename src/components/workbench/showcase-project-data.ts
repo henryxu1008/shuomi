@@ -1,7 +1,7 @@
 export type ProjectStatus="进行中"|"待确认"|"已完成"|"已归档";
 export type PreviewProject={id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[]};
 export const PROJECT_ROOT="/workbench/ai/projects";
-const KEY="shuomi-preview-projects-v1";
+const KEY="shuomi-preview-projects-clean-v1";
 const RETIRED_DEMO_IDS=new Set(["demo-project-supplier","demo-project-shein-sync"]);
 const LEGACY_PREVIEW_PROJECT_NAMES=new Set(["美国站夏季女装开发","二号店商品内容优化","OPC跨境创业计划","一号店经营提升","硕米优选供应商培育项目","硕米优选供应商入驻演示","SHEIN 刊登异常恢复演示"]);
 export type ProjectResourceLink={kind:"store"|"batch"|"product"|"agent"|"tool"|"module"|"data"|"report"|"skill"|"knowledge";id:string;label:string;status:"演示可引用"|"待选择"|"待配置";path?:string;note?:string};
@@ -90,7 +90,7 @@ export const projectTemplates=[
 {name:"商品内容优化",category:"商品优化",description:"围绕标题、图片及详情文案梳理任务，记录内容优化与审核发布进度。",milestones:["资料检查","内容优化","审核发布"]},
 {name:"跨境 OPC 创业",category:"OPC创业",description:"梳理创业目标、平台与商品方向，将启动准备和阶段验证纳入项目。",milestones:["创业规划","启动准备","阶段验证"]}
 ] as const;
-const seed:PreviewProject[]=demoProjectScenarios.filter(p=>!RETIRED_DEMO_IDS.has(p.id));
+const seed:PreviewProject[]=[];
 export function readPreviewProjects():PreviewProject[]{try{const raw=sessionStorage.getItem(KEY);if(raw){const parsed:unknown=JSON.parse(raw);if(Array.isArray(parsed)){const custom=(parsed as PreviewProject[]).filter(p=>p&&typeof p.id==="string"&&!p.id.startsWith("demo-project-")&&!LEGACY_PREVIEW_PROJECT_NAMES.has(p.name));const existing=new Map((parsed as PreviewProject[]).filter(p=>p&&typeof p.id==="string"&&p.id.startsWith("demo-project-")&&!RETIRED_DEMO_IDS.has(p.id)).map(p=>[p.id,p]));return [...custom,...seed.map(p=>{const previous=existing.get(p.id);return previous?{...p,status:previous.status,progress:previous.progress,visited:previous.visited,updated:previous.updated,archivedAt:previous.archivedAt,previousStatus:previous.previousStatus,reports:[...new Set([...p.reports,...previous.reports])]}:p})]}}}catch{}return seed.map(p=>({...p,reports:[...p.reports],resources:[...p.resources],links:p.links?.map(x=>({...x})),stages:p.stages?.map(x=>({...x}))}))}
 export function writePreviewProjects(p:PreviewProject[]){sessionStorage.setItem(KEY,JSON.stringify(p))}
 export function savePreviewProject(p:PreviewProject){const records=readPreviewProjects();writePreviewProjects(records.some(x=>x.id===p.id)?records.map(x=>x.id===p.id?p:x):[p,...records]);return p}
@@ -98,6 +98,6 @@ export function createPreviewProject(input:{name:string;goal:string;scope:string
 export function projectChatUrl(mode:"create"|"reference",value=""){return "/workbench/ai/chat/new?preview=1&projectMode="+mode+(mode==="create"?"&projectTemplate=":"&projectId=")+encodeURIComponent(value)}
 
 /** Browser-local project groups are independent of business template categories. */
-const GROUP_KEY="shuomi-preview-project-groups-v1";
+const GROUP_KEY="shuomi-preview-project-groups-clean-v1";
 export function readPreviewProjectGroups():string[]{try{const x=JSON.parse(sessionStorage.getItem(GROUP_KEY)||"[]");if(Array.isArray(x))return x.filter((v):v is string=>typeof v==="string"&&v.trim().length>0&&v.length<=40).slice(0,100)}catch{}return []}
 export function writePreviewProjectGroups(groups:string[]){sessionStorage.setItem(GROUP_KEY,JSON.stringify(groups))}
