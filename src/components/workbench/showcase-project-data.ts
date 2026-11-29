@@ -93,8 +93,8 @@ export type DemoProjectTask={id:string;name:string;description:string;scope:stri
  * center owns execution state, and project screens only summarize those tasks.
  * Scheduled plans are not counted as completed one-off work.
  */
-export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly Pick<DemoProjectTask,"state">[]){
- const executable=tasks.filter(task=>task.state!=="scheduled");
+export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly Pick<DemoProjectTask,"state"|"sourceKind">[]){
+ const executable=tasks.filter(task=>task.state!=="scheduled"&&task.sourceKind!=="goal"&&task.sourceKind!=="analysis");
  const total=executable.length;
  const completed=executable.filter(task=>task.state==="completed").length;
  const needsAttention=executable.filter(task=>["pending","revision","errors"].includes(task.state)).length;
