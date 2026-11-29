@@ -653,3 +653,52 @@
 .projectPlan .projectPlanFooter>button{font-size:14px;min-height:36px}
 @container (min-width:720px){.projectPlan{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}.projectGoalBlock,.projectOutcomesBlock,.projectPlan>.projectPlanFooter{grid-column:1/-1}.projectPlan .projectOutcomes{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container (max-width:420px){.projectGoalFields{grid-template-columns:1fr}.projectPlan .projectPhases li strong{padding-right:0}.projectPlan .projectPhases li>span{grid-row:3;justify-self:start}.projectPlan .projectPhases li>div{grid-row:1/3}}
+
+/* Clear four-tier project approval: objective, stages/resources, outcomes, footer. */
+.inlineConfirmation:has(.projectPlan){max-height:min(780px,78dvh);padding:18px 20px;overflow-y:auto}
+.inlineConfirmation:has(.projectPlan)>header{padding-bottom:14px}
+.projectPlan{display:grid;grid-template-columns:minmax(0,1fr)!important;gap:16px;align-items:stretch}
+.projectPlan>.projectPlanBlock{padding:20px 22px;gap:16px;background:var(--cn-raised);border-radius:10px}
+.projectPlan .projectPlanHeading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:26px}
+.projectPlan .projectPlanHeading>strong{font-size:16px}
+.projectSectionTitle{display:flex;align-items:center;gap:11px;min-width:0}
+.projectSectionTitle>strong{font-size:16px;color:var(--cn-heading);font-weight:700}
+.projectSectionIndex{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 30px;background:#7367f025;border:1px solid #7367f04f;border-radius:8px;color:#a89cfb;font-size:12px;font-weight:700}
+.projectGoalBlock{border-left:3px solid #7367f0!important}
+.projectGoalFields{grid-template-columns:minmax(0,1fr) minmax(175px,.32fr);align-items:stretch;gap:16px}
+.projectGoalBlock>.projectPlanHeading{padding-bottom:12px;border-bottom:1px solid var(--cn-border)}
+.projectPlan .projectNameField{gap:8px}
+.projectPlan .projectNameField input{min-height:43px;font-size:15px}
+.projectPeriod{padding:10px 14px;border:1px solid var(--cn-border);border-radius:7px;background:var(--cn-inset);align-content:center!important}
+.projectPlan .projectPeriod strong{min-height:0;line-height:1.5}
+.projectGoalBlock>p{line-height:1.7!important}
+.projectPlanColumns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:14px;min-width:0}
+.projectPlanColumns>.projectPlanBlock{padding:18px;gap:14px;align-content:start;border-radius:10px}
+.projectPlan .projectPhases{gap:10px}
+.projectPlan .projectPhases li.projectPhaseCard{display:grid;grid-template-columns:34px minmax(0,1fr) auto;grid-template-rows:auto;align-items:center;gap:12px;padding:13px 14px;border:1px solid var(--cn-border);border-radius:8px;background:var(--cn-inset)}
+.projectPlan .projectPhases li.projectPhaseCard>b{width:32px;height:32px;border-radius:9px;font-size:12px;grid-column:1;grid-row:1}
+.projectPlan .projectPhases li.projectPhaseCard>div{grid-column:2;grid-row:1;gap:5px}
+.projectPlan .projectPhases li.projectPhaseCard strong{padding:0;font-size:14px;line-height:1.45}
+.projectPlan .projectPhases li.projectPhaseCard small{font-size:12px;line-height:1.6}
+.projectPlan .projectPhases li.projectPhaseCard>span{grid-column:3;grid-row:1;justify-self:end;align-self:start;font-size:11px;color:var(--cn-muted);white-space:nowrap}
+.projectResourceCards{display:grid;gap:10px}
+.projectPlan .projectResourceLine{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:8px;padding:12px 14px;border:1px solid var(--cn-border);border-radius:8px;background:var(--cn-inset);min-width:0}
+.projectPlan .projectResourceLine>div{grid-column:1;grid-row:1/3;gap:7px;align-self:center}
+.projectPlan .projectResourceLine strong{font-size:13px;color:var(--cn-heading)}
+.projectPlan .projectResourceLine small{font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+.projectPlan .projectResourceLine>span{grid-column:2;grid-row:1;justify-self:end;align-self:start;font-size:11px}
+.projectPlan .projectResourceLine>span[data-state="ready"]{border:1px solid #28c76f44;padding:2px 7px;border-radius:4px;background:#28c76f14}
+.projectPlan .projectResourceLine>button{grid-column:2;grid-row:2;justify-self:end;align-self:end;min-height:29px;padding:5px 10px}
+.projectResourceHint{font-size:12px!important;line-height:1.65!important;color:var(--cn-muted)}
+.projectPlan .projectOutcomes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;padding:0;list-style:none}
+.projectPlan .projectOutcomes>li{min-width:0;display:grid;align-content:start;gap:9px;padding:15px 16px;border:1px solid var(--cn-border);border-radius:8px;background:var(--cn-inset)}
+.projectOutcomeNumber{color:#a89cfb;font-size:12px;font-weight:700}
+.projectPlan .projectOutcomes>li strong{font-size:14px;font-weight:650;line-height:1.55;color:var(--cn-heading);overflow-wrap:anywhere}
+.projectPlan .projectOutcomes>li small{font-size:12px;line-height:1.6;color:var(--cn-muted)}
+.projectOutcomeHint{font-size:12px!important;color:var(--cn-muted)!important}
+.projectPlan>.projectPlanFooter{display:flex;grid-column:1/-1;justify-content:flex-end;gap:10px;align-items:center;border-top:1px solid var(--cn-border);padding:14px 0 2px!important;margin-top:0}
+.projectFooterNote{margin-right:auto;font-size:12px;color:var(--cn-muted);line-height:1.6}
+.projectPlan .projectPlanFooter>button{min-height:39px;padding:9px 17px;font-size:13px}
+@container (max-width:740px){.projectPlanColumns{grid-template-columns:minmax(0,1fr)}.projectPlan .projectOutcomes{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:480px){.projectGoalFields{grid-template-columns:minmax(0,1fr)}.projectPlan .projectPhases li.projectPhaseCard{grid-template-columns:32px minmax(0,1fr)}.projectPlan .projectPhases li.projectPhaseCard>span{grid-column:2;grid-row:2;justify-self:start}.projectPlan .projectPhases li.projectPhaseCard>div{grid-column:2;grid-row:1}.projectPlan>.projectPlanFooter{flex-wrap:wrap}.projectFooterNote{flex-basis:100%}}
+@media(max-width:700px){.inlineConfirmation:has(.projectPlan){max-height:min(78dvh,680px);padding:12px}.projectPlan>.projectPlanBlock,.projectPlanColumns>.projectPlanBlock{padding:14px}}
