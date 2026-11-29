@@ -134,3 +134,31 @@ test("all project types share the same task, resource and outcome tabs",async({p
   await detail.getByRole("button",{name:"关闭项目详情"}).click();
  }
 });
+
+test("unlinking an ordinary task keeps its original execution record and permits relinking",async({page})=>{
+ await openProjects(page);
+ const key="shuomi-task-center-clean-v1:SM-ENT-000001:admin";
+ await page.evaluate((key)=>{
+  const stored=JSON.parse(sessionStorage.getItem(key)||"[]");
+  const existing=Array.isArray(stored)?stored:[];
+  const task={id:"test-unlink-independent-task",name:"可解除的项目测试任务",description:"确认引用不会删除原任务",scope:"通用业务",state:"pending",time:"演示",projectId:"demo-project-selected-sales"};
+  sessionStorage.setItem(key,JSON.stringify([task,...existing.filter((item:{id:string})=>item.id!==task.id)]));
+ },key);
+ await page.reload();
+ const row=page.locator('tr[data-project-id="demo-project-selected-sales"]');
+ await row.getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await detail.getByRole("button",{name:"执行任务"}).click();
+ await expect(detail.getByText("可解除的项目测试任务")).toBeVisible();
+ await detail.getByRole("button",{name:"解除关联"}).click();
+ const confirm=detail.getByRole("alertdialog",{name:"解除任务关联"});
+ await expect(confirm.getByText(/不会取消执行、删除任务或清除历史记录/)).toBeVisible();
+ await confirm.getByRole("button",{name:"确认解除"}).click();
+ await expect(detail.getByText("可解除的项目测试任务")).toHaveCount(0);
+ const preserved=await page.evaluate(key=>(JSON.parse(sessionStorage.getItem(key)||"[]") as Array<{id:string;projectId?:string}>).find(task=>task.id==="test-unlink-independent-task"),key);
+ expect(preserved).toBeDefined();
+ expect(preserved?.projectId).toBeUndefined();
+ await detail.getByRole("button",{name:"引用已有任务"}).click();
+ const picker=detail.getByRole("dialog",{name:"引用已有任务"});
+ await expect(picker.getByText("可解除的项目测试任务")).toBeVisible();
+});
