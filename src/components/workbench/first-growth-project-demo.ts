@@ -37,12 +37,22 @@ export const GROWTH_KNOWLEDGE_CONTENT=`【适用范围】SHEIN美国站店铺经
 export type FirstGrowthDemoResult={projectId:string;created:boolean;storeName:string|null;status:"ready"|"needs-store";skillId:string;knowledgeId:string};
 export function createFirstGrowthProjectDemo(organizationId:string,memberId:string):FirstGrowthDemoResult{
  const current=readPreviewProjects(organizationId,memberId).find(p=>p.id===GROWTH_PROJECT_ID);
+ const stores=readDemoStoreBindings(organizationId).filter(store=>store.platform==="SHEIN"&&store.region==="美国站"&&!store.archived&&store.status==="已绑定"&&store.platformStoreId&&store.platformIdStatus!=="获取失败"&&!store.connectionIssue&&demoStoreServiceActive(store)&&store.ownerMemberId===memberId);
+ const store=stores.find(item=>item.id===current?.links?.find(link=>link.kind==="store")?.id)??stores[0];
  if(current){
   const knowledge=readKnowledgeState(organizationId,memberId).items.find(x=>x.name===GROWTH_KNOWLEDGE_NAME);
-  return {projectId:current.id,created:false,storeName:current.links?.find(x=>x.kind==="store")?.label??null,status:current.links?.some(x=>x.kind==="store"&&x.status==="演示可引用")?"ready":"needs-store",skillId:GROWTH_SKILL_ID,knowledgeId:knowledge?.id??""};
+  const prior=current.links?.find(x=>x.kind==="store");
+  const scope=store?store.name+" · SHEIN美国站":"SHEIN美国站 · 待选择店铺";
+  if(prior?.id!==(store?.id??"pending-us-store")||current.scope!==scope){
+   const links=(current.links??[]).filter(x=>x.kind!=="store");
+   links.unshift(store?{kind:"store",id:store.id,label:store.name,status:"演示可引用",path:"/workbench/stores",note:"当前浏览器店铺记录已核对；不是实时平台授权"}:{kind:"store",id:"pending-us-store",label:"SHEIN美国站目标店铺",status:"待选择",path:"/workbench/stores",note:"没有符合成员权限、连接及服务状态的店铺"});
+   savePreviewProject({...current,scope,links,resources:links.map(x=>x.label),updated:Date.now()},organizationId,memberId);
+   const tasks=readShowcaseTaskCenterTasks(organizationId,memberId);
+   saveShowcaseTaskCenterTasks(organizationId,memberId,tasks.map(task=>task.projectId===GROWTH_PROJECT_ID&&task.state!=="completed"?{...task,scope,description:task.id==="growth-us-check-source-v1"?(store?"待核对"+store.name+"经营数据来源和字段完整性；仍未读取真实平台数据":"缺少可用美国站店铺，须先完成店铺中心绑定或授权"):task.description}:task));
+  }
+  return {projectId:current.id,created:false,storeName:store?.name??null,status:store?"ready":"needs-store",skillId:GROWTH_SKILL_ID,knowledgeId:knowledge?.id??""};
  }
- const stores=readDemoStoreBindings(organizationId).filter(store=>store.platform==="SHEIN"&&store.region==="美国站"&&!store.archived&&store.status==="已绑定"&&store.platformStoreId&&store.platformIdStatus!=="获取失败"&&!store.connectionIssue&&demoStoreServiceActive(store)&&store.ownerMemberId===memberId);
- const store=stores[0];
+
  if(!readPersonalPreviewSkills(organizationId,memberId).some(x=>x.id===GROWTH_SKILL_ID)){
   savePersonalPreviewSkill({id:GROWTH_SKILL_ID,name:"SHEIN 店铺经营诊断与改善技能",description:GROWTH_SKILL_CONTENT,projectIds:[GROWTH_PROJECT_ID],demo:true},organizationId,memberId);
  }
