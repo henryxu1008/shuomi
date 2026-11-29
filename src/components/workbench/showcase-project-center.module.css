@@ -107,3 +107,70 @@
 .groupRename{display:flex;align-items:center;gap:8px;width:100%;min-width:0}
 .groupRename input{flex:1;min-width:0}
 @media(max-width:700px){.groupRow,.groupRename,.groupCreate{flex-wrap:wrap}.groupRow .actions{width:100%;justify-content:flex-end}}
+
+
+/* Wide project details: compact two-column layout, tabs instead of a long vertical stack. */
+.projectDialog{width:min(1140px,calc(100vw - 40px));height:min(735px,calc(100dvh - 40px));max-height:calc(100dvh - 40px);padding:0;overflow:hidden;display:none;flex-direction:column}
+.projectDialog[open]{display:flex}
+.projectDialogHeader{flex:none;padding:17px 22px!important;background:var(--bg)}
+.projectDialogHeader>div{min-width:0}
+.projectDialogHeader h2{font-size:18px}
+.projectDialogHeader p{margin:4px 0 0 13px;font-size:15px;color:var(--title);font-weight:600;line-height:1.5}
+.projectDialogHeader>button{flex:none}
+.projectDetailBody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(260px,34%) minmax(0,1fr)}
+.projectSide{min-width:0;padding:22px;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:15px}
+.projectIdentity{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.projectIdentity>strong{font-size:20px;color:var(--title);font-variant-numeric:tabular-nums}
+.projectProgressTrack{height:7px;background:var(--line);border-radius:20px;overflow:hidden;margin-top:-7px}
+.projectProgressTrack span{display:block;background:var(--primary);height:100%;border-radius:20px}
+.projectFact{display:grid;gap:5px;min-width:0}
+.projectFact small{font-size:12px;color:var(--muted)}
+.projectFact strong,.projectFact span{font-size:14px;line-height:1.6;overflow-wrap:anywhere;color:var(--text)}
+.projectFact select{width:100%;min-width:0}
+.projectQuickActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}
+.projectQuickActions button{flex:1}
+.projectMain{min-width:0;min-height:0;display:flex;flex-direction:column}
+.projectDetailTabs{display:flex;gap:0;padding:0 18px;border-bottom:1px solid var(--line);flex:none}
+.projectDetailTabs button{border:0!important;background:transparent!important;min-height:52px!important;border-radius:0!important;padding:11px 16px!important;color:var(--muted)!important;font-weight:600!important}
+.projectDetailTabs button.detailTabActive{box-shadow:inset 0 -3px var(--primary);color:var(--title)!important}
+.projectTabContent{overflow-y:auto;min-height:0;padding:20px 24px}
+.projectTabHeading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px;flex-wrap:wrap}
+.projectTabHeading h3{font-size:16px;margin:0;color:var(--title)}
+.projectTabHeading span{font-size:12px;color:var(--muted)}
+.projectCompactList{display:grid;gap:0;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.projectCompactRow,.projectResourceRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-top:1px solid var(--line);min-width:0}
+.projectCompactRow:first-child,.projectResourceRow:first-child{border-top:0}
+.projectCompactRow>div:first-child,.projectResourceRow>div:first-child{display:grid;gap:3px;min-width:0}
+.projectCompactRow strong,.projectResourceRow strong{font-size:14px;line-height:1.5;color:var(--title);font-weight:600;overflow-wrap:anywhere}
+.projectCompactRow small,.projectResourceRow small{font-size:12px;line-height:1.5;color:var(--muted)}
+.projectResourceRow>div:last-child{display:flex;align-items:center;gap:7px;flex:none}
+.projectResourceRow button,.projectCompactRow button{font-size:12px!important;min-height:30px!important;padding:5px 10px!important}
+.projectTaskStatus{font-size:12px;white-space:nowrap;color:var(--muted);background:var(--panel);padding:5px 8px;border-radius:4px;flex:none}
+.projectTaskStatus[data-task-state="errors"]{color:var(--amber)}
+.projectTaskStatus[data-task-state="pending"]{color:var(--amber)}
+.projectTaskStatus[data-task-state="completed"]{color:var(--green)}
+.projectTaskStatus[data-task-state="running"]{color:var(--blue)}
+.projectStageBlock{margin-top:22px}
+.projectStageBlock h4{font-size:14px;margin:0 0 12px}
+.projectStageGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.projectStageGrid>div{padding:11px;border-radius:6px;border:1px solid var(--line);min-width:0;display:grid;gap:6px}
+.projectStageGrid strong{font-size:13px;line-height:1.45;color:var(--title)}
+.projectStageGrid span{font-size:12px;color:var(--muted)}
+.projectRecordForm{display:flex;gap:8px;margin-top:15px;min-width:0}
+.projectRecordForm input{flex:1;min-width:0}
+.projectEmpty{font-size:14px;color:var(--muted)}
+.projectDialogFooter{flex:none;border-top:1px solid var(--line);padding:13px 22px!important;background:var(--bg)}
+.projectDialogFooter span{color:var(--muted);margin-right:auto}
+:global(.light) .projectDialog{--bg:#fff;--panel:#f7fafd;--text:#263648;--muted:#64768a;--line:#dfe7ef;--control:#dfe7ef;--primary:#7367f0;--title:#263648;--blue:#3066ab;--green:#087f6c;--amber:#986212}
+@media(max-width:760px){
+ .projectDialog{width:calc(100vw - 20px);height:calc(100dvh - 24px);max-height:calc(100dvh - 24px)}
+ .projectDetailBody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+ .projectSide{padding:14px 18px;gap:8px;max-height:38dvh;border-right:0;border-bottom:1px solid var(--line)}
+ .projectMain{overflow:hidden}
+ .projectDetailTabs{padding:0 8px}
+ .projectDetailTabs button{padding:8px 10px!important;font-size:12px!important}
+ .projectTabContent{padding:14px}
+ .projectStageGrid{grid-template-columns:minmax(0,1fr)}
+ .projectDialogHeader{padding:13px 16px!important}
+ .projectRecordForm{flex-wrap:wrap}
+}
