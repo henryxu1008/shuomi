@@ -32,8 +32,13 @@
 .groupLabel{display:inline-flex;align-items:center;max-width:100%;font-weight:500;color:var(--kg-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dialog .editField select{width:100%;height:38px;padding:6px 10px}
 
-.rowActions{display:flex;align-items:center;justify-content:flex-start;gap:7px;min-width:0}
-.rowActions button{min-height:34px;padding:6px 11px}
+.rowActions{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-width:0;flex-wrap:nowrap;white-space:nowrap}
+.rowActions button{flex:0 0 auto;min-height:34px;padding:6px 10px;white-space:nowrap}
+.table th:nth-child(1),.table td:nth-child(1){width:28%}
+.table th:nth-child(3),.table td:nth-child(3){width:17%}
+.table th:nth-child(4),.table td:nth-child(4){width:16%}
+.table th:nth-child(5),.table td:nth-child(5){width:27%}
+@media(max-width:1050px){.tableWrap{overflow-x:auto!important}.table{min-width:1050px}}
 .empty{display:grid;justify-items:center;gap:10px;padding:26px 16px;border:1px solid var(--kg-line);border-radius:7px;background:var(--kg-surface);text-align:center}
 .empty strong{font-size:15px;color:var(--kg-text)}
 .empty p,.dialog>p{margin:0;font-size:13px;color:var(--kg-muted);line-height:1.55}
