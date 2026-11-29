@@ -7,12 +7,12 @@ import {PROJECT_ROOT,projectTemplates,projectChatUrl,readPreviewProjects,savePre
 import s from "./showcase-project-center.module.css";
 import {projectDemoSkills} from "./showcase-skill-library";
 import {projectDemoKnowledge} from "./showcase-knowledge-groups";
-import {projectDemoReports} from "./showcase-report-center";
+import {readPreviewReports} from "./showcase-report-center";
 import {readShowcaseTaskCenterTasks} from "./showcase-task-center";
 const titles:Record<string,string>={home:"项目中心",active:"进行中项目",mine:"我的项目",recent:"最近访问",templates:"项目模板",archived:"已归档项目"};
 const descriptions:Record<string,string>={home:"从目标到成果，掌握项目进度；具体任务执行在任务中心完成。",active:"查看项目进度与关联资源，管理目标和阶段成果。",mine:"查看项目进度与关联资源，创建、配置及管理项目执行计划。",recent:"继续查看近期打开的项目与当前执行进度。",templates:"按业务需求选择官方模板，查看介绍后创建项目。",archived:"归档项目的资料与报告将继续保留，查看详情后可申请恢复。"};
 const fmt=(t:number)=>t>10000?new Date(t).toLocaleDateString("zh-CN"):"示例记录";
-export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation}:{pathname:string;onSectionSelect?:(path:string)=>void;tabNavigation?:ReactNode}){
+export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,organizationId="SM-ENT-000001",memberId="admin"}:{pathname:string;onSectionSelect?:(path:string)=>void;tabNavigation?:ReactNode;organizationId?:string;memberId?:string}){
  const router=useRouter();const route=pathname===PROJECT_ROOT?"home":pathname.split("/").at(-1)||"home";
  const tab=titles[route]?route:"home";
  const [records,setRecords]=useState(readPreviewProjects);const [filter,setFilter]=useState("全部");const [query,setQuery]=useState("");const [search,setSearch]=useState("");
@@ -24,13 +24,13 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation}:{
  const dialog=useRef<HTMLDialogElement>(null);const groupsDialog=useRef<HTMLDialogElement>(null);
  useEffect(()=>{if(groupManager&&!groupsDialog.current?.open)groupsDialog.current?.showModal();else if(!groupManager&&groupsDialog.current?.open)groupsDialog.current.close()},[groupManager]);
  const detail=records.find(p=>p.id===detailId);const template=projectTemplates.find(p=>p.name===templateName);
- const linkedTasks:DemoProjectTask[]=detail?(()=>{void taskRevision;return readShowcaseTaskCenterTasks().filter(t=>t.projectId===detail.id)})():[];
+ const linkedTasks:DemoProjectTask[]=detail?(()=>{void taskRevision;return readShowcaseTaskCenterTasks(organizationId,memberId).filter(t=>t.projectId===detail.id)})():[];
  const taskCounters={completed:linkedTasks.filter(t=>t.state==="completed").length,pending:linkedTasks.filter(t=>t.state==="pending").length,errors:linkedTasks.filter(t=>t.state==="errors").length,running:linkedTasks.filter(t=>t.state==="running").length};
  const priorityTasks=[...linkedTasks].sort((a,b)=>({errors:0,pending:1,revision:2,running:3,scheduled:4,completed:5}[a.state]-{errors:0,pending:1,revision:2,running:3,scheduled:4,completed:5}[b.state]));
  const actionableTasks=priorityTasks.filter(t=>t.state==="errors"||t.state==="pending"||t.state==="revision");
  const currentTask=actionableTasks[0]??priorityTasks.find(t=>t.state==="running")??priorityTasks[0];
  const derivedProgress=linkedTasks.length?Math.round(taskCounters.completed/linkedTasks.length*100):null;
- const linkedReports=detail?projectDemoReports.filter(r=>r.projectId===detail.id):[];
+ const linkedReports=detail?readPreviewReports(organizationId,memberId).reports.filter(r=>r.projectId===detail.id):[];
  const relatedTaskLabel=(task:DemoProjectTask)=>task.state==="errors"?"去处理":task.state==="pending"?"去确认":task.state==="revision"?"去修改":"查看任务";
  const taskDetailUrl=(task:DemoProjectTask)=>"/workbench/ai/tasks?preview=1&projectId="+encodeURIComponent(task.projectId??detail?.id??"")+"&taskId="+encodeURIComponent(task.id);
  const taskLabel=(state:DemoProjectTask["state"])=>({pending:"待确认",running:"进行中",completed:"已完成",errors:"异常阻断",scheduled:"定时计划",revision:"待修改"}[state]);
@@ -38,11 +38,11 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation}:{
  const previewResource=(kind:string,id:string)=>{
   if(kind==="skill"){const item=projectDemoSkills.find(s=>s.id===id);if(item){setResourcePreview({title:item.name,content:item.description});return;}}
   if(kind==="knowledge"){const item=projectDemoKnowledge.find(k=>k.id===id);if(item){setResourcePreview({title:item.name,content:item.description});return;}}
-  if(kind==="report"){const item=projectDemoReports.find(r=>r.id===id);if(item){setResourcePreview({title:item.title,content:item.summary});return;}}
+  if(kind==="report"){const item=readPreviewReports(organizationId,memberId).reports.find(r=>r.id===id);if(item){setResourcePreview({title:item.title,content:item.summary});return;}}
  };
 
  const refresh=()=>setRecords(readPreviewProjects());
- useEffect(()=>{const handler=()=>setTaskRevision(x=>x+1);window.addEventListener("shuomi-project-tasks-changed",handler);return()=>window.removeEventListener("shuomi-project-tasks-changed",handler)},[]);
+ useEffect(()=>{const handler=()=>setTaskRevision(x=>x+1);window.addEventListener("shuomi-project-tasks-changed",handler);window.addEventListener("shuomi-reports-changed",handler);return()=>{window.removeEventListener("shuomi-project-tasks-changed",handler);window.removeEventListener("shuomi-reports-changed",handler)}},[]);
  const persistGroups=(next:string[])=>{try{writePreviewProjectGroups(next);setGroups(next);return true}catch{setNotice("分组保存失败，请检查浏览器存储权限。");return false}};
  const addGroup=()=>{const name=groupDraft.trim();if(!name||name.length>40||groups.includes(name))return;if(persistGroups([...groups,name])){setGroupDraft("");setNotice("已创建分组，可在项目详情中分配项目。")}};
  const renameGroup=(old:string)=>{const name=groupRename.trim();if(!name||name.length>40||groups.some(g=>g===name&&g!==old))return;try{const next=readPreviewProjects().map(p=>p.group===old?{...p,group:name}:p);writePreviewProjectGroups(groups.map(g=>g===old?name:g));for(const row of next.filter(p=>p.group===name))savePreviewProject(row);setGroups(groups.map(g=>g===old?name:g));refresh();setGroupFilter(v=>v===old?name:v);setEditingGroup("");setGroupRename("");setNotice("分组名称已更新，关联项目仍保留。")}catch{setNotice("分组重命名失败，请重试。")}};
@@ -94,7 +94,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation}:{
  </div>}
  {tab!=="home"&& <section className={s.panel}><header className={s.sectionHead}><div><h2>{tab==="templates"?"官方模板列表":tab==="archived"?"已归档项目":tab==="recent"?"最近访问":"我的项目"}</h2><p>{tab==="templates"?"按分类查找模板，先查看介绍，再决定使用。":tab==="home"?"按最近更新排序 · 显示 "+visible.length+" 项":visible.length+" 个项目 · 点击查看详情"}</p></div>{tab==="mine"&&<div className={s.actions}><button type="button" onClick={()=>{setGroupDraft("");setGroupManager(true)}}>管理分组</button></div>}</header>
  <form className={s.filters} onSubmit={e=>{e.preventDefault();setSearch(query.trim())}}>{filters.length>0&&<div className={s.tabs}>{filters.map(f=><button type="button" key={f} aria-pressed={filter===f} className={filter===f?s.selected:""} onClick={()=>setFilter(f)}>{f}</button>)}</div>}<div className={s.search}><input aria-label="搜索项目名称、业务或店铺" placeholder={tab==="templates"?"搜索模板名称或关键词":"搜索项目名称、业务或店铺"} value={query} onChange={e=>setQuery(e.target.value)}/><button type="button" onClick={()=>{setFilter("全部");setGroupFilter("全部分组");setSearch("");setQuery("")}}>重置</button><button className={s.primary}>确定</button></div></form>
- {tab==="templates"?<div className={s.cards}>{templates.map((t,i)=><article className={s.card} data-tone={i} key={t.name}><h3>{t.name}</h3><p>{t.description}</p><span className={s.tag}>{t.category}</span><footer><button onClick={()=>setTemplateName(t.name)}>介绍</button><button className={s.primary} onClick={()=>chat("create",t.name)}>使用</button></footer></article>)}{!templates.length&&<p className={s.empty}>未找到匹配模板</p>}</div>:<div className={s.tableWrap}><table className={s.table}><thead><tr>{["项目与目标","关联范围","当前里程碑",tab==="archived"?"归档时间":"项目进展","操作"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{visible.map(p=><tr key={p.id} data-project-id={p.id}><td><strong>{p.name}</strong><small>{p.goal}</small></td><td>{p.scope}<small>{p.category}{p.group?" · "+p.group:""}</small></td><td>{p.milestone}</td><td>{tab==="archived"?<small>{fmt(p.archivedAt||0)}</small>:<small>{(()=>{const all=readShowcaseTaskCenterTasks().filter(t=>t.projectId===p.id);return all.length?`${all.filter(t=>t.state==="completed").length}/${all.length} 项任务已完成`:"暂无关联任务"})()}</small>}<span className={s.status} data-status={p.status}>{p.status}</span></td><td><button onClick={()=>open(p)}>{tab==="recent"?"继续查看":"查看详情"}</button></td></tr>)}</tbody></table>{!visible.length&&<div className={s.empty}>暂无匹配项目，可重置筛选或新建项目。</div>}</div>}
+ {tab==="templates"?<div className={s.cards}>{templates.map((t,i)=><article className={s.card} data-tone={i} key={t.name}><h3>{t.name}</h3><p>{t.description}</p><span className={s.tag}>{t.category}</span><footer><button onClick={()=>setTemplateName(t.name)}>介绍</button><button className={s.primary} onClick={()=>chat("create",t.name)}>使用</button></footer></article>)}{!templates.length&&<p className={s.empty}>未找到匹配模板</p>}</div>:<div className={s.tableWrap}><table className={s.table}><thead><tr>{["项目与目标","关联范围","当前里程碑",tab==="archived"?"归档时间":"项目进展","操作"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{visible.map(p=><tr key={p.id} data-project-id={p.id}><td><strong>{p.name}</strong><small>{p.goal}</small></td><td>{p.scope}<small>{p.category}{p.group?" · "+p.group:""}</small></td><td>{p.milestone}</td><td>{tab==="archived"?<small>{fmt(p.archivedAt||0)}</small>:<small>{(()=>{const all=readShowcaseTaskCenterTasks(organizationId,memberId).filter(t=>t.projectId===p.id);return all.length?`${all.filter(t=>t.state==="completed").length}/${all.length} 项任务已完成`:"暂无关联任务"})()}</small>}<span className={s.status} data-status={p.status}>{p.status}</span></td><td><button onClick={()=>open(p)}>{tab==="recent"?"继续查看":"查看详情"}</button></td></tr>)}</tbody></table>{!visible.length&&<div className={s.empty}>暂无匹配项目，可重置筛选或新建项目。</div>}</div>}
  </section>}
 
  <dialog ref={dialog} className={`${s.dialog} ${detail?s.projectDialog:""}`} onClose={close} aria-label={template?"模板介绍":"项目详情"}>{template?<><header><h2>模板介绍</h2><button aria-label="关闭" onClick={close}>×</button></header><h3>{template.name}</h3><p>{template.description}</p><div className={s.milestones}>{template.milestones.map((m,i)=><div key={m}><b>0{i+1}</b>{m}</div>)}</div><footer><button onClick={close}>返回</button><button className={s.primary} onClick={()=>chat("create",template.name)}>使用模板</button></footer></>:detail?<>

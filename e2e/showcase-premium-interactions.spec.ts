@@ -94,7 +94,7 @@ test("store products and seeded orders show truthful records and working navigat
  await shipping.getByRole("textbox",{name:"物流商"}).fill("DHL");
  await shipping.getByRole("textbox",{name:"运单号"}).fill("DEMO-UK-001");
  await shipping.getByRole("button",{name:"确认发货",exact:true}).click();
- const detail=page.getByRole("dialog",{name:"订单物流详情"});
+ const detail=page.getByRole("dialog",{name:"订单详情"});
  await expect(detail).toBeVisible();
  await expect(detail).toContainText("DEMO-UK-001");
  await expect(detail).toContainText("模拟同步成功");
@@ -105,7 +105,7 @@ test("store products and seeded orders show truthful records and working navigat
  const restored=root.locator("tbody tr").filter({hasText:"SIM-ORDER-03-001"});
  await expect(restored).toContainText("物流运输中");
  await restored.getByRole("button",{name:"查看物流",exact:true}).click();
- await expect(page.getByRole("dialog",{name:"订单物流详情"})).toContainText("DEMO-UK-001");
+ await expect(page.getByRole("dialog",{name:"订单详情"})).toContainText("DEMO-UK-001");
 });
 
 test("My Stores filters work on local drafts and other account modules preserve their entry points",async({page})=>{
