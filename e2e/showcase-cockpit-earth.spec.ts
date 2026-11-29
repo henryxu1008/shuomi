@@ -68,8 +68,27 @@ test("prefers reduced motion keeps globe still, without layout changes", async (
 
 test("cockpit quick actions navigate to the intended existing pages", async ({ page }) => {
   await page.goto(cockpit);
-  await page.getByRole("button", { name: "检查店铺" }).click();
-  await expect(page).toHaveURL(/#\/workbench\/store-center(?:\?|$)/);
+  const attention = page.locator('article[class*="supportTracker"]');
+  await expect(attention.getByRole("heading",{name:"经营关注与待办"})).toBeVisible();
+  const gauge=attention.locator('[class*="supportGauge"]');
+  await expect(gauge.locator("svg line")).toHaveCount(28);
+  const total=Number(await attention.locator('[class*="alertCountSummary"] strong').innerText());
+  await attention.getByRole("button",{name:"查看全部",exact:true}).click();
+  await expect(attention.getByRole("button",{name:"收起",exact:true})).toBeVisible();
+  const rows=attention.locator('button[class*="attentionRow"]');
+  await expect(rows).toHaveCount(total);
+  if(total>0){
+    const risks=await attention.locator('li[data-tone="amber"],li[data-tone="medium"]').count();
+    const share=Math.round(risks/total*100);
+    await expect(gauge.locator("strong")).toHaveText(share+"%");
+    await expect(gauge.locator('line[data-active="true"]')).toHaveCount(Math.round(share/100*28));
+  }
+  const category=attention.getByRole("combobox",{name:"关注事项分类"});
+  await category.selectOption("店铺状态");
+  await expect(rows.first()).toBeVisible();
+  await expect(rows.first()).toContainText("店铺状态");
+  await rows.first().click();
+  await expect(page).toHaveURL(/#\/workbench\/stores(?:\?|$)/);
   await page.goto(cockpit);
   await page.getByRole("button", { name: "店铺详情", exact: true }).click();
   await expect(page).toHaveURL(/#\/workbench\/overview\/stores/);
