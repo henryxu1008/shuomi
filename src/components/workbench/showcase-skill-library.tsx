@@ -5,6 +5,7 @@ import {useRouter} from "next/navigation";
 import {BookOpen, LibraryBig, Users, Info, Layers3, MessageSquare, Zap} from "lucide-react";
 import styles from "./showcase-skill-library.module.css";
 import {readPreviewProjects} from "./showcase-project-data";
+import {ensureFirstGrowthDiagnosisSkill} from "./first-growth-project-demo";
 const root="/workbench/agents/skills";
 export const officialSkills=[
  ["商品标题整理","规范商品标题的结构与关键词层次，突出核心卖点和重要信息，帮助消费者快速理解商品特点。","商品标题 · 文案优化","标题优化","核对关键词与平台规则"],
@@ -79,7 +80,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const [groupRename,setGroupRename]=useState("");
  const [groupNotice,setGroupNotice]=useState("");
  const dialog=useRef<HTMLDialogElement>(null);
- useEffect(()=>{setFilter("全部");setQuery("");setSearch("");setIntro(null);setEnabled(readEnabledPreviewSkills(organizationId,memberId));setPersonal(readPersonalPreviewSkills(organizationId,memberId));setGroupState(readSkillGroups(organizationId,memberId));setGroupFilter("全部分组")},[pathname,organizationId,memberId]);
+ useEffect(()=>{if(organizationId==="SM-ENT-000001"&&memberId==="admin")ensureFirstGrowthDiagnosisSkill(organizationId,memberId);setFilter("全部");setQuery("");setSearch("");setIntro(null);setEnabled(readEnabledPreviewSkills(organizationId,memberId));setPersonal(readPersonalPreviewSkills(organizationId,memberId));setGroupState(readSkillGroups(organizationId,memberId));setGroupFilter("全部分组")},[pathname,organizationId,memberId]);
  useEffect(()=>{const sync=(event:Event)=>{const detail=(event as CustomEvent<{organizationId:string;memberId:string}>).detail;if(detail?.organizationId===organizationId&&detail?.memberId===memberId)setPersonal(readPersonalPreviewSkills(organizationId,memberId))};window.addEventListener("shuomi-skills-changed",sync);return()=>window.removeEventListener("shuomi-skills-changed",sync)},[organizationId,memberId]);
  useEffect(()=>{if(intro&&!dialog.current?.open)dialog.current?.showModal();else if(!intro&&dialog.current?.open)dialog.current.close()},[intro]);
  const go=(p:string)=>{const href=root+(p?"/"+p:"");if(onSectionSelect)onSectionSelect(href);else router.push(href+"?preview=1")};
