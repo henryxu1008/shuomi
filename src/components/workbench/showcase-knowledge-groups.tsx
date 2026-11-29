@@ -94,7 +94,6 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
  const visible=state.items.filter(x=>(x.name+" "+x.description).toLocaleLowerCase().includes(appliedSearch.toLocaleLowerCase()));
  const hasKnowledge=state.items.length>0;
  const editItem=state.items.find(x=>x.id===editor);
- const linkedKnowledgeProjects=reading?readPreviewProjects(organizationId,memberId).filter(project=>project.links?.some(link=>link.kind==="knowledge"&&link.id===reading)):[];
  const updateItem=(item:KnowledgeItem,changes:Partial<KnowledgeItem>,message:string)=>save({...state,items:state.items.map(x=>x.id===item.id?{...x,...changes,updated:Date.now()}:x)},message);
  return <div className={styles.root} data-my-knowledge-groups>
   <section className={styles.toolbar} aria-label="知识库操作">
@@ -119,7 +118,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
    </tr>)}
    {!visible.length&&<tr><td colSpan={5} className={styles.emptyCell}>{hasKnowledge?"没有符合条件的知识库":"暂无知识库"}</td></tr>}
   </tbody></table></div>
-  {reading&&state.items.some(x=>x.id===reading)&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setReading(null)}}><section className={styles.dialog} role="dialog" aria-modal="true" aria-label="知识库完整内容"><header><h2>{state.items.find(x=>x.id===reading)?.name}</h2><button type="button" aria-label="关闭知识内容" onClick={()=>setReading(null)}>×</button></header><p style={{whiteSpace:"pre-wrap",lineHeight:1.85,maxHeight:"65vh",overflowY:"auto"}}>{state.items.find(x=>x.id===reading)?.description}</p>{linkedKnowledgeProjects.length?<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",padding:"8px 0"}}><strong>关联项目</strong>{linkedKnowledgeProjects.map(project=><button type="button" key={project.id} onClick={()=>router.push("/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(project.id))}>{project.name}</button>)}</div>:null}<footer><button className={styles.primary} type="button" onClick={()=>setReading(null)}>关闭</button></footer></section></div>}
+  {reading&&state.items.some(x=>x.id===reading)&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setReading(null)}}><section className={styles.dialog} role="dialog" aria-modal="true" aria-label="知识库完整内容"><header><h2>{state.items.find(x=>x.id===reading)?.name}</h2><button type="button" aria-label="关闭知识内容" onClick={()=>setReading(null)}>×</button></header><p style={{whiteSpace:"pre-wrap",lineHeight:1.85,maxHeight:"65vh",overflowY:"auto"}}>{state.items.find(x=>x.id===reading)?.description}</p><footer><button className={styles.primary} type="button" onClick={()=>setReading(null)}>关闭</button></footer></section></div>}
   {more&&state.items.some(x=>x.id===more)&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMore(null)}}>
    <section className={styles.dialog} role="dialog" aria-modal="true" aria-label="知识库更多操作">
     <header><h2>知识库操作</h2><button type="button" aria-label="关闭更多操作" onClick={()=>setMore(null)}>×</button></header>
