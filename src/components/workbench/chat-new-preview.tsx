@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import styles from "./chat-new-preview.module.css";
+import {ShowcaseChatNavigation} from "./showcase-chat-navigation";
+import {activeChatKey,recordChatHistory} from "./showcase-chat-history";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
 import {readPreviewProjects, createPreviewProject, savePreviewProject, projectTemplates, type ProjectResourceLink} from "./showcase-project-data";
 import {readEnabledPreviewSkills,readPersonalPreviewSkills,savePersonalPreviewSkill} from "./showcase-skill-library";
@@ -59,10 +61,10 @@ type ApprovalKind = "knowledge" | "skill" | "report";
 type OutcomeSection={heading:string;content:string};
 type OutcomeJobStatus="waiting"|"running"|"ready"|"blocked"|"failed";
 type PreviewMessage = { id: number; role: "user" | "assistant"; text: string; approval?: ApprovalKind; jobId?:string; jobStatus?:OutcomeJobStatus; outcomeSections?:OutcomeSection[]; projectId?:string; request?:string };
-type SavedChat={messages:PreviewMessage[];chatActive:boolean};
+type SavedChat={id?:string;messages:PreviewMessage[];chatActive:boolean;projectId?:string;stores?:string[];resources?:string[]};
 const outcomeApi=(process.env.NEXT_PUBLIC_SHUOMI_OUTCOME_API||(typeof window!=="undefined"?document.querySelector<HTMLMetaElement>('meta[name="shuomi-outcome-api"]')?.content:"")||"").replace(/\/$/,"");
-function chatStorageKey(organizationId:string,memberId:string){return "shuomi-chat-outcomes-clean-v1:"+organizationId+":"+memberId}
-function readChatState(key:string):SavedChat|null{if(typeof window==="undefined")return null;try{const raw=localStorage.getItem(key);if(!raw)return null;const value=JSON.parse(raw) as SavedChat;if(!Array.isArray(value.messages))return null;return {messages:value.messages.filter(m=>m&&typeof m.id==="number"&&(m.role==="user"||m.role==="assistant")),chatActive:Boolean(value.chatActive)}}catch{return null}}
+const chatStorageKey=activeChatKey;
+function readChatState(key:string):SavedChat|null{if(typeof window==="undefined")return null;try{const raw=localStorage.getItem(key);if(!raw)return null;const value=JSON.parse(raw) as SavedChat;if(!Array.isArray(value.messages))return null;return {id:value.id,projectId:value.projectId,stores:value.stores,resources:value.resources,messages:value.messages.filter(m=>m&&typeof m.id==="number"&&(m.role==="user"||m.role==="assistant")),chatActive:Boolean(value.chatActive)}}catch{return null}}
 function validSections(value:unknown):OutcomeSection[]|null{if(!Array.isArray(value)||!value.length)return null;const sections=value.filter((s):s is OutcomeSection=>Boolean(s&&typeof s.heading==="string"&&typeof s.content==="string"&&s.heading.trim()&&s.content.trim()));return sections.length===value.length?sections:null}
 
 
@@ -182,7 +184,9 @@ function conversationDemoReply(input:string, history:PreviewMessage[]):string {
 
 export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin" }: Props) {
   const [projectEntry]=useState(()=>{const q=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const id=q.get("projectId");const template=projectTemplates.find(t=>t.name===q.get("projectTemplate"));const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===id&&p.status!=="已归档");return {mode:q.get("projectMode"),template,project}});
-  const [linkedProjectId,setLinkedProjectId]=useState(projectEntry.project?.id||"");
+  const [initialChat]=useState(()=>readChatState(chatStorageKey(organizationId,memberId)));
+  const [conversationId,setConversationId]=useState(()=>initialChat?.id||crypto.randomUUID());
+  const [linkedProjectId,setLinkedProjectId]=useState(projectEntry.project?.id||initialChat?.projectId||"");
   const [projectName,setProjectName]=useState(projectEntry.template?.name||"");
   const [existingProjectId,setExistingProjectId]=useState(projectEntry.project?.id||"");
   const [skillEntry] = useState(()=>{const query=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const mode=query.get("skillMode");const name=query.get("skill")||"";const id=query.get("skillId")||"";return {mode,name,id}});
@@ -202,8 +206,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [scheduleTime, setScheduleTime] = useState("09:00");
   const [scheduleWeekday, setScheduleWeekday] = useState("1");
   const [scheduleMonthday, setScheduleMonthday] = useState("1");
-  const [selectedResources, setSelectedResources] = useState<string[]>(()=>{const params=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const linkedKnowledge=params.get("knowledgeMode")==="reference"?params.get("knowledgeName"):null;const knowledgeId=params.get("knowledgeId");const matchingKnowledge=knowledgeId?readKnowledgeState(organizationId,memberId).items.find(item=>item.id===knowledgeId):null;const matchingSkill=skillEntry.id?readPersonalPreviewSkills(organizationId,memberId).find(item=>item.id===skillEntry.id):null;return matchingKnowledge?[matchingKnowledge.name]:matchingSkill&&skillEntry.mode==="reference"?[matchingSkill.name]:linkedKnowledge&&readKnowledgeState(organizationId,memberId).items.some(item=>item.name===linkedKnowledge)?[linkedKnowledge]:skillEntry.mode==="reference"&&[...readEnabledPreviewSkills(organizationId,memberId),...readPersonalPreviewSkills(organizationId,memberId).map(s=>s.name)].includes(skillEntry.name)?[skillEntry.name]:projectEntry.project?[projectEntry.project.name]:[]});
-  const [selectedStores, setSelectedStores] = useState<string[]>(projectEntry.project&&projectEntry.project.scope!=="通用业务"?projectEntry.project.scope.split("、"):[]);
+  const [selectedResources, setSelectedResources] = useState<string[]>(()=>{const params=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const linkedKnowledge=params.get("knowledgeMode")==="reference"?params.get("knowledgeName"):null;const knowledgeId=params.get("knowledgeId");const matchingKnowledge=knowledgeId?readKnowledgeState(organizationId,memberId).items.find(item=>item.id===knowledgeId):null;const matchingSkill=skillEntry.id?readPersonalPreviewSkills(organizationId,memberId).find(item=>item.id===skillEntry.id):null;return matchingKnowledge?[matchingKnowledge.name]:matchingSkill&&skillEntry.mode==="reference"?[matchingSkill.name]:linkedKnowledge&&readKnowledgeState(organizationId,memberId).items.some(item=>item.name===linkedKnowledge)?[linkedKnowledge]:skillEntry.mode==="reference"&&[...readEnabledPreviewSkills(organizationId,memberId),...readPersonalPreviewSkills(organizationId,memberId).map(s=>s.name)].includes(skillEntry.name)?[skillEntry.name]:projectEntry.project?[projectEntry.project.name]:initialChat?.resources||[]});
+  const [selectedStores, setSelectedStores] = useState<string[]>(projectEntry.project&&projectEntry.project.scope!=="通用业务"?projectEntry.project.scope.split("、"):initialChat?.stores||[]);
   const [pendingResources, setPendingResources] = useState<string[]>([]);
   const [pendingStores, setPendingStores] = useState<string[]>([]);
   const [files, setFiles] = useState<string[]>([]);
@@ -236,7 +240,12 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const mode = modes[modeIndex];
   const modeGuide=guideFor===null?null:modeGuides[guideFor];
   const jobMessages=messages.filter(message=>message.jobId&&message.jobStatus!=="ready"&&message.jobStatus!=="failed"&&message.jobStatus!=="blocked");
-  useEffect(()=>{try{localStorage.setItem(storageKey,JSON.stringify({messages:messages.slice(-100),chatActive}))}catch{/* Browser storage may be disabled. */}},[storageKey,messages,chatActive]);
+  useEffect(()=>{try{
+    const snapshot={id:conversationId,messages:messages.slice(-100),chatActive,projectId:linkedProjectId||undefined,stores:selectedStores,resources:selectedResources};
+    localStorage.setItem(storageKey,JSON.stringify(snapshot));
+    const first=messages.find(m=>m.role==="user");
+    if(first)recordChatHistory(organizationId,memberId,conversationId,snapshot,first.text.split("\n")[0].slice(0,60),messages.filter(m=>m.role==="user").at(-1)?.text.slice(0,160)||first.text.slice(0,160));
+  }catch{/* Browser storage may be disabled. */}},[storageKey,conversationId,messages,chatActive,linkedProjectId,selectedStores,selectedResources,organizationId,memberId]);
   // Initialize the first demo only through the explicit Chat action, never on route entry.
   // This preserves task/report/knowledge entry modes and the cleared workspace.
   // A configured service owns the work, and is polled by job id. Closing the dialog
@@ -419,7 +428,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");
     if(original)void requestOutcome(index,original.text);
   };
-  const startNewConversation = () => { onAction(""); setChatActive(false); setMessages(current=>current.filter(message=>message.jobId&&message.jobStatus!=="ready"&&message.jobStatus!=="failed"));setGuideFor(null);setExpandedDraftId(null);setConfirmDetailsOpen(false); setDraft(""); setConfirmation(false); setModeIndex(0); setSelectedResources([]); setSelectedStores([]); setFiles([]); setLinkedProjectId("");setExistingProjectId("");setProjectName(""); };
+  const startNewConversation = () => { onAction(""); setChatActive(false); setConversationId(crypto.randomUUID());setMessages([]);setGuideFor(null);setExpandedDraftId(null);setConfirmDetailsOpen(false); setDraft(""); setConfirmation(false); setModeIndex(0); setSelectedResources([]); setSelectedStores([]); setFiles([]); setLinkedProjectId("");setExistingProjectId("");setProjectName(""); };
   const handleApproval = (message: PreviewMessage, confirm: boolean) => {
     if (!message.approval) return;
     if(confirm&&!(message.jobStatus==="ready"&&message.outcomeSections?.length)){onAction("尚未生成完整成果，无法确认保存");return;}
@@ -513,7 +522,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
 
   return <><div className={styles.workspace} data-chat-active={chatActive}>
       <section className={styles.composer} aria-label={chatActive ? "会话消息与输入区" : "新建会话输入区"} data-conversation-composer="stable">
-        <header className={styles.composerIntro}><div><h2>有什么想交给硕米？</h2><p>{chatActive ? "当前会话的消息和处理结果在这里继续显示，不切换页面。" : "直接描述问题或工作目标，硕米协助整理并回复。"}</p></div><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>{organizationId==="SM-ENT-000001"&&memberId==="admin"&&(readPreviewProjects(organizationId,memberId).some(project=>project.name===GROWTH_PROJECT_NAME)?<a href="#/workbench/ai/projects/mine?preview=1" style={{fontSize:13}}>前往我的项目</a>:<button type="button" onClick={createGrowthDemo}>创建首个项目计划</button>)}{chatActive && <button className={styles.newConversation} onClick={startNewConversation}>＋ 新会话</button>}</div></header>
+        <header className={styles.composerIntro}><div><h2>有什么想交给硕米？</h2><p>{chatActive ? "当前会话的消息和处理结果在这里继续显示，不切换页面。" : "直接描述问题或工作目标，硕米协助整理并回复。"}</p></div><ShowcaseChatNavigation active="new" onNew={startNewConversation}/></header>
         <div className={styles.thread} ref={threadRef} aria-label="聊天记录" aria-live="polite">{!chatActive && !confirmation && <p className={styles.threadEmpty}>在下方输入需求，消息和处理结果会持续显示在这里。</p>}{messages.map(item => <article key={item.id} className={item.role === "user" ? styles.userTurn : styles.assistantTurn}><span>{item.role === "user" ? "我" : "硕米 AI · 交互演示"}</span><p>{item.text}</p>{item.approval && <div className={styles.approvalActions}><span>{item.jobStatus==="ready"?"草案已就绪，请打开预览审核":item.jobStatus==="running"?"服务端正在生成，可关闭页面后回来查看":item.jobStatus==="blocked"?"需要补充资料原文":item.jobStatus==="failed"?"生成失败，需要重试":"生成请求待处理"}</span><div>{item.jobStatus==="ready"?<><button className={styles.approveButton} onClick={()=>setExpandedDraftId(item.id)}>查看完整{item.approval==="skill"?"技能":item.approval==="report"?"报告":"知识条目"}</button><button onClick={()=>handleApproval(item,false)}>继续修改</button></>:item.jobStatus==="blocked"?item.approval==="knowledge"?<button onClick={()=>{const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");setModeIndex(3);setDraft((original?.text||"整理商品适配规则")+"\n资料原文：");document.getElementById("chat-new-prompt")?.focus()}}>补充资料原文</button>:<span>生成服务未接入</span>:item.jobStatus==="failed"?<button onClick={()=>resumeGeneration(item)}>重试生成</button>:<button type="button" disabled>生成中</button>}</div></div>}</article>)}
         {confirmation && <section className={styles.inlineConfirmation} aria-label="会话内确认任务">
         <header><div><h2 id="chat-confirm-title">确认{mode.title}</h2><p>请核对当前内容和关联范围，再继续下一步。</p></div><button aria-label="关闭" onClick={() => setConfirmation(false)}>×</button></header>

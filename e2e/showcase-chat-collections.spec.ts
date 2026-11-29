@@ -18,7 +18,7 @@ async function seedCollections(page:import("@playwright/test").Page){
  await expect(page.locator('[data-chat-collection-preview="recent"]')).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem("shuomi-ai-workbench-reset-20261125-v1"))).toBe("done");
  await page.evaluate(()=>{
-  sessionStorage.setItem("shuomi-showcase-chat-collections-v1",JSON.stringify([
+  localStorage.setItem("shuomi-showcase-chat-history-v2:SM-ENT-000001:admin",JSON.stringify([
    {id:"e2e-conversation-1",title:"一号店转化率下降分析",description:"演示会话",time:"刚刚",favorite:false}
   ]));
  });
@@ -111,7 +111,7 @@ test("new chat keeps task and schedule demo inside one conversation and orders t
  const thread=page.getByLabel("聊天记录");
  await expect(thread).toContainText("核对待审核商品并整理处理方案");
  await expect(thread).toContainText("任务中心");
- await page.getByRole("button",{name:"＋ 新会话"}).click();
+ await page.getByRole("button",{name:"＋ 新建会话"}).click();
  await modes.getByRole("button",{name:"执行定时任务",exact:true}).click();
  await page.getByLabel("描述你的业务目标").fill("每周检查待审核商品");
  await page.getByRole("button",{name:"确认定时计划"}).click();
@@ -391,4 +391,27 @@ test("business examples fill complete prompts and create project resource drafts
  await page.getByRole("button",{name:"确认加入报告"}).click();
  const updated=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]")[0].links);
  expect(updated.map((l:{kind:string})=>l.kind)).toEqual(expect.arrayContaining(["knowledge","skill","report"]));
+});
+
+test("chat actions remain fixed and recent saved conversations restore their messages",async({page})=>{
+ await page.goto("/shuomi/#/workbench/ai/chat/new");
+ const nav=page.getByRole("navigation",{name:"硕米Chat快捷导航"});
+ const input=page.getByLabel("描述你的业务目标");
+ for(const name of ["＋ 新建会话","最近","收藏"])await expect(nav.getByRole("button",{name,exact:true})).toBeVisible();
+ await expect(page.getByText("前往我的项目",{exact:true})).toHaveCount(0);
+ await input.fill("固定导航历史验收");
+ await page.getByRole("button",{name:"发送消息",exact:true}).click();
+ await nav.getByRole("button",{name:"＋ 新建会话",exact:true}).click();
+ await expect(page.getByLabel("聊天记录")).not.toContainText("固定导航历史验收");
+ await nav.getByRole("button",{name:"最近",exact:true}).click();
+ await expect(page.locator('[data-chat-collection-preview="recent"]')).toBeVisible();
+ await nav.getByRole("button",{name:"收藏",exact:true}).isVisible();
+ await page.getByRole("button",{name:"更多操作：固定导航历史验收"}).click();
+ await page.getByRole("menuitem",{name:"加入收藏会话"}).click();
+ await nav.getByRole("button",{name:"收藏",exact:true}).click();
+ await expect(page.locator('[data-chat-collection-preview="saved"]')).toBeVisible();
+ await page.getByRole("button",{name:"查看会话：固定导航历史验收"}).click();
+ await page.getByRole("button",{name:"继续会话",exact:true}).click();
+ await expect(page.getByLabel("聊天记录")).toContainText("固定导航历史验收");
+ await expect(nav.getByRole("button",{name:"最近",exact:true})).toBeVisible();
 });

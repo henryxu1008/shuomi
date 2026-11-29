@@ -1,32 +1,29 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
 import styles from "./showcase-chat-collections.module.css";
+import {useRouter} from "next/navigation";
+import {ShowcaseChatNavigation} from "./showcase-chat-navigation";
+import {readChatHistory,writeChatHistory,openChatHistory,clearActiveChat,activeChatKey,type Conversation} from "./showcase-chat-history";
 
-type Conversation={id:string;title:string;description:string;time:string;favorite:boolean;deleted?:boolean};
 type Dialog={kind:"rename"|"delete"|"detail";id:string}|null;
-const key="shuomi-showcase-chat-collections-v1";
-const initial:Conversation[]=[];
-function validRows(value:unknown):value is Conversation[]{
- return Array.isArray(value)&&value.length<=100&&value.every(v=>v&&typeof v==="object"&&typeof v.id==="string"&&typeof v.title==="string"&&typeof v.description==="string"&&typeof v.time==="string"&&typeof v.favorite==="boolean"&&(v.deleted===undefined||typeof v.deleted==="boolean"));
-}
-export function ShowcaseChatCollections({mode}:{mode:"recent"|"saved"}){
- const [items,setItems]=useState<Conversation[]>(initial);
- const [ready,setReady]=useState(false);
+export function ShowcaseChatCollections({mode,organizationId="SM-ENT-000001",memberId="admin"}:{mode:"recent"|"saved";organizationId?:string;memberId?:string}){
+ const router=useRouter();
+ const [items,setItems]=useState<Conversation[]>(()=>readChatHistory(organizationId,memberId));
  const [query,setQuery]=useState("");
  const [menu,setMenu]=useState<string|null>(null);
  const [dialog,setDialog]=useState<Dialog>(null);
  const [draft,setDraft]=useState("");
  const [notice,setNotice]=useState("");
- useEffect(()=>{try{const raw=sessionStorage.getItem(key);if(raw){const parsed:unknown=JSON.parse(raw);if(validRows(parsed))setItems(parsed)}}catch{/* keep isolated demo values */}setReady(true)},[]);
- useEffect(()=>{if(!ready)return;try{sessionStorage.setItem(key,JSON.stringify(items))}catch{/* demo stays usable */}},[items,ready]);
+ useEffect(()=>{setItems(readChatHistory(organizationId,memberId));setQuery("");setMenu(null);setDialog(null);setNotice("")},[organizationId,memberId,mode]);
  useEffect(()=>{if(!menu&&!dialog)return;const close=(event:KeyboardEvent)=>{if(event.key==="Escape"){setMenu(null);setDialog(null)}};document.addEventListener("keydown",close);return()=>document.removeEventListener("keydown",close)},[menu,dialog]);
  const rows=useMemo(()=>items.filter(x=>!x.deleted&&(mode!=="saved"||x.favorite)).filter(x=>(x.title+" "+x.description).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())),[items,mode,query]);
  const selected=dialog?items.find(item=>item.id===dialog.id):undefined;
- function update(id:string,change:Partial<Conversation>,feedback:string){setItems(current=>current.map(item=>item.id===id?{...item,...change}:item));setMenu(null);setDialog(null);setNotice(feedback)}
+ function update(id:string,change:Partial<Conversation>,feedback:string){const next=readChatHistory(organizationId,memberId).map(item=>item.id===id?{...item,...change}:item);try{writeChatHistory(organizationId,memberId,next);if(change.deleted){const active=JSON.parse(localStorage.getItem(activeChatKey(organizationId,memberId))||"null");if(active?.id===id)clearActiveChat(organizationId,memberId)}}catch{}setItems(next);setMenu(null);setDialog(null);setNotice(feedback)}
  function openRename(item:Conversation){setMenu(null);setDraft(item.title);setDialog({kind:"rename",id:item.id})}
  function saveRename(){if(!selected)return;const title=draft.trim();if(!title||new TextEncoder().encode(title).length>256)return;update(selected.id,{title},"会话名称已更新（仅演示）。")}
  function favorite(item:Conversation){update(item.id,{favorite:!item.favorite},item.favorite?"已取消收藏。原始会话仍保留在最近会话中。":"已加入收藏会话（仅演示）。")}
  return <section className={styles.root} data-chat-collection-preview={mode}>
+   <div style={{display:"flex",justifyContent:"flex-end"}}><ShowcaseChatNavigation active={mode} onNew={()=>{clearActiveChat(organizationId,memberId);router.push("/workbench/ai/chat/new")}}/></div>
    <div className={styles.filters}><label>搜索会话标题或内容<input value={query} onChange={e=>setQuery(e.target.value)} placeholder={mode==="saved"?"搜索收藏会话标题或内容":"搜索最近会话标题或内容"}/></label><button type="button" onClick={()=>setQuery("")}>重置</button><button type="button" className={styles.primary} onClick={()=>{setMenu(null);setNotice("已按当前关键词筛选演示会话。")}}>确定</button></div>
    {notice?<div className={styles.notice} role="status">{notice}<button type="button" aria-label="关闭提示" onClick={()=>setNotice("")}>×</button></div>:null}
    <div className={styles.list} aria-label={mode==="saved"?"收藏会话列表":"最近会话列表"}>
@@ -59,8 +56,8 @@ export function ShowcaseChatCollections({mode}:{mode:"recent"|"saved"}){
        <footer><button type="button" onClick={()=>setDialog(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={()=>update(selected.id,{deleted:true},"已删除演示会话。")}>确认删除</button></footer>
      </section>:<section className={styles.modal} role="dialog" aria-modal="true" aria-label="查看会话演示">
        <div className={styles.modalHeader}><h2>{selected.title}</h2><button type="button" aria-label="关闭会话详情" onClick={()=>setDialog(null)}>×</button></div>
-       <p>{selected.description}</p><p>这是 GitHub Pages 静态演示。正式对话与历史消息需登录业务工作台查看，当前预览不连接真实会话数据。</p>
-       <footer><button type="button" onClick={()=>setDialog(null)}>返回列表</button></footer>
+       <p>{selected.description}</p>{selected.snapshot?<div style={{maxHeight:"50vh",overflowY:"auto",whiteSpace:"pre-wrap"}}>{selected.snapshot.messages.map((m,i)=>{const item=m as {role?:string;text?:string};return <p key={i}><strong>{item.role==="user"?"我":"硕米 AI"}：</strong>{item.text}</p>})}</div>:<p>此历史记录暂无完整对话内容。</p>}
+       <footer><button type="button" onClick={()=>setDialog(null)}>返回列表</button>{selected.snapshot?<button type="button" className={styles.primary} onClick={()=>{if(openChatHistory(organizationId,memberId,selected))router.push("/workbench/ai/chat/new")}}>继续会话</button>:null}</footer>
      </section>}
    </div>:null}
  </section>;
