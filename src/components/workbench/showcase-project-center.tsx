@@ -25,6 +25,13 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation}:{
  const detail=records.find(p=>p.id===detailId);const template=projectTemplates.find(p=>p.name===templateName);
  const linkedTasks:DemoProjectTask[]=detail?(()=>{void taskRevision;try{const raw=sessionStorage.getItem("shuomi-task-center-demo-v1");const x:unknown=raw?JSON.parse(raw):null;if(Array.isArray(x)){const saved=x.filter((t):t is DemoProjectTask=>Boolean(t&&typeof t.id==="string"&&typeof t.projectId==="string"));const byId=new Map(saved.map(t=>[t.id,t]));return demoProjectTasks.filter(t=>t.projectId===detail.id).map(t=>byId.get(t.id)??t)}}catch{}return demoProjectTasks.filter(t=>t.projectId===detail.id)})():[];
  const taskCounters={completed:linkedTasks.filter(t=>t.state==="completed").length,pending:linkedTasks.filter(t=>t.state==="pending").length,errors:linkedTasks.filter(t=>t.state==="errors").length,running:linkedTasks.filter(t=>t.state==="running").length};
+ const priorityTasks=[...linkedTasks].sort((a,b)=>({errors:0,pending:1,revision:2,running:3,scheduled:4,completed:5}[a.state]-{errors:0,pending:1,revision:2,running:3,scheduled:4,completed:5}[b.state]));
+ const actionableTasks=priorityTasks.filter(t=>t.state==="errors"||t.state==="pending"||t.state==="revision");
+ const currentTask=actionableTasks[0]??priorityTasks.find(t=>t.state==="running")??priorityTasks[0];
+ const derivedProgress=linkedTasks.length?Math.round(taskCounters.completed/linkedTasks.length*100):null;
+ const linkedReports=detail?projectDemoReports.filter(r=>r.projectId===detail.id):[];
+ const relatedTaskLabel=(task:DemoProjectTask)=>task.state==="errors"?"去处理":task.state==="pending"?"去确认":task.state==="revision"?"去修改":"查看任务";
+ const taskDetailUrl=(task:DemoProjectTask)=>"/workbench/ai/tasks?preview=1&projectId="+encodeURIComponent(task.projectId??detail?.id??"")+"&taskId="+encodeURIComponent(task.id);
  const taskLabel=(state:DemoProjectTask["state"])=>({pending:"待确认",running:"进行中",completed:"已完成",errors:"异常阻断",scheduled:"定时计划",revision:"待修改"}[state]);
  const goProjectTasks=(id:string)=>{close();router.push("/workbench/ai/tasks?preview=1&projectId="+encodeURIComponent(id))};
  const previewResource=(kind:string,id:string)=>{
@@ -93,36 +100,37 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation}:{
  <header className={s.projectDialogHeader}><div><h2>项目详情</h2><p>{detail.name}</p></div><button type="button" aria-label="关闭项目详情" onClick={close}>×</button></header>
  <div className={s.projectDetailBody}>
   <aside className={s.projectSide}>
-   <div className={s.projectIdentity}><span className={s.status} data-status={detail.status}>{detail.status}</span><strong>{detail.progress}%</strong></div>
-   <div className={s.projectProgressTrack}><span style={{width:detail.progress+"%"}}/></div>
+   <div className={s.projectIdentity}><span className={s.status} data-status={detail.status}>{detail.status}</span><strong>{taskCounters.completed}/{linkedTasks.length} 项完成</strong></div>
+   <div className={s.projectProgressTrack}><span style={{width:(derivedProgress??0)+"%"}}/></div>
+   <p className={s.projectProgressCaption}>按关联任务完成情况计算 · 不代表实际经营目标达成率</p>
    <div className={s.projectFact}><small>当前阶段</small><strong>{detail.milestone}</strong></div>
    <div className={s.projectFact}><small>关联范围</small><span>{detail.scope}</span></div>
+   <div className={s.projectFact}><small>当前工作</small><span>{currentTask?.name??"暂无关联任务"}</span></div>
    <div className={s.projectFact}><small>项目目标</small><span>{detail.goal}</span></div>
-   <div className={s.projectFact}><small>项目分组</small><select aria-label="项目所属分组" value={detail.group||""} onChange={e=>{if(save({...detail,group:e.target.value||undefined,updated:Date.now()}))setNotice("项目分组已更新")}}><option value="">未分组</option>{groups.map(g=><option key={g} value={g}>{g}</option>)}</select></div>
-   <div className={s.projectQuickActions}><button type="button" className={s.primary} onClick={()=>goProjectTasks(detail.id)}>查看任务中心</button><button type="button" onClick={()=>chat("reference",detail.id)}>继续会话</button></div>
   </aside>
   <section className={s.projectMain}>
    <nav className={s.projectDetailTabs} aria-label="项目详情内容">
-    {([{id:"tasks",label:"任务与阶段"},{id:"resources",label:"关联资源"},{id:"results",label:"阶段成果"}] as const).map(item=><button type="button" key={item.id} aria-pressed={detailTab===item.id} className={detailTab===item.id?s.detailTabActive:""} onClick={()=>setDetailTab(item.id)}>{item.label}</button>)}
+    {([{id:"tasks",label:"执行任务"},{id:"resources",label:"项目资源"},{id:"results",label:"项目成果"}] as const).map(item=><button type="button" key={item.id} aria-pressed={detailTab===item.id} className={detailTab===item.id?s.detailTabActive:""} onClick={()=>setDetailTab(item.id)}>{item.label}</button>)}
    </nav>
    <div className={s.projectTabContent}>
     {detailTab==="tasks"?<>
-     <div className={s.projectTabHeading}><h3>关联任务</h3><span>共 {linkedTasks.length} 项 · 已完成 {taskCounters.completed} · 待确认 {taskCounters.pending} · 异常 {taskCounters.errors}</span></div>
-     {linkedTasks.length?<div className={s.projectCompactList}>{linkedTasks.map(t=><div key={t.id} className={s.projectCompactRow}><div><strong>{t.name}</strong><small>{t.scope}</small></div><span className={s.projectTaskStatus} data-task-state={t.state}>{taskLabel(t.state)}</span></div>)}</div>:<p className={s.projectEmpty}>暂无关联任务</p>}
-     {detail.stages?.length?<div className={s.projectStageBlock}><h4>执行阶段</h4><div className={s.projectStageGrid}>{detail.stages.map((step,i)=><div key={i}><span>{step.state}</span><strong>{step.title}</strong></div>)}</div></div>:null}
+     <div className={s.projectTabHeading}><h3>当前需要处理</h3><span>{actionableTasks.length?actionableTasks.length+" 项待处理":"暂无待确认或异常"}</span></div>
+     {actionableTasks.length?<div className={s.projectCompactList}>{actionableTasks.map(t=><div key={t.id} className={s.projectCompactRow}><div><strong>{t.name}</strong><small>{t.description}</small></div><button type="button" className={s.primary} onClick={()=>{close();router.push(taskDetailUrl(t))}}>{relatedTaskLabel(t)}</button></div>)}</div>:<p className={s.projectEmpty}>当前没有需要人工处理的事项。</p>}
+     <div className={s.projectTabHeading}><h3>执行任务</h3><span>已完成 {taskCounters.completed} / 共 {linkedTasks.length} 项</span></div>
+     {linkedTasks.length?<div className={s.projectCompactList}>{priorityTasks.map(t=><div key={t.id} className={s.projectCompactRow}><div><strong>{t.name}</strong><small>{t.time}</small></div><span className={s.projectTaskStatus} data-task-state={t.state}>{taskLabel(t.state)}</span><button type="button" onClick={()=>{close();router.push(taskDetailUrl(t))}}>查看</button></div>)}</div>:<p className={s.projectEmpty}>暂无关联任务</p>}
+     <button type="button" className={s.projectAllTasks} onClick={()=>goProjectTasks(detail.id)}>查看全部任务</button>
     </>:detailTab==="resources"?<>
      <div className={s.projectTabHeading}><h3>关联资源</h3><span>共 {detail.links?.length??0} 项</span></div>
      {detail.links?.length?<div className={s.projectCompactList}>{detail.links.map(link=><div key={link.kind+":"+link.id} className={s.projectResourceRow}><div><strong>{link.label}</strong><small>{link.status}</small></div><div>{["skill","knowledge","report"].includes(link.kind)&&link.id.startsWith("demo-")?<button type="button" onClick={()=>previewResource(link.kind,link.id)}>查看</button>:null}{link.path?<button type="button" onClick={()=>router.push(link.path+"?preview=1")}>前往</button>:null}</div></div>)}</div>:<p className={s.projectEmpty}>暂无关联资源</p>}
     </>:<>
-     <div className={s.projectTabHeading}><h3>项目成果</h3><span>{detail.reports.length} 条阶段记录</span></div>
-     {detail.reports.length?<div className={s.projectCompactList}>{detail.reports.map((item,i)=><div key={i} className={s.projectCompactRow}><strong>{item}</strong></div>)}</div>:null}
-     {detail.links?.filter(link=>link.kind==="report").map(link=><div key={link.id} className={s.projectCompactRow}><strong>{link.label}</strong><button type="button" onClick={()=>previewResource(link.kind,link.id)}>查看报告</button></div>)}
-     {detail.status!=="已归档"&&<div className={s.projectRecordForm}><input aria-label="成果名称" placeholder="补充阶段成果名称" value={report} onChange={e=>setReport(e.target.value)}/><button disabled={!report.trim()} onClick={()=>{if(save({...detail,reports:[...detail.reports,report.trim()],updated:Date.now()}))setReport("")}}>记录成果</button></div>}
+     <div className={s.projectTabHeading}><h3>项目成果</h3><span>{linkedReports.length} 份关联报告</span></div>
+     {linkedReports.length?<div className={s.projectCompactList}>{linkedReports.map(r=><div key={r.id} className={s.projectCompactRow}><div><strong>{r.title}</strong><small>演示报告 · 来源项目已关联 · {new Date(r.createdAt).toLocaleDateString("zh-CN")}</small></div><button type="button" onClick={()=>previewResource("report",r.id)}>查看</button>{r.documentPath?<a className={s.projectDocumentLink} href={"https://github.com/zhonghaizhong/shuomi/blob/main/public"+r.documentPath} target="_blank" rel="noopener noreferrer">文档</a>:null}</div>)}</div>:<p className={s.projectEmpty}>暂无已生成报告，请从任务中心核对生成结果。</p>}
+     {detail.reports.length>0?<div className={s.projectStageBlock}><h4>历史阶段备注</h4><p className={s.projectEmpty}>{detail.reports.join(" · ")}</p></div>:null}
     </>}
    </div>
   </section>
  </div>
- <footer className={s.projectDialogFooter}>{confirm?<><span>{confirm==="archive"?"确认归档？项目成果将保留。":"确认恢复此项目？"}</span><button type="button" onClick={()=>setConfirm(null)}>取消</button><button className={s.primary} type="button" onClick={archive}>{confirm==="archive"?"确认归档":"确认恢复"}</button></>:<><button type="button" onClick={close}>关闭</button>{detail.status==="已归档"?<button className={s.primary} type="button" onClick={()=>setConfirm("restore")}>恢复项目</button>:<button type="button" onClick={()=>setConfirm("archive")}>归档项目</button>}</>}</footer>
+ <footer className={s.projectDialogFooter}>{confirm?<><span>{confirm==="archive"?"确认归档？项目成果将保留。":"确认恢复此项目？"}</span><button type="button" onClick={()=>setConfirm(null)}>取消</button><button className={s.primary} type="button" onClick={archive}>{confirm==="archive"?"确认归档":"确认恢复"}</button></>:<><button type="button" onClick={close}>关闭</button>{detail.status==="已归档"?<button className={s.primary} type="button" onClick={()=>setConfirm("restore")}>恢复项目</button>:<><button type="button" onClick={()=>setConfirm("archive")}>归档项目</button><button className={s.primary} type="button" onClick={()=>chat("reference",detail.id)}>继续会话</button></>}</>}</footer>
  </>:null}</dialog>
  {resourcePreview&&<div style={{position:"fixed",inset:0,zIndex:2000,background:"rgba(0,0,0,.65)",display:"grid",placeItems:"center",padding:16}} onMouseDown={e=>{if(e.target===e.currentTarget)setResourcePreview(null)}}><section role="dialog" aria-modal="true" aria-label="项目关联资源具体内容" style={{width:"min(1100px,96vw)",maxHeight:"90vh",display:"flex",flexDirection:"column",background:"var(--cn-surface,var(--card,#142237))",color:"var(--cn-text,inherit)",border:"1px solid var(--cn-border,#415064)",borderRadius:12,overflow:"hidden"}}><header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,padding:"18px 22px",borderBottom:"1px solid var(--cn-border,#415064)"}}><h2 style={{margin:0,fontSize:20}}>{resourcePreview.title}</h2><button type="button" aria-label="关闭资源内容" onClick={()=>setResourcePreview(null)}>×</button></header><div style={{padding:"24px",overflowY:"auto",whiteSpace:"pre-wrap",lineHeight:1.9,fontSize:14}}>{resourcePreview.content}</div><footer style={{padding:"15px 22px",borderTop:"1px solid var(--cn-border,#415064)",textAlign:"right"}}><button type="button" onClick={()=>setResourcePreview(null)}>关闭</button></footer></section></div>}
  <dialog ref={groupsDialog} className={s.dialog} aria-label="管理项目分组" onClose={()=>setGroupManager(false)}>
