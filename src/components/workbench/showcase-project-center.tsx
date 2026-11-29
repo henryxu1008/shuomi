@@ -13,6 +13,7 @@ import {readBusinessSourceRecords,projectBusinessSourceTask,businessSourceEvents
 import {ensureFirstGrowthProjectOutline,ensureFirstGrowthDiagnosisSkill,ensureFirstGrowthKnowledge,ensureFirstGrowthReferenceReport} from "./first-growth-project-demo";
 import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
+import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {reconcileSixDemoProjects} from "./showcase-project-reconcile";
 const titles:Record<string,string>={home:"项目中心",active:"进行中项目",mine:"我的项目",recent:"最近访问",templates:"项目模板",archived:"已归档项目"};
 const descriptions:Record<string,string>={home:"从目标到成果，掌握项目进度；具体任务执行在任务中心完成。",active:"查看项目进度与关联资源，管理目标和阶段成果。",mine:"查看项目进度与关联资源，创建、配置及管理项目执行计划。",recent:"继续查看近期打开的项目与当前执行进度。",templates:"按业务需求选择官方模板，查看介绍后创建项目。",archived:"归档项目的资料与报告将继续保留，查看详情后可申请恢复。"};
@@ -132,6 +133,8 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const deleteGroup=(name:string)=>{try{for(const project of readPreviewProjects(organizationId,memberId).filter(p=>p.group===name))savePreviewProject({...project,group:undefined},organizationId,memberId);if(persistGroups(groups.filter(g=>g!==name))){refresh();setGroupFilter(v=>v===name?"全部分组":v);setNotice("分组已删除，所属项目已转为未分组，没有删除项目。")}}catch{setNotice("分组删除失败，请重试。")}};
  useEffect(()=>{
  if(organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
+ ensureRebuiltDemoSuite(organizationId,memberId);
+ if(sessionStorage.getItem(rebuiltSuiteKey(organizationId,memberId))==="done"){refresh();return;}
  ensureProjectDemoWorkspace(organizationId,memberId);
  upgradeLegacyDemoProjects(organizationId,memberId);
  const marker="shuomi-project-resource-fixtures-v1:"+organizationId+":"+memberId;
