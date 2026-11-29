@@ -112,7 +112,8 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
     <td>{item.updated?new Date(item.updated).toLocaleDateString("zh-CN"):"—"}</td>
     <td><div className={styles.rowActions}>
      <button type="button" onClick={()=>router.push("/workbench/ai/chat/new?preview=1&knowledgeMode=reference&knowledgeName="+encodeURIComponent(item.name))}>使用</button>
-     <button type="button" onClick={()=>setReading(item.id)}>查看内容</button>\n     {item.origin==="我的"&&<button type="button" onClick={()=>{setEditor(item.id);setEditName(item.name);setEditDescription(item.description)}}>编辑</button>}
+     <button type="button" onClick={()=>setReading(item.id)}>查看内容</button>
+     {item.origin==="我的"&&<button type="button" onClick={()=>{setEditor(item.id);setEditName(item.name);setEditDescription(item.description)}}>编辑</button>}
      <button type="button" aria-label={item.name+"的更多操作"} onClick={()=>{setMore(more===item.id?null:item.id);setMoveTarget(item.group)}}>更多</button>
     </div></td>
    </tr>)}
