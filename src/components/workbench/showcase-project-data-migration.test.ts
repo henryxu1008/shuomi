@@ -1,42 +1,23 @@
 import {beforeEach,describe,expect,it} from "vitest";
-import {demoProjectScenarios,completedProjectScenario,readPreviewProjects,upgradeLegacyDemoProjects,projectTaskFingerprint,demoProjectTasks,summarizeProjectWorkflow,type PreviewProject} from "./showcase-project-data";
-
-const org="SM-ENT-000001",member="admin";
-const key="shuomi-preview-projects-clean-v1:"+encodeURIComponent(org)+":"+encodeURIComponent(member);
+import {readPreviewProjects,ensureProjectDemoWorkspace,upgradeLegacyDemoProjects,createPreviewProject} from "./showcase-project-data";
+import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
+const org="SM-ENT-000001",member="admin",key="shuomi-preview-projects-clean-v1:"+org+":"+member;
 beforeEach(()=>sessionStorage.clear());
-
-describe("saved demo project upgrades",()=>{
- it("preserves a user's real resource references, name and milestone while replacing stale fixture placeholders",()=>{
-  const fixture=demoProjectScenarios.find(p=>p.id==="demo-project-pod-images")!;
-  const original:PreviewProject={...fixture,name:"我自己改过的POD名称",milestone:"手动制定的检查阶段",links:[...(fixture.links??[]),
-   {kind:"batch",id:"real-batch",label:"我的实际商品批次",status:"演示可引用",path:"/workbench/data/mine"},
-   {kind:"store",id:"real-store",label:"实际店铺",status:"演示可引用",path:"/workbench/stores"}]};
-  sessionStorage.setItem(key,JSON.stringify([original]));
-  expect(upgradeLegacyDemoProjects(org,member)).toBe(1);
-  const updated=readPreviewProjects(org,member)[0];
-  expect(updated.name).toBe(original.name);
-  expect(updated.milestone).toBe(original.milestone);
-  expect(updated.links?.some(l=>l.id==="real-batch")).toBe(true);
-  expect(updated.links?.some(l=>l.id==="real-store")).toBe(true);
-  expect(updated.links?.some(l=>l.id==="pod-apparel-demo")).toBe(false);
-  expect(updated.links?.some(l=>l.id==="pod-target")).toBe(false);
+describe("legacy showcase migration after explicitly requested clean rebuild",()=>{
+ it("replaces old projects once and never re-injects the prior fixtures",()=>{
+  sessionStorage.setItem(key,JSON.stringify([{id:"demo-project-pod-images",name:"旧POD"}]));
+  expect(ensureRebuiltDemoSuite(org,member)).toBe(true);
   expect(upgradeLegacyDemoProjects(org,member)).toBe(0);
+  expect(ensureProjectDemoWorkspace(org,member)).toBe(false);
+  const projects=readPreviewProjects(org,member);
+  expect(projects).toHaveLength(5);
+  expect(projects.every(p=>p.id.startsWith("suite26-project-"))).toBe(true);
+  expect(sessionStorage.getItem(rebuiltSuiteKey(org,member))).toBe("done");
  });
- it("backfills only the explicitly completed demonstration with simulated acceptance",()=>{
-  sessionStorage.setItem(key,JSON.stringify([completedProjectScenario]));
-  upgradeLegacyDemoProjects(org,member);
-  const project=readPreviewProjects(org,member)[0];
-  expect(project.finalAcceptance?.conclusion).toContain("模拟验收");
-  expect(project.finalAcceptance?.taskFingerprint).toBe(projectTaskFingerprint(demoProjectTasks.filter(t=>t.projectId===project.id)));
-  expect(summarizeProjectWorkflow(project,demoProjectTasks.filter(t=>t.projectId===project.id)).status).toBe("已完成");
- });
- it("leaves custom user projects and archived histories intact",()=>{
-  const custom:PreviewProject={...completedProjectScenario,id:"custom-user-project",name:"实际用户项目",finalAcceptance:undefined};
-  const archived=demoProjectScenarios.find(p=>p.status==="已归档")!;
-  sessionStorage.setItem(key,JSON.stringify([custom,archived]));
-  upgradeLegacyDemoProjects(org,member);
-  const [saved,history]=readPreviewProjects(org,member);
-  expect(saved).toEqual(custom);
-  expect(history.status).toBe("已归档");
+ it("does not delete new user-created projects on subsequent visits",()=>{
+  ensureRebuiltDemoSuite(org,member);
+  const added=createPreviewProject({name:"我的新项目",goal:"用户真实的新工作",scope:"美国站",resources:[]},org,member);
+  expect(ensureRebuiltDemoSuite(org,member)).toBe(false);
+  expect(readPreviewProjects(org,member).some(p=>p.id===added.id)).toBe(true);
  });
 });
