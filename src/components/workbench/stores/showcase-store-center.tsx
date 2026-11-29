@@ -170,15 +170,15 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
  const delistableKeys=[...new Set(cachedProducts.filter(r=>checkedKeys.includes(rowKey(r))&&canDelist(r)).map(rowKey))];
  const viewedProduct=allCachedProducts.find(r=>rowKey(r)===productView);
   const editedProduct=allCachedProducts.find(r=>rowKey(r)===productEdit);
-  const canEditProduct=(row:typeof allCachedProducts[number])=>row.platformStatus==="模拟已上架"&&productSnapshots.some(x=>x.store.id===row.store.id&&x.snapshot.simulated===true)&&demoStoreServiceActive(row.store)&&!row.store.connectionIssue&&/^(US\\$|CA\\$|£|€|¥)\\d+(?:\\.\\d{1,2})?$/.test(row.price??"")&&Number.isSafeInteger(row.stock);
+  const canEditProduct=(row:typeof allCachedProducts[number])=>row.platformStatus==="模拟已上架"&&productSnapshots.some(x=>x.store.id===row.store.id&&x.snapshot.simulated===true)&&demoStoreServiceActive(row.store)&&!row.store.connectionIssue&&/^(US\$|CA\$|£|€|¥)\d+(?:\.\d{1,2})?$/.test(row.price??"")&&Number.isSafeInteger(row.stock);
   const beginProductEdit=(row:typeof allCachedProducts[number])=>{setProductEdit(rowKey(row));setProductView(null);setDelistProducts([]);setPriceDraft(row.price??"");setStockDraft(String(row.stock??""));setProductEditError("")};
   const confirmProductEdit=()=>{
    if(!editedProduct||!canEditProduct(editedProduct)){setProductEditError("当前商品无法修改，请核对店铺授权、服务有效期和商品同步状态。");return}
-   const prefix=(editedProduct.price??"").match(/^(US\\$|CA\\$|£|€|¥)/)?.[0];
+   const prefix=(editedProduct.price??"").match(/^(US\$|CA\$|£|€|¥)/)?.[0];
    const amount=priceDraft.trim().startsWith(prefix??"")?priceDraft.trim().slice(prefix!.length):"";
    const stock=Number(stockDraft);
-   if(!prefix||!/^(0|[1-9]\\d*)(?:\\.\\d{1,2})?$/.test(amount)||Number(amount)>999999999){setProductEditError("请输入有效售价，保留原币种，最多两位小数。");return}
-   if(!/^(0|[1-9]\\d*)$/.test(stockDraft)||!Number.isSafeInteger(stock)||stock>999999999){setProductEditError("库存只能填写0至999999999的整数。");return}
+   if(!prefix||!/^(0|[1-9]\d*)(?:\.\d{1,2})?$/.test(amount)||Number(amount)>999999999){setProductEditError("请输入有效售价，保留原币种，最多两位小数。");return}
+   if(!/^(0|[1-9]\d*)$/.test(stockDraft)||!Number.isSafeInteger(stock)||stock>999999999){setProductEditError("库存只能填写0至999999999的整数。");return}
    try{
     const entry=productSnapshots.find(x=>x.store.id===editedProduct.store.id);
     if(!entry)throw Error("缺少店铺同步记录");
