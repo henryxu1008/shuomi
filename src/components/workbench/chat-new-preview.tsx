@@ -356,7 +356,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       }catch{onAction("演示任务保存失败，请检查浏览器存储权限");return;}
     }
     if(modeIndex===1){
-      if(!scheduleTime||!/^\\d{2}:\\d{2}$/.test(scheduleTime)){onAction("请设置有效的执行时间");return;}
+      if(!scheduleTime||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(scheduleTime)){onAction("请设置有效的执行时间");return;}
       try{
         const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
         const task:ShowcaseTask={id:crypto.randomUUID(),name:request.slice(0,60),description:"由当前会话保存的周期执行计划（本地演示，未创建后台调度作业）",scope:storeLabel,state:"scheduled",time:"未实际调度",frequency:scheduleDescription,paused:true,projectId:linkedProjectId||undefined,history:[{time:"创建时",event:"计划已保存；等待正式调度接入与权限校验"}]};

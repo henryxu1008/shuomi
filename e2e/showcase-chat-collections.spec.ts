@@ -175,11 +175,11 @@ test("seven work modes persist reviewable records without pretending to run an A
  const input=page.getByLabel("描述你的业务目标");
  const thread=page.getByLabel("聊天记录");
  await modes.getByRole("button",{name:"加入我的知识库",exact:true}).click();
- await input.fill("SHEIN 商品适配规范\\n资料原文：商品变体需要核对颜色、尺码和图片匹配，规则以运营人员审核的原始资料为准。");
+ await input.fill("SHEIN 商品适配规范\n资料原文：商品变体需要核对颜色、尺码和图片匹配，规则以运营人员审核的原始资料为准。");
  await page.getByRole("button",{name:"整理知识条目",exact:true}).click();
  await expect(thread).toContainText("本地知识记录");
  await page.getByRole("button",{name:"查看完整知识条目"}).click();
- const knowledge=page.getByRole("dialog",{name:/知识条目/});
+ const knowledge=page.getByRole("dialog",{name:"SHEIN 商品适配规范",exact:true});
  await expect(knowledge).toContainText("商品变体需要核对颜色");
  await knowledge.getByRole("button",{name:"确认加入知识库"}).click();
  await page.goto("/shuomi/#/workbench/ai/knowledge/mine");
@@ -191,7 +191,7 @@ test("seven work modes persist reviewable records without pretending to run an A
  await page.getByRole("button",{name:"生成技能草案",exact:true}).click();
  await expect(thread).toContainText("本地技能流程草案");
  await page.getByRole("button",{name:"查看完整技能"}).click();
- await expect(page.getByRole("dialog",{name:/技能定义/})).toContainText("执行流程");
+ await expect(page.getByRole("dialog",{name:"一、技能目标与适用场景",exact:true})).toContainText("执行流程");
  await page.getByRole("button",{name:"确认保存技能"}).click();
 
  await modes.getByRole("button",{name:"加入我的报告",exact:true}).click();
@@ -199,7 +199,7 @@ test("seven work modes persist reviewable records without pretending to run an A
  await page.getByRole("button",{name:"生成报告草案",exact:true}).click();
  await expect(thread).toContainText("本地报告大纲草案");
  await page.getByRole("button",{name:"查看完整报告"}).click();
- await expect(page.getByRole("dialog",{name:/报告预览/})).toContainText("尚无经营数据及结论");
+ await expect(page.getByRole("dialog",{name:"美国站经营表现分析",exact:true})).toContainText("尚无经营数据及结论");
  await page.getByRole("button",{name:"确认加入报告"}).click();
 
  await modes.getByRole("button",{name:"执行定时任务",exact:true}).click();
