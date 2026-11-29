@@ -1,29 +1,71 @@
 "use client";
 import {useEffect,useState} from "react";
-import {readDemoStoreBindings} from "../store-binding-demo";
+import {Clock3,Package,Truck,CheckCircle2,Search,ClipboardList} from "lucide-react";
+import {readDemoStoreBindings,type DemoStoreBinding} from "../store-binding-demo";
 import {readDemoOrders,type Order} from "./showcase-order-demo";
 import css from "./showcase-store-center.module.css";
 import tableCss from "./showcase-order-demo.module.css";
+import purchaseCss from "./showcase-purchase-management.module.css";
 
-type PurchaseOrder=Order&{purchaseAmountCny?:number;purchasePayment?:{method:string;amountCny:number;paidAt:string;status:string}};
+type PurchaseOrder=Order&{purchaseAmountCny?:number;purchasePayment?:{method:string;amountCny:number;paidAt:string;status:string};purchaseStatus?:string;purchaseCreatedAt?:string};
+const statusTabs=["全部采购","待支付","待发货","运输中","已完成","已关闭","售后中"] as const;
+type StatusTab=typeof statusTabs[number];
+const cards=[{label:"待支付",icon:Clock3,tone:"orange"},{label:"待发货",icon:Package,tone:"purple"},{label:"运输中",icon:Truck,tone:"blue"},{label:"已完成",icon:CheckCircle2,tone:"green"}] as const;
+function statusOf(o:PurchaseOrder):Exclude<StatusTab,"全部采购">|"待核对"{
+ if(o.purchaseStatus==="已关闭"||o.purchaseStatus==="售后中")return o.purchaseStatus;
+ if(o.purchaseStatus==="待支付")return "待支付";
+ if(o.purchaseStatus==="已完成"||o.stage===4)return "已完成";
+ if(o.purchaseStatus==="运输中"||o.stage===3)return "运输中";
+ if(o.purchasePayment?.status==="模拟支付成功"||o.purchaseStatus==="待发货"||o.stage===2)return "待发货";
+ return "待核对";
+}
+const money=(v:number|undefined)=>typeof v==="number"&&Number.isFinite(v)?"¥"+v.toFixed(2):"未记录";
+const localDay=(v:string)=>{const d=new Date(v);if(!Number.isFinite(d.getTime()))return "";return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
+const purchaseDate=(o:PurchaseOrder)=>o.purchaseCreatedAt||o.purchasePayment?.paidAt||"";
+const blank={store:"全部店铺",source:"全部来源",from:"",until:"",query:""};
 export function ShowcasePurchaseManagement({organizationId,memberId,administrator}:{organizationId:string;memberId:string;administrator:boolean}){
- const [records,setRecords]=useState<PurchaseOrder[]>([]),[names,setNames]=useState<Record<string,string>>({});
- const [source,setSource]=useState("全部来源"),[query,setQuery]=useState(""),[applied,setApplied]=useState(""),[page,setPage]=useState(1);
+ const [records,setRecords]=useState<PurchaseOrder[]>([]),[stores,setStores]=useState<DemoStoreBinding[]>([]);
+ const [tab,setTab]=useState<StatusTab>("全部采购"),[draft,setDraft]=useState(blank),[applied,setApplied]=useState(blank),[page,setPage]=useState(1),[error,setError]=useState("");
+ const [loaded,setLoaded]=useState(false);
  useEffect(()=>{
   const refresh=()=>{
-   const stores=readDemoStoreBindings(organizationId).filter(s=>!s.archived&&(administrator||s.ownerMemberId===memberId));
-   setNames(Object.fromEntries(stores.map(s=>[s.id,s.name])));
-   setRecords(readDemoOrders(organizationId,stores).filter(o=>stores.some(s=>s.id===o.storeId)&&Boolean(o.purchaseId)&&(o.fulfillmentSource==="硕米优选"||o.fulfillmentSource==="硕米自营")));
+   const accessible=readDemoStoreBindings(organizationId).filter(s=>!s.archived&&(administrator||s.ownerMemberId===memberId));
+   setStores(accessible);
+   const all=readDemoOrders(organizationId,accessible);
+   const rows=all.filter(o=>accessible.some(s=>s.id===o.storeId)&&Boolean(o.purchaseId)&&(o.fulfillmentSource==="硕米优选"||o.fulfillmentSource==="硕米自营"));
+   setRecords(rows);setLoaded(true);
   };
   refresh();window.addEventListener("shuomi:demo-orders-updated",refresh);window.addEventListener("storage",refresh);
   return()=>{window.removeEventListener("shuomi:demo-orders-updated",refresh);window.removeEventListener("storage",refresh)};
  },[organizationId,memberId,administrator]);
- const visible=records.filter(o=>(source==="全部来源"||o.fulfillmentSource===source)&&[o.purchaseId,o.id,o.name,o.sku,names[o.storeId]].join(" ").toLowerCase().includes(applied.toLowerCase()));
+ const storeOf=(o:PurchaseOrder)=>stores.find(s=>s.id===o.storeId);
+ const base=records.filter(o=>{
+  const date=localDay(purchaseDate(o)),store=storeOf(o);
+  return (applied.store==="全部店铺"||o.storeId===applied.store)&&(applied.source==="全部来源"||o.fulfillmentSource===applied.source)&&(!applied.from||Boolean(date)&&date>=applied.from)&&(!applied.until||Boolean(date)&&date<=applied.until)&&[o.purchaseId,o.id,o.name,o.sku,store?.name,o.fulfillmentSource].join(" ").toLowerCase().includes(applied.query.toLowerCase());
+ });
+ const visible=base.filter(o=>tab==="全部采购"||statusOf(o)===tab).sort((a,b)=>purchaseDate(b).localeCompare(purchaseDate(a))||String(a.purchaseId).localeCompare(String(b.purchaseId)));
  const pages=Math.max(1,Math.ceil(visible.length/10)),current=Math.min(page,pages);
- return <main className={css.page} data-store-center-showcase="purchases"><header className={css.header}><div><span className={css.breadcrumb}>店铺中心 / 采购管理</span><h1>采购管理</h1><p>统一查看硕米优选与硕米自营采购记录。</p></div></header>
- <section className={css.metrics}>{[["采购记录",records.length],["硕米优选",records.filter(o=>o.fulfillmentSource==="硕米优选").length],["硕米自营",records.filter(o=>o.fulfillmentSource==="硕米自营").length]].map(([label,count])=><article key={label}><span>{label}</span><strong>{count}</strong></article>)}</section>
- <section className={css.panel}><header><h2>采购列表</h2><span>共 {visible.length} 条</span></header>
- <form className={tableCss.toolbar} onSubmit={e=>{e.preventDefault();setApplied(query.trim());setPage(1)}}><select aria-label="供货来源" value={source} onChange={e=>{setSource(e.target.value);setPage(1)}}>{["全部来源","硕米优选","硕米自营"].map(v=><option key={v}>{v}</option>)}</select><input aria-label="搜索采购记录" placeholder="采购单号 / 订单号 / 商品 / SKU" value={query} onChange={e=>setQuery(e.target.value)}/><button type="button" onClick={()=>{setSource("全部来源");setQuery("");setApplied("");setPage(1)}}>重置</button><button type="submit" className={css.primary}>确认</button></form>
- <div className={css.productDataTable}><table><thead><tr><th>采购单号 / 关联订单</th><th>商品 / SKU</th><th>所属店铺</th><th>供货来源</th><th>采购金额</th><th>支付记录</th><th>履约状态</th></tr></thead><tbody>{visible.slice((current-1)*10,current*10).map(o=><tr key={o.purchaseId}><td><strong>{o.purchaseId}</strong><small className={tableCss.sub}>{o.id}</small></td><td><div className={css.productCachedIdentity}>{o.image&&<img src={o.image} alt={o.name}/>}<div><strong>{o.name}</strong><small>{o.sku}</small></div></div></td><td>{names[o.storeId]}</td><td>{o.fulfillmentSource}</td><td>{typeof o.purchaseAmountCny==="number"?"¥"+o.purchaseAmountCny.toFixed(2):"未记录"}</td><td>{o.purchasePayment?.status==="模拟支付成功"?o.purchasePayment.method+" · 模拟支付成功":"未记录"}</td><td>{["待处理","待采购 / 收货","待装箱 / 发货","物流运输中","已完成"][o.stage]||"待核对"}</td></tr>)}{!visible.length&&<tr><td colSpan={7}>暂无符合条件的采购记录</td></tr>}</tbody></table><div className={tableCss.pagination}><span>第 {current} / {pages} 页 · 每页10条</span><button type="button" disabled={current<=1} onClick={()=>setPage(current-1)}>上一页</button><button type="button" disabled={current>=pages} onClick={()=>setPage(current+1)}>下一页</button></div></div>
+ const chooseTab=(value:StatusTab)=>{setTab(value);setPage(1)};
+ const reset=()=>{setDraft(blank);setApplied(blank);chooseTab("全部采购");setError("")};
+ const update=(key:keyof typeof blank,value:string)=>setDraft(old=>({...old,[key]:value}));
+ const apply=()=>{if(draft.from&&draft.until&&draft.from>draft.until){setError("开始日期不能晚于结束日期");return}setError("");setApplied({...draft,query:draft.query.trim()});setPage(1)};
+ return <main className={css.page+" "+purchaseCss.page} data-store-center-showcase="purchases">
+ <header className={css.header}><div><span className={css.breadcrumb}>店铺中心 / 采购管理</span><h1>采购管理</h1><p>统一管理硕米优选与硕米自营采购、支付及供货履约记录。</p></div></header>
+ <section className={purchaseCss.metrics} aria-label="采购状态统计">{cards.map(({label,icon:Icon,tone})=><button type="button" key={label} data-tone={tone} aria-pressed={tab===label} onClick={()=>chooseTab(tab===label?"全部采购":label)}><span className={purchaseCss.metricIcon}><Icon size={23}/></span><span className={purchaseCss.metricText}><span>{label}</span><strong>{base.filter(o=>statusOf(o)===label).length}</strong></span></button>)}</section>
+ <section className={css.panel+" "+purchaseCss.panel}>
+ <nav className={purchaseCss.tabs} aria-label="采购状态">{statusTabs.map(t=><button key={t} type="button" aria-pressed={tab===t} onClick={()=>chooseTab(t)}>{t}<span>{t==="全部采购"?base.length:base.filter(o=>statusOf(o)===t).length}</span></button>)}</nav>
+ <form className={purchaseCss.filters} onSubmit={e=>{e.preventDefault();apply()}}>
+ <select aria-label="所属店铺" value={draft.store} onChange={e=>update("store",e.target.value)}><option>全部店铺</option>{stores.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
+ <select aria-label="供货来源" value={draft.source} onChange={e=>update("source",e.target.value)}>{["全部来源","硕米优选","硕米自营"].map(v=><option key={v}>{v}</option>)}</select>
+ <div className={purchaseCss.dateRange}><input type="date" aria-label="采购开始日期" value={draft.from} onChange={e=>update("from",e.target.value)}/><span>至</span><input type="date" aria-label="采购结束日期" value={draft.until} onChange={e=>update("until",e.target.value)}/></div>
+ <label className={purchaseCss.search}><Search size={17}/><input aria-label="搜索采购记录" placeholder="采购单号 / 订单号 / 商品 / SKU" value={draft.query} onChange={e=>update("query",e.target.value)}/></label>
+ <button type="button" onClick={reset}>重置</button><button type="submit" className={css.primary}>确认</button>
+ </form>{error&&<p role="alert" className={purchaseCss.error}>{error}</p>}
+ <header className={purchaseCss.listHead}><h2>采购列表</h2><span>共 {visible.length} 条{base.some(o=>statusOf(o)==="待核对")?" · 含待核对记录":""}</span></header>
+ <div className={css.productDataTable+" "+purchaseCss.table}><table><thead><tr><th>采购单号 / 采购时间</th><th>商品 / SKU</th><th>关联销售订单</th><th>所属店铺 / 站点</th><th>供货来源</th><th>采购金额</th><th>支付记录</th><th>采购状态</th></tr></thead><tbody>
+ {visible.slice((current-1)*10,current*10).map(o=>{const store=storeOf(o),status=statusOf(o);return <tr key={o.storeId+":"+o.purchaseId}><td><strong title={o.purchaseId}>{o.purchaseId}</strong><small className={tableCss.sub}>{purchaseDate(o)?new Date(purchaseDate(o)).toLocaleString("zh-CN",{hour12:false}):"时间未记录"}</small></td><td><div className={css.productCachedIdentity}>{o.image?<img src={o.image} alt={o.name} loading="lazy"/>:<span className={purchaseCss.placeholder}><Package size={20}/></span>}<div><strong>{o.name}</strong><small>{o.sku}</small></div></div></td><td>{o.id}</td><td><strong>{store?.name||"未记录"}</strong><small className={tableCss.sub}>{store?.platform} · {store?.region}</small></td><td>{o.fulfillmentSource}</td><td className={purchaseCss.amount}>{money(o.purchaseAmountCny??o.purchasePayment?.amountCny)}</td><td>{o.purchasePayment?.status==="模拟支付成功"?<><strong>{o.purchasePayment.method}</strong><small className={tableCss.sub}>模拟支付成功</small></>:"未记录"}</td><td><span className={purchaseCss.status} data-status={status}>{status}</span></td></tr>})}
+ {!visible.length&&<tr><td colSpan={8}><div className={purchaseCss.empty}><ClipboardList size={28}/><strong>{loaded?"暂无符合条件的采购记录":"正在读取采购记录"}</strong><span>{loaded?"可调整筛选条件，或从订单履约发起采购。":""}</span></div></td></tr>}
+ </tbody></table></div>
+ <div className={tableCss.pagination+" "+purchaseCss.pagination}><span>共 {visible.length} 条 · 每页10条 · 第 {current} / {pages} 页</span><button type="button" disabled={current<=1} onClick={()=>setPage(current-1)}>上一页</button><button type="button" disabled={current>=pages} onClick={()=>setPage(current+1)}>下一页</button></div>
  </section></main>
 }
