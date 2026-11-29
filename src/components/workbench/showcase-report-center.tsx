@@ -148,6 +148,21 @@ export function ensureGrowthReferenceReport(org:string,member:string):PreviewRep
  writePreviewReports(org,member,{...current,reports:[report,...current.reports]});
  return report;
 }
+type ReportSection={heading:string;body:string};
+function parseReportSections(summary:string):ReportSection[]{
+ const lines=summary.replace(/\r\n/g,"\n").split("\n");
+ const sections:ReportSection[]=[];let heading="报告正文";let body:string[]=[];
+ const push=()=>{const content=body.join("\n").trim();if(content)sections.push({heading,body:content});body=[]};
+ for(const line of lines){
+  const text=line.trim();
+  if(/^(?:[一二三四五六七八九十]+、|第[一二三四五六七八九十0-9]+[章节部分][：:]?|【[^】]+】)/.test(text)){
+   push();heading=text;continue;
+  }
+  body.push(line);
+ }
+ push();
+ return sections.length?sections:[{heading:"报告正文",body:summary}];
+}
 const format=(n:number)=>new Date(n).toLocaleDateString("zh-CN");
 export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNavigation}:{pathname:string;organizationId:string;memberId:string;tabNavigation?:ReactNode}){
  const router=useRouter();
@@ -190,6 +205,7 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
  const downloadReport=store.reports.find(r=>r.id===downloadId);
  const moreReport=store.reports.find(r=>r.id===moreId);
  const chosen=store.reports.find(r=>r.id===detail);
+ const chosenSections=chosen?parseReportSections(chosen.summary):[];
  return <main className={styles.page} data-report-center={kind}>
   <header className={styles.hero}><div><span>AI工作台 / 我的报告</span><h1>我的报告</h1><p>管理、收藏与复用 AI 生成的报告成果。</p></div><button type="button" className={styles.primary} onClick={()=>router.push("/workbench/ai/chat/new?preview=1&reportMode=create")}>生成调研报告</button></header>
   {tabNavigation}
@@ -205,7 +221,7 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
   {notice&&<p className={styles.notice} role="status">{notice}</p>}
   <section className={styles.results}><div className={styles.resultsHead}><strong>{kind==="favorites"?"收藏报告":kind==="recent"?"最近报告":"全部报告"}</strong><span>共 {visible.length} 项</span></div>
    <div className={styles.tableWrap}><table><thead><tr><th>报告名称</th><th>类型</th><th>所属分组</th><th>生成日期</th><th>操作</th></tr></thead><tbody>
-    {displayed.map(r=><tr key={r.id}><td><strong>{r.title}</strong></td><td>{r.type}</td><td>{r.group||"未分组"}</td><td>{format(r.createdAt)}</td><td><div className={styles.rowActions}>
+    {displayed.map(r=><tr key={r.id}><td><div className={styles.reportName}><button type="button" className={styles.starButton} data-favorite={r.favorite} aria-label={r.favorite?"取消收藏 "+r.title:"收藏 "+r.title} aria-pressed={r.favorite} title={r.favorite?"取消收藏":"收藏报告"} onClick={()=>updateReport(r.id,{favorite:!r.favorite})}>{r.favorite?"★":"☆"}</button><strong>{r.title}</strong></div></td><td>{r.type}</td><td>{r.group||"未分组"}</td><td>{format(r.createdAt)}</td><td><div className={styles.rowActions}>
       <button type="button" className={styles.primary} onClick={()=>setDetail(r.id)}>查看内容</button>
       <button type="button" onClick={()=>{setDownloadType("pdf");setDownloadId(r.id)}}>下载</button>
       <button type="button" onClick={()=>setMoreId(r.id)}>更多</button>
@@ -219,9 +235,21 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
    <div className={styles.groupList}>{store.groups.length?store.groups.map(g=><div className={styles.groupRow} key={g}>{renaming===g?<form onSubmit={e=>{e.preventDefault();const n=renameText.trim();if(n&&(!store.groups.includes(n)||n===g)){save({groups:store.groups.map(x=>x===g?n:x),reports:store.reports.map(r=>r.group===g?{...r,group:n}:r)},"分组已重命名");if(group===g)setGroup(n);setRenaming("")}}}><input aria-label={"重命名"+g} value={renameText} onChange={e=>setRenameText(e.target.value)}/><button className={styles.primary}>保存</button></form>:<><span>{g} · {store.reports.filter(r=>r.group===g).length} 项</span><div><button onClick={()=>{setRenaming(g);setRenameText(g)}}>重命名</button><button onClick={()=>{save({groups:store.groups.filter(x=>x!==g),reports:store.reports.map(r=>r.group===g?{...r,group:""}:r)},"已删除分组，报告仍然保留");if(group===g)setGroup("全部分组")}}>删除分组</button></div></>}</div>):<p>暂无自定义分组</p>}</div>
    <footer><button className={styles.primary} onClick={()=>setShowGroups(false)}>完成</button></footer>
   </section></div>}
-  {moreReport&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMoreId(null)}}><section className={styles.dialog} role="dialog" aria-modal="true" aria-label="报告管理"><header><h2>报告管理</h2><button type="button" aria-label="关闭报告管理" onClick={()=>setMoreId(null)}>×</button></header><p>{moreReport.title}</p><div className={styles.moreActions}><button type="button" onClick={()=>{updateReport(moreReport.id,{favorite:!moreReport.favorite});setMoreId(null)}}>{moreReport.favorite?"取消收藏":"收藏报告"}</button><label>移动分组<select aria-label="报告所属分组" value={moreReport.group} onChange={e=>{updateReport(moreReport.id,{group:e.target.value});setMoreId(null)}}><option value="">未分组</option>{store.groups.map(name=><option key={name} value={name}>{name}</option>)}</select></label><button type="button" className={styles.danger} onClick={()=>{setDeleteId(moreReport.id);setMoreId(null)}}>删除报告</button></div><footer><button type="button" onClick={()=>setMoreId(null)}>关闭</button></footer></section></div>}
+  {moreReport&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMoreId(null)}}><section className={styles.dialog} role="dialog" aria-modal="true" aria-label="报告管理"><header><h2>报告管理</h2><button type="button" aria-label="关闭报告管理" onClick={()=>setMoreId(null)}>×</button></header><p>{moreReport.title}</p><div className={styles.moreActions}><label>移动分组<select aria-label="报告所属分组" value={moreReport.group} onChange={e=>{updateReport(moreReport.id,{group:e.target.value});setMoreId(null)}}><option value="">未分组</option>{store.groups.map(name=><option key={name} value={name}>{name}</option>)}</select></label><button type="button" className={styles.danger} onClick={()=>{setDeleteId(moreReport.id);setMoreId(null)}}>删除报告</button></div><footer><button type="button" onClick={()=>setMoreId(null)}>关闭</button></footer></section></div>}
   {deleteId&&<div className={styles.overlay}><section className={styles.dialog} role="alertdialog" aria-modal="true" aria-label="删除报告确认"><header><h2>确认删除报告？</h2></header><p>删除后将无法在「我的报告」中查看或下载。正在被项目引用的报告需先解除引用。</p><footer><button type="button" onClick={()=>setDeleteId(null)}>取消</button><button type="button" className={styles.primary} onClick={()=>removeReport(deleteId)}>确认删除</button></footer></section></div>}
   {downloadReport&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setDownloadId(null)}}><section className={styles.dialog} role="dialog" aria-modal="true" aria-label="下载报告"><header><h2>下载报告</h2><button type="button" aria-label="关闭下载报告" onClick={()=>setDownloadId(null)}>×</button></header><p>{downloadReport.title}</p><fieldset className={styles.downloadOptions}><legend>选择下载格式</legend><label><input type="radio" name="download-format" checked={downloadType==="pdf"} onChange={()=>setDownloadType("pdf")}/> PDF（打开系统打印窗口，选择“另存为PDF”）</label><label><input type="radio" name="download-format" checked={downloadType==="docx"} onChange={()=>setDownloadType("docx")}/> Word（.docx，可编辑）</label></fieldset><p className={styles.demoNotice}>导出完整报告内容。演示报告会保留模拟数据说明；下载不会修改报告或项目引用。</p><footer><button type="button" onClick={()=>setDownloadId(null)}>取消</button><button type="button" className={styles.primary} onClick={()=>{try{if(downloadType==="docx"){downloadReportDocx(downloadReport);setNotice("Word 报告已生成并触发下载");}else{printReportPdf(downloadReport);setNotice("请在浏览器打印窗口中选择“另存为 PDF”");}setDownloadId(null)}catch(error){setNotice("导出失败，请重试："+String(error instanceof Error?error.message:error))}}}>{downloadType==="pdf"?"打印 / 保存 PDF":"下载 Word"}</button></footer></section></div>}
-  {chosen&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setDetail(null)}}><section className={styles.dialog} role="dialog" aria-modal="true" aria-label="查看报告"><header><h2>{chosen.title}</h2><button aria-label="关闭报告" onClick={()=>setDetail(null)}>×</button></header><p className={styles.demoNotice}>演示报告 · 本报告内容为流程模拟，不代表真实调研或经营数据结果</p><p style={{whiteSpace:"pre-wrap",lineHeight:1.85}}>{chosen.summary}</p><p>创建日期：{format(chosen.createdAt)}</p>{chosen.projectId?<p>来源：项目任务生成 <button type="button" onClick={()=>router.push("/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(chosen.projectId!))}>查看来源项目</button></p>:<p>来源：{chosen.source==="demo"?"硕米演示报告（独立资源）":"硕米 Chat 独立生成（未绑定项目）"}</p>}{chosen.documentPath?<p><a target="_blank" rel="noopener noreferrer" href={"https://github.com/zhonghaizhong/shuomi/blob/main/public"+chosen.documentPath}>查看完整报告文档（GitHub 存储）</a></p>:null}<footer><button type="button" onClick={()=>setDetail(null)}>关闭</button><button className={styles.primary} onClick={()=>{setDownloadType("pdf");setDownloadId(chosen.id);setDetail(null)}}>下载报告</button></footer></section></div>}
+  {chosen&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setDetail(null)}}><section className={`${styles.dialog} ${styles.reportDetailDialog}`} role="dialog" aria-modal="true" aria-label="查看报告">
+   <header className={styles.reportDetailHeader}><div className={styles.detailHeaderTitle}><small>我的报告 / 查看内容</small><div className={styles.detailTitleRow}><button type="button" className={styles.starButton} data-favorite={chosen.favorite} aria-label={chosen.favorite?"取消收藏 "+chosen.title:"收藏 "+chosen.title} aria-pressed={chosen.favorite} title={chosen.favorite?"取消收藏":"收藏报告"} onClick={()=>updateReport(chosen.id,{favorite:!chosen.favorite})}>{chosen.favorite?"★":"☆"}</button><h2>{chosen.title}</h2></div></div><button type="button" aria-label="关闭报告" onClick={()=>setDetail(null)}>×</button></header>
+   <div className={styles.reportMeta}><span>类型：{chosen.type}</span><span>生成日期：{format(chosen.createdAt)}</span><span>分组：{chosen.group||"未分组"}</span><span>来源：{chosen.source==="demo"?"模拟演示":chosen.projectId?"项目任务":"硕米 Chat"}</span></div>
+   <div className={styles.reportDetailBody}>
+     {chosen.source==="demo"&&<div className={styles.reportWarning}><strong>模拟数据声明</strong><p>本报告是流程演示材料，不代表真实经营数据或实际调研结论。</p></div>}
+     <div className={styles.reportContentsTitle}><strong>报告正文</strong><span>共 {chosenSections.length} 个章节</span></div>
+     <nav className={styles.reportOutline} aria-label="报告章节目录">{chosenSections.map((section,i)=><a href={"#report-section-"+i} key={i}>{section.heading}</a>)}</nav>
+     <div className={styles.reportChapters}>{chosenSections.map((section,i)=><section key={i} id={"report-section-"+i} className={styles.reportChapter}><h3>{section.heading}</h3>{section.body.split(/\n\s*\n/).filter(Boolean).map((paragraph,index)=><p key={index}>{paragraph}</p>)}</section>)}</div>
+     {chosen.projectId?<p className={styles.reportSource}>来源项目：<button type="button" onClick={()=>router.push("/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(chosen.projectId!))}>查看来源项目</button></p>:null}
+     {chosen.documentPath?<p className={styles.reportSource}><a target="_blank" rel="noopener noreferrer" href={"https://github.com/zhonghaizhong/shuomi/blob/main/public"+chosen.documentPath}>查看完整报告文档（GitHub 存储）</a></p>:null}
+   </div>
+   <footer className={styles.reportDetailFooter}><button type="button" onClick={()=>setDetail(null)}>关闭</button><button type="button" className={styles.primary} onClick={()=>{setDownloadType("pdf");setDownloadId(chosen.id);setDetail(null)}}>下载报告</button></footer>
+  </section></div>}
  </main>;
 }
