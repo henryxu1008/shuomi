@@ -22,9 +22,9 @@ const ideas:Asset[]=[
 ];
 const inspirationImageSrc=podAssetPreviewSrc;
 const perPage=10;
-export function PodManagementWorkspace({onClose,organizationId="SM-ENT-000001",memberId="admin"}:{onClose:()=>void;organizationId?:string;memberId?:string}){
+export function PodManagementWorkspace({onClose,organizationId="SM-ENT-000001",memberId="admin",initialTab="我的素材库"}:{onClose:()=>void;organizationId?:string;memberId?:string;initialTab?:"我的素材库"|"产品图审核"|"灵感市场"}){
  const ref=useRef<HTMLDialogElement>(null);
- const [tab,setTab]=useState<Tab>("我的素材库");
+ const [tab,setTab]=useState<Tab>(initialTab);
  const [assets,setAssets]=useState<Asset[]>(()=>readPodLibrary(organizationId,memberId));
  const [reviews,setReviews]=useState<Asset[]>([]);
  const [selectedPrint,setSelectedPrint]=useState<string|null>(null);
