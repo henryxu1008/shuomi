@@ -56,3 +56,20 @@ test("unfinished project cannot mark complete; archived detail is read only and 
  await detail.getByRole("button",{name:"确认恢复"}).click();
  await expect(page.getByRole("status").getByText(/项目已恢复/)).toBeVisible();
 });
+
+test("POD project routes to source review and reflects recorded rejection after return",async({page})=>{
+ await openProjects(page);
+ await page.locator('tr[data-project-id="demo-project-pod-images"]').getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await detail.getByRole("button",{name:"执行任务"}).click();
+ await detail.getByRole("button",{name:"前往业务处理"}).click();
+ await expect(page.getByRole("dialog",{name:"POD素材管理"})).toBeVisible();
+ await expect(page.getByRole("button",{name:"全部通过"}).first()).toBeVisible();
+ await page.getByRole("button",{name:"退回",exact:true}).first().click();
+ await expect(page.getByText(/退回重做 · 原印花与已生成预览均保留/)).toBeVisible();
+ await page.getByRole("button",{name:"关闭POD素材管理"}).click();
+ await page.goto("/shuomi/#/workbench/ai/projects/mine");
+ await page.locator('tr[data-project-id="demo-project-pod-images"]').getByRole("button",{name:"查看详情"}).click();
+ await detail.getByRole("button",{name:"执行任务"}).click();
+ await expect(detail.getByText("印花审核 0/3 张通过")).toBeVisible();
+});
