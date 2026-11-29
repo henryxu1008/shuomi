@@ -75,10 +75,10 @@ describe("business source project task projection",()=>{
  it("does not let continuous operating monitoring block the completion of finite project tasks",()=>{
   const project={status:"进行中"} as PreviewProject;
   const tasks=[
-   {id:"t1",state:"completed" as const},
-   {id:"t2",state:"running" as const,sourceKind:"analysis" as const},
-   {id:"t3",state:"pending" as const,sourceKind:"goal" as const},
-   {id:"t4",state:"scheduled" as const}
+   {id:"t1",state:"completed" as const,description:"有限任务已完成"},
+   {id:"t2",state:"running" as const,sourceKind:"analysis" as const,description:"持续分析"},
+   {id:"t3",state:"pending" as const,sourceKind:"goal" as const,description:"持续目标监控"},
+   {id:"t4",state:"scheduled" as const,description:"定时执行计划"}
   ];
   const summary=summarizeProjectWorkflow(project,tasks);
   expect(summary.total).toBe(1);
@@ -89,7 +89,7 @@ describe("business source project task projection",()=>{
  });
 
  it("requires explicit acceptance and invalidates acceptance if a task is returned or added",()=>{
-  const tasks=[{id:"task-1",state:"completed" as const}];
+  const tasks=[{id:"task-1",state:"completed" as const,description:"任务一已完成"}];
   const project={id:"p1",status:"进行中"} as PreviewProject;
   const before=summarizeProjectWorkflow(project,tasks);
   expect(before.progress).toBe(100);
@@ -97,8 +97,8 @@ describe("business source project task projection",()=>{
   expect(before.acceptanceValid).toBe(false);
   const signed={...project,status:"已完成" as const,finalAcceptance:{confirmedAt:Date.now(),confirmedBy:"admin",conclusion:"已核对业务结果并完成项目验收",taskFingerprint:projectTaskFingerprint(tasks),reportIds:[]}};
   expect(summarizeProjectWorkflow(signed,tasks).status).toBe("已完成");
-  expect(summarizeProjectWorkflow(signed,[{id:"task-1",state:"revision"}]).status).toBe("待确认");
-  expect(summarizeProjectWorkflow(signed,[...tasks,{id:"task-2",state:"completed"}]).status).toBe("待确认");
+  expect(summarizeProjectWorkflow(signed,[{id:"task-1",state:"revision",description:"任务一退回修改"}]).status).toBe("待确认");
+  expect(summarizeProjectWorkflow(signed,[...tasks,{id:"task-2",state:"completed",description:"新增任务二已完成"}]).status).toBe("待确认");
  });
  it("does not require a report when a resource-only project has sufficient acceptance evidence",()=>{
   const p={status:"进行中"} as PreviewProject;
