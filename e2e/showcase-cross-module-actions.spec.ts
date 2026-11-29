@@ -26,7 +26,8 @@ test("task and project creation produce visible local drafts",async({page})=>{
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail.getByText("演示增长项目",{exact:true})).toBeVisible();
  await detail.getByRole("button",{name:"项目成果",exact:true}).click();
- await expect(detail.getByText("暂无已生成报告，请从任务中心核对生成结果。")).toBeVisible();
+ await expect(detail.getByText("暂无本项目生成的报告；可继续会话生成阶段或最终报告。已有报告请在项目资源中引用。",{exact:true})).toBeVisible();
+ await expect(detail.getByText("0 份来源于本项目的报告",{exact:true})).toBeVisible();
  await expect(detail.getByRole("textbox",{name:"成果名称"})).toHaveCount(0);
  // Seed an executor-produced report in this isolated browser session, not a manual outcome.
  const projectId=await row.getAttribute("data-project-id");
@@ -35,10 +36,14 @@ test("task and project creation produce visible local drafts",async({page})=>{
   const key="shuomi-reports-clean-v1:SM-ENT-000001:admin";
   const store=JSON.parse(sessionStorage.getItem(key)??'{"groups":[],"reports":[]}');
   store.reports.push({id:"e2e-growth-report",title:"增长计划成果",type:"调研报告",createdAt:Date.now(),favorite:false,group:"",summary:"演示执行器生成的阶段报告",projectId:id});
+  store.reports.push({id:"e2e-independent-report",title:"独立参考报告",type:"调研报告",createdAt:Date.now(),favorite:false,group:"",summary:"独立报告，不属于本项目成果"});
   sessionStorage.setItem(key,JSON.stringify(store));
   window.dispatchEvent(new Event("shuomi-reports-changed"));
  },projectId);
  await expect(detail.getByText("增长计划成果",{exact:true})).toBeVisible();
+ await expect(detail.getByText("1 份来源于本项目的报告",{exact:true})).toBeVisible();
+ await expect(detail.getByText("独立参考报告",{exact:true})).toHaveCount(0);
+ await expect(detail.getByText(/暂无本项目生成的报告/)).toHaveCount(0);
  await detail.getByRole("button",{name:"归档项目"}).click();
  await detail.getByRole("button",{name:"确认归档"}).click();
  await expect(row).toHaveCount(0);
