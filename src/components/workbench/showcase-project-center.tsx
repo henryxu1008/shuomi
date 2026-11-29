@@ -35,7 +35,8 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const priorityTasks=[...linkedTasks].sort((a,b)=>({errors:0,pending:1,revision:2,running:3,scheduled:4,completed:5}[a.state]-{errors:0,pending:1,revision:2,running:3,scheduled:4,completed:5}[b.state]));
  const actionableTasks=priorityTasks.filter(t=>t.state==="errors"||t.state==="pending"||t.state==="revision");
  const currentTask=actionableTasks[0]??priorityTasks.find(t=>t.state==="running")??priorityTasks[0];
- const executionTasks=linkedTasks.filter(t=>t.state!=="scheduled");
+ const executionTasks=linkedTasks.filter(t=>t.state!=="scheduled"&&t.sourceKind!=="goal"&&t.sourceKind!=="analysis");
+ const monitoringTasks=linkedTasks.filter(t=>t.sourceKind==="goal"||t.sourceKind==="analysis");
  const summary=summarizeProjectWorkflow(detail??{status:"进行中"} as PreviewProject,linkedTasks);
  const derivedProgress=summary.progress;
  const derivedStatus=summary.status;
@@ -202,7 +203,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  <div className={s.projectDetailBody}>
   <aside className={s.projectSide}>
    <div className={s.projectIdentity}><span className={s.status} data-status={derivedStatus}>{derivedStatus}</span><strong>{executionTasks.length?executionTasks.filter(t=>t.state==="completed").length+"/"+executionTasks.length+" 项完成":"暂无执行任务"}</strong></div>
-   {executionTasks.length?<><div className={s.projectProgressTrack}><span style={{width:(derivedProgress??0)+"%"}}/></div><p className={s.projectProgressCaption}>按可执行任务完成数计算（定时计划不计入），不代表实际经营目标达成率</p></>:<p className={s.projectProgressCaption}>暂无关联执行任务；可仅引用资源或按需创建任务。</p>}
+   {executionTasks.length?<><div className={s.projectProgressTrack}><span style={{width:(derivedProgress??0)+"%"}}/></div><p className={s.projectProgressCaption}>按一次性执行任务完成数计算（定时计划、持续经营监控不计入），不代表经营目标达成率</p></>:<p className={s.projectProgressCaption}>暂无关联执行任务；可仅引用资源或按需创建任务。</p>}
    <div className={s.projectFact}><small>当前阶段</small><strong>{detail.milestone}</strong></div>
    <div className={s.projectFact}><small>项目业务范围</small><span>{detail.scope}</span></div>{resolvedResourceLinks.some(link=>link.kind==="store"&&link.status==="演示可引用")&&<div className={s.projectFact}><small>已引用店铺</small><span>{resolvedResourceLinks.filter(link=>link.kind==="store"&&link.status==="演示可引用").map(link=>link.label).join("、")}</span></div>}
    <div className={s.projectFact}><small>当前工作</small><span>{currentTask?.name??"暂无关联任务"}</span></div>
@@ -225,7 +226,8 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
      {detail.stages?.length?<><div className={s.projectTabHeading}><h3>项目规划阶段</h3><span>规划说明 · 执行结果以关联任务为准</span></div><div className={s.projectCompactList}>{detail.stages.map((stage,index)=><div key={stage.title} className={s.projectCompactRow}><div><strong>{String(index+1).padStart(2,"0")} · {stage.title}</strong><small>{stage.detail}</small></div><span className={s.projectTaskStatus}>{stage.state}</span></div>)}</div></>:null}
      <div className={s.projectTabHeading}><h3>当前需要处理</h3><span>{actionableTasks.length?actionableTasks.length+" 项待处理":"暂无待确认或异常"}</span></div>
      {actionableTasks.length?<div className={s.projectCompactList}>{actionableTasks.map(t=><div key={t.id} className={s.projectCompactRow}><div><strong>{t.name}</strong><small>{t.description}</small></div><button type="button" className={s.primary} onClick={()=>{close();router.push(t.businessPath?t.businessPath+(t.businessPath.includes("?")?"&":"?")+"preview=1":taskDetailUrl(t))}}>{relatedTaskLabel(t)}</button></div>)}</div>:<p className={s.projectEmpty}>当前没有需要人工处理的事项。</p>}
-     <div className={s.projectTabHeading}><h3>执行任务</h3><span>已完成 {executionTasks.filter(t=>t.state==="completed").length} / 共 {executionTasks.length} 项 · 定时计划单独管理</span></div>
+     {monitoringTasks.length>0&&<p className={s.projectEmpty}>另有 {monitoringTasks.length} 项经营指标或目标持续监控，仍可查看和处理预警，但不计入项目执行完成率。</p>}
+      <div className={s.projectTabHeading}><h3>执行任务</h3><span>已完成 {executionTasks.filter(t=>t.state==="completed").length} / 共 {executionTasks.length} 项 · 定时计划与经营监控单独管理</span></div>
      {linkedTasks.length?<div className={s.projectCompactList}>{priorityTasks.map(t=><div key={t.id} className={s.projectCompactRow}><div><strong>{t.name}</strong><small>{t.time}</small></div><span className={s.projectTaskStatus} data-task-state={t.state}>{taskLabel(t.state)}</span><button type="button" onClick={()=>{close();router.push(taskDetailUrl(t))}}>查看</button>{detail.status!=="已归档"&&!t.id.startsWith("demo-task-")&&<button type="button" onClick={()=>setTaskUnlink({id:t.id,name:t.name})}>解除关联</button>}</div>)}</div>:<p className={s.projectEmpty}>暂无关联任务</p>}
      <div className={s.projectResourcePickerActions}>{detail.status!=="已归档"&&<><button type="button" className={s.primary} onClick={()=>addProjectTask(detail.id)}>新建关联任务</button><button type="button" onClick={()=>{setTaskPicker(true);setTaskPickerQuery("")}}>引用已有任务</button><button type="button" onClick={()=>{setBusinessPicker("listing");setBusinessQuery("")}}>关联业务记录</button></>}<button type="button" className={s.projectAllTasks} onClick={()=>goProjectTasks(detail.id)}>查看全部任务</button></div>
     </>:detailTab==="resources"?<>
