@@ -67,6 +67,23 @@ export function ensureFirstGrowthProjectOutline(organizationId:string,memberId:s
  ];
  return savePreviewProject({id:GROWTH_PROJECT_ID,name:GROWTH_PROJECT_NAME,goal:"以当前可用的 SHEIN 美国站店铺为目标，逐项准备经营诊断资源，核对真实可用数据，形成30天经营改善计划和周期复盘；未经验证不宣称实际经营结果。",scope:store?store.name+" · SHEIN美国站":"SHEIN 美国站 · 待选择目标店铺",category:"店铺经营",milestone:store?"第二步：创建经营诊断技能":"第一步：确认目标店铺",progress:0,status:"待确认",updated:now,visited:0,reports:[],resources:links.map(link=>link.label),links,stages},organizationId,memberId);
 }
+/** Create only the first reusable skill and reference it from the existing growth project. */
+export function ensureFirstGrowthDiagnosisSkill(organizationId:string,memberId:string){
+ const project=ensureFirstGrowthProjectOutline(organizationId,memberId);
+ const savedSkill=readPersonalPreviewSkills(organizationId,memberId).find(skill=>skill.id===GROWTH_SKILL_ID||skill.name==="SHEIN 店铺经营诊断与改善技能");
+ const skill=savedSkill??{id:GROWTH_SKILL_ID,name:"SHEIN 店铺经营诊断与改善技能",description:GROWTH_SKILL_CONTENT,demo:true};
+ if(!savedSkill)savePersonalPreviewSkill(skill,organizationId,memberId);
+ const skillId=skill.id??GROWTH_SKILL_ID;
+ const links:ProjectResourceLink[]=(project.links??[]).map(link=>link.kind==="skill"&&link.id===GROWTH_SKILL_ID
+  ?{...link,id:skillId,label:skill.name,status:"演示可引用",note:"已在我的技能创建，可独立管理并被其他项目引用"}:link);
+ if(!links.some(link=>link.kind==="skill"&&link.id===skillId))links.push({kind:"skill",id:skillId,label:skill.name,status:"演示可引用",path:"/workbench/agents/skills/mine",note:"已在我的技能保存"});
+ const shouldSave=JSON.stringify(project.links??[])!==JSON.stringify(links);
+ if(shouldSave){
+  const stages=project.stages?.map((stage,index)=>index===1?{...stage,detail:"经营诊断技能已创建并引用；下一步创建经营分析知识库，尚未执行任务"}:stage);
+  savePreviewProject({...project,links,stages,resources:links.map(link=>link.label),milestone:"第三步：创建经营分析知识",updated:Date.now()},organizationId,memberId);
+ }
+ return {skillId,skillName:skill.name,created:!savedSkill,linked:shouldSave};
+}
 export type FirstGrowthDemoResult={projectId:string;created:boolean;storeName:string|null;status:"ready"|"needs-store";skillId:string;knowledgeId:string};
 export function createFirstGrowthProjectDemo(organizationId:string,memberId:string):FirstGrowthDemoResult{
  const current=readPreviewProjects(organizationId,memberId).find(p=>p.id===GROWTH_PROJECT_ID);
