@@ -49,7 +49,7 @@ test("POD project displays its actual batch, connected skill and original review
  await page.locator('tr[data-project-id="suite26-project-pod"]').getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await detail.getByRole("button",{name:"项目资源",exact:true}).click();
- await expect(detail.getByText("POD 服装演示批次").first()).toBeVisible();
+ await expect(detail.getByText("SDS POD · 2款公开目录商品（演示）",{exact:true}).first()).toBeVisible();
  await expect(detail.getByText("POD 印花与SKU关联检查技能（重建演示）").first()).toBeVisible();
  await detail.getByRole("button",{name:"执行任务",exact:true}).click();
  await expect(detail.getByText("POD 印花审核（3张）").first()).toBeVisible();
@@ -61,12 +61,16 @@ test("project final acceptance is source-aware, and completed sample has simulat
  await page.locator('tr[data-project-id="suite26-project-growth"]').getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await detail.getByRole("button",{name:"项目成果",exact:true}).click();
- await expect(detail.getByText("最终成果验收")).toBeVisible();
- await expect(detail.getByRole("button",{name:"确认项目最终完成"})).toBeDisabled();
+ await detail.getByText("项目完成确认（按需）",{exact:true}).click();
+ await expect(detail.getByText("尚需处理",{exact:true})).toBeVisible();
+ await detail.getByRole("textbox",{name:"最终验收结论"}).fill("验收测试：未完成业务任务不能提前结案");
+ await expect(detail.getByRole("button",{name:"确认项目完成",exact:true})).toBeDisabled();
  await detail.getByRole("button",{name:"关闭项目详情"}).click();
  await page.locator('tr[data-project-id="suite26-project-finished"]').getByRole("button",{name:"查看详情"}).click();
  await detail.getByRole("button",{name:"项目成果",exact:true}).click();
- await expect(detail.getByText("最终验收已通过")).toBeVisible();
+ await expect(detail.getByText("完成记录",{exact:true})).toBeVisible();
+ await expect(detail.getByText(/已完成人工演示资料核对和阶段复盘/)).toBeVisible();
+ await expect(detail.getByText("项目完成确认（按需）",{exact:true})).toHaveCount(0);
  await expect(detail.getByText("加拿大站商品资料核对阶段验收（模拟）").first()).toBeVisible();
 });
 

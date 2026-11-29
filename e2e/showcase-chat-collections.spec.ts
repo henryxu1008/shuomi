@@ -376,7 +376,16 @@ test("business examples fill complete prompts and create project resource drafts
  await right.getByRole("button",{name:"加入我的项目",exact:true}).click();
  await right.getByRole("button",{name:/创建POD新品开发项目/}).click();
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
- await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"确认创建项目"}).click();
+ // The rebuilt workspace already has matching POD resources. Explicitly choose none to exercise the missing-resource draft path.
+ const proposal=page.getByRole("region",{name:"会话内确认任务"});
+ for(const label of ["知识库","技能库"]){
+  const line=proposal.locator('[class*="projectResourceLine"]').filter({has:page.getByText(label,{exact:true})});
+  await line.getByRole("button",{name:/更换|选择已有/}).click();
+  await page.getByRole("button",{name:"清空",exact:true}).click();
+  await page.getByRole("button",{name:"确认引用",exact:true}).click();
+ }
+ await expect(proposal.getByRole("button",{name:"取消 AI 资源准备"})).toBeVisible();
+ await proposal.getByRole("button",{name:"确认创建项目"}).click();
  const thread=page.getByLabel("聊天记录");
  await expect(thread).toContainText("已创建本地演示项目");
  await thread.getByRole("button",{name:"查看完整知识条目"}).click();

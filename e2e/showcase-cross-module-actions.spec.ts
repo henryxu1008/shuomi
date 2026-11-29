@@ -38,7 +38,7 @@ test("task and project creation produce visible local drafts",async({page})=>{
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail.getByText("演示增长项目",{exact:true})).toBeVisible();
  await detail.getByRole("button",{name:"项目成果",exact:true}).click();
- await expect(detail.getByText("暂无本项目生成的报告；可继续会话生成阶段或最终报告。已有报告请在项目资源中引用。",{exact:true})).toBeVisible();
+ await expect(detail.getByText("暂无本项目生成的报告。可以继续会话开展工作，需要时再生成报告。",{exact:true})).toBeVisible();
  await expect(detail.getByText("0 份来源于本项目的报告",{exact:true})).toBeVisible();
  await expect(detail.getByRole("textbox",{name:"成果名称"})).toHaveCount(0);
  // Seed an executor-produced report in this isolated browser session, not a manual outcome.
