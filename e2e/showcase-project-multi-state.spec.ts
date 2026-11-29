@@ -167,12 +167,33 @@ test("unlinking an ordinary task keeps its original execution record and permits
 test("project list excludes scheduled plans from its completion denominator",async({page})=>{
  await openProjects(page);
  const row=page.locator('tr[data-project-id="demo-project-shein-growth"]');
- await expect(row.getByText(/项执行任务已完成/)).toBeVisible();
- const label=await row.locator("td").nth(3).innerText();
- expect(label).not.toContain("/2 项执行任务已完成");
+ const progress=row.getByText(/^\d+\/\d+ 项执行任务已完成$/);
+ await expect(progress).toBeVisible();
+ const match=(await progress.innerText()).match(/^(\d+)\/(\d+)/);
+ expect(match).not.toBeNull();
+ const completed=Number(match![1]),total=Number(match![2]);
+ expect(total).toBeGreaterThan(0);
+ const key="shuomi-task-center-clean-v1:SM-ENT-000001:admin";
+ await page.evaluate(key=>{
+  const existing=JSON.parse(sessionStorage.getItem(key)||"[]");
+  const task={name:"进度统计验收",description:"验证有限任务和定时计划分别计数",scope:"通用业务",time:"演示",projectId:"demo-project-shein-growth"};
+  sessionStorage.setItem(key,JSON.stringify([...existing,{...task,id:"test-progress-plan",name:"进度验收定时计划",state:"scheduled",frequency:"每天",paused:false}]));
+  window.dispatchEvent(new CustomEvent("shuomi-project-tasks-changed",{detail:{organizationId:"SM-ENT-000001",memberId:"admin"}}));
+ },key);
+ await expect(progress).toHaveText(completed+"/"+total+" 项执行任务已完成");
+ await page.evaluate(key=>{
+  const existing=JSON.parse(sessionStorage.getItem(key)||"[]");
+  sessionStorage.setItem(key,JSON.stringify([...existing,{id:"test-progress-finite",name:"进度验收一次性任务",description:"已完成的有限任务",scope:"通用业务",time:"演示",projectId:"demo-project-shein-growth",state:"completed"}]));
+  window.dispatchEvent(new CustomEvent("shuomi-project-tasks-changed",{detail:{organizationId:"SM-ENT-000001",memberId:"admin"}}));
+ },key);
+ await expect(progress).toHaveText((completed+1)+"/"+(total+1)+" 项执行任务已完成");
  await row.getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
- await expect(detail.getByText(/项完成/).first()).toBeVisible();
+ await expect(detail.getByText((completed+1)+"/"+(total+1)+" 项完成",{exact:true})).toBeVisible();
+ await detail.getByRole("button",{name:"执行任务",exact:true}).click();
+ await expect(detail.getByText("进度验收定时计划",{exact:true})).toBeVisible();
+ await expect(detail.getByText("进度验收一次性任务",{exact:true})).toBeVisible();
+ await expect(detail.getByText("已完成 "+(completed+1)+" / 共 "+(total+1)+" 项 · 定时计划与经营监控单独管理",{exact:true})).toBeVisible();
 });
 
 test("any project can link original listing, order and operating-analysis sources without duplicating review",async({page})=>{
