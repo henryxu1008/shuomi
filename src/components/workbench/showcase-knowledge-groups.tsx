@@ -97,6 +97,12 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
  const totalPages=Math.max(1,Math.ceil(visible.length/10));
  const currentPage=Math.min(page,totalPages);
  const displayed=visible.slice((currentPage-1)*10,currentPage*10);
+ const selectedKnowledge=state.items.find(x=>x.id===reading);
+ const knowledgeSections=selectedKnowledge?.description.split(/(?=【[^】]+】)/g).map(part=>{
+  const match=part.match(/^【([^】]+)】\s*/);
+  return {title:match?.[1]||"知识内容",body:part.replace(/^【[^】]+】\s*/,"").trim()};
+ }).filter(part=>part.body)||[];
+ const knowledgeScope=selectedKnowledge?.name.includes("SHEIN")?"SHEIN · 美国站":selectedKnowledge?.name.includes("POD")?"POD 商品业务":"按知识内容确定";
  const editItem=state.items.find(x=>x.id===editor);
  const updateItem=(item:KnowledgeItem,changes:Partial<KnowledgeItem>,message:string)=>save({...state,items:state.items.map(x=>x.id===item.id?{...x,...changes,updated:Date.now()}:x)},message);
  return <div className={styles.root} data-my-knowledge-groups>
@@ -108,7 +114,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
    <div className={styles.actions}><button type="button" onClick={()=>setOpen(true)}>管理分组</button></div>
   </section>
   {notice&&<p className={styles.notice} role="status">{notice}</p>}
-  <div className={styles.tableWrap}><table className={styles.table}>
+  <div className={styles.tableWrap}><table className={styles.table}><colgroup><col style={{width:"28%"}}/><col style={{width:"12%"}}/><col style={{width:"17%"}}/><col style={{width:"16%"}}/><col style={{width:"27%"}}/></colgroup>
    <thead><tr><th>知识库名称</th><th>来源</th><th>所属分组</th><th>最近更新</th><th>操作</th></tr></thead>
    <tbody>{displayed.map(item=><tr key={item.id}>
     <td><strong>{item.name}</strong></td><td>{item.origin}</td><td><span className={styles.groupLabel}>{item.group||"未分组"}</span></td>
@@ -122,30 +128,32 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
    {!visible.length&&<tr><td colSpan={5} className={styles.emptyCell}>{hasKnowledge?"没有符合条件的知识库":"暂无知识库"}</td></tr>}
   </tbody></table></div>
 {visible.length>10&&<div className={styles.pagination}><span>每页10条 · 第 {currentPage} / {totalPages} 页</span><div><button type="button" disabled={currentPage<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={currentPage>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>下一页</button></div></div>}
-  {reading&&state.items.some(x=>x.id===reading)&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setReading(null)}}><section className={styles.dialog} role="dialog" aria-modal="true" aria-label="知识库完整内容"><header><h2>{state.items.find(x=>x.id===reading)?.name}</h2><button type="button" aria-label="关闭知识内容" onClick={()=>setReading(null)}>×</button></header><p style={{whiteSpace:"pre-wrap",lineHeight:1.85,maxHeight:"65vh",overflowY:"auto"}}>{state.items.find(x=>x.id===reading)?.description}</p><footer><button type="button" onClick={()=>setReading(null)}>关闭</button><button className={styles.primary} type="button" onClick={()=>{const item=state.items.find(x=>x.id===reading);if(!item)return;setReading(null);router.push("/workbench/ai/chat/new?preview=1&knowledgeMode=reference&knowledgeId="+encodeURIComponent(item.id)+"&knowledgeName="+encodeURIComponent(item.name))}}>使用知识</button></footer></section></div>}
-  {more&&state.items.some(x=>x.id===more)&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMore(null)}}>
-   <section className={styles.dialog} role="dialog" aria-modal="true" aria-label="知识库更多操作">
-    <header><h2>知识库操作</h2><button type="button" aria-label="关闭更多操作" onClick={()=>setMore(null)}>×</button></header>
-    <p>{state.items.find(x=>x.id===more)?.name}</p>
-    {state.items.find(x=>x.id===more)?.origin==="我的"&&<button type="button" onClick={()=>{const item=state.items.find(x=>x.id===more);if(!item)return;setEditor(item.id);setEditName(item.name);setEditDescription(item.description);setMore(null)}}>编辑知识</button>}
-    <label className={styles.editField}>移动到分组
-     <select aria-label="移动到分组" value={moveTarget} onChange={e=>setMoveTarget(e.target.value)}>
-      <option value="">未分组</option>{state.groups.map(g=><option key={g} value={g}>{g}</option>)}
-     </select>
-    </label>
-    <footer>
-     <button type="button" onClick={()=>setMore(null)}>取消</button>
-     <button type="button" className={styles.primary} disabled={state.items.find(x=>x.id===more)?.group===moveTarget} onClick={()=>{
-      if(moveTarget!==""&&!state.groups.includes(moveTarget)){setNotice("分组已不存在，请重新选择");return;}
-      const item=state.items.find(x=>x.id===more);
-      if(!item)return;
-      updateItem(item,{group:moveTarget},"已移动到"+(moveTarget||"未分组"));
-      setMore(null);
-     }}>确认移动</button>
-     <button type="button" onClick={()=>{const linked=readPreviewProjects(organizationId,memberId).filter(project=>project.links?.some(link=>link.kind==="knowledge"&&link.id===more));if(linked.length){setNotice("该知识正在被 "+linked.length+" 个项目引用，请先在对应项目解除引用");setMore(null);return;}save({...state,items:state.items.filter(x=>x.id!==more)},"已移出我的知识库");setMore(null)}}>移出我的知识库</button>
-    </footer>
+  {selectedKnowledge&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setReading(null)}}><section className={`${styles.dialog} ${styles.detailDialog}`} role="dialog" aria-modal="true" aria-label="知识库完整内容">
+   <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 查看内容</small><h2>{selectedKnowledge.name}</h2></div><button type="button" aria-label="关闭知识内容" onClick={()=>setReading(null)}>×</button></header>
+   <div className={styles.detailMeta}><span>来源：{selectedKnowledge.origin}</span><span>分组：{selectedKnowledge.group||"未分组"}</span><span>更新：{selectedKnowledge.updated?new Date(selectedKnowledge.updated).toLocaleDateString("zh-CN"):"—"}</span></div>
+   <div className={styles.detailContent}>
+    <section className={styles.detailSection}><h3>知识简介</h3><p>{selectedKnowledge.name}，用于相关工作中的规范核对与资料参考。</p></section>
+    <section className={styles.detailSection}><h3>适用范围</h3><p>{knowledgeScope} · 按任务需要引用，不强制绑定项目</p></section>
+    <section className={styles.detailSection}><h3>知识内容</h3><div className={styles.knowledgeSections}>{knowledgeSections.map((part,index)=><article key={index} className={styles.knowledgeSection}><h4>{part.title}</h4><p>{part.body}</p></article>)}</div></section>
+   </div>
+   <footer className={styles.dialogFooter}><button type="button" onClick={()=>setReading(null)}>关闭</button><button className={styles.primary} type="button" onClick={()=>{setReading(null);router.push("/workbench/ai/chat/new?preview=1&knowledgeMode=reference&knowledgeId="+encodeURIComponent(selectedKnowledge.id)+"&knowledgeName="+encodeURIComponent(selectedKnowledge.name))}}>使用知识</button></footer>
+  </section></div>}
+  {more&&state.items.some(x=>x.id===more)&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMore(null)}}><section className={`${styles.dialog} ${styles.manageDialog}`} role="dialog" aria-modal="true" aria-label="知识库管理">
+   <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 管理</small><h2>知识管理</h2></div><button type="button" aria-label="关闭更多操作" onClick={()=>setMore(null)}>×</button></header>
+   <div className={styles.manageSubject}><small>当前知识库</small><strong>{state.items.find(x=>x.id===more)?.name}</strong></div>
+   <section className={styles.manageSection}><h3>常用操作</h3>
+    {state.items.find(x=>x.id===more)?.origin==="我的"&&<button type="button" onClick={()=>{const item=state.items.find(x=>x.id===more);if(!item)return;setEditor(item.id);setEditName(item.name);setEditDescription(item.description);setMore(null)}}>编辑知识内容</button>}
+    <label className={styles.editField}>移动到分组<select aria-label="移动到分组" value={moveTarget} onChange={e=>setMoveTarget(e.target.value)}><option value="">未分组</option>{state.groups.map(g=><option key={g} value={g}>{g}</option>)}</select></label>
+    <button type="button" className={styles.primary} disabled={state.items.find(x=>x.id===more)?.group===moveTarget} onClick={()=>{
+     if(moveTarget!==""&&!state.groups.includes(moveTarget)){setNotice("分组已不存在，请重新选择");return;}
+     const item=state.items.find(x=>x.id===more);if(!item)return;updateItem(item,{group:moveTarget},"已移动到"+(moveTarget||"未分组"));setMore(null);
+    }}>确认移动</button>
    </section>
-  </div>}
+   {state.items.find(x=>x.id===more)?.origin==="我的"&&<section className={styles.dangerSection}><h3>危险操作</h3><p>移出后知识不再可用；已被项目引用的知识须先解除引用。</p>
+    <button type="button" className={styles.dangerButton} onClick={()=>{const linked=readPreviewProjects(organizationId,memberId).filter(project=>project.links?.some(link=>link.kind==="knowledge"&&link.id===more));if(linked.length){setNotice("该知识正在被 "+linked.length+" 个项目引用，请先在对应项目解除引用");setMore(null);return;}save({...state,items:state.items.filter(x=>x.id!==more)},"已移出我的知识库");setMore(null)}}>移出我的知识库</button>
+   </section>}
+   <footer className={styles.dialogFooter}><button type="button" onClick={()=>setMore(null)}>关闭</button></footer>
+  </section></div>}
   {editItem&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setEditor(null)}}>
    <form className={styles.dialog} role="dialog" aria-modal="true" aria-label="编辑知识库" onSubmit={e=>{e.preventDefault();const name=editName.trim();if(!name)return;updateItem(editItem,{name,description:editDescription.trim()},"知识库信息已更新");setEditor(null)}}>
     <header><h2>编辑知识库</h2><button type="button" aria-label="关闭编辑" onClick={()=>setEditor(null)}>×</button></header>
