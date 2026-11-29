@@ -148,7 +148,7 @@ export function readPreviewProjects(org="SM-ENT-000001",member="admin"):PreviewP
 export function ensureProjectDemoWorkspace(org="SM-ENT-000001",member="admin"){
  if(org!=="SM-ENT-000001"||member!=="admin")return false;
  const marker="shuomi-project-multi-state-fixtures-v1:"+org+":"+member;
- if(sessionStorage.getItem(marker)==="done")return false;
+ if(sessionStorage.getItem(rebuiltSuiteKey(org,member))==="done"||sessionStorage.getItem(marker)==="done")return false;
  const current=readPreviewProjects(org,member);
  const completedTasks=demoProjectTasks.filter(task=>task.projectId===completedProjectScenario.id);
  const completedExample:PreviewProject={...completedProjectScenario,finalAcceptance:{
@@ -170,7 +170,7 @@ export function ensureProjectDemoWorkspace(org="SM-ENT-000001",member="admin"){
 export function upgradeLegacyDemoProjects(org="SM-ENT-000001",member="admin"){
  if(org!=="SM-ENT-000001"||member!=="admin"||typeof sessionStorage==="undefined")return 0;
  const marker="shuomi-project-final-acceptance-fixtures-v3:"+org+":"+member;
- if(sessionStorage.getItem(marker)==="done")return 0;
+ if(sessionStorage.getItem(rebuiltSuiteKey(org,member))==="done"||sessionStorage.getItem(marker)==="done")return 0;
  const existing=readPreviewProjects(org,member);
  const known=new Map([...demoProjectScenarios,completedProjectScenario].map(p=>[p.id,p]));
  let changed=0;
