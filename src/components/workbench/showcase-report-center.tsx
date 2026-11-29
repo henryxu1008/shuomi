@@ -6,7 +6,7 @@ import styles from "./showcase-report-center.module.css";
 import {WorkbenchDateRange} from "./workbench-date-picker";
 import {readPreviewProjects} from "./showcase-project-data";
 
-export type PreviewReport={id:string;title:string;type:string;createdAt:number;favorite:boolean;group:string;summary:string;projectId?:string;documentPath?:string};
+export type PreviewReport={id:string;title:string;type:string;createdAt:number;favorite:boolean;group:string;summary:string;projectId?:string;documentPath?:string;source?:"chat"|"demo"|"task"};
 type ReportStore={groups:string[];reports:PreviewReport[]};
 export const projectDemoReports:PreviewReport[]=[
  {id:"demo-report-growth",title:"SHEIN 美国站利润诊断准备报告（演示）",type:"经营报告",projectId:"demo-project-shein-growth",createdAt:Date.now()-7200000,favorite:false,group:"",summary:`一、报告定位
@@ -88,9 +88,64 @@ export function readPreviewReports(org:string,member:string):ReportStore{
 }
 export function writePreviewReports(org:string,member:string,data:ReportStore){sessionStorage.setItem(key(org,member),JSON.stringify(data));window.dispatchEvent(new CustomEvent("shuomi-reports-changed"))}
 export function savePreviewReport(org:string,member:string,title:string,summary:string,projectId?:string){
- const previous=readPreviewReports(org,member);const report:PreviewReport={id:crypto.randomUUID(),title:title.trim().slice(0,100),type:"调研报告",createdAt:Date.now(),favorite:false,group:"",summary,projectId};
+ const previous=readPreviewReports(org,member);const report:PreviewReport={id:crypto.randomUUID(),title:title.trim().slice(0,100),type:"调研报告",createdAt:Date.now(),favorite:false,group:"",summary,projectId,source:projectId?"task":"chat"};
  if(!report.title)return null;
  writePreviewReports(org,member,{...previous,reports:[report,...previous.reports]});return report;
+}
+/** A report belongs to My Reports. The first project may cite it, but never owns it. */
+export const GROWTH_REFERENCE_REPORT_ID="shuomi-demo-shein-us-operating-review-v1";
+export function ensureGrowthReferenceReport(org:string,member:string):PreviewReport{
+ const current=readPreviewReports(org,member);
+ const existing=current.reports.find(report=>report.id===GROWTH_REFERENCE_REPORT_ID);
+ if(existing)return existing;
+ const report:PreviewReport={
+  id:GROWTH_REFERENCE_REPORT_ID,
+  title:"SHEIN 美国站经营诊断准备报告（模拟示例）",
+  type:"经营报告",
+  source:"demo",
+  createdAt:Date.now(),
+  favorite:false,
+  group:"",
+  summary:`一、报告说明
+本报告为硕米智能引擎的交互演示材料。所有数值均为人为构造的模拟样本，不是 SHEIN 平台或任何真实店铺的数据，不构成经营成果或实际市场结论。报告独立保存在「我的报告」，可以供项目按 ID 引用。
+
+二、分析目标与样本范围
+平台及站点：SHEIN 美国站（演示）
+样本周期：连续 7 天（模拟）
+分析对象：项目已选目标店铺；报告中的数值不来自该店铺
+目标：检查曝光→点击→订单的转化环节，识别可能需要进一步核验的问题。
+
+三、经营指标样本（全部为模拟值）
+曝光量：120,000 次
+点击量：5,400 次
+点击率：4.50%（5,400 ÷ 120,000）
+支付订单：145 单
+点击到支付订单转化率：2.69%（145 ÷ 5,400，四舍五入）
+退款订单：8 单（模拟，尚未确认是否属于同一支付订单统计周期）
+客单价、成交金额、毛利及净利润：不提供模拟结论，因为商品成本、物流费用、佣金、税费和结算口径尚未核验。
+注意：上述转化率使用了演示中的指标定义；正式使用时必须核对平台指标的实际统计口径。
+
+四、演示诊断观察
+观察 A：曝光和点击数据可以用于展示点击率计算流程，但缺少前期基准，不能认定点击率偏低。
+观察 B：订单与点击的关联仍需要商品 SKU、日期和流量来源维度；缺失时只生成待核对事项。
+观察 C：退款记录需要按订单归属周期、退款状态与货币口径核查；不能把退款订单直接作为利润损失金额。
+观察 D：在没有完整费用明细之前，不输出净利润和利润率的真假数值。
+
+五、建议动作（仅为待确认建议）
+1. 从店铺中心核对授权店铺 ID、站点、服务期限及负责人。
+2. 按日期和 SKU 补齐曝光、点击、订单及退款的可用字段，并注明来源与时区。
+3. 如果发现某些商品在同口径下点击较多但支付转化较少，再进入商品中心核对价格、标题、图片与变体。
+4. 如需利润分析，先取得采购成本、平台费用、运费、税费与退款金额并统一币种。
+5. 所有需要修改商品内容、价格、库存的动作均应交由人工确认；本报告不会自动修改业务记录。
+
+六、项目引用方式
+报告可独立保存、查看、收藏并被多个项目引用。项目引用只记录报告 ID，不复制正文，也不改变报告来源；取消引用不会删除报告。
+
+七、结论与限制
+这是完整的报告结构演示，不是已经完成的真实经营诊断。下一阶段应以授权可用的数据替换模拟指标，重新计算并保留来源、口径和生成时间，再由用户确认实际经营建议。`
+ };
+ writePreviewReports(org,member,{...current,reports:[report,...current.reports]});
+ return report;
 }
 const format=(n:number)=>new Date(n).toLocaleDateString("zh-CN");
 export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNavigation}:{pathname:string;organizationId:string;memberId:string;tabNavigation?:ReactNode}){
@@ -107,7 +162,7 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
  const [renameText,setRenameText]=useState("");
  const [detail,setDetail]=useState<string|null>(null);
  const [notice,setNotice]=useState("");
- useEffect(()=>{const sync=()=>setStore(readPreviewReports(organizationId,memberId));sync();window.addEventListener("shuomi-reports-changed",sync);return()=>window.removeEventListener("shuomi-reports-changed",sync)},[organizationId,memberId]);
+ useEffect(()=>{if(organizationId==="SM-ENT-000001"&&memberId==="admin")ensureGrowthReferenceReport(organizationId,memberId);const sync=()=>setStore(readPreviewReports(organizationId,memberId));sync();window.addEventListener("shuomi-reports-changed",sync);return()=>window.removeEventListener("shuomi-reports-changed",sync)},[organizationId,memberId]);
  const save=(next:ReportStore,message:string)=>{try{writePreviewReports(organizationId,memberId,next);setStore(next);setNotice(message)}catch{setNotice("演示数据保存失败，请检查浏览器存储权限")}};
  const updateReport=(id:string,changes:Partial<PreviewReport>)=>save({...store,reports:store.reports.map(r=>r.id===id?{...r,...changes}:r)},"已更新报告");
  const kind=pathname.endsWith("/favorites")?"favorites":pathname.endsWith("/recent")?"recent":"all";
@@ -139,6 +194,6 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
    <div className={styles.groupList}>{store.groups.length?store.groups.map(g=><div className={styles.groupRow} key={g}>{renaming===g?<form onSubmit={e=>{e.preventDefault();const n=renameText.trim();if(n&&(!store.groups.includes(n)||n===g)){save({groups:store.groups.map(x=>x===g?n:x),reports:store.reports.map(r=>r.group===g?{...r,group:n}:r)},"分组已重命名");if(group===g)setGroup(n);setRenaming("")}}}><input aria-label={"重命名"+g} value={renameText} onChange={e=>setRenameText(e.target.value)}/><button className={styles.primary}>保存</button></form>:<><span>{g} · {store.reports.filter(r=>r.group===g).length} 项</span><div><button onClick={()=>{setRenaming(g);setRenameText(g)}}>重命名</button><button onClick={()=>{save({groups:store.groups.filter(x=>x!==g),reports:store.reports.map(r=>r.group===g?{...r,group:""}:r)},"已删除分组，报告仍然保留");if(group===g)setGroup("全部分组")}}>删除分组</button></div></>}</div>):<p>暂无自定义分组</p>}</div>
    <footer><button className={styles.primary} onClick={()=>setShowGroups(false)}>完成</button></footer>
   </section></div>}
-  {chosen&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setDetail(null)}}><section className={styles.dialog} role="dialog" aria-modal="true" aria-label="查看报告"><header><h2>{chosen.title}</h2><button aria-label="关闭报告" onClick={()=>setDetail(null)}>×</button></header><p className={styles.demoNotice}>演示报告 · 本报告内容为流程模拟，不代表真实调研或经营数据结果</p><p style={{whiteSpace:"pre-wrap",lineHeight:1.85}}>{chosen.summary}</p><p>创建日期：{format(chosen.createdAt)}</p>{chosen.projectId?<p>来源：项目任务生成 <button type="button" onClick={()=>router.push("/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(chosen.projectId!))}>查看来源项目</button></p>:<p>来源：硕米 Chat 独立生成（未绑定项目）</p>}{referringProjects.length?<div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}><strong>被项目引用</strong>{referringProjects.map(project=><button type="button" key={project.id} onClick={()=>router.push("/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(project.id))}>{project.name}</button>)}</div>:<p>当前尚无项目引用；报告仍可独立管理和复用。</p>}{chosen.documentPath?<p><a target="_blank" rel="noopener noreferrer" href={"https://github.com/zhonghaizhong/shuomi/blob/main/public"+chosen.documentPath}>查看完整报告文档（GitHub 存储）</a></p>:null}<footer><button className={styles.primary} onClick={()=>setDetail(null)}>关闭</button></footer></section></div>}
+  {chosen&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setDetail(null)}}><section className={styles.dialog} role="dialog" aria-modal="true" aria-label="查看报告"><header><h2>{chosen.title}</h2><button aria-label="关闭报告" onClick={()=>setDetail(null)}>×</button></header><p className={styles.demoNotice}>演示报告 · 本报告内容为流程模拟，不代表真实调研或经营数据结果</p><p style={{whiteSpace:"pre-wrap",lineHeight:1.85}}>{chosen.summary}</p><p>创建日期：{format(chosen.createdAt)}</p>{chosen.projectId?<p>来源：项目任务生成 <button type="button" onClick={()=>router.push("/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(chosen.projectId!))}>查看来源项目</button></p>:<p>来源：{chosen.source==="demo"?"硕米演示报告（独立资源）":"硕米 Chat 独立生成（未绑定项目）"}</p>}{referringProjects.length?<div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}><strong>被项目引用</strong>{referringProjects.map(project=><button type="button" key={project.id} onClick={()=>router.push("/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(project.id))}>{project.name}</button>)}</div>:<p>当前尚无项目引用；报告仍可独立管理和复用。</p>}{chosen.documentPath?<p><a target="_blank" rel="noopener noreferrer" href={"https://github.com/zhonghaizhong/shuomi/blob/main/public"+chosen.documentPath}>查看完整报告文档（GitHub 存储）</a></p>:null}<footer><button className={styles.primary} onClick={()=>setDetail(null)}>关闭</button></footer></section></div>}
  </main>;
 }
