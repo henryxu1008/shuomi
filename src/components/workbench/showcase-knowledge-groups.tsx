@@ -135,7 +135,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
       updateItem(item,{group:moveTarget},"已移动到"+(moveTarget||"未分组"));
       setMore(null);
      }}>确认移动</button>
-     <button type="button" onClick={()=>{save({...state,items:state.items.filter(x=>x.id!==more)},"已移出我的知识库");setMore(null)}}>移出我的知识库</button>
+     <button type="button" onClick={()=>{const linked=readPreviewProjects(organizationId,memberId).filter(project=>project.links?.some(link=>link.kind==="knowledge"&&link.id===more));if(linked.length){setNotice("该知识正在被 "+linked.length+" 个项目引用，请先在对应项目解除引用");setMore(null);return;}save({...state,items:state.items.filter(x=>x.id!==more)},"已移出我的知识库");setMore(null)}}>移出我的知识库</button>
     </footer>
    </section>
   </div>}
