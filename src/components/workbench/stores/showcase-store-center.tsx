@@ -191,6 +191,16 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
  useEffect(()=>{saveDemoStoreBindings(organizationId,allStores)},[allStores,organizationId]);
  useEffect(()=>{try{sessionStorage.setItem(key+"-groups",JSON.stringify(groups))}catch{}},[groups]);
  useEffect(()=>{setQuery("");setSearch("");setNotice("");setDialog(false);setEditing(null);setConfirmDelete(null);setInspecting(null);setSyncing(null);setRenewalId(null);setRenewalPeriods(1);setRenewalError("");setEntered(null);setGroupsOpen(false);setManageId(null);setMoreId(null);setIpDialogOpen(false);setCheckConnectionId(null);setCreatingGroup(false);setAddingOwner(false);setGroupError("");setDetailTab("店铺概览");setSelectedStores([]);setMetricFilter("all");setPageNumber(1);setGroupAssignOpen(false);setMoveStoreId(null)},[pathname]);
+ // A project reference must open the original store record, never a synthetic /stores/:id route.
+ useEffect(()=>{
+  if(pathname!=="/workbench/stores"||typeof window==="undefined")return;
+  const params=new URLSearchParams(window.location.hash.split("?").slice(1).join("?")||window.location.search.slice(1));
+  const targetId=params.get("storeId");
+  if(!targetId)return;
+  const available=stores.find(store=>store.id===targetId);
+  if(!available){setNotice("无法打开关联店铺：当前组织或成员无权访问，或店铺已删除。");return;}
+  enterStore(available.id);
+ },[pathname,organizationId,memberId,allStores]);
  useEffect(()=>{if(!dialog&&!editing&&!confirmDelete&&!inspecting&&!syncing&&!renewalId&&!moveStoreId&&!ipDialogOpen&&!groupAssignOpen&&!checkConnectionId&&!groupsOpen&&!manageId&&!moreId&&!creatingGroup&&!addingOwner&&!groupRename)return;const onKey=(e:KeyboardEvent)=>{if(e.key!=="Escape")return;if(ipDialogOpen){setIpDialogOpen(false);setIpError("");return;}if(groupAssignOpen){setGroupAssignOpen(false);return;}if(checkConnectionId){setCheckConnectionId(null);return;}if(creatingGroup){setCreatingGroup(false);return;}if(addingOwner){setAddingOwner(false);return;}if(groupRename){setGroupRename(null);return;}if(groupsOpen){setGroupsOpen(false);return;}if(confirmDelete){setConfirmDelete(null);return;}if(editing){setEditing(null);return;}if(inspecting){setInspecting(null);return;}if(syncing){setSyncing(null);return;}if(renewalId){setRenewalId(null);setRenewalError("");return;}if(moveStoreId){setMoveStoreId(null);return;}if(dialog||manageId){setDialog(false);setManageId(null);return;}if(moreId)setMoreId(null)};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey)},[dialog,editing,confirmDelete,inspecting,syncing,renewalId,moveStoreId,ipDialogOpen,groupAssignOpen,checkConnectionId,groupsOpen,manageId,moreId,creatingGroup,addingOwner,groupRename]);
  useEffect(()=>{if(!moreId)return;const dismiss=(event:PointerEvent)=>{const target=event.target;if(!(target instanceof Element))return;if(target.closest('[role="menu"][aria-label="店铺操作"],button[aria-label^="更多操作 · "]'))return;setMoreId(null)};document.addEventListener("pointerdown",dismiss);return()=>document.removeEventListener("pointerdown",dismiss)},[moreId]);
  const route=pathname==="/workbench/store-center"?"home":pathname==="/workbench/stores"?"stores":pathname==="/workbench/store-products"?"products":"orders";
