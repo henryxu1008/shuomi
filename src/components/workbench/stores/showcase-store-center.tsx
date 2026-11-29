@@ -24,6 +24,7 @@ const areas=[
  {name:"刊登管理",path:"/workbench/listing",icon:ClipboardList,description:"管理商品刊登资料与流程，依次处理待上传、待补全、待审核和已上传商品。",labels:["刊登准备","资料补全","上传管理"],action:"进入刊登管理"},
  {name:"店铺商品",path:"/workbench/store-products",icon:Package,description:"统一查看店铺已上架商品，核对刊登状态、库存变化及各店商品同步记录。",labels:["商品资产","刊登状态","库存同步"],action:"查看店铺商品"},
  {name:"订单管理",path:"/workbench/store-orders",icon:Truck,description:"集中处理订单待办、采购与收货、装箱发货、物流交接及平台订单记录。",labels:["订单处理","发货进度","物流跟踪"],action:"进入订单管理"},
+ {name:"采购管理",path:"/workbench/store-purchases",icon:ClipboardList,description:"统一查看硕米优选及硕米自营采购记录。",labels:["采购记录","供货来源","履约状态"],action:"查看采购记录"},
 ] as const;
 const steps=[
   ["01","绑定店铺","选择平台、站点和店铺类型，绑定后即可开始使用；服务按30天一期计费。"],

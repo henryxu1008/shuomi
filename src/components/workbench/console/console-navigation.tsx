@@ -25,7 +25,7 @@ const navigationIcons: Record<string, LucideIcon> = {
   "/workbench/services/market": Handshake, "/workbench/services/mine": BriefcaseBusiness,
   "/workbench/services/join": UserPlus, "/workbench/services/review": ClipboardCheck,
   "/workbench/data/research": ChartNoAxesCombined,"/workbench/supply/selection": ClipboardCheck, "/workbench/data/market": Database, "/workbench/data/api": Braces, "/workbench/data/mine": FolderArchive,
-  "/workbench/stores": Store, "/workbench/store-products": Package, "/workbench/store-orders": Truck,
+  "/workbench/stores": Store, "/workbench/store-products": Package, "/workbench/store-orders": Truck, "/workbench/store-purchases": ReceiptText,
   "/workbench/plans/options": Layers, "/workbench/plans/entitlements": BadgeCheck,
   "/workbench/plans/usage": ChartNoAxesCombined, "/workbench/plans/top-up": Wallet,
   "/workbench/plans/orders": ReceiptText,
@@ -51,7 +51,7 @@ export function ConsoleNavigation({ pathname, ariaLabel, onNavigate, showcaseMod
   const researchPath = research?.step ? `${research.workflow.root}?step=${research.step.id}` : pathname;
   const inListing = pathname === listingHome || pathname.startsWith(listingHome + "/");
   const navigationPath = pathname.startsWith("/workbench/supply/catalogs/") ? "/workbench/supply/catalogs" : pathname.startsWith("/workbench/supply/applications/") ? "/workbench/supply/applications" : researchPath;
-  const trail = demoPreview && (pathname==="/workbench/store-orders"||pathname.startsWith("/workbench/store-orders/")) ? ["/workbench/store-center","/workbench/store-orders"] : research ? ["/workbench/agents", "/workbench/agents/market"] : findConsoleRoute(navigationPath)?.trail.map(node=>node.href) ?? (inListing ? [listingHome] : []);
+  const trail = demoPreview && (pathname==="/workbench/store-orders"||pathname.startsWith("/workbench/store-orders/")) ? ["/workbench/store-center","/workbench/store-orders"] : demoPreview&&pathname==="/workbench/store-purchases"?["/workbench/store-center","/workbench/store-purchases"]: research ? ["/workbench/agents", "/workbench/agents/market"] : findConsoleRoute(navigationPath)?.trail.map(node=>node.href) ?? (inListing ? [listingHome] : []);
   if(inListing){
     for(const key of ["preparation","store","operation","plan"]){
       const values=query?.getAll(key);
@@ -83,7 +83,7 @@ export function ConsoleNavigation({ pathname, ariaLabel, onNavigate, showcaseMod
     if (node.href === "/workbench/tools" && toolMarketAvailable) return {...node, availability:"connected" as const, children:node.children?.map(child=>({...child, availability:"connected" as const, children:child.children?.map(entry=>({...entry, availability:"connected" as const}))}))};
  if(node.href === "/workbench/store-orders") return demoPreview ? {...node,availability:"connected" as const,children:node.children?.map(child=>({...child,availability:"connected" as const}))} : {...node,availability:storeOrdersAvailable||fulfillmentAvailable?"connected" as const:"unavailable" as const,children:node.children?.map(child=>({...child,availability:(child.href.endsWith("/records")?storeOrdersAvailable:fulfillmentAvailable)?"connected" as const:"unavailable" as const}))};
  if(node.href === "/workbench/store-center") return demoPreview
-      ? {...node,availability:"connected" as const,children:[...(node.children?.map(child=>({...child,availability:"connected" as const}))??[]),{label:"订单履约",href:"/workbench/store-orders",availability:"connected" as const}]}
+      ? {...node,availability:"connected" as const,children:[...(node.children?.map(child=>({...child,availability:"connected" as const}))??[]),{label:"订单履约",href:"/workbench/store-orders",availability:"connected" as const},{label:"采购管理",href:"/workbench/store-purchases",availability:"connected" as const}]}
       : {...node,children:node.children?.map(child =>
           child.href === listingHome
             ? {...child,
@@ -129,6 +129,7 @@ function markPreviewNavigationAvailable(node: ConsoleNavNode): ConsoleNavNode {
     return { ...node, availability: "connected", children: [
       ...(children ?? []),
       { label: "订单履约", href: "/workbench/store-orders", availability: "connected" },
+      { label: "采购管理", href: "/workbench/store-purchases", availability: "connected" },
     ] };
   }
   // Account submenus already match Figma in consoleNavigation. Do not append duplicate entries or redirect the roles link to a query string.
