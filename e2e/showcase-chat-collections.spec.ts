@@ -119,7 +119,7 @@ test("new chat keeps task and schedule demo inside one conversation and orders t
  await expect(schedule.getByLabel("定时安排")).toBeVisible();
  await expect(page.getByRole("dialog",{name:/确认执行定时任务/})).toHaveCount(0);
  await schedule.getByRole("button",{name:"确认并继续"}).click();
- await expect(thread).toContainText("定时任务演示草案");
+ await expect(thread).toContainText("已保存定时计划到任务中心");
 });
 
 test("conversation stays in original composer for all right-hand work modes",async({page})=>{
@@ -151,7 +151,7 @@ test("conversation stays in original composer for all right-hand work modes",asy
  await page.getByRole("button",{name:"确认定时计划",exact:true}).click();
  await expect(page.getByLabel("会话内确认任务").getByLabel("定时安排")).toBeVisible();
  await page.getByLabel("会话内确认任务").getByRole("button",{name:"确认并继续"}).click();
- await expect(thread).toContainText("定时任务演示草案");
+ await expect(thread).toContainText("已保存定时计划到任务中心");
  expect(page.url()).toBe(original);
  await right.getByRole("button",{name:"加入我的项目",exact:true}).click();
  await page.getByLabel("描述你的业务目标").fill("管理本月商品上新");
@@ -167,6 +167,49 @@ test("conversation stays in original composer for all right-hand work modes",asy
   await expect(thread).toContainText(name+" 演示主题");
   expect(page.url()).toBe(original);
  }
+});
+
+test("seven work modes persist reviewable records without pretending to run an AI service",async({page})=>{
+ await page.goto("/shuomi/#/workbench/ai/chat/new");
+ const modes=page.getByRole("complementary",{name:"选择执行方式"});
+ const input=page.getByLabel("描述你的业务目标");
+ const thread=page.getByLabel("聊天记录");
+ await modes.getByRole("button",{name:"加入我的知识库",exact:true}).click();
+ await input.fill("SHEIN 商品适配规范\\n资料原文：商品变体需要核对颜色、尺码和图片匹配，规则以运营人员审核的原始资料为准。");
+ await page.getByRole("button",{name:"整理知识条目",exact:true}).click();
+ await expect(thread).toContainText("本地知识记录");
+ await page.getByRole("button",{name:"查看完整知识条目"}).click();
+ const knowledge=page.getByRole("dialog",{name:/知识条目/});
+ await expect(knowledge).toContainText("商品变体需要核对颜色");
+ await knowledge.getByRole("button",{name:"确认加入知识库"}).click();
+ await page.goto("/shuomi/#/workbench/ai/knowledge/mine");
+ await expect(page.getByText("SHEIN 商品适配规范",{exact:true}).first()).toBeVisible();
+
+ await page.goto("/shuomi/#/workbench/ai/chat/new");
+ await modes.getByRole("button",{name:"保存为我的技能",exact:true}).click();
+ await input.fill("商品图片规格审核");
+ await page.getByRole("button",{name:"生成技能草案",exact:true}).click();
+ await expect(thread).toContainText("本地技能流程草案");
+ await page.getByRole("button",{name:"查看完整技能"}).click();
+ await expect(page.getByRole("dialog",{name:/技能定义/})).toContainText("执行流程");
+ await page.getByRole("button",{name:"确认保存技能"}).click();
+
+ await modes.getByRole("button",{name:"加入我的报告",exact:true}).click();
+ await input.fill("美国站经营表现分析");
+ await page.getByRole("button",{name:"生成报告草案",exact:true}).click();
+ await expect(thread).toContainText("本地报告大纲草案");
+ await page.getByRole("button",{name:"查看完整报告"}).click();
+ await expect(page.getByRole("dialog",{name:/报告预览/})).toContainText("尚无经营数据及结论");
+ await page.getByRole("button",{name:"确认加入报告"}).click();
+
+ await modes.getByRole("button",{name:"执行定时任务",exact:true}).click();
+ await input.fill("每周核对待审核的商品");
+ await page.getByRole("button",{name:"确认定时计划",exact:true}).click();
+ await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"确认并继续"}).click();
+ await expect(thread).toContainText("已保存定时计划到任务中心");
+ await page.goto("/shuomi/#/workbench/ai/tasks/scheduled");
+ await expect(page.getByText("每周核对待审核的商品",{exact:true}).first()).toBeVisible();
+ await expect(page.getByText("已暂停",{exact:true}).first()).toBeVisible();
 });
 
 test("chat keeps the original input docked at the bottom before and after send",async({page})=>{
