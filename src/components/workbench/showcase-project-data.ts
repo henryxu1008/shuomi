@@ -1,3 +1,4 @@
+import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 export type ProjectStatus="进行中"|"待确认"|"已完成"|"已归档";
 export type ProjectFinalAcceptance={
  confirmedAt:number;confirmedBy:string;conclusion:string;
@@ -138,6 +139,7 @@ export const projectTemplates=[
 const seed:PreviewProject[]=[];
 const projectKey=(org:string,member:string)=>KEY+":"+encodeURIComponent(org)+":"+encodeURIComponent(member);
 export function readPreviewProjects(org="SM-ENT-000001",member="admin"):PreviewProject[]{
+ ensureRebuiltDemoSuite(org,member);
  try{const raw=sessionStorage.getItem(projectKey(org,member));if(!raw)return seed.map(p=>({...p}));
  const parsed:unknown=JSON.parse(raw);
  return Array.isArray(parsed)?(parsed as PreviewProject[]).filter(p=>p&&typeof p.id==="string"&&!RETIRED_DEMO_IDS.has(p.id)&&!LEGACY_PREVIEW_PROJECT_NAMES.has(p.name)):[];}catch{return []}
