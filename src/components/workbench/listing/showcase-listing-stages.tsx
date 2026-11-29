@@ -179,6 +179,26 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
  const autoRecoveryAttempted=useRef<Set<string>>(new Set());
  const [fieldTab,setFieldTab]=useState<"common"|"shared"|"variant"|"sku">("common");
  const [activeSkuId,setActiveSkuId]=useState("");
+ const openedProjectTask=useRef<string|null>(null);
+ useEffect(()=>{
+  if(stage==="waiting"||typeof window==="undefined")return;
+  const query=new URLSearchParams(window.location.hash.split("?").slice(1).join("?")||window.location.search.slice(1));
+  const id=query.get("taskId");
+  if(!id||openedProjectTask.current===id)return;
+  const item=taskItems.find(row=>row.taskId===id);
+  if(!item){setNotice("无法在当前待补全或待审核列表找到该刊登任务，请核对原始状态或账号权限。");return;}
+  const task=savedTasks.find(row=>row.id===id);
+  openedProjectTask.current=id;
+  setApplied("");setAppliedBatch("");setListPage(1);
+  setSelected(item);setPhotoIndex(0);setVariantColorId("");setVariantPreviewIndex(null);
+  setPhotoMode(task?.demoProduct?.variantImageGroups?.[0]&&!task.demoProduct.variantImageGroups[0].optimizedImages.length?"original":"optimized");
+  setEditingPhotoRole(null);setPhotoDraft("");setPictureTab("main");setFieldTab("common");setActiveSkuId("");
+  setTextDraft({title:task?.textEdits?.title??item.name,description:task?.textEdits?.description??item.optimizedDescription??"",
+    colorDescriptions:{...task?.textEdits?.colorDescriptions},skuDescriptions:{...task?.textEdits?.skuDescriptions},
+    skuNames:{...task?.textEdits?.skuNames},merchantSkuCodes:{...task?.textEdits?.merchantSkuCodes},
+    fieldValues:{...task?.textEdits?.fieldValues},legacyMissingValues:{...task?.textEdits?.legacyMissingValues}});
+  setForm({...task?.textEdits?.legacyMissingValues});
+ },[stage,organizationId,memberId,taskVersion]);
  const [textDraft,setTextDraft]=useState<{title:string;description:string;colorDescriptions:Record<string,string>;skuDescriptions:Record<string,string>;skuNames:Record<string,string>;merchantSkuCodes:Record<string,string>;fieldValues:Record<string,string>;legacyMissingValues:Record<string,string>}>({title:"",description:"",colorDescriptions:{},skuDescriptions:{},skuNames:{},merchantSkuCodes:{},fieldValues:{},legacyMissingValues:{}});
  const [batchAiOpen,setBatchAiOpen]=useState(false),[batchAiScope,setBatchAiScope]=useState<"current"|"all">("current");
  const [batchAiRequired,setBatchAiRequired]=useState(true),[batchAiOptional,setBatchAiOptional]=useState(false);
