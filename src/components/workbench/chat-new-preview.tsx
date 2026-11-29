@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import styles from "./chat-new-preview.module.css";
 import {buildProjectPlan} from "./showcase-project-plan";
+import {confirmPlannedProject} from "./project-execution-plan";
 import {ShowcaseChatNavigation} from "./showcase-chat-navigation";
 import {activeChatKey,recordChatHistory} from "./showcase-chat-history";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
@@ -479,17 +480,10 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   };
   const startProject=(id:string)=>{
     try{
-      const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===id);
-      if(!project||project.status==="已归档"||project.started)return;
-      const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
-      const taskId="project-start:"+project.id;
-      if(!rows.some(t=>t.id===taskId)){
-        const task:ShowcaseTask={id:taskId,createdAt:new Date().toISOString(),name:project.stages?.[0]?.title||"项目准备",description:"核对项目目标、必要资源及授权，确认后开展首阶段工作。",scope:project.scope,state:"pending",time:"刚刚创建",projectId:project.id,storeIds:(project.links??[]).filter(l=>l.kind==="store").map(l=>l.id),resourceIds:(project.links??[]).filter(l=>l.kind!=="store").map(l=>l.id)};
-        saveShowcaseTaskCenterTasks(organizationId,memberId,[task,...rows]);
-      }
-      savePreviewProject({...project,started:true,status:"进行中",updated:Date.now(),stages:project.stages?.map((s,i)=>i===0?{...s,state:"待确认"}:s)},organizationId,memberId);
-      setMessages(old=>[...old,{id:Date.now(),role:"assistant",text:"项目已启动（交互演示）。首阶段准备任务已进入任务中心待确认；涉及店铺的工作仍须有效绑定与授权。尚未执行真实业务。"}]);
-    }catch{onAction("启动项目失败，请重试。")}
+      const outcome=confirmPlannedProject(organizationId,memberId,id);
+      if(!outcome.ok){onAction(outcome.message);return;}
+      setMessages(old=>[...old,{id:Date.now(),role:"assistant",text:outcome.message+"。请从项目详情按计划顺序处理任务。"}]);
+    }catch{onAction("启动项目失败，请检查项目与浏览器存储。")}
   };
   const confirmAction = () => {
     const request = draft.trim();
