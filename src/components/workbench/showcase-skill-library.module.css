@@ -262,3 +262,23 @@
 /* Keep skill home card grid flush with header and usage panel across themes. */
 .shell[data-skill-flow="home"] > .skillIntroGrid{display:grid;grid-column:1/-1;justify-self:stretch;justify-items:stretch;align-items:stretch;width:100%;max-width:none;min-width:0;margin:0;padding:0;border:0;box-sizing:border-box}
 .shell[data-skill-flow="home"] > .skillIntroGrid > .skillIntroCard{justify-self:stretch;align-self:stretch;min-width:0;width:100%;max-width:none;margin:0;box-sizing:border-box}
+
+/* Unified resource management: summary-only rows; details in a centered dialog */
+.mineTableWrap{overflow-x:auto}
+.mineTable{min-width:850px}
+.mineTable th:nth-child(1){width:33%}
+.mineTable th:nth-child(2){width:12%}
+.mineTable th:nth-child(3){width:16%}
+.mineTable th:nth-child(4){width:11%}
+.mineTable th:nth-child(5){width:28%}
+.mineTable td:first-child strong{white-space:normal;overflow-wrap:anywhere}
+.mineRowActions{display:flex;justify-content:flex-start;align-items:center;gap:8px;white-space:nowrap;flex-wrap:nowrap}
+.mineRowActions button{padding:6px 10px;min-height:34px;flex:none}
+.mineRowActions button.primary{color:#fff;background:#7367f0;border-color:#7367f0}
+.skillPagination{border:1px solid var(--s-line);border-top:none;border-radius:0 0 7px 7px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;color:var(--s-muted)}
+.skillPagination>div{display:flex;gap:8px}
+.skillPagination button{border:1px solid var(--s-line);background:var(--s-panel);color:var(--s-txt);min-height:34px;border-radius:6px;padding:6px 11px}
+.skillPagination button:disabled{opacity:.45;cursor:not-allowed}
+.groupField{display:grid;gap:8px;color:var(--s-txt)}
+.groupField select{border:1px solid var(--s-line);background:var(--s-panel);color:var(--s-txt);border-radius:6px;min-height:38px;padding:7px}
+@media(max-width:1050px){.mineTable{min-width:850px}}
