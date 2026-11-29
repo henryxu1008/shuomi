@@ -282,3 +282,43 @@
 .groupField{display:grid;gap:8px;color:var(--s-txt)}
 .groupField select{border:1px solid var(--s-line);background:var(--s-panel);color:var(--s-txt);border-radius:6px;min-height:38px;padding:7px}
 @media(max-width:1050px){.mineTable{min-width:850px}}
+
+/* Unified resource table and dialogs */
+.mineTable{table-layout:fixed;width:100%}
+.mineTable th:nth-child(n),.mineTable td:nth-child(n){width:auto!important;vertical-align:middle;text-align:left}
+.mineTable td:last-child,.mineTable th:last-child{white-space:nowrap}
+.mineTable th,.mineTable td{padding:12px 14px}
+.mineRowActions{display:flex;align-items:center;gap:8px;justify-content:flex-start;flex-wrap:nowrap}
+.mineRowActions button{flex:0 0 auto;padding:6px 10px}
+.groupDialog .dangerButton{background:transparent;border:1px solid #d65b71;color:#ff9ba7}
+.skillDetailDialog{width:min(890px,calc(100vw - 32px));max-height:88dvh;display:flex;flex-direction:column;overflow:hidden;padding:0;gap:0}
+.skillEditDialog{width:min(980px,calc(100vw - 32px));max-height:90dvh;display:flex;flex-direction:column;overflow:hidden;padding:0;gap:0}
+.skillDialogHeader{padding:20px 24px;border-bottom:1px solid var(--s-line);flex-shrink:0;display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.skillDialogHeader>div{display:grid;gap:7px;min-width:0}
+.skillDialogHeader h2{overflow-wrap:anywhere;line-height:1.4}
+.skillDialogHeader small{color:var(--s-muted);font-size:12px}
+.skillDialogHeader p{margin:0;color:var(--s-muted);font-size:13px;line-height:1.7}
+.skillMeta{display:flex;flex-wrap:wrap;gap:8px 18px;padding:12px 24px;border-bottom:1px solid var(--s-line);color:var(--s-muted);font-size:12px}
+.skillDetailBody,.skillEditBody{overflow-y:auto;min-height:0;flex:1;padding:20px 24px;display:grid;gap:18px}
+.skillSection{display:grid;gap:9px}
+.skillSection h3,.skillEditSection h3{font-weight:700;color:var(--s-txt);font-size:14px;margin:0}
+.skillSection>p{color:var(--s-muted);font-size:13px;line-height:1.7;margin:0}
+.skillSectionContent{border:1px solid var(--s-line);border-radius:8px;background:var(--s-panel);padding:14px 16px;display:grid;gap:9px}
+.skillSectionContent p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.85;margin:0;color:var(--s-txt)}
+.skillCaution{font-size:12px;line-height:1.7;color:var(--s-muted);margin:0}
+.skillDialogFooter{display:flex;justify-content:flex-end;gap:8px;align-items:center;border-top:1px solid var(--s-line);padding:14px 24px;flex-shrink:0}
+.skillEditSection{display:grid;gap:14px}
+.skillEditSection h3{display:flex;align-items:center;gap:10px}
+.skillEditSection h3 span{display:grid;place-items:center;border:1px solid var(--s-line);background:var(--s-panel);border-radius:7px;width:34px;height:34px;color:#a9a1ff;font-size:12px}
+.skillEditSection>small,.skillEditSection>p{color:var(--s-muted);font-size:12px;line-height:1.7;margin:0}
+.skillEditSection label,.skillEditPart label{display:grid;gap:8px;color:var(--s-txt);font-size:13px;font-weight:600}
+.skillEditSection input,.skillEditPart input,.skillEditPart textarea{box-sizing:border-box;width:100%;border:1px solid var(--s-line);background:var(--s-panel);color:var(--s-txt);border-radius:6px;padding:9px 11px;font-size:14px}
+.skillEditPart{display:grid;gap:14px;padding:16px 18px;background:var(--s-panel);border:1px solid var(--s-line);border-radius:8px}
+.skillEditPart input,.skillEditPart textarea{background:var(--s-bg)}
+.skillEditPart textarea{resize:vertical;line-height:1.8;min-height:130px;max-height:380px;font-family:inherit;font-weight:400}
+.skillEditPartHeader{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.skillEditPartHeader strong{font-size:13px}
+.skillEditDialog .skillEditPartHeader button{font-size:12px;min-height:30px;padding:4px 9px}
+.skillEditDialog button.addSkillPart{justify-self:start;border:1px dashed #7367f0;background:transparent}
+.skillEditError{padding:10px 24px;margin:0;border-top:1px solid var(--s-line);color:#ff9fad;font-size:13px}
+@media(max-width:700px){.skillEditDialog,.skillDetailDialog{width:calc(100vw - 18px);max-height:94dvh}.skillDialogHeader,.skillMeta,.skillDialogFooter,.skillDetailBody,.skillEditBody{padding-left:16px;padding-right:16px}.skillEditPart{padding:13px}}
