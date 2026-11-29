@@ -71,5 +71,5 @@ test("POD project routes to source review and reflects recorded rejection after 
  await page.goto("/shuomi/#/workbench/ai/projects/mine");
  await page.locator('tr[data-project-id="demo-project-pod-images"]').getByRole("button",{name:"查看详情"}).click();
  await detail.getByRole("button",{name:"执行任务"}).click();
- await expect(detail.getByText("印花审核 0/3 张通过")).toBeVisible();
+ await expect(detail.getByText(/印花审核 0\/3 张通过/)).toBeVisible();
 });
