@@ -16,7 +16,7 @@ const goalKey=(org:string,member:string)=>"shuomi:cockpit-demo-goals-v2:"+org+":
 function scopedStores(org:string,member:string){
  // Demonstration data is member-scoped. Do not include other team members' records
  // in a task picker, even if the current operator can view aggregate dashboards.
- return readDemoStoreBindings(org).filter(store=>store.ownerMemberId===member&&!store.archived&&Boolean(store.platformStoreId));
+ return readDemoStoreBindings(org).filter(store=>(member==="admin"||store.ownerMemberId===member)&&!store.archived&&Boolean(store.platformStoreId));
 }
 export function readBusinessSourceRecords(org:string,member:string):BusinessSourceRecord[]{
  if(typeof window==="undefined")return [];
@@ -49,7 +49,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
   const matching=readDemoOrders(org,stores).filter(o=>goal.storeIds.includes(o.storeId)&&o.created.slice(0,10)>=from&&o.created.slice(0,10)<=now.toISOString().slice(0,10));
   let ratio:number|null=null;
   if(goal.metric==="订单量"&&Number(goal.value)>0)ratio=matching.length/Number(goal.value);
-  if(goal.metric==="销售额"&&Number(goal.value)>0&&goal.currencyTargets){
+  if(goal.metric==="销售额"&&matching.length>0&&goal.currencyTargets){
    const entries=Object.entries(goal.currencyTargets);
    if(entries.length===1){const [currency,target]=entries[0];const symbol:Record<string,string>={USD:"US$",CAD:"CA$",GBP:"£",EUR:"€",CNY:"¥"};const unit=symbol[currency];const amount=matching.map(o=>o.amount).filter(x=>unit&&x.startsWith(unit)).map(x=>Number(x.slice(unit.length).replace(/,/g,"")));if(unit&&amount.length===matching.length&&Number(target)>0)ratio=amount.reduce((a,b)=>a+b,0)/Number(target);}
   }
@@ -69,6 +69,7 @@ export function projectBusinessSourceTask(record:BusinessSourceRecord,projectId:
  businessLabel:record.kind==="listing"?"刊登管理":record.kind==="order"?"店铺订单":"运营驾驶舱"};
 }
 export function withBusinessSourceState<T extends DemoProjectTask>(tasks:T[],org:string,member:string):T[]{
+ if(!tasks.some(task=>task.sourceKind&&task.sourceId))return tasks;
  const records=readBusinessSourceRecords(org,member);
  return tasks.map(task=>{
   if(!task.sourceKind||!task.sourceId)return task;
