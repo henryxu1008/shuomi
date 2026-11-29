@@ -87,6 +87,7 @@ export function ShowcaseOrderDemo({organizationId,memberId,stores,onStores,onPur
  const openShipment=(o:Order)=>{setSelected(o.id);setCarrier(o.carrier??"");setTracking(o.trackingNumber??"");setNotice("");setShipping(true)};
  const purchase=(o:Order)=>{const supply=supplyFor(organizationId,o);const store=stores.find(s=>s.id===o.storeId);if(!supply.productId||!supply.skuId||!store)return;try{sessionStorage.setItem("shuomi:order-purchase:"+organizationId+":"+memberId,JSON.stringify({orderId:o.id,storeId:o.storeId,productId:supply.productId,skuId:supply.skuId,quantity:1,source:supply.source,org:organizationId,member:memberId,storeName:store.name,region:store.region,destinationCountry:store.region.replace(/站$/,""),orderAmount:o.amount,orderCreated:o.created}))}catch{return}onPurchase(supply.source==="硕米自营"?"/workbench/supply/official":"/workbench/supply/selected")};
  const openDetail=(o:Order)=>{setSelected(o.id);setShipping(false);setNotice("")};
+ useEffect(()=>{try{const key="shuomi:order-detail:"+organizationId+":"+memberId;const raw=sessionStorage.getItem(key);if(!raw)return;const link=JSON.parse(raw);const match=visible.find(o=>o.id===link.id&&o.storeId===link.storeId);if(match){sessionStorage.removeItem(key);setSelected(match.id);setShipping(false);setNotice("")}}catch{}},[orders,organizationId,memberId,scope]);
  const pageCount=Math.max(1,Math.ceil(filtered.length/10)),currentPage=Math.min(page,pageCount);
  const recordSource=record?supplyFor(organizationId,record):null;
  const date=(s:string)=>new Date(s).toLocaleString("zh-CN",{hour12:false});
