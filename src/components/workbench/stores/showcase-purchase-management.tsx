@@ -37,6 +37,7 @@ export function ShowcasePurchaseManagement({organizationId,memberId,administrato
  },[organizationId,memberId,administrator]);
  const storeOf=(o:PurchaseOrder)=>stores.find(s=>s.id===o.storeId);
  const detail=records.find(o=>o.purchaseId===selected);
+ useEffect(()=>{if(!loaded)return;try{const key="shuomi:purchase-detail:"+organizationId+":"+memberId;const id=sessionStorage.getItem(key);if(id){sessionStorage.removeItem(key);if(records.some(o=>o.purchaseId===id)){setSelected(id);setActionError("")}}}catch{}},[loaded,records,organizationId,memberId]);
  useEffect(()=>{const d=dialog.current;if(selected&&detail&&d&&!d.open)d.showModal();else if(!selected&&d?.open)d.close()},[selected,detail]);
  const close=()=>{setSelected(null);setActionError("")};
  const resume=(o:PurchaseOrder)=>{const store=storeOf(o);if(!store||!o.supplyProductId||!o.supplySkuId)return; if(o.fulfillmentSource!=="硕米优选"){setActionError("硕米自营支付接口待接入。");return}try{sessionStorage.setItem("shuomi:order-purchase:"+organizationId+":"+memberId,JSON.stringify({orderId:o.id,storeId:o.storeId,productId:o.supplyProductId,skuId:o.supplySkuId,quantity:o.purchaseCost?.quantity??1,source:o.fulfillmentSource,org:organizationId,member:memberId,storeName:store.name,region:store.region,destinationCountry:store.region.replace(/站$/,""),orderAmount:o.amount,orderCreated:o.created}));router.push("/workbench/supply/selected?preview=1")}catch{setActionError("无法打开采购支付，请重试。")}};
