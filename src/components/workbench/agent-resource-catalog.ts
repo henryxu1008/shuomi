@@ -3,6 +3,7 @@ import {skillRequest,skillError} from "@/lib/api/skill";
 import {skillPageSchema} from "@/lib/contracts/skill";
 import {knowledgeRequest,basesSchema,KnowledgeError} from "@/lib/api/knowledge";
 import {readEnabledPreviewSkills,readPersonalPreviewSkills,officialSkills} from "./showcase-skill-library";
+import {readKnowledgeState} from "./showcase-knowledge-groups";
 
 export type AgentCatalogItem={key:string;name:string;description:string;source:"我的技能"|"团队技能"|"我的知识库"|"团队知识库";revision?:string};
 export type AgentCatalog={items:AgentCatalogItem[];notice?:string};
@@ -11,9 +12,9 @@ export type AgentCatalogScope={organizationId:string;memberId:string;preview:boo
 /** Read exactly the active user's permitted catalog. No demo fallback for a failed production API. */
 export async function loadAgentCatalog(kind:"skills"|"knowledge",scope:AgentCatalogScope,signal:AbortSignal):Promise<AgentCatalog>{
  if(scope.preview){
-  if(kind==="knowledge")return {items:[],notice:"当前展示站点尚未连接正式知识库服务，无法读取「我的知识库」。请在已登录的正式工作台中关联。"};
-  const enabled=readEnabledPreviewSkills(scope.organizationId,scope.memberId);
+  if(kind==="knowledge")return {items:readKnowledgeState(scope.organizationId,scope.memberId).items.map(item=>({key:"preview:knowledge:"+item.id,name:item.name,description:item.description,source:"我的知识库" as const})),notice:"当前展示站点尚未连接正式知识库服务；以下仅为当前账号已保存的展示版知识库，不代表正式服务授权。"};
   const personal=readPersonalPreviewSkills(scope.organizationId,scope.memberId);
+  const enabled=readEnabledPreviewSkills(scope.organizationId,scope.memberId);
   const items:AgentCatalogItem[]=[
    ...enabled.map(name=>({key:"preview:official:"+name,name,description:officialSkills.find(s=>s[0]===name)?.[1]??"已启用官方模板",source:"我的技能" as const})),
    ...personal.map(skill=>({key:"preview:personal:"+skill.name,name:skill.name,description:skill.description,source:"我的技能" as const}))

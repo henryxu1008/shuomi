@@ -109,8 +109,7 @@ test("market cards and customization page do not overflow the desktop viewport",
 test("enter use opens Figma-based skill, knowledge and image configuration without creating a real task",async({page})=>{
  await page.goto(base+"/mine");
  await expect(page.getByRole("button",{name:"进入使用"}).first()).toBeVisible();
- // Seed only the current member's personal skill in the isolated browser.
- await page.evaluate(()=>sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1",JSON.stringify([{name:"商品标题规范优化",description:"当前账号已保存的个人标题优化技能"}])));
+ // Initialize the rebuilt workspace first, then append a current-member skill without replacing its existing records.
  await page.getByRole("button",{name:"进入使用"}).first().click();
  const dialog=page.getByRole("dialog",{name:"商品优化智能体"});
  await expect(dialog).toContainText("步骤 1 · 选择技能（可选）");
@@ -118,13 +117,16 @@ test("enter use opens Figma-based skill, knowledge and image configuration witho
  await expect(dialog).toContainText("步骤 3 · 配置图片优化（按需）");
  await dialog.getByRole("button",{name:"选择技能"}).click();
  const skillPicker=page.getByRole("dialog",{name:"选择技能"});
+ await expect(skillPicker.getByRole("checkbox",{name:"价格库存及商品适配复核技能（重建演示）"})).toBeVisible();
+ await page.evaluate(()=>{const key="shuomi-preview-personal-skills-clean-v1";const rows=JSON.parse(sessionStorage.getItem(key)||"[]");sessionStorage.setItem(key,JSON.stringify([...rows,{id:"e2e-title-skill",name:"商品标题规范优化",description:"当前账号已保存的个人标题优化技能"}]));});
+ await skillPicker.getByRole("button",{name:"刷新列表"}).click();
  await expect(skillPicker.getByRole("checkbox",{name:"商品标题规范优化"})).toBeVisible();
  await skillPicker.getByRole("checkbox",{name:"商品标题规范优化"}).check();
  await skillPicker.getByRole("button",{name:"完成选择"}).click();
  await dialog.getByRole("button",{name:"选择知识库"}).click();
  const knowledgePicker=page.getByRole("dialog",{name:"选择知识库"});
  await expect(knowledgePicker).toContainText("当前展示站点尚未连接正式知识库服务");
- await expect(knowledgePicker.getByRole("checkbox")).toHaveCount(0);
+ await expect(knowledgePicker.getByRole("checkbox",{name:"商品价格库存与刊登审核规范（重建演示）"})).toBeVisible();
  await knowledgePicker.getByRole("button",{name:"确认选择"}).click();
  await dialog.getByRole("button",{name:"开启"}).click();
  await dialog.getByRole("button",{name:"保存为模板"}).click();

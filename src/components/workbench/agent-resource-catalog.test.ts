@@ -1,6 +1,7 @@
 import {beforeEach,expect,it} from "vitest";
 import {loadAgentCatalog} from "./agent-resource-catalog";
 import {savePersonalPreviewSkill} from "./showcase-skill-library";
+import {writeKnowledgeState} from "./showcase-knowledge-groups";
 
 beforeEach(()=>sessionStorage.clear());
 
@@ -20,3 +21,13 @@ it("does not fabricate knowledge bases when the preview cannot reach the real en
  expect(result.items).toEqual([]);
  expect(result.notice).toContain("尚未连接正式知识库服务");
 });
+
+ it("links only knowledge saved under the active preview member and organization",async()=>{
+  const item=(id:string,name:string)=>({id,name,description:"资料",origin:"我的" as const,group:""});
+  writeKnowledgeState("org-a","member-a",{groups:[],items:[item("a","我的资料")]});
+  writeKnowledgeState("org-a","member-b",{groups:[],items:[item("b","同事资料")]});
+  writeKnowledgeState("org-b","member-a",{groups:[],items:[item("c","其他企业资料")]});
+  const result=await loadAgentCatalog("knowledge",{organizationId:"org-a",memberId:"member-a",preview:true},new AbortController().signal);
+  expect(result.items.map(x=>x.key)).toEqual(["preview:knowledge:a"]);
+  expect(result.items.map(x=>x.name)).toEqual(["我的资料"]);
+ });
