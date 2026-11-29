@@ -7,6 +7,8 @@ import {readPreviewProjects, createPreviewProject, savePreviewProject, projectTe
 import {readEnabledPreviewSkills,readPersonalPreviewSkills,savePersonalPreviewSkill} from "./showcase-skill-library";
 import {savePersonalKnowledge,readKnowledgeState} from "./showcase-knowledge-groups";
 import {savePreviewReport,readPreviewReports} from "./showcase-report-center";
+import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
+import {createFirstGrowthProjectDemo,GROWTH_PROJECT_ID,GROWTH_PROJECT_NAME} from "./first-growth-project-demo";
 
 // Stable mode indices are used by existing tasks, schedules and project links.
 // Presentation order is independent: task creation directly follows new chat.
@@ -50,10 +52,7 @@ const resourceGroups: Record<string, string[]> = {
   我的数据: [],
   我的报告: [],
 };
-const stores = [
-  ["一号店", "SHEIN", "美国站", "半托管"], ["二号店", "SHEIN", "加拿大站", "全托管"],
 
-];
 
 type Props = { organizationId?:string;memberId?:string };
 type ApprovalKind = "knowledge" | "skill" | "report";
@@ -117,7 +116,7 @@ function previewSections(message:PreviewMessage):{heading:string;content:string}
 }
 
 export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin" }: Props) {
-  const [projectEntry]=useState(()=>{const q=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const id=q.get("projectId");const template=projectTemplates.find(t=>t.name===q.get("projectTemplate"));const project=readPreviewProjects().find(p=>p.id===id&&p.status!=="已归档");return {mode:q.get("projectMode"),template,project}});
+  const [projectEntry]=useState(()=>{const q=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const id=q.get("projectId");const template=projectTemplates.find(t=>t.name===q.get("projectTemplate"));const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===id&&p.status!=="已归档");return {mode:q.get("projectMode"),template,project}});
   const [linkedProjectId,setLinkedProjectId]=useState(projectEntry.project?.id||"");
   const [projectName,setProjectName]=useState(projectEntry.template?.name||"");
   const [skillEntry] = useState(()=>{const query=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const mode=query.get("skillMode");const name=query.get("skill")||"";return {mode,name}});
@@ -149,6 +148,21 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [messages, setMessages] = useState<PreviewMessage[]>(()=>readChatState(storageKey)?.messages||[]);
 
   const [feedback,onAction]=useState("");
+  const createGrowthDemo=()=>{
+   try{
+    const outcome=createFirstGrowthProjectDemo(organizationId,memberId);
+    setLinkedProjectId(outcome.projectId);
+    setProjectName(GROWTH_PROJECT_NAME);
+    setSelectedStores(outcome.storeName?[outcome.storeName]:[]);
+    setSelectedResources(["SHEIN 店铺经营诊断与改善技能","SHEIN 美国站经营数据分析与复盘规范"]);
+    if(outcome.created){
+      const now=Date.now();
+      setMessages(current=>[...current,{id:now,role:"user",text:"创建SHEIN美国站30天经营提升项目；从当前店铺中心选择有权限的美国站店铺，准备技能、知识与必要任务。"},{id:now+1,role:"assistant",text:"已建立首个经营提升演示项目，并把完整技能保存至我的技能、分析规范保存至我的知识库。"+(outcome.storeName?"已关联当前成员可用的店铺："+outcome.storeName+"。":"当前未找到符合条件的店铺，项目保持待选择。")+"任务中心已建立店铺数据核对待确认任务及暂停的周复盘计划。经营数据尚未读取，诊断报告待后续任务完成后生成。"}]);
+    }
+    setChatActive(true);setModeIndex(0);setConfirmation(false);setDraft("");
+    onAction(outcome.created?"已建立首个项目及实际资源记录（演示）":"项目已存在，已重新关联当前会话");
+   }catch(error){onAction("项目演示资源创建失败："+String(error instanceof Error?error.message:error))}
+  };
   const [guideFor,setGuideFor]=useState<number|null>(null);
   const [expandedDraftId,setExpandedDraftId]=useState<number|null>(null);
   const [confirmDetailsOpen,setConfirmDetailsOpen]=useState(false);
@@ -158,6 +172,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const modeGuide=guideFor===null?null:modeGuides[guideFor];
   const jobMessages=messages.filter(message=>message.jobId&&message.jobStatus!=="ready"&&message.jobStatus!=="failed"&&message.jobStatus!=="blocked");
   useEffect(()=>{try{localStorage.setItem(storageKey,JSON.stringify({messages:messages.slice(-100),chatActive}))}catch{/* Browser storage may be disabled. */}},[storageKey,messages,chatActive]);
+  useEffect(()=>{if(organizationId!=="SM-ENT-000001"||memberId!=="admin"||readPreviewProjects(organizationId,memberId).some(p=>p.id===GROWTH_PROJECT_ID))return;
+   // The first demo is initialized through the Chat flow; no report or external task is fabricated.
+   createGrowthDemo();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[organizationId,memberId]);
   // A configured service owns the work, and is polled by job id. Closing the dialog
   // does not cancel it; after reload the persisted job ids can be checked again.
   useEffect(()=>{
@@ -254,12 +273,13 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     setConfirmation(true);
   };
   const visibleResources = (
-    resourceTab==="我的项目" ? readPreviewProjects().map(p=>p.name) :
+    resourceTab==="我的项目" ? readPreviewProjects(organizationId,memberId).map(p=>p.name) :
     resourceTab==="我的技能" ? [...readEnabledPreviewSkills(organizationId,memberId),...readPersonalPreviewSkills(organizationId,memberId).map(skill=>skill.name)] :
     resourceTab==="我的知识库" ? readKnowledgeState(organizationId,memberId).items.map(item=>item.name) :
     resourceTab==="我的报告" ? readPreviewReports(organizationId,memberId).reports.map(report=>report.title) :
     resourceGroups[resourceTab]??[]
   ).filter((item,index,items)=>items.indexOf(item)===index&&item.toLowerCase().includes(resourceSearch.toLowerCase()));
+  const stores=readDemoStoreBindings(organizationId).filter(store=>store.ownerMemberId===memberId&&!store.archived&&store.platformStoreId&&store.platformIdStatus!=="获取失败"&&!store.connectionIssue&&demoStoreServiceActive(store)).map(store=>[store.name,store.platform,store.region,store.type]);
   const visibleStores = stores.filter(row =>
     row.join(" ").toLowerCase().includes(storeSearch.toLowerCase()) &&
     (!storePlatform || row[1] === storePlatform) &&
@@ -291,7 +311,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         if(!saved){onAction("报告主题为空，未保存演示报告");return;}
       }catch{onAction("报告演示数据保存失败，请检查浏览器存储权限");return}}
     }
-    if(confirm&&message.approval==="report"&&linkedProjectId){const p=readPreviewProjects().find(p=>p.id===linkedProjectId&&p.status!=="已归档");const name=message.outcomeSections?.[0]?.heading||message.text.split("\n").find(x=>x.startsWith("报告主题："))?.slice(5).trim();if(p&&name){try{savePreviewProject({...p,reports:[...p.reports,name],updated:Date.now()})}catch{onAction("本地成果保存失败");return}}}
+    if(confirm&&message.approval==="report"&&linkedProjectId){const p=readPreviewProjects(organizationId,memberId).find(p=>p.id===linkedProjectId&&p.status!=="已归档");const name=message.outcomeSections?.[0]?.heading||message.text.split("\n").find(x=>x.startsWith("报告主题："))?.slice(5).trim();if(p&&name){try{savePreviewProject({...p,reports:[...p.reports,name],updated:Date.now()},organizationId,memberId)}catch{onAction("本地成果保存失败");return}}}
     if(confirm&&message.approval==="knowledge"){
       const name=message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("主题：")||line.startsWith("整理主题："))?.replace(/^(主题：|整理主题：)/,"").trim();
       if(name){try{savePersonalKnowledge(organizationId,memberId,name,(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n"))}catch{onAction("知识库演示记录保存失败");return}}
@@ -320,7 +340,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     if(modeIndex===2){
       if(linkedProjectId){onAction("当前会话已经关联项目，请继续描述工作或新建会话。");setConfirmation(false);return;}
       if(!projectName.trim()){onAction("请填写项目名称");return;}
-      try{const p=createPreviewProject({name:projectName,goal:request,scope:selectedStores.join("、"),template:projectEntry.template?.name,resources:selectedResources});setLinkedProjectId(p.id);setSelectedResources(old=>[...new Set([...old,p.name])]);setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已创建本地演示项目："+p.name+"。\n如何推进：①在当前会话继续描述项目阶段目标；②针对每个阶段发起任务并在任务中心确认执行；③在「进行中项目」查看进度、关联资料和报告。项目本身不会自动执行任务。"}]);setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");return;}catch{onAction("本地项目保存失败，请检查浏览器存储权限");return;}
+      try{const p=createPreviewProject({name:projectName,goal:request,scope:selectedStores.join("、"),template:projectEntry.template?.name,resources:selectedResources},organizationId,memberId);setLinkedProjectId(p.id);setSelectedResources(old=>[...new Set([...old,p.name])]);setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已创建本地演示项目："+p.name+"。\n如何推进：①在当前会话继续描述项目阶段目标；②针对每个阶段发起任务并在任务中心确认执行；③在「进行中项目」查看进度、关联资料和报告。项目本身不会自动执行任务。"}]);setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");return;}catch{onAction("本地项目保存失败，请检查浏览器存储权限");return;}
     }
     const replyByMode = [
       "",
@@ -339,7 +359,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
 
   return <div className={styles.workspace} data-chat-active={chatActive}>
       <section className={styles.composer} aria-label={chatActive ? "会话消息与输入区" : "新建会话输入区"} data-conversation-composer="stable">
-        <header className={styles.composerIntro}><div><h2>有什么想交给硕米？</h2><p>{chatActive ? "当前会话的消息和处理结果在这里继续显示，不切换页面。" : "直接描述问题或工作目标，硕米协助整理并回复。"}</p></div>{chatActive && <button className={styles.newConversation} onClick={startNewConversation}>＋ 新会话</button>}</header>
+        <header className={styles.composerIntro}><div><h2>有什么想交给硕米？</h2><p>{chatActive ? "当前会话的消息和处理结果在这里继续显示，不切换页面。" : "直接描述问题或工作目标，硕米协助整理并回复。"}</p></div><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>{organizationId==="SM-ENT-000001"&&memberId==="admin"&&<button type="button" onClick={createGrowthDemo}>查看首个项目</button>}{chatActive && <button className={styles.newConversation} onClick={startNewConversation}>＋ 新会话</button>}</div></header>
         <div className={styles.thread} ref={threadRef} aria-label="聊天记录" aria-live="polite">{!chatActive && !confirmation && <p className={styles.threadEmpty}>在下方输入需求，消息和处理结果会持续显示在这里。</p>}{messages.map(item => <article key={item.id} className={item.role === "user" ? styles.userTurn : styles.assistantTurn}><span>{item.role === "user" ? "我" : "硕米 · 演示回复"}</span><p>{item.text}</p>{item.approval && <div className={styles.approvalActions}><span>{item.jobStatus==="ready"?"完整成果已生成，请打开审核":item.jobStatus==="running"?"服务端正在生成，可关闭页面后回来查看":item.jobStatus==="blocked"?"尚未接入生成服务，未启动后台任务":item.jobStatus==="failed"?"生成失败，需要重试":"生成请求待处理"}</span><div>{item.jobStatus==="ready"?<><button className={styles.approveButton} onClick={()=>setExpandedDraftId(item.id)}>查看完整{item.approval==="skill"?"技能":item.approval==="report"?"报告":"知识条目"}</button><button onClick={()=>handleApproval(item,false)}>继续修改</button></>:item.jobStatus==="blocked"||item.jobStatus==="failed"?<button onClick={()=>resumeGeneration(item)}>重试生成</button>:<button type="button" disabled>生成中</button>}</div></div>}</article>)}
         {confirmation && <section className={styles.inlineConfirmation} aria-label="会话内确认任务">
         <header><div><h2 id="chat-confirm-title">确认{mode.title}</h2><p>请核对当前内容和关联范围，再继续下一步。</p></div><button aria-label="关闭" onClick={() => setConfirmation(false)}>×</button></header>
