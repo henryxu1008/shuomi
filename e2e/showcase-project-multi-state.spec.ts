@@ -65,7 +65,7 @@ test("POD project routes to source review and reflects recorded rejection after 
  await page.locator('tr[data-project-id="demo-project-pod-images"]').getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await detail.getByRole("button",{name:"执行任务"}).click();
- await detail.getByRole("button",{name:"前往业务处理"}).click();
+ await detail.getByRole("button",{name:"前往业务处理"}).first().click();
  await expect(page.getByRole("dialog",{name:"POD素材管理"})).toBeVisible();
  await expect(page.getByRole("button",{name:"全部通过"}).first()).toBeVisible();
  await page.getByRole("button",{name:"退回",exact:true}).first().click();
@@ -150,8 +150,8 @@ test("unlinking an ordinary task keeps its original execution record and permits
  await row.getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await detail.getByRole("button",{name:"执行任务"}).click();
- await expect(detail.getByText("可解除的项目测试任务")).toBeVisible();
- await detail.getByRole("button",{name:"解除关联"}).click();
+ await expect(detail.getByText("可解除的项目测试任务").first()).toBeVisible();
+ await detail.getByRole("button",{name:"解除关联"}).last().click();
  const confirm=detail.getByRole("alertdialog",{name:"解除任务关联"});
  await expect(confirm.getByText(/不会取消执行、删除任务或清除历史记录/)).toBeVisible();
  await confirm.getByRole("button",{name:"确认解除"}).click();
