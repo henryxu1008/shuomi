@@ -259,11 +259,11 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
       {!detail.started&&<p className={s.projectPlanNotice}>启动前由硕米 AI 规划任务顺序及需要的店铺、知识与技能；确认后锁定计划，执行中不再随意调整。</p>}
       {detail.started&&monitoringTasks.length>0&&<p className={s.projectPlanNotice}>另有 {monitoringTasks.length} 项经营监控或定时计划单独追踪，不计入顺序执行进度。</p>}
       {detail.started?executionTasks.length?
-       <div className={s.projectSequentialList} aria-label="按顺序执行的项目任务">
+       <div className={s.projectSequentialList} role="list" aria-label="按顺序执行的项目任务">
         {executionTasks.map((task,index)=>{
          const done=task.state==="completed",active=index===currentStepIndex;
          const label=done?"已完成":active?taskLabel(task.state):"待执行";
-         return <div key={task.id} className={s.projectSequentialRow} data-step={done?"done":active?"current":"future"} data-task-id={task.id}>
+         return <div key={task.id} className={s.projectSequentialRow} role="listitem" data-step={done?"done":active?"current":"future"} data-task-id={task.id}>
           <div className={s.projectSequenceNumber}>{String(index+1).padStart(2,"0")}</div>
           <div className={s.projectSequenceText}><strong>{task.name}</strong><small>{done?(task.result??"该步骤已完成，可查看执行记录"):active?(task.description||task.time):"前一步完成后再执行"}</small></div>
           <span className={s.projectTaskStatus} data-task-state={active||done?task.state:"scheduled"}>{label}</span>
@@ -272,10 +272,10 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
         })}
        </div>:<div className={s.projectEmptyState}>执行计划里还没有任务；请先在硕米 AI 中生成完整任务安排。</div>:
        <div className={s.projectSequentialList} aria-label="待确认的AI项目计划">{(detail.stages??[]).map((step,index)=><div className={s.projectSequentialRow} key={index}><div className={s.projectSequenceNumber}>{String(index+1).padStart(2,"0")}</div><div className={s.projectSequenceText}><strong>{step.title}</strong><small>{step.detail}</small></div><span className={s.projectTaskStatus}>待启动</span></div>)}</div>}
-      {!detail.started&&detail.status!=="已归档"&&<div className={s.projectPlanFooter}><button type="button" onClick={()=>chat("reference",detail.id)}>前往 AI 规划</button><button type="button" className={s.primary} disabled={!detail.stages?.length} onClick={startConfirmedPlan}>确认计划并启动</button></div>}
+      {!detail.started&&detail.status!=="已归档"&&<div className={s.projectPlanFooter}><button type="button" onClick={()=>{close();router.push("/workbench/ai/chat/new?preview=1&projectMode=plan&projectId="+encodeURIComponent(detail.id))}}>前往 AI 规划</button><button type="button" className={s.primary} disabled={!detail.stages?.length} onClick={startConfirmedPlan}>确认计划并启动</button></div>}
       {resolvedResourceLinks.length>0&&<div className={s.projectPlanResources}><strong>计划已匹配资源</strong><span>{resolvedResourceLinks.map(link=>link.label).join(" · ")}</span><small>执行中只读，原始业务数据在对应模块维护</small></div>}
     </>:detailTab==="resources"?<>
-     <div className={s.projectTabHeading}><h3>项目引用资源</h3><span>共 {resolvedResourceLinks.length} 项</span></div><p className={s.projectEmpty}>这些资源由 AI 在启动前匹配并确认。执行期间只读；如业务目标需要变化，应暂停项目并重新规划。</p>
+     <div className={s.projectTabHeading}><h3>项目引用资源</h3><span>共 {resolvedResourceLinks.length} 项</span></div><p className={s.projectEmpty}>这些资源由 AI 在启动前匹配并确认。执行期间只读；业务目标发生重大变化时需重新规划新版本，不直接修改正在执行的计划。</p>
      {resolvedResourceLinks.length?<div className={s.projectCompactList}>{resolvedResourceLinks.map(link=><div key={link.kind+":"+link.id} className={s.projectResourceRow}><div><strong>{link.label}</strong><small>{link.status}{link.note?" · "+link.note:""}</small></div><div>{["skill","knowledge","report"].includes(link.kind)?<button type="button" onClick={()=>previewResource(link.kind,link.id)}>查看</button>:null}{link.path?<button type="button" onClick={()=>{const path=link.path;if(!path)return;router.push(link.kind==="store"?"/workbench/stores?preview=1&storeId="+encodeURIComponent(link.id):path+(path.includes("?")?"&":"?")+"preview=1")}}>前往</button>:null}}</div></div>)}</div>:<p className={s.projectEmpty}>暂无关联资源</p>}
     </>:<>
      <div className={s.projectTabHeading}><h3>项目成果</h3><span>{linkedReports.length} 份来源于本项目的报告</span></div>
