@@ -1,5 +1,9 @@
 export type ProjectStatus="进行中"|"待确认"|"已完成"|"已归档";
-export type PreviewProject={id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[];started?:boolean;duration?:string;expectedOutcomes?:string[]};
+export type ProjectFinalAcceptance={
+ confirmedAt:number;confirmedBy:string;conclusion:string;
+ taskFingerprint:string;reportIds:string[];
+};
+export type PreviewProject={finalAcceptance?:ProjectFinalAcceptance;id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[];started?:boolean;duration?:string;expectedOutcomes?:string[]};
 export const PROJECT_ROOT="/workbench/ai/projects";
 const KEY="shuomi-preview-projects-clean-v1";
 const RETIRED_DEMO_IDS=new Set(["demo-project-supplier","demo-project-shein-sync"]);
@@ -93,13 +97,22 @@ export type DemoProjectTask={id:string;name:string;description:string;scope:stri
  * center owns execution state, and project screens only summarize those tasks.
  * Scheduled plans are not counted as completed one-off work.
  */
-export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly Pick<DemoProjectTask,"state"|"sourceKind">[]){
+export function projectTaskFingerprint(tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId">[]):string{
+ return tasks.filter(task=>task.state!=="scheduled"&&task.sourceKind!=="goal"&&task.sourceKind!=="analysis")
+  .map(task=>[task.id,task.sourceKind??"",task.sourceId??"",task.state].join(":")).sort().join("|");
+}
+export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId">[]){
  const executable=tasks.filter(task=>task.state!=="scheduled"&&task.sourceKind!=="goal"&&task.sourceKind!=="analysis");
  const total=executable.length;
  const completed=executable.filter(task=>task.state==="completed").length;
  const needsAttention=executable.filter(task=>["pending","revision","errors"].includes(task.state)).length;
- const status:ProjectStatus=project.status==="已归档"?"已归档":!total?project.status:needsAttention?"待确认":completed===total?"已完成":"进行中";
- return {status,total,completed,needsAttention,progress:total?Math.round(completed/total*100):null};
+ const fingerprint=projectTaskFingerprint(tasks);
+ const acceptanceValid=Boolean(project.finalAcceptance&&project.finalAcceptance.taskFingerprint===fingerprint&&
+  project.finalAcceptance.conclusion.trim());
+ const readyForAcceptance=(!total||completed===total)&&!needsAttention;
+ const status:ProjectStatus=project.status==="已归档"?"已归档":needsAttention?"待确认":
+  !readyForAcceptance?"进行中":acceptanceValid?"已完成":"待确认";
+ return {status,total,completed,needsAttention,progress:total?Math.round(completed/total*100):null,readyForAcceptance,acceptanceValid,fingerprint};
 }
 export const demoProjectTasks:DemoProjectTask[]=[
  {id:"demo-task-growth-scope",resourceIds:["demo-knowledge-profit","demo-skill-profit","demo-report-growth"],projectId:"demo-project-shein-growth",name:"核对一号店与经营数据授权",description:"待确认当前登录账号是否有一号店及经营指标权限，未调用真实数据",scope:"SHEIN美国站 一号店",state:"running",time:"模拟准备中",progress:30,history:[{time:"演示",event:"创建权限与数据核对任务"}]},
