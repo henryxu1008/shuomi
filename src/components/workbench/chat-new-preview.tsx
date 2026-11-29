@@ -8,7 +8,7 @@ import {readEnabledPreviewSkills,readPersonalPreviewSkills,savePersonalPreviewSk
 import {savePersonalKnowledge,readKnowledgeState} from "./showcase-knowledge-groups";
 import {savePreviewReport,readPreviewReports} from "./showcase-report-center";
 import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
-import {createFirstGrowthProjectDemo,GROWTH_PROJECT_NAME} from "./first-growth-project-demo";
+import {ensureFirstGrowthProjectOutline,GROWTH_PROJECT_NAME} from "./first-growth-project-demo";
 
 // Stable mode indices are used by existing tasks, schedules and project links.
 // Presentation order is independent: task creation directly follows new chat.
@@ -170,18 +170,16 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [feedback,onAction]=useState("");
   const createGrowthDemo=()=>{
    try{
-    const outcome=createFirstGrowthProjectDemo(organizationId,memberId);
-    setLinkedProjectId(outcome.projectId);
-    setProjectName(GROWTH_PROJECT_NAME);
-    setSelectedStores(outcome.storeName?[outcome.storeName]:[]);
-    setSelectedResources(["SHEIN 店铺经营诊断与改善技能","SHEIN 美国站经营数据分析与复盘规范"]);
-    if(outcome.created){
-      const now=Date.now();
-      setMessages(current=>[...current,{id:now,role:"user",text:"创建SHEIN美国站30天经营提升项目；从当前店铺中心选择有权限的美国站店铺，准备技能、知识与必要任务。"},{id:now+1,role:"assistant",text:"已建立首个经营提升演示项目，并把完整技能保存至我的技能、分析规范保存至我的知识库。"+(outcome.storeName?"已关联当前成员可用的店铺："+outcome.storeName+"。":"当前未找到符合条件的店铺，项目保持待选择。")+"任务中心已建立店铺数据核对待确认任务及暂停的周复盘计划。后续管理分别进入AI工作台的「我的项目」「任务中心」「我的技能」「我的知识库」；经营数据尚未读取，报告在「我的报告」中待生成后管理。"}]);
-    }
+    const exists=readPreviewProjects(organizationId,memberId).some(project=>project.name===GROWTH_PROJECT_NAME);
+    const project=ensureFirstGrowthProjectOutline(organizationId,memberId);
+    setLinkedProjectId(project.id);setProjectName(project.name);
+    setSelectedStores([]);setSelectedResources([]);
+    const now=Date.now();
+    setMessages(current=>[...current,{id:now,role:"user",text:"建立 SHEIN 美国站30天经营提升项目，后续逐项准备资源。"},
+      {id:now+1,role:"assistant",text:(exists?"项目已存在。":"项目已创建。")+"已经归入 AI 工作台「我的项目」；目前仅建立待配置计划。请先在店铺中心确定目标店铺，再逐项创建技能、知识、任务与报告；不会提前创建或执行这些资源。"}]);
     setChatActive(true);setModeIndex(0);setConfirmation(false);setDraft("");
-    onAction(outcome.created?"已建立首个项目及实际资源记录（演示）":"项目已存在，已重新关联当前会话");
-   }catch(error){onAction("项目演示资源创建失败："+String(error instanceof Error?error.message:error))}
+    onAction(exists?"项目已存在，请进入我的项目继续配置":"项目计划已归入我的项目；其他资源尚未创建");
+   }catch(error){onAction("项目保存失败："+String(error instanceof Error?error.message:error))}
   };
   const [guideFor,setGuideFor]=useState<number|null>(null);
   const [expandedDraftId,setExpandedDraftId]=useState<number|null>(null);
@@ -406,7 +404,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
 
   return <div className={styles.workspace} data-chat-active={chatActive}>
       <section className={styles.composer} aria-label={chatActive ? "会话消息与输入区" : "新建会话输入区"} data-conversation-composer="stable">
-        <header className={styles.composerIntro}><div><h2>有什么想交给硕米？</h2><p>{chatActive ? "当前会话的消息和处理结果在这里继续显示，不切换页面。" : "直接描述问题或工作目标，硕米协助整理并回复。"}</p></div><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>{organizationId==="SM-ENT-000001"&&memberId==="admin"&&(readPreviewProjects(organizationId,memberId).some(project=>project.name===GROWTH_PROJECT_NAME)?<a href="#/workbench/ai/projects/mine?preview=1" style={{fontSize:13}}>前往我的项目</a>:<button type="button" onClick={createGrowthDemo}>创建首个演示项目</button>)}{chatActive && <button className={styles.newConversation} onClick={startNewConversation}>＋ 新会话</button>}</div></header>
+        <header className={styles.composerIntro}><div><h2>有什么想交给硕米？</h2><p>{chatActive ? "当前会话的消息和处理结果在这里继续显示，不切换页面。" : "直接描述问题或工作目标，硕米协助整理并回复。"}</p></div><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>{organizationId==="SM-ENT-000001"&&memberId==="admin"&&(readPreviewProjects(organizationId,memberId).some(project=>project.name===GROWTH_PROJECT_NAME)?<a href="#/workbench/ai/projects/mine?preview=1" style={{fontSize:13}}>前往我的项目</a>:<button type="button" onClick={createGrowthDemo}>创建首个项目计划</button>)}{chatActive && <button className={styles.newConversation} onClick={startNewConversation}>＋ 新会话</button>}</div></header>
         <div className={styles.thread} ref={threadRef} aria-label="聊天记录" aria-live="polite">{!chatActive && !confirmation && <p className={styles.threadEmpty}>在下方输入需求，消息和处理结果会持续显示在这里。</p>}{messages.map(item => <article key={item.id} className={item.role === "user" ? styles.userTurn : styles.assistantTurn}><span>{item.role === "user" ? "我" : "硕米 · 演示回复"}</span><p>{item.text}</p>{item.approval && <div className={styles.approvalActions}><span>{item.jobStatus==="ready"?"草案已就绪，请打开预览审核":item.jobStatus==="running"?"服务端正在生成，可关闭页面后回来查看":item.jobStatus==="blocked"?"需要补充资料原文":item.jobStatus==="failed"?"生成失败，需要重试":"生成请求待处理"}</span><div>{item.jobStatus==="ready"?<><button className={styles.approveButton} onClick={()=>setExpandedDraftId(item.id)}>查看完整{item.approval==="skill"?"技能":item.approval==="report"?"报告":"知识条目"}</button><button onClick={()=>handleApproval(item,false)}>继续修改</button></>:item.jobStatus==="blocked"?item.approval==="knowledge"?<button onClick={()=>{const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");setModeIndex(3);setDraft((original?.text||"整理商品适配规则")+"\n资料原文：");document.getElementById("chat-new-prompt")?.focus()}}>补充资料原文</button>:<span>生成服务未接入</span>:item.jobStatus==="failed"?<button onClick={()=>resumeGeneration(item)}>重试生成</button>:<button type="button" disabled>生成中</button>}</div></div>}</article>)}
         {confirmation && <section className={styles.inlineConfirmation} aria-label="会话内确认任务">
         <header><div><h2 id="chat-confirm-title">确认{mode.title}</h2><p>请核对当前内容和关联范围，再继续下一步。</p></div><button aria-label="关闭" onClick={() => setConfirmation(false)}>×</button></header>
