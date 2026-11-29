@@ -722,7 +722,12 @@ test("cockpit applies store and time scope to task counts and attention rows",as
  await root.getByRole("textbox",{name:"搜索店铺"}).fill(name);
  await root.getByRole("button",{name:"确认",exact:true}).click();
  await expect(ai.getByRole("button",{name:"2 待确认"})).toBeVisible();
- await root.getByRole("combobox",{name:"时间",exact:true}).selectOption("最近7天");
+ await root.getByRole("button",{name:"选择日期",exact:true}).click();
+ const dates=root.getByRole("group",{name:"日期范围"});
+ const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")});
+ await dates.getByLabel("开始日期").fill(today);
+ await dates.getByLabel("结束日期").fill(today);
+ await dates.getByRole("button",{name:"确定",exact:true}).click();
  await root.getByRole("button",{name:"确认",exact:true}).click();
  await expect(ai.getByRole("button",{name:"1 待确认"})).toBeVisible();
  await expect(ai).toContainText("筛选匹配任务");
@@ -733,4 +738,31 @@ test("cockpit applies store and time scope to task counts and attention rows",as
  await expect(attention).toContainText("筛选匹配任务");
  await root.getByRole("button",{name:"重置",exact:true}).click();
  await expect(ai.getByRole("button",{name:"3 待确认"})).toBeVisible();
+});
+
+test("cockpit simulated traffic and GMV follow the shared date and store scope",async({page})=>{
+ await page.goto(cockpit);
+ const root=page.locator('[data-dashboard="operations"]');
+ const metrics=root.getByRole("region",{name:"核心经营指标"});
+ await expect(metrics.locator('[data-metric="gmv"]')).toHaveText(/^¥[\d,.]+$/);
+ const all=Number((await metrics.locator('[data-metric="impressions"]').innerText()).replace(/,/g,""));
+ expect(all).toBeGreaterThan(0);
+ const row=root.getByRole("table",{name:"店铺经营数据"}).locator('[role="row"]').nth(1);
+ const name=(await row.locator('[class*="matrixStore"] strong').innerText()).split("\n")[0].trim();
+ await root.getByRole("textbox",{name:"搜索店铺"}).fill(name);
+ await root.getByRole("button",{name:"确认",exact:true}).click();
+ const single=Number((await metrics.locator('[data-metric="impressions"]').innerText()).replace(/,/g,""));
+ expect(single).toBeLessThan(all);
+ await expect(metrics.locator('[data-metric="impressions"]')).toHaveText(await root.getByRole("table",{name:"店铺经营数据"}).locator('[data-metric="impressions"]').first().innerText());
+ await root.getByRole("button",{name:"选择日期",exact:true}).click();
+ const dates=root.getByRole("group",{name:"日期范围"});
+ await dates.getByLabel("开始日期").fill("2020-01-01");
+ await dates.getByLabel("结束日期").fill("2020-01-02");
+ await dates.getByRole("button",{name:"确定",exact:true}).click();
+ await root.getByRole("button",{name:"确认",exact:true}).click();
+ await expect(metrics.locator('[data-metric="impressions"]')).toHaveText("0");
+ await expect(metrics.locator('[data-metric="clicks"]')).toHaveText("0");
+ await expect(metrics.locator('[data-metric="gmv"]')).toHaveText("¥0.00");
+ await root.getByRole("button",{name:"重置",exact:true}).click();
+ await expect(metrics.locator('[data-metric="impressions"]')).toHaveText(all.toLocaleString("zh-CN"));
 });

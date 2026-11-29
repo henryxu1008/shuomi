@@ -14,6 +14,8 @@ import {deriveLiveRisks} from "./showcase-live-risks";
 import {readPreviewProjects} from "../showcase-project-data";
 import type {DemoGoal} from "../showcase-goal-form";
 import {purchaseStatusOf} from "../showcase-procurement-model";
+import {WorkbenchDateRange} from "../workbench-date-picker";
+import {demoTraffic,localDay,orderCnyCents,formatDemoGmv,summarizeTraffic,demoRateNote} from "./showcase-traffic-metrics";
 
 type StoreSummary={id:string;name:string;platform:string;site:string;type:string;impressions:string;clicks:string;status:string;issue?:string};
 
@@ -22,7 +24,7 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
   const bindings=useDemoStoreBindings(organizationId,memberId,administrator);
   const stores:StoreSummary[]=bindings.visible.filter(s=>Boolean(s.platformStoreId)).map(s=>({id:s.id,name:s.name,platform:s.platform,site:s.region,type:s.type,impressions:"—",clicks:"—",status:s.connectionIssue||!demoStoreServiceActive(s)?"需关注":"数据待接入",issue:s.connectionIssue??(!demoStoreServiceActive(s)?"店铺服务期已到期":undefined)}));
   const router = useRouter();
-  const emptyFilters = { platform: "全部平台", site: "全部站点", type: "全部店铺类型", time: "全部时间", search: "" };
+  const emptyFilters = { platform: "全部平台", site: "全部站点", type: "全部店铺类型", from: "", to: "", search: "" };
   const [filters, setFilters] = useState(emptyFilters);
   const [activeFilters, setActiveFilters] = useState(emptyFilters);
   const [tablePage, setTablePage] = useState(1);
@@ -61,17 +63,17 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
     return()=>{window.removeEventListener("focus",refresh);window.removeEventListener("pageshow",refresh);window.removeEventListener("storage",refresh);window.removeEventListener("shuomi:demo-orders-updated",refresh);window.removeEventListener(showcaseUploadTasksEvent,refresh)};
   },[]);
   const demoOrders=useMemo(()=>readDemoOrders(organizationId,bindings.visible),[organizationId,bindings.visible,ordersRevision]);
-  const timeStart=activeFilters.time==="最近7天"?Date.now()-7*86400000:activeFilters.time==="最近30天"?Date.now()-30*86400000:null;
+  const hasPeriod=Boolean(activeFilters.from&&activeFilters.to);
   const visibleIds=new Set(visibleStores.map(store=>store.id));
   const inPeriod=(value?:string)=>{
-    if(timeStart===null)return true;
-    const date=value?Date.parse(value):NaN;
-    return Number.isFinite(date)&&date>=timeStart&&date<=Date.now();
+    if(!hasPeriod)return true;
+    const day=value?localDay(value):"";
+    return Boolean(day&&day>=activeFilters.from&&day<=activeFilters.to);
   };
   const scopedOrders=demoOrders.filter(order=>visibleIds.has(order.storeId)&&inPeriod(order.created));
   const projects=readPreviewProjects(organizationId,memberId);
   const scopedTasks=taskRecords.filter(task=>{
-    if(timeStart!==null&&!inPeriod(task.createdAt)&&!(task.history??[]).some(entry=>/^\d{4}[-/]/.test(entry.time)&&inPeriod(entry.time))&&!(/^\d{4}[-/]/.test(task.time)&&inPeriod(task.time)))return false;
+    if(hasPeriod&&!inPeriod(task.createdAt)&&!(task.history??[]).some(entry=>/^\d{4}[-/]/.test(entry.time)&&inPeriod(entry.time))&&!(/^\d{4}[-/]/.test(task.time)&&inPeriod(task.time)))return false;
     if(!storeRestricted)return true;
     const project=projects.find(p=>p.id===task.projectId);
     const projectStoreIds=project?.links?.filter(link=>link.kind==="store").map(link=>link.id)??[];
@@ -115,7 +117,18 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
   const attentionRows=attention.filter(a=>attentionFilter==="全部"||a.category===attentionFilter).sort((a,b)=>["amber","medium","pending"].indexOf(a.tone)-["amber","medium","pending"].indexOf(b.tone));
   const riskShare=attention.length?Math.round(attention.filter(a=>a.tone!=="pending").length/attention.length*100):null;
   const openAttention=(a:Attention)=>{if(a.select)try{sessionStorage.setItem(a.select.key,a.select.value)}catch{}router.push(a.route)};
-  const scopeLabel=activeFilters.time;
+  const scopeLabel=hasPeriod?activeFilters.from+" 至 "+activeFilters.to:"全部时间";
+  const traffic=demoTraffic(organizationId,storeScope.filter(s=>visibleIds.has(s.id))).filter(r=>!hasPeriod||(r.day>=activeFilters.from&&r.day<=activeFilters.to));
+  const trafficTotal=summarizeTraffic(traffic);
+  const trafficByStore=new Map(visibleStores.map(s=>[s.id,summarizeTraffic(traffic.filter(r=>r.storeId===s.id))]));
+  const gmvByStore=new Map<string,number>(),gmvByDay=new Map<string,number>();
+  let gmvCents=0,unknownAmounts=0;
+  for(const order of scopedOrders){const cents=orderCnyCents(order.amount);if(cents===null){unknownAmounts++;continue}gmvCents+=cents;gmvByStore.set(order.storeId,(gmvByStore.get(order.storeId)??0)+cents);const day=localDay(order.created);if(day)gmvByDay.set(day,(gmvByDay.get(day)??0)+cents)}
+  const chartDays=[...new Set([...traffic.map(r=>r.day),...gmvByDay.keys()])].sort();
+  const binSize=Math.max(1,Math.ceil(chartDays.length/7));
+  const trend=Array.from({length:Math.ceil(chartDays.length/binSize)},(_,i)=>{const days=chartDays.slice(i*binSize,(i+1)*binSize);return {day:days[0],end:days[days.length-1],value:days.reduce((sum,day)=>sum+(gmvByDay.get(day)??0),0)}});
+  const trendMax=Math.max(1,...trend.map(r=>r.value));
+  const fmt=(n:number)=>n.toLocaleString("zh-CN");
   const pageSize = 10;
   const pageCount = Math.max(1, Math.ceil(visibleStores.length / pageSize));
   const currentPage=Math.min(tablePage,pageCount);
@@ -133,7 +146,7 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
             <div className={styles.heroEyebrow}><span className={styles.heroPulse} aria-hidden="true" />运营总览 <span className={styles.heroEnglish}>OPERATIONS OVERVIEW</span></div>
             <h1>经营全局 · 一屏掌握</h1>
             <p className={styles.heroIntro}>按平台、站点及时间范围查看经营指标、演示订单和店铺连接情况。</p>
-            <div className={styles.heroScope}>当前：{visibleStores.length} 家店铺 <i aria-hidden="true" /> {scopeLabel} <i aria-hidden="true" /> GMV / 曝光 / 点击待接入</div>
+            <div className={styles.heroScope}>当前：{visibleStores.length} 家店铺 <i aria-hidden="true" /> {scopeLabel} <i aria-hidden="true" /> GMV / 曝光 / 点击 · 演示数据</div>
             <div className={styles.heroHighlights} aria-label="经营总览能力"><span>多店经营指标</span><span>经营关注与待办</span><span>订单与流量分析</span></div>
           </div>
           <div className={styles.overviewAside}>
@@ -163,7 +176,7 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
         <select aria-label="平台" value={filters.platform} onChange={event => setFilters(current=>({...current,platform:event.target.value,site:"全部站点",type:"全部店铺类型"}))}><option>全部平台</option>{[...new Set(stores.map(s=>s.platform))].map(x=><option key={x}>{x}</option>)}</select>
         <select aria-label="站点" value={filters.site} onChange={event => setFilters(current=>({...current,site:event.target.value,type:"全部店铺类型"}))}><option>全部站点</option>{[...new Set(stores.filter(s=>filters.platform==="全部平台"||s.platform===filters.platform).map(s=>s.site))].map(x=><option key={x}>{x}</option>)}</select>
         <select aria-label="店铺类型" value={filters.type} onChange={event => updateFilter("type", event.target.value)}><option>全部店铺类型</option>{[...new Set(stores.filter(s=>(filters.platform==="全部平台"||s.platform===filters.platform)&&(filters.site==="全部站点"||s.site===filters.site)).map(s=>s.type))].map(x=><option key={x}>{x}</option>)}</select>
-        <select aria-label="时间" value={filters.time} onChange={event => updateFilter("time", event.target.value)}><option>全部时间</option><option>最近7天</option><option>最近30天</option></select>
+        <WorkbenchDateRange label="选择日期" from={filters.from} to={filters.to} maxDate={localDay(new Date())} onChange={(from,to)=>setFilters(current=>({...current,from,to}))}/>
       </div>
       <div className={styles.filterActions}>
         <label className={styles.search}>
@@ -180,13 +193,13 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
     <section className={styles.metricsDigest} aria-label="核心经营指标">
       <header className={styles.digestHeader}><div><h2>经营表现</h2><span>核心指标 · {scopeLabel} · 按当前筛选汇总</span></div></header>
       <div className={styles.digestMain}>
-        <div className={styles.digestLead}><span>总 GMV</span><div><strong>—</strong><small>平台成交金额待接入</small></div><p>{visibleStores.length} 家店铺 · {scopeLabel} · 经营目标见目标管理</p></div>
-        <div className={styles.digestNoTrend} role="status"><strong>经营趋势待接入</strong><span>暂未获得平台按日期返回的 GMV，不展示推测走势</span></div>
+        <div className={styles.digestLead}><span>总 GMV（CNY）</span><div><strong data-metric="gmv" title={demoRateNote}>{formatDemoGmv(gmvCents)}</strong></div><p><small className={styles.demoMetricTag} title={demoRateNote}>演示数据 · 固定汇率折算</small></p><p>{visibleStores.length} 家店铺 · {scopeLabel}{unknownAmounts?` · ${unknownAmounts} 笔金额待核对`:""}</p></div>
+        <div className={styles.demoTrend} aria-label="GMV经营趋势（演示）"><header><strong>经营趋势</strong><small>GMV · CNY</small></header>{trend.length?<div className={styles.demoTrendBars}>{trend.map(r=><div key={r.day} title={r.day+(r.day!==r.end?" 至 "+r.end:"")+" · "+formatDemoGmv(r.value)}><i style={{height:(r.value/trendMax*100)+"%"}}/><small>{r.day.slice(5)}</small></div>)}</div>:<p>当前日期范围暂无演示数据</p>}</div>
       </div>
       <div className={styles.digestDetails}>
-        <article><span className={styles.digestLabel}><ShoppingCart size={15}/>订单量</span><strong>{scopedOrders.length.toLocaleString("zh-CN")}</strong><small>{scopedOrders.length?"当前范围演示订单 · 非实时平台数据":"平台订单未接入，当前无演示订单"}</small><div className={styles.digestProgress}><i data-tone="purple"/></div></article>
-        <article><span className={styles.digestLabel}><Eye size={15}/>曝光量</span><strong>—</strong><small>平台商品曝光统计待接入</small><div className={styles.digestProgress}><i data-tone="cyan"/></div></article>
-        <article><span className={styles.digestLabel}><MousePointerClick size={15}/>点击量</span><strong>—</strong><small>平台商品点击统计待接入</small><div className={styles.digestProgress}><i data-tone="red"/></div></article>
+        <article><span className={styles.digestLabel}><ShoppingCart size={15}/>订单量</span><strong data-metric="orders">{fmt(scopedOrders.length)}</strong><small>当前范围演示订单</small></article>
+        <article><span className={styles.digestLabel}><Eye size={15}/>曝光量</span><strong data-metric="impressions">{fmt(trafficTotal.impressions)}</strong><small title="近30天模拟数据，按筛选日期累计">按日累计 · 模拟曝光</small></article>
+        <article><span className={styles.digestLabel}><MousePointerClick size={15}/>点击量</span><strong data-metric="clicks">{fmt(trafficTotal.clicks)}</strong><small title="近30天模拟数据，按筛选日期累计">按日累计 · 模拟点击</small></article>
       </div>
     </section>
     <article className={styles.supportTracker}>
@@ -220,8 +233,8 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
             <span className={styles.matrixStore}><i><Store size={15}/></i><strong>{row.name}<small>{row.type}</small></strong></span>
             <span>{row.platform} · {row.site}</span>
             <span className={styles.matrixMetric}><strong>{demoOrderCount.toLocaleString("zh-CN")}</strong>{demoOrderCount?<small>演示</small>:null}</span>
-            <span className={styles.matrixMetric}>—</span>
-            <span className={styles.matrixMetric}>—</span>
+            <span className={styles.matrixMetric} data-metric="impressions">{fmt(trafficByStore.get(row.id)?.impressions??0)}</span>
+            <span className={styles.matrixMetric} data-metric="clicks">{fmt(trafficByStore.get(row.id)?.clicks??0)}</span>
             <span><em data-status={row.issue?"需关注":"待评估"} className={styles.matrixConnection}>{row.issue??"无已知异常"}</em></span>
             <span className={styles.matrixActions}><button type="button" onClick={()=>setDetailStoreId(row.id)}>查看详情</button>{row.issue?<button type="button" onClick={()=>router.push("/workbench/stores")}>去处理</button>:null}</span>
           </div>;
@@ -244,11 +257,12 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
         <header><div><h2>{detailStore.name}</h2><p>{detailStore.platform} · {detailStore.site} · {detailStore.type}</p></div><button type="button" onClick={()=>setDetailStoreId(null)}>关闭</button></header>
         <div className={styles.cockpitStoreStats}>
           <div><small>订单量</small><strong>{detailDemoOrders.toLocaleString("zh-CN")}</strong><span>{detailDemoOrders?"演示订单，仅当前筛选范围":"平台真实订单未接入"}</span></div>
-          <div><small>曝光量</small><strong>—</strong><span>平台指标待接入</span></div>
-          <div><small>点击量</small><strong>—</strong><span>平台指标待接入</span></div>
+          <div><small>曝光量</small><strong>{fmt(trafficByStore.get(detailStore.id)?.impressions??0)}</strong><span>模拟曝光</span></div>
+          <div><small>点击量</small><strong>{fmt(trafficByStore.get(detailStore.id)?.clicks??0)}</strong><span>模拟点击</span></div>
+          <div><small>GMV（CNY）</small><strong>{formatDemoGmv(gmvByStore.get(detailStore.id)??0)}</strong><span title={demoRateNote}>演示汇率折算</span></div>
         </div>
         <div className={styles.cockpitStoreConnection}><strong>连接状态</strong><span>{detailStore.issue??"未记录连接异常（不代表完成实时检测）"}</span></div>
-        <p className={styles.cockpitStoreHint}>统计范围：{scopeLabel}。演示订单与平台真实数据分开标识；未接入的指标不按 0 处理。</p>
+        <p className={styles.cockpitStoreHint}>统计范围：{scopeLabel}。GMV 来自模拟订单；曝光与点击为近30天按日生成的模拟数据，均非实时平台数据。</p>
         <footer><button type="button" onClick={()=>setDetailStoreId(null)}>关闭</button><button type="button" onClick={()=>router.push("/workbench/stores")}>{detailStore.issue?"前往店铺中心处理":"进入店铺中心"}</button></footer>
       </section>
     </div>:null}
