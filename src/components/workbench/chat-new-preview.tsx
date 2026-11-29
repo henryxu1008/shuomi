@@ -138,6 +138,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [projectEntry]=useState(()=>{const q=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const id=q.get("projectId");const template=projectTemplates.find(t=>t.name===q.get("projectTemplate"));const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===id&&p.status!=="已归档");return {mode:q.get("projectMode"),template,project}});
   const [linkedProjectId,setLinkedProjectId]=useState(projectEntry.project?.id||"");
   const [projectName,setProjectName]=useState(projectEntry.template?.name||"");
+  const [existingProjectId,setExistingProjectId]=useState(projectEntry.project?.id||"");
   const [skillEntry] = useState(()=>{const query=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const mode=query.get("skillMode");const name=query.get("skill")||"";return {mode,name}});
   const [taskEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("taskMode"));
   const [knowledgeEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("knowledgeMode"));
@@ -291,6 +292,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     }
     setConfirmation(true);
   };
+  const availableProjects=readPreviewProjects(organizationId,memberId).filter(project=>project.status!=="已归档");
   const visibleResources = (
     resourceTab==="我的项目" ? readPreviewProjects(organizationId,memberId).map(p=>p.name) :
     resourceTab==="我的技能" ? [...readEnabledPreviewSkills(organizationId,memberId),...readPersonalPreviewSkills(organizationId,memberId).map(skill=>skill.name)] :
@@ -317,7 +319,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");
     if(original)void requestOutcome(index,original.text);
   };
-  const startNewConversation = () => { onAction(""); setChatActive(false); setMessages(current=>current.filter(message=>message.jobId&&message.jobStatus!=="ready"&&message.jobStatus!=="failed"));setGuideFor(null);setExpandedDraftId(null);setConfirmDetailsOpen(false); setDraft(""); setConfirmation(false); setModeIndex(0); setSelectedResources([]); setSelectedStores([]); setFiles([]); setLinkedProjectId("");setProjectName(""); };
+  const startNewConversation = () => { onAction(""); setChatActive(false); setMessages(current=>current.filter(message=>message.jobId&&message.jobStatus!=="ready"&&message.jobStatus!=="failed"));setGuideFor(null);setExpandedDraftId(null);setConfirmDetailsOpen(false); setDraft(""); setConfirmation(false); setModeIndex(0); setSelectedResources([]); setSelectedStores([]); setFiles([]); setLinkedProjectId("");setExistingProjectId("");setProjectName(""); };
   const handleApproval = (message: PreviewMessage, confirm: boolean) => {
     if (!message.approval) return;
     if(confirm&&!(message.jobStatus==="ready"&&message.outcomeSections?.length)){onAction("尚未生成完整成果，无法确认保存");return;}
@@ -366,6 +368,15 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       }catch{onAction("定时任务保存失败，请检查浏览器存储权限");return;}
     }
     if(modeIndex===2){
+      if(existingProjectId){
+        const existing=readPreviewProjects(organizationId,memberId).find(project=>project.id===existingProjectId&&project.status!=="已归档");
+        if(!existing){onAction("所选项目不存在或已归档，请重新选择");return;}
+        setLinkedProjectId(existing.id);
+        setSelectedResources(old=>[...new Set([...old,existing.name])]);
+        setSelectedStores(existing.scope&&existing.scope!=="通用业务"?existing.scope.split("、"):[]);
+        setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已关联已有项目「"+existing.name+"」，本次会话可继续围绕项目目标开展工作。项目已有资源和任务在「我的项目」及对应业务菜单中管理；关联项目并不自动执行任务。"}]);
+        setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");onAction("已关联已有项目："+existing.name);return;
+      }
       if(linkedProjectId){onAction("当前会话已经关联项目，请继续描述工作或新建会话。");setConfirmation(false);return;}
       if(!projectName.trim()){onAction("请填写项目名称");return;}
       if(projectName.trim()===GROWTH_PROJECT_NAME&&organizationId==="SM-ENT-000001"&&memberId==="admin"){createGrowthDemo();return;}
@@ -399,13 +410,18 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           <label><span>执行时间</span><input type="time" value={scheduleTime} onChange={event => setScheduleTime(event.target.value)} /></label>
           <p>确认后保存可在任务中心查看的暂停计划；未接入调度器前不会实际触发执行。</p>
         </section>}
-        {modeIndex===2&&<section className={styles.scheduleFields}><label><span>项目名称</span><input aria-label="项目名称" value={projectName} onChange={e=>setProjectName(e.target.value)} placeholder="请输入项目名称" required/></label>{projectEntry.template&&<p>项目模板：{projectEntry.template.name}</p>}<p>确认后保存本地演示项目并自动关联会话。</p></section>}
+        {modeIndex===2&&<section className={styles.scheduleFields}>
+          <label><span>操作方式</span><select aria-label="项目操作方式" value={existingProjectId?"existing":"new"} onChange={e=>{setExistingProjectId(e.target.value==="new"?"":availableProjects[0]?.id||"")}}><option value="new">创建新项目</option>{availableProjects.length>0&&<option value="existing">加入已有项目</option>}</select></label>
+          {existingProjectId?<label><span>选择已有项目</span><select aria-label="选择已有项目" value={existingProjectId} onChange={e=>setExistingProjectId(e.target.value)}>{availableProjects.map(project=><option key={project.id} value={project.id}>{project.name}</option>)}</select></label>:<label><span>项目名称</span><input aria-label="项目名称" value={projectName} onChange={e=>setProjectName(e.target.value)} placeholder="请输入项目名称" required/></label>}
+          {projectEntry.template&&!existingProjectId&&<p>项目模板：{projectEntry.template.name}</p>}
+          <p>{existingProjectId?"关联后继续当前会话，原项目的任务、资源和报告保持不变。":"确认后创建项目并在「我的项目」中管理，不自动启动后台任务。"}</p>
+        </section>
         <div className={styles.confirmSummary}>{modeIndex === 1 && <><span>执行安排</span><strong>{scheduleDescription}</strong></>}<span>执行方式</span><strong>{mode.title}</strong><span>工作内容</span><p>{draft}</p><span>关联店铺</span><p>{selectedStores.length ? selectedStores.join("、") : "未关联店铺"}</p><span>引用资源</span><p>{selectedResources.length ? selectedResources.join("、") : "由硕米自动匹配"}</p></div>
         <footer className={styles.drawerFooter}><button onClick={() => setConfirmation(false)}>返回修改</button><button type="button" aria-expanded={confirmDetailsOpen} onClick={()=>setConfirmDetailsOpen(value=>!value)}>{confirmDetailsOpen?"收起详情":"查看详情"}</button><button className={styles.primary} onClick={confirmAction}>确认并继续</button></footer>
         {confirmDetailsOpen&&<section className={styles.draftDetails} aria-label="当前任务计划完整详情">
           <header><strong>{mode.title} · 草案详情</strong><small>核对信息及执行边界</small></header>
           <dl><div><dt>工作目标</dt><dd>{draft||"待补充"}</dd></div>
-           {modeIndex===2&&<div><dt>项目名称</dt><dd>{projectName||"待填写"}</dd></div>}
+           {modeIndex===2&&<div><dt>项目</dt><dd>{existingProjectId?availableProjects.find(project=>project.id===existingProjectId)?.name||"待重新选择":projectName||"待填写"}</dd></div>}
            {modeIndex===1&&<div><dt>执行频率</dt><dd>{scheduleDescription}</dd></div>}
            <div><dt>业务范围</dt><dd>{selectedStores.length?selectedStores.join("、"):"尚未指定店铺"}</dd></div>
            <div><dt>关联资源</dt><dd>{selectedResources.length?selectedResources.join("、"):"未手动关联，需执行时确认可用资源"}</dd></div>
