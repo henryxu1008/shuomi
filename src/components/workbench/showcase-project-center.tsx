@@ -15,6 +15,7 @@ import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {reconcileSixDemoProjects} from "./showcase-project-reconcile";
+import {orderedProjectTasks,firstIncompleteTaskIndex,isFiniteExecutionTask,confirmPlannedProject} from "./project-execution-plan";
 const titles:Record<string,string>={home:"项目中心",active:"进行中项目",mine:"我的项目",recent:"最近访问",templates:"项目模板",archived:"已归档项目"};
 const descriptions:Record<string,string>={home:"从目标到成果，掌握项目进度；具体任务执行在任务中心完成。",active:"查看项目进度与关联资源，管理目标和阶段成果。",mine:"查看项目进度与关联资源，创建、配置及管理项目执行计划。",recent:"继续查看近期打开的项目与当前执行进度。",templates:"按业务需求选择官方模板，查看介绍后创建项目。",archived:"归档项目的资料与报告将继续保留，查看详情后可申请恢复。"};
 const fmt=(t:number)=>t>10000?new Date(t).toLocaleDateString("zh-CN"):"示例记录";
@@ -36,11 +37,11 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const detail=records.find(p=>p.id===detailId);const template=projectTemplates.find(p=>p.name===templateName);
  const linkedTasks:DemoProjectTask[]=detail?(()=>{void taskRevision;return readShowcaseTaskCenterTasks(organizationId,memberId).filter(t=>t.projectId===detail.id)})():[];
  const taskCounters={completed:linkedTasks.filter(t=>t.state==="completed").length,pending:linkedTasks.filter(t=>t.state==="pending").length,errors:linkedTasks.filter(t=>t.state==="errors").length,running:linkedTasks.filter(t=>t.state==="running").length};
- const priorityTasks=[...linkedTasks].sort((a,b)=>({errors:0,pending:1,revision:2,running:3,scheduled:4,completed:5}[a.state]-{errors:0,pending:1,revision:2,running:3,scheduled:4,completed:5}[b.state]));
- const actionableTasks=priorityTasks.filter(t=>t.state==="errors"||t.state==="pending"||t.state==="revision");
- const currentTask=actionableTasks[0]??priorityTasks.find(t=>t.state==="running")??priorityTasks[0];
- const executionTasks=linkedTasks.filter(t=>t.state!=="scheduled"&&t.sourceKind!=="goal"&&t.sourceKind!=="analysis");
- const monitoringTasks=linkedTasks.filter(t=>t.sourceKind==="goal"||t.sourceKind==="analysis");
+ const plannedTasks=orderedProjectTasks(linkedTasks);
+ const executionTasks=plannedTasks.filter(isFiniteExecutionTask);
+ const currentStepIndex=firstIncompleteTaskIndex(executionTasks);
+ const currentTask=currentStepIndex>=0?executionTasks[currentStepIndex]:undefined;
+ const monitoringTasks=plannedTasks.filter(t=>t.sourceKind==="goal"||t.sourceKind==="analysis"||t.state==="scheduled");
  const summary=summarizeProjectWorkflow(detail??{status:"进行中"} as PreviewProject,linkedTasks);
  const derivedProgress=summary.progress;
  let derivedStatus=summary.status;
@@ -117,6 +118,8 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const taskDetailUrl=(task:DemoProjectTask)=>"/workbench/ai/tasks?preview=1&projectId="+encodeURIComponent(task.projectId??detail?.id??"")+"&taskId="+encodeURIComponent(task.id);
  const taskLabel=(state:DemoProjectTask["state"])=>({pending:"待确认",running:"进行中",completed:"已完成",errors:"异常阻断",scheduled:"定时计划",revision:"待修改"}[state]);
  const goProjectTasks=(id:string)=>{close();router.push("/workbench/ai/tasks?preview=1&projectId="+encodeURIComponent(id))};
+ const startConfirmedPlan=()=>{if(!detail)return;const outcome=confirmPlannedProject(organizationId,memberId,detail.id);setNotice(outcome.message);if(outcome.ok)refresh()};
+ const openPlannedTask=(task:DemoProjectTask)=>{close();router.push(task.businessPath?task.businessPath+(task.businessPath.includes("?")?"&":"?")+"preview=1":taskDetailUrl(task))};
  const previewResource=(kind:string,id:string)=>{
   if(kind==="skill"){const item=readPersonalPreviewSkills(organizationId,memberId).find(s=>s.id===id);if(item){setResourcePreview({title:item.name,content:item.description});return;}}
   if(kind==="knowledge"){const item=readKnowledgeState(organizationId,memberId).items.find(k=>k.id===id);if(item){setResourcePreview({title:item.name,content:item.description});return;}}
@@ -161,11 +164,11 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  refresh();
 },[organizationId,memberId,pathname]);
  useEffect(()=>{refresh();setDetailId("");setTemplateName("");setConfirm(null);setFilter(new URLSearchParams(location.hash.split("?")[1]||"").get("status")||"全部");setGroupFilter("全部分组");setGroups(readPreviewProjectGroups());setGroupManager(false);setQuery("");setSearch("")},[pathname]);
- useEffect(()=>{const params=new URLSearchParams((location.hash.split("?")[1]||location.search.slice(1)));const requested=params.get("projectId");if(!requested)return;const found=readPreviewProjects(organizationId,memberId).find(p=>p.id===requested);if(!found)return;setDetailId(found.id);setDetailTab("resources");setShowProgressEditor(false);setMilestone(found.milestone);setProgress(found.progress);setStatus(found.status==="已归档"?found.previousStatus||"进行中":found.status)},[pathname]);
+ useEffect(()=>{const params=new URLSearchParams((location.hash.split("?")[1]||location.search.slice(1)));const requested=params.get("projectId");if(!requested)return;const found=readPreviewProjects(organizationId,memberId).find(p=>p.id===requested);if(!found)return;setDetailId(found.id);setDetailTab("tasks");setShowProgressEditor(false);setMilestone(found.milestone);setProgress(found.progress);setStatus(found.status==="已归档"?found.previousStatus||"进行中":found.status)},[pathname]);
  useEffect(()=>{if((detailId||templateName)&&!dialog.current?.open)dialog.current?.showModal();else if(!detailId&&!templateName&&dialog.current?.open)dialog.current.close()},[detailId,templateName]);
  const go=(suffix="",state="")=>{setDetailId("");setTemplateName("");const target=PROJECT_ROOT+(suffix?"/"+suffix:"");if(onSectionSelect)onSectionSelect(target);else router.push(target+"?preview=1"+(state?"&status="+encodeURIComponent(state):""));if(state||suffix===tab)setFilter(state||"全部")};
  const save=(p:PreviewProject)=>{try{savePreviewProject(p,organizationId,memberId);refresh();return true}catch{setNotice("无法保存本地演示记录，请检查浏览器存储权限。");return false}};
- const open=(p:PreviewProject)=>{setDetailTab("resources");setShowProgressEditor(false);save({...p,visited:Date.now()});setDetailId(p.id);setMilestone(p.milestone);setProgress(p.progress);setStatus(p.status==="已归档"?p.previousStatus||"进行中":p.status);setReport("");setConfirm(null)};
+ const open=(p:PreviewProject)=>{setDetailTab("tasks");setShowProgressEditor(false);save({...p,visited:Date.now()});setDetailId(p.id);setMilestone(p.milestone);setProgress(p.progress);setStatus(p.status==="已归档"?p.previousStatus||"进行中":p.status);setReport("");setConfirm(null)};
  const close=()=>{setShowProgressEditor(false);setAcceptanceNote("");setAcceptanceReportIds([]);setDetailId("");setTemplateName("");setConfirm(null);setTaskPicker(false);setTaskPickerQuery("");setTaskUnlink(null);setBusinessPicker(null);setBusinessQuery("");setResourcePicker(null);setUnlinkTarget(null);setResourcePreview(null)};
  const confirmFinalAcceptance=()=>{
    if(!detail||detail.status==="已归档")return;
@@ -213,8 +216,8 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
    <h2 id="project-guide-start">创建项目，只需要三步</h2>
    <div className={s.guideSteps}>{[
     ["01","创建项目","填写项目名称、目标和业务范围"],
-    ["02","关联工作","关联AI会话、任务和相关资源"],
-    ["03","持续推进","查看进度、处理确认并保存成果"]
+    ["02","AI规划","自动拆分任务并匹配店铺、知识和技能"],
+    ["03","按序执行","确认计划后逐项执行、核对成果"]
    ].map(([number,title,description])=><article key={number}><b>{number}</b><h3>{title}</h3><p>{description}</p></article>)}</div>
    <div className={s.guideActions}><button type="button" onClick={()=>go("templates")}>查看项目模板</button></div>
   </section>
@@ -237,7 +240,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
    <div className={s.projectOverviewSection}><small>业务范围</small><p>{detail.scope||"暂未限定"}</p></div>
    <div className={s.projectOverviewSection}><small>当前阶段</small><strong>{detail.milestone||"待规划"}</strong></div>
    {currentTask&&<div className={s.projectOverviewSection}><small>当前待处理</small><p>{currentTask.name}</p></div>}
-   {detail.status!=="已归档"&&<div className={s.projectProgressEditor}>
+   {detail.status!=="已归档"&&!detail.started&&<div className={s.projectProgressEditor}>
     <button type="button" className={s.projectEditToggle} aria-expanded={showProgressEditor} onClick={()=>setShowProgressEditor(v=>!v)}>{showProgressEditor?"收起编辑":"编辑项目进展"}</button>
     {showProgressEditor&&<div className={s.projectEditFields}>
      {executionTasks.length===0&&<label>项目状态<select aria-label="项目状态" value={status} onChange={e=>setStatus(e.target.value as Exclude<ProjectStatus,"已归档">)}><option value="进行中">进行中</option><option value="待确认">待确认</option><option value="已完成">已完成</option></select></label>}
@@ -248,20 +251,32 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
   </aside>
   <section className={s.projectMain}>
    <nav className={s.projectDetailTabs} aria-label="项目详情内容">
-    {([{id:"tasks",label:"执行任务"},{id:"resources",label:"项目资源"},{id:"results",label:"项目成果"}] as const).map(item=><button type="button" key={item.id} aria-pressed={detailTab===item.id} className={detailTab===item.id?s.detailTabActive:""} onClick={()=>setDetailTab(item.id)}>{item.label}</button>)}
+    {([{id:"tasks",label:"执行步骤"},{id:"resources",label:"计划资源"},{id:"results",label:"项目成果"}] as const).map(item=><button type="button" key={item.id} aria-pressed={detailTab===item.id} className={detailTab===item.id?s.detailTabActive:""} onClick={()=>setDetailTab(item.id)}>{item.label}</button>)}
    </nav>
    <div className={s.projectTabContent}>
     {detailTab==="tasks"?<>
-     {detail.stages?.length?<><div className={s.projectTabHeading}><h3>项目规划步骤</h3><span>仅展示规划，不代表实际业务已执行</span></div><div className={s.projectCompactList}>{detail.stages.map((stage,index)=><div key={stage.title} className={s.projectCompactRow}><div><strong>{String(index+1).padStart(2,"0")} · {stage.title}</strong><small>{stage.detail}</small></div><span className={s.projectTaskStatus}>规划</span></div>)}</div></>:null}
-     <div className={s.projectTabHeading}><h3>当前需要处理</h3><span>{actionableTasks.length?actionableTasks.length+" 项待处理":"暂无待确认或异常"}</span></div>
-     {actionableTasks.length?<div className={s.projectCompactList}>{actionableTasks.map(t=><div key={t.id} className={s.projectCompactRow}><div><strong>{t.name}</strong><small>{t.description}</small></div><button type="button" className={s.primary} onClick={()=>{close();router.push(t.businessPath?t.businessPath+(t.businessPath.includes("?")?"&":"?")+"preview=1":taskDetailUrl(t))}}>{relatedTaskLabel(t)}</button></div>)}</div>:<p className={s.projectEmpty}>当前没有需要人工处理的事项。</p>}
-     {monitoringTasks.length>0&&<p className={s.projectEmpty}>另有 {monitoringTasks.length} 项经营指标或目标持续监控，仍可查看和处理预警，但不计入项目执行完成率。</p>}
-      <div className={s.projectTabHeading}><h3>执行任务</h3><span>已完成 {executionTasks.filter(t=>t.state==="completed").length} / 共 {executionTasks.length} 项 · 定时计划与经营监控单独管理</span></div>
-     {linkedTasks.length?<div className={s.projectCompactList}>{priorityTasks.map(t=><div key={t.id} className={s.projectCompactRow}><div><strong>{t.name}</strong><small>{t.time}</small></div><span className={s.projectTaskStatus} data-task-state={t.state}>{taskLabel(t.state)}</span><button type="button" onClick={()=>{close();router.push(taskDetailUrl(t))}}>查看</button>{detail.status!=="已归档"&&!t.id.startsWith("demo-task-")&&<button type="button" onClick={()=>setTaskUnlink({id:t.id,name:t.name})}>解除关联</button>}</div>)}</div>:<p className={s.projectEmpty}>暂无关联任务</p>}
-     <div className={s.projectResourcePickerActions}>{detail.status!=="已归档"&&<><button type="button" className={s.primary} onClick={()=>addProjectTask(detail.id)}>新建关联任务</button><button type="button" onClick={()=>{setTaskPicker(true);setTaskPickerQuery("")}}>引用已有任务</button><button type="button" onClick={()=>{setBusinessPicker("listing");setBusinessQuery("")}}>关联业务记录</button></>}<button type="button" className={s.projectAllTasks} onClick={()=>goProjectTasks(detail.id)}>查看全部任务</button></div>
+      <div className={s.projectTabHeading}><h3>{detail.started?"项目执行步骤":"AI 项目执行计划"}</h3><span>{detail.started?"已完成 "+executionTasks.filter(t=>t.state==="completed").length+" / "+executionTasks.length+" 项":"确认计划后按顺序执行"}</span></div>
+      {!detail.started&&<p className={s.projectPlanNotice}>启动前由硕米 AI 规划任务顺序及需要的店铺、知识与技能；确认后锁定计划，执行中不再随意调整。</p>}
+      {detail.started&&monitoringTasks.length>0&&<p className={s.projectPlanNotice}>另有 {monitoringTasks.length} 项经营监控或定时计划单独追踪，不计入顺序执行进度。</p>}
+      {detail.started?executionTasks.length?
+       <div className={s.projectSequentialList} aria-label="按顺序执行的项目任务">
+        {executionTasks.map((task,index)=>{
+         const done=task.state==="completed",active=index===currentStepIndex;
+         const label=done?"已完成":active?taskLabel(task.state):"待执行";
+         return <div key={task.id} className={s.projectSequentialRow} data-step={done?"done":active?"current":"future"} data-task-id={task.id}>
+          <div className={s.projectSequenceNumber}>{String(index+1).padStart(2,"0")}</div>
+          <div className={s.projectSequenceText}><strong>{task.name}</strong><small>{done?(task.result??"该步骤已完成，可查看执行记录"):active?(task.description||task.time):"前一步完成后再执行"}</small></div>
+          <span className={s.projectTaskStatus} data-task-state={active||done?task.state:"scheduled"}>{label}</span>
+          {done?<button type="button" onClick={()=>{close();router.push(taskDetailUrl(task))}}>查看结果</button>:active?<button type="button" className={s.primary} onClick={()=>openPlannedTask(task)}>{task.state==="running"?"查看进度":"去处理"}</button>:null}
+         </div>
+        })}
+       </div>:<div className={s.projectEmptyState}>执行计划里还没有任务；请先在硕米 AI 中生成完整任务安排。</div>:
+       <div className={s.projectSequentialList} aria-label="待确认的AI项目计划">{(detail.stages??[]).map((step,index)=><div className={s.projectSequentialRow} key={index}><div className={s.projectSequenceNumber}>{String(index+1).padStart(2,"0")}</div><div className={s.projectSequenceText}><strong>{step.title}</strong><small>{step.detail}</small></div><span className={s.projectTaskStatus}>待启动</span></div>)}</div>}
+      {!detail.started&&detail.status!=="已归档"&&<div className={s.projectPlanFooter}><button type="button" onClick={()=>chat("reference",detail.id)}>前往 AI 规划</button><button type="button" className={s.primary} disabled={!detail.stages?.length} onClick={startConfirmedPlan}>确认计划并启动</button></div>}
+      {resolvedResourceLinks.length>0&&<div className={s.projectPlanResources}><strong>计划已匹配资源</strong><span>{resolvedResourceLinks.map(link=>link.label).join(" · ")}</span><small>执行中只读，原始业务数据在对应模块维护</small></div>}
     </>:detailTab==="resources"?<>
-     <div className={s.projectTabHeading}><h3>项目引用资源</h3><span>共 {resolvedResourceLinks.length} 项</span></div><div className={s.projectResourcePickerActions}>{detail.status!=="已归档"&&<><button type="button" onClick={()=>{setResourcePicker("store");setResourceQuery("")}}>选择已有店铺</button><button type="button" onClick={()=>{setResourcePicker("batch");setResourceQuery("")}}>选择商品批次</button><button type="button" onClick={()=>{setResourcePicker("skill");setResourceQuery("")}}>引用技能</button><button type="button" onClick={()=>{setResourcePicker("knowledge");setResourceQuery("")}}>引用知识</button><button type="button" onClick={()=>{setResourcePicker("report");setResourceQuery("")}}>引用已有报告</button></>}</div><p className={s.projectEmpty}>引用不改变资源归属；解除引用也不会删除原资源。</p>
-     {resolvedResourceLinks.length?<div className={s.projectCompactList}>{resolvedResourceLinks.map(link=><div key={link.kind+":"+link.id} className={s.projectResourceRow}><div><strong>{link.label}</strong><small>{link.status}{link.note?" · "+link.note:""}</small></div><div>{["skill","knowledge","report"].includes(link.kind)?<button type="button" onClick={()=>previewResource(link.kind,link.id)}>查看</button>:null}{link.path?<button type="button" onClick={()=>{const path=link.path;if(!path)return;router.push(link.kind==="store"?"/workbench/stores?preview=1&storeId="+encodeURIComponent(link.id):path+(path.includes("?")?"&":"?")+"preview=1")}}>前往</button>:null}{detail.status!=="已归档"&&<button type="button" onClick={()=>setUnlinkTarget({kind:link.kind,id:link.id,label:link.label})}>解除引用</button>}</div></div>)}</div>:<p className={s.projectEmpty}>暂无关联资源</p>}
+     <div className={s.projectTabHeading}><h3>项目引用资源</h3><span>共 {resolvedResourceLinks.length} 项</span></div><p className={s.projectEmpty}>这些资源由 AI 在启动前匹配并确认。执行期间只读；如业务目标需要变化，应暂停项目并重新规划。</p>
+     {resolvedResourceLinks.length?<div className={s.projectCompactList}>{resolvedResourceLinks.map(link=><div key={link.kind+":"+link.id} className={s.projectResourceRow}><div><strong>{link.label}</strong><small>{link.status}{link.note?" · "+link.note:""}</small></div><div>{["skill","knowledge","report"].includes(link.kind)?<button type="button" onClick={()=>previewResource(link.kind,link.id)}>查看</button>:null}{link.path?<button type="button" onClick={()=>{const path=link.path;if(!path)return;router.push(link.kind==="store"?"/workbench/stores?preview=1&storeId="+encodeURIComponent(link.id):path+(path.includes("?")?"&":"?")+"preview=1")}}>前往</button>:null}}</div></div>)}</div>:<p className={s.projectEmpty}>暂无关联资源</p>}
     </>:<>
      <div className={s.projectTabHeading}><h3>项目成果</h3><span>{linkedReports.length} 份来源于本项目的报告</span></div>
      <p className={s.projectEmpty}>这里展示项目产生的报告和阶段结果；引用的历史报告请在「项目资源」查看。是否生成报告由实际需要决定。</p>
