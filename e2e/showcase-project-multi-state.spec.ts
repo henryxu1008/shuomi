@@ -9,6 +9,7 @@ async function openProjects(page:import("@playwright/test").Page){
 test("project fixture statuses and linked resources appear together",async({page})=>{
  await openProjects(page);
  await expect(page.getByRole("button",{name:"最近访问",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("button",{name:"管理分组",exact:true})).toHaveCount(0);
  for(const id of ["demo-project-shein-growth","demo-project-pod-images","demo-project-selected-sales","demo-project-completed-review"])
   await expect(page.locator('tr[data-project-id="'+id+'"]')).toBeVisible();
  await page.locator('tr[data-project-id="demo-project-pod-images"]').getByRole("button",{name:"查看详情"}).click();
@@ -161,4 +162,15 @@ test("unlinking an ordinary task keeps its original execution record and permits
  await detail.getByRole("button",{name:"引用已有任务"}).click();
  const picker=detail.getByRole("dialog",{name:"引用已有任务"});
  await expect(picker.getByText("可解除的项目测试任务")).toBeVisible();
+});
+
+test("project list excludes scheduled plans from its completion denominator",async({page})=>{
+ await openProjects(page);
+ const row=page.locator('tr[data-project-id="demo-project-shein-growth"]');
+ await expect(row.getByText(/项执行任务已完成/)).toBeVisible();
+ const label=await row.locator("td").nth(3).innerText();
+ expect(label).not.toContain("/2 项执行任务已完成");
+ await row.getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await expect(detail.getByText(/项完成/).first()).toBeVisible();
 });
