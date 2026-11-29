@@ -564,18 +564,38 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
             {!existingProjectId?<><div className={styles.projectGoalFields}><label className={styles.projectNameField}>项目名称<input aria-label="项目名称" value={projectName} onChange={e=>setProjectName(e.target.value)} placeholder={draft.split(/[，。；\n]/)[0].slice(0,32)}/></label><div className={styles.projectPeriod}><span>项目周期</span><strong>{projectPlan.duration}</strong></div></div><p>{projectPlan.goal}</p></>:<p>{availableProjects.find(p=>p.id===existingProjectId)?.goal} · 原项目资源与成果保持不变。</p>}
           </section>
           {!existingProjectId&&<>
-          <section className={`${styles.projectPlanBlock} ${styles.projectStagesBlock}`}><div className={styles.projectPlanHeading}><strong>项目执行计划</strong><small>{projectPlan.stages.length} 个阶段</small></div><ol className={styles.projectPhases}>{projectPlan.stages.map((stage,index)=><li key={stage.title}><b>{index+1}</b><div><strong>{stage.title}</strong><small>{stage.detail}</small></div><span>{stage.period}</span></li>)}</ol></section>
-          <section className={`${styles.projectPlanBlock} ${styles.projectResourcesBlock}`} aria-label="关联资源"><div className={styles.projectPlanHeading}><strong>关联资源</strong><small>已匹配 {projectLinks.length} 项</small></div>
-            {(projectNeedsStore||validSelectedStores.length>0)&&<div className={styles.projectResourceLine}><div><strong>目标店铺</strong><small>{validSelectedStores.join("、")||"尚未选择店铺"}</small></div><span data-state={validSelectedStores.length?"ready":"waiting"}>{validSelectedStores.length?"已关联":"待选择"}</span><button type="button" onClick={()=>{setPendingStores(selectedStores);setDrawer("stores")}}>{validSelectedStores.length?"更换":"选择店铺"}</button></div>}
-            {visibleProjectKinds.map(kind=>{const links=projectLinks.filter(l=>l.kind===kind),label=kind==="knowledge"?"知识库":kind==="skill"?"技能库":"参考报告";return <div className={styles.projectResourceLine} key={kind}><div><strong>{label}</strong><small>{links.map(l=>l.label).join("、")||(kind==="report"?"暂无参考报告":prepareProjectResources?"确认后准备资源草案":"暂不准备")}</small></div><span data-state={links.length?"ready":"waiting"}>{links.length?"已匹配":kind==="report"?"可选":prepareProjectResources?"AI协助创建":"暂不配置"}</span><button type="button" onClick={()=>openProjectResource(kind)}>{links.length?"更换":"选择已有"}</button></div>})}
-            {!projectNeedsStore&&!validSelectedStores.length&&!visibleProjectKinds.length&&<p>本项目无需预先配置资源，可以直接创建。</p>}
-            {missingProjectKinds.length>0&&<button className={styles.projectTextButton} type="button" onClick={()=>setPrepareProjectResources(v=>!v)}>{prepareProjectResources?"暂不准备缺少的资源":"由 AI 准备缺少的资源"}</button>}
-            {projectNeedsStore&&!validSelectedStores.length&&<p>可以先创建项目；店铺相关任务需绑定并授权后执行。</p>}
-            {invalidResourceNames.length>0&&<p>不可用的资源不会被关联：{invalidResourceNames.join("、")}</p>}
+          <div className={styles.projectPlanColumns}>
+           <section className={`${styles.projectPlanBlock} ${styles.projectStagesBlock}`} aria-label="项目执行计划">
+            <div className={styles.projectPlanHeading}><div className={styles.projectSectionTitle}><span className={styles.projectSectionIndex}>01</span><strong>项目执行计划</strong></div><small>共 {projectPlan.stages.length} 个阶段</small></div>
+            <ol className={styles.projectPhases}>{projectPlan.stages.map((stage,index)=><li key={stage.title} className={styles.projectPhaseCard}>
+             <b>{String(index+1).padStart(2,"0")}</b><div><strong>{stage.title}</strong><small>{stage.detail}</small></div><span>{stage.period}</span>
+            </li>)}</ol>
+           </section>
+           <section className={`${styles.projectPlanBlock} ${styles.projectResourcesBlock}`} aria-label="关联资源">
+            <div className={styles.projectPlanHeading}><div className={styles.projectSectionTitle}><span className={styles.projectSectionIndex}>02</span><strong>关联资源</strong></div><small>已选择 {projectLinks.length} 项</small></div>
+            <div className={styles.projectResourceCards}>
+            {(projectNeedsStore||validSelectedStores.length>0)&&<div className={styles.projectResourceLine}>
+             <div><strong>目标店铺</strong><small>{validSelectedStores.join("、")||"尚未选择；涉及店铺数据的执行须先绑定"}</small></div>
+             <span data-state={validSelectedStores.length?"ready":"waiting"}>{validSelectedStores.length?"已关联":"待选择"}</span>
+             <button type="button" onClick={()=>{setPendingStores(selectedStores);setDrawer("stores")}}>{validSelectedStores.length?"更换":"选择店铺"}</button>
+            </div>}
+            {visibleProjectKinds.map(kind=>{const links=projectLinks.filter(l=>l.kind===kind),label=kind==="knowledge"?"知识库":kind==="skill"?"技能库":"参考报告";return <div className={styles.projectResourceLine} key={kind}>
+             <div><strong>{label}</strong><small>{links.map(l=>l.label).join("、")||(kind==="report"?"暂无参考报告，可后续引用":prepareProjectResources?"可由 AI 协助准备草案":"暂不引用")}</small></div>
+             <span data-state={links.length?"ready":"waiting"}>{links.length?"已匹配":kind==="report"?"可选":prepareProjectResources?"待准备":"可选"}</span>
+             <button type="button" onClick={()=>openProjectResource(kind)}>{links.length?"更换":"选择已有"}</button>
+            </div>})}
+            </div>
+            {!projectNeedsStore&&!validSelectedStores.length&&!visibleProjectKinds.length&&<p className={styles.projectResourceHint}>本项目无需预先引用资源，可直接创建。</p>}
+            {missingProjectKinds.length>0&&<button className={styles.projectTextButton} type="button" onClick={()=>setPrepareProjectResources(v=>!v)}>{prepareProjectResources?"取消 AI 资源准备":"AI 协助准备缺失资源"}</button>}
+            {invalidResourceNames.length>0&&<p className={styles.projectResourceHint}>未找到的资源不会被引用：{invalidResourceNames.join("、")}</p>}
+           </section>
+          </div>
+          <section className={`${styles.projectPlanBlock} ${styles.projectOutcomesBlock}`}><div className={styles.projectPlanHeading}><div className={styles.projectSectionTitle}><span className={styles.projectSectionIndex}>03</span><strong>预期成果</strong></div><small>执行后按需生成</small></div>
+           <ul className={styles.projectOutcomes}>{projectPlan.outcomes.map((outcome,index)=><li key={outcome}><span className={styles.projectOutcomeNumber}>{String(index+1).padStart(2,"0")}</span><strong>{outcome}</strong><small>完成相关阶段后沉淀成果</small></li>)}</ul>
+           <p className={styles.projectOutcomeHint}>已有报告只作为参考；新生成的报告独立保存到「我的报告」，项目按需引用。</p>
           </section>
-          <section className={`${styles.projectPlanBlock} ${styles.projectOutcomesBlock}`}><div className={styles.projectPlanHeading}><strong>预期成果</strong><small>执行后生成</small></div><ul className={styles.projectOutcomes}>{projectPlan.outcomes.map(outcome=><li key={outcome}>{outcome}</li>)}</ul><p>已有报告作为参考；新报告保存至我的报告并关联项目。</p></section>
           </>}
-          <footer className={styles.projectPlanFooter}><button type="button" onClick={()=>{setConfirmation(false);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button><button className={styles.primary} type="button" onClick={confirmAction}>{existingProjectId?"确认加入项目":"确认创建项目"}</button></footer>
+          <footer className={styles.projectPlanFooter}><span className={styles.projectFooterNote}>{existingProjectId?"现有项目的资料与任务不变":"资源均为按需引用，确认后保存项目计划"}</span><button type="button" onClick={()=>{setConfirmation(false);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button><button className={styles.primary} type="button" onClick={confirmAction}>{existingProjectId?"确认加入项目":"确认创建项目"}</button></footer>
         </div>}
         {modeIndex!==2&&<>
         <div className={styles.confirmSummary}>{modeIndex === 1 && <><span>执行安排</span><strong>{scheduleDescription}</strong></>}<span>执行方式</span><strong>{mode.title}</strong><span>工作内容</span><p>{draft}</p><span>关联店铺</span><p>{selectedStores.length ? selectedStores.join("、") : "未关联店铺"}</p><span>引用资源</span><p>{selectedResources.length ? selectedResources.join("、") : "由硕米自动匹配"}</p></div>
