@@ -94,7 +94,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
  const action=(t:ShowcaseTask)=>t.businessPath&&(t.state==="pending"||t.state==="errors"||t.state==="revision")?"去业务处理":t.state==="pending"?"去确认":t.state==="errors"?"去处理":t.state==="scheduled"?"详情":t.state==="revision"?"重新提交":"查看";
  const title=mode==="all"?"任务中心":mode==="pending"?"待确认任务":mode==="running"?"进行中任务":mode==="completed"?"已完成任务":labels[mode];
  return <div data-task-center-preview={mode} className={`${styles.page} ${styles.tasksPreview} ${extra.root}`}>
- <header className={`${styles.header} ${extra.pageHeader}`}><div><div className={styles.breadcrumb}>AI工作台 / 任务中心</div><h1>任务中心</h1><p>{projectIdFilter?"当前仅显示所选项目关联的演示任务；不涉及真实平台操作。":"通过硕米Chat发起任务，在这里跟踪执行进度、处理确认事项并查看成果。"}</p></div><button className={styles.primary} onClick={()=>navigate("/workbench/ai/chat/new?preview=1&taskMode="+(mode==="scheduled"?"scheduled":"task"))}>＋ 新建任务</button></header>
+ <header className={`${styles.header} ${extra.pageHeader}`}><div><div className={styles.breadcrumb}>AI工作台 / 任务中心</div><h1>任务中心</h1><p>{projectIdFilter?"当前仅显示所选项目关联的演示任务；不涉及真实平台操作。":"通过硕米Chat发起任务，在这里跟踪执行进度、处理确认事项并查看成果。"}</p></div><button className={styles.primary} onClick={()=>navigate("/workbench/ai/chat/new?preview=1&taskMode="+(mode==="scheduled"?"scheduled":"task")+(projectIdFilter?"&projectId="+encodeURIComponent(projectIdFilter):""))}>＋ 新建任务</button></header>
  {tabNavigation}
  {mode==="all"&&<div className={extra.guide} aria-label="任务指南">
   <section className={extra.guideIntro}>
