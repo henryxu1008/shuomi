@@ -10,6 +10,7 @@ import {readKnowledgeState} from "./showcase-knowledge-groups";
 import {readPreviewReports} from "./showcase-report-center";
 import {readShowcaseTaskCenterTasks} from "./showcase-task-center";
 import {createFirstGrowthProjectDemo,GROWTH_PROJECT_ID} from "./first-growth-project-demo";
+import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
 const titles:Record<string,string>={home:"项目中心",active:"进行中项目",mine:"我的项目",recent:"最近访问",templates:"项目模板",archived:"已归档项目"};
 const descriptions:Record<string,string>={home:"从目标到成果，掌握项目进度；具体任务执行在任务中心完成。",active:"查看项目进度与关联资源，管理目标和阶段成果。",mine:"查看项目进度与关联资源，创建、配置及管理项目执行计划。",recent:"继续查看近期打开的项目与当前执行进度。",templates:"按业务需求选择官方模板，查看介绍后创建项目。",archived:"归档项目的资料与报告将继续保留，查看详情后可申请恢复。"};
 const fmt=(t:number)=>t>10000?new Date(t).toLocaleDateString("zh-CN"):"示例记录";
@@ -32,6 +33,17 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const currentTask=actionableTasks[0]??priorityTasks.find(t=>t.state==="running")??priorityTasks[0];
  const derivedProgress=linkedTasks.length?Math.round(taskCounters.completed/linkedTasks.length*100):null;
  const linkedReports=detail?readPreviewReports(organizationId,memberId).reports.filter(r=>r.projectId===detail.id):[];
+ const resolvedResourceLinks=detail?.links?.map(link=>{
+  if(link.kind==="skill"&&!readPersonalPreviewSkills(organizationId,memberId).some(x=>x.id===link.id))return {...link,status:"待配置" as const,note:"该技能目前不在我的技能中"};
+  if(link.kind==="knowledge"&&!readKnowledgeState(organizationId,memberId).items.some(x=>x.id===link.id))return {...link,status:"待配置" as const,note:"该知识目前不在我的知识库中"};
+  if(link.kind==="report"&&!readPreviewReports(organizationId,memberId).reports.some(x=>x.id===link.id))return {...link,status:"待配置" as const,note:"报告尚未生成或已移除"};
+  if(link.kind==="store"){
+   const store=readDemoStoreBindings(organizationId).find(x=>x.id===link.id);
+   if(!store||store.archived||!store.platformStoreId||store.ownerMemberId!==memberId||store.connectionIssue||!demoStoreServiceActive(store))return {...link,status:"待选择" as const,note:"当前店铺不可用，需重新选择或确认授权"};
+  }
+  return link;
+ })??[];
+
  const relatedTaskLabel=(task:DemoProjectTask)=>task.state==="errors"?"去处理":task.state==="pending"?"去确认":task.state==="revision"?"去修改":"查看任务";
  const taskDetailUrl=(task:DemoProjectTask)=>"/workbench/ai/tasks?preview=1&projectId="+encodeURIComponent(task.projectId??detail?.id??"")+"&taskId="+encodeURIComponent(task.id);
  const taskLabel=(state:DemoProjectTask["state"])=>({pending:"待确认",running:"进行中",completed:"已完成",errors:"异常阻断",scheduled:"定时计划",revision:"待修改"}[state]);
@@ -124,8 +136,8 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
      {linkedTasks.length?<div className={s.projectCompactList}>{priorityTasks.map(t=><div key={t.id} className={s.projectCompactRow}><div><strong>{t.name}</strong><small>{t.time}</small></div><span className={s.projectTaskStatus} data-task-state={t.state}>{taskLabel(t.state)}</span><button type="button" onClick={()=>{close();router.push(taskDetailUrl(t))}}>查看</button></div>)}</div>:<p className={s.projectEmpty}>暂无关联任务</p>}
      <button type="button" className={s.projectAllTasks} onClick={()=>goProjectTasks(detail.id)}>查看全部任务</button>
     </>:detailTab==="resources"?<>
-     <div className={s.projectTabHeading}><h3>关联资源</h3><span>共 {detail.links?.length??0} 项</span></div>
-     {detail.links?.length?<div className={s.projectCompactList}>{detail.links.map(link=><div key={link.kind+":"+link.id} className={s.projectResourceRow}><div><strong>{link.label}</strong><small>{link.status}</small></div><div>{["skill","knowledge","report"].includes(link.kind)?<button type="button" onClick={()=>previewResource(link.kind,link.id)}>查看</button>:null}{link.path?<button type="button" onClick={()=>router.push(link.path+"?preview=1")}>前往</button>:null}</div></div>)}</div>:<p className={s.projectEmpty}>暂无关联资源</p>}
+     <div className={s.projectTabHeading}><h3>关联资源</h3><span>共 {resolvedResourceLinks.length} 项</span></div>
+     {resolvedResourceLinks.length?<div className={s.projectCompactList}>{resolvedResourceLinks.map(link=><div key={link.kind+":"+link.id} className={s.projectResourceRow}><div><strong>{link.label}</strong><small>{link.status}</small></div><div>{["skill","knowledge","report"].includes(link.kind)?<button type="button" onClick={()=>previewResource(link.kind,link.id)}>查看</button>:null}{link.path?<button type="button" onClick={()=>router.push(link.path+"?preview=1")}>前往</button>:null}</div></div>)}</div>:<p className={s.projectEmpty}>暂无关联资源</p>}
     </>:<>
      <div className={s.projectTabHeading}><h3>项目成果</h3><span>{linkedReports.length} 份关联报告</span></div>
      {linkedReports.length?<div className={s.projectCompactList}>{linkedReports.map(r=><div key={r.id} className={s.projectCompactRow}><div><strong>{r.title}</strong><small>演示报告 · 来源项目已关联 · {new Date(r.createdAt).toLocaleDateString("zh-CN")}</small></div><button type="button" onClick={()=>previewResource("report",r.id)}>查看</button>{r.documentPath?<a className={s.projectDocumentLink} href={"https://github.com/zhonghaizhong/shuomi/blob/main/public"+r.documentPath} target="_blank" rel="noopener noreferrer">文档</a>:null}</div>)}</div>:<p className={s.projectEmpty}>暂无已生成报告，请从任务中心核对生成结果。</p>}
