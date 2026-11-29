@@ -8,7 +8,7 @@ import {readEnabledPreviewSkills,readPersonalPreviewSkills,savePersonalPreviewSk
 import {savePersonalKnowledge,readKnowledgeState} from "./showcase-knowledge-groups";
 import {savePreviewReport,readPreviewReports} from "./showcase-report-center";
 import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
-import {createFirstGrowthProjectDemo,GROWTH_PROJECT_ID,GROWTH_PROJECT_NAME} from "./first-growth-project-demo";
+import {createFirstGrowthProjectDemo,GROWTH_PROJECT_NAME} from "./first-growth-project-demo";
 
 // Stable mode indices are used by existing tasks, schedules and project links.
 // Presentation order is independent: task creation directly follows new chat.
@@ -172,11 +172,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const modeGuide=guideFor===null?null:modeGuides[guideFor];
   const jobMessages=messages.filter(message=>message.jobId&&message.jobStatus!=="ready"&&message.jobStatus!=="failed"&&message.jobStatus!=="blocked");
   useEffect(()=>{try{localStorage.setItem(storageKey,JSON.stringify({messages:messages.slice(-100),chatActive}))}catch{/* Browser storage may be disabled. */}},[storageKey,messages,chatActive]);
-  useEffect(()=>{if(organizationId!=="SM-ENT-000001"||memberId!=="admin"||readPreviewProjects(organizationId,memberId).some(p=>p.id===GROWTH_PROJECT_ID))return;
-   // The first demo is initialized through the Chat flow; no report or external task is fabricated.
-   createGrowthDemo();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[organizationId,memberId]);
+  // Initialize the first demo only through the explicit Chat action, never on route entry.
+  // This preserves task/report/knowledge entry modes and the cleared workspace.
   // A configured service owns the work, and is polled by job id. Closing the dialog
   // does not cancel it; after reload the persisted job ids can be checked again.
   useEffect(()=>{

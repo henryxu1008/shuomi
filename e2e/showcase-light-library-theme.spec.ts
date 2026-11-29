@@ -418,7 +418,7 @@ test("archived project categories come from archived records and are hidden when
  await expect(root.getByRole("heading",{name:"已归档项目"})).toBeVisible();
  await expect(root.locator('form[class*="filters"] [class*="tabs"] button')).toHaveCount(0);
  await page.evaluate(()=>{
-  sessionStorage.setItem("shuomi-preview-projects-v1",JSON.stringify([
+  sessionStorage.setItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin",JSON.stringify([
    {id:"test-archived-one",name:"广告复盘",goal:"复盘",scope:"美国站",category:"自定义运营",milestone:"归档",progress:100,status:"已归档",updated:1,visited:1,archivedAt:1,reports:[],resources:[]},
    {id:"test-archived-two",name:"商品改版",goal:"改版",scope:"美国站",category:"新商品实验",milestone:"归档",progress:100,status:"已归档",updated:2,visited:2,archivedAt:2,reports:[],resources:[]}
   ]));
@@ -432,7 +432,7 @@ test("archived project categories come from archived records and are hidden when
  await expect(root.getByText("广告复盘")).toBeVisible();
 });
 
-test("My Knowledge retains fixed search, group tools and table header with seeded project knowledge",async({page})=>{
+test("My Knowledge retains fixed search, group tools and table header in an empty workspace",async({page})=>{
  await page.goto("/shuomi/#/workbench/ai/knowledge/mine");
  const root=page.locator("[data-my-knowledge-groups]");
  await expect(root).toBeVisible();
@@ -444,8 +444,8 @@ test("My Knowledge retains fixed search, group tools and table header with seede
  await expect(root.getByRole("button",{name:"管理分组"})).toBeVisible();
  await expect(root.getByRole("table")).toBeVisible();
  await expect(root.getByRole("columnheader")).toHaveCount(5);
- await expect(root.locator("tbody tr")).toHaveCount(4);
- await expect(root.getByText("SHEIN 经营指标与利润核对规范（演示）")).toBeVisible();
+ await expect(root.getByText("暂无知识库",{exact:true})).toBeVisible();
+ await expect(root.getByText("SHEIN 经营指标与利润核对规范（演示）")).toHaveCount(0);
  await expect(root.getByRole("button",{name:"添加官方知识",exact:true})).toHaveCount(0);
 });
 
@@ -467,7 +467,7 @@ test("My Knowledge toolbar stays in one row and its table has no vertical scroll
  expect(Math.max(...positions.map(p=>center(p!)))-Math.min(...positions.map(p=>center(p!)))).toBeLessThan(6);
  const table=root.getByRole("table");
  const dimensions=await table.evaluate(el=>({height:el.getBoundingClientRect().height,rows:el.querySelectorAll("tbody tr").length}));
- expect(dimensions.rows).toBe(5);expect(dimensions.height).toBeGreaterThan(85);
+ expect(dimensions.rows).toBe(1);expect(dimensions.height).toBeGreaterThan(85);
  const scroll=await root.locator('[class*="tableWrap"]').evaluate(el=>({height:el.clientHeight,scrollHeight:el.scrollHeight,overflowY:getComputedStyle(el).overflowY}));
  expect(scroll.scrollHeight-scroll.height).toBeLessThanOrEqual(2);
  expect(scroll.overflowY).not.toBe("scroll");
@@ -546,7 +546,7 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await expect(page.locator("[data-report-center]").getByText("美国站商品市场调研演示")).toBeVisible();
 });
 
-test("My Skills keeps filtering and group management visible with seeded project skills",async({page})=>{
+test("My Skills keeps filtering and group management visible in an empty workspace",async({page})=>{
  await page.goto("/shuomi/#/workbench/agents/skills/mine");
  const root=page.locator('[data-skill-showcase="true"]');
  const toolbar=root.getByRole("region",{name:"我的技能筛选"});
@@ -555,7 +555,8 @@ test("My Skills keeps filtering and group management visible with seeded project
  await expect(toolbar.getByRole("combobox",{name:"按技能分组筛选"})).toHaveCount(0);
  await expect(toolbar.getByRole("textbox",{name:"搜索技能名称"})).toBeVisible();
  await expect(root.getByRole("table")).toBeVisible();
- await expect(root.getByText("SHEIN 店铺利润诊断流程（演示）")).toBeVisible();
+ await expect(root.getByText("暂无已启用的技能",{exact:true})).toBeVisible();
+ await expect(root.getByText("SHEIN 店铺利润诊断流程（演示）")).toHaveCount(0);
  await toolbar.getByRole("button",{name:"管理分组"}).click();
  const dialog=page.getByRole("dialog",{name:"管理技能分组"});
  await expect(dialog).toBeVisible();

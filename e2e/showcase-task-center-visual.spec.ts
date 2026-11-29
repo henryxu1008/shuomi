@@ -3,6 +3,7 @@ const routes=["","/running","/pending","/completed","/errors","/scheduled"];
 // Seed only the isolated Playwright browser session. Real user data remains empty.
 async function seedTaskTestData(page:import("@playwright/test").Page){
  await page.goto("/shuomi/#/workbench/ai/tasks");
+ await expect(page.locator("[data-task-center-preview]")).toBeVisible();
  await page.evaluate(()=>{
   const now="演示时间";
   const rows=[
@@ -12,7 +13,7 @@ async function seedTaskTestData(page:import("@playwright/test").Page){
    {id:"e2e-error",name:"测试异常任务",description:"授权异常",scope:"演示店铺",state:"errors",time:now},
    {id:"e2e-plan",name:"每日店铺经营简报",description:"演示定时计划",scope:"演示店铺",state:"scheduled",frequency:"每天 08:30",time:now}
   ];
-  sessionStorage.setItem("shuomi-task-center-demo-v1:SM-ENT-000001:admin",JSON.stringify(rows));
+  sessionStorage.setItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin",JSON.stringify(rows));
  });
  await page.reload();
 }
@@ -68,7 +69,7 @@ test("task center dual theme surfaces, grid alignment and modal visibility",asyn
 // The user-facing task detail deliberately has no fake failure/completion controls.
 async function executorEvent(page:import("@playwright/test").Page,id:string,change:Record<string,unknown>,event:string){
  await page.evaluate(({id,change,event})=>{
-  const key="shuomi-task-center-demo-v1:SM-ENT-000001:admin";
+  const key="shuomi-task-center-clean-v1:SM-ENT-000001:admin";
   const rows=JSON.parse(sessionStorage.getItem(key)??"[]");
   const task=rows.find((row:{id:string})=>row.id===id);
   if(!task)throw new Error("Missing executor fixture: "+id);
@@ -123,7 +124,7 @@ test("schedule exposes an independent executor record in plan history",async({pa
  await expect(dialog.getByRole("button",{name:"发起一次演示执行",exact:true})).toHaveCount(0);
  // The scheduler, not the plan detail UI, originates execution records.
  await page.evaluate(()=>{
-  const key="shuomi-task-center-demo-v1:SM-ENT-000001:admin";
+  const key="shuomi-task-center-clean-v1:SM-ENT-000001:admin";
   const rows=JSON.parse(sessionStorage.getItem(key)??"[]");
   const plan=rows.find((row:{id:string})=>row.id==="e2e-plan");
   if(!plan)throw new Error("Missing schedule fixture");

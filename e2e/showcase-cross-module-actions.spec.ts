@@ -32,7 +32,7 @@ test("task and project creation produce visible local drafts",async({page})=>{
  const projectId=await row.getAttribute("data-project-id");
  expect(projectId).toBeTruthy();
  await page.evaluate(id=>{
-  const key="shuomi-reports-demo-v1:SM-ENT-000001:admin";
+  const key="shuomi-reports-clean-v1:SM-ENT-000001:admin";
   const store=JSON.parse(sessionStorage.getItem(key)??'{"groups":[],"reports":[]}');
   store.reports.push({id:"e2e-growth-report",title:"增长计划成果",type:"调研报告",createdAt:Date.now(),favorite:false,group:"",summary:"演示执行器生成的阶段报告",projectId:id});
   sessionStorage.setItem(key,JSON.stringify(store));
