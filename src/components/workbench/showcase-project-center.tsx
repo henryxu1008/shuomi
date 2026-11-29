@@ -3,11 +3,11 @@ import type {ReactNode} from "react";
 import {useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {Plus,Target,MessagesSquare,ListChecks,FileCheck2} from "lucide-react";
-import {PROJECT_ROOT,projectTemplates,projectChatUrl,readPreviewProjects,savePreviewProject,readPreviewProjectGroups,writePreviewProjectGroups,demoProjectTasks,type DemoProjectTask,type PreviewProject,type ProjectStatus} from "./showcase-project-data";
+import {PROJECT_ROOT,projectTemplates,projectChatUrl,readPreviewProjects,savePreviewProject,readPreviewProjectGroups,writePreviewProjectGroups,ensureProjectDemoWorkspace,demoProjectTasks,type DemoProjectTask,type PreviewProject,type ProjectStatus} from "./showcase-project-data";
 import s from "./showcase-project-center.module.css";
-import {readPersonalPreviewSkills} from "./showcase-skill-library";
-import {readKnowledgeState} from "./showcase-knowledge-groups";
-import {readPreviewReports} from "./showcase-report-center";
+import {readPersonalPreviewSkills,projectDemoSkills,savePersonalPreviewSkill} from "./showcase-skill-library";
+import {readKnowledgeState,projectDemoKnowledge,writeKnowledgeState} from "./showcase-knowledge-groups";
+import {readPreviewReports,projectDemoReports,writePreviewReports} from "./showcase-report-center";
 import {readShowcaseTaskCenterTasks} from "./showcase-task-center";
 import {ensureFirstGrowthProjectOutline,ensureFirstGrowthDiagnosisSkill,ensureFirstGrowthKnowledge,ensureFirstGrowthReferenceReport,GROWTH_PROJECT_ID} from "./first-growth-project-demo";
 import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
@@ -74,7 +74,27 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const addGroup=()=>{const name=groupDraft.trim();if(!name||name.length>40||groups.includes(name))return;if(persistGroups([...groups,name])){setGroupDraft("");setNotice("已创建分组，可在项目详情中分配项目。")}};
  const renameGroup=(old:string)=>{const name=groupRename.trim();if(!name||name.length>40||groups.some(g=>g===name&&g!==old))return;try{const next=readPreviewProjects(organizationId,memberId).map(p=>p.group===old?{...p,group:name}:p);writePreviewProjectGroups(groups.map(g=>g===old?name:g));for(const row of next.filter(p=>p.group===name))savePreviewProject(row,organizationId,memberId);setGroups(groups.map(g=>g===old?name:g));refresh();setGroupFilter(v=>v===old?name:v);setEditingGroup("");setGroupRename("");setNotice("分组名称已更新，关联项目仍保留。")}catch{setNotice("分组重命名失败，请重试。")}};
  const deleteGroup=(name:string)=>{try{for(const project of readPreviewProjects(organizationId,memberId).filter(p=>p.group===name))savePreviewProject({...project,group:undefined},organizationId,memberId);if(persistGroups(groups.filter(g=>g!==name))){refresh();setGroupFilter(v=>v===name?"全部分组":v);setNotice("分组已删除，所属项目已转为未分组，没有删除项目。")}}catch{setNotice("分组删除失败，请重试。")}};
- useEffect(()=>{if(organizationId!=="SM-ENT-000001"||memberId!=="admin")return;ensureFirstGrowthProjectOutline(organizationId,memberId);ensureFirstGrowthDiagnosisSkill(organizationId,memberId);ensureFirstGrowthKnowledge(organizationId,memberId);ensureFirstGrowthReferenceReport(organizationId,memberId);refresh()},[organizationId,memberId,pathname]);
+ useEffect(()=>{
+ if(organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
+ ensureProjectDemoWorkspace(organizationId,memberId);
+ const marker="shuomi-project-resource-fixtures-v1:"+organizationId+":"+memberId;
+ if(sessionStorage.getItem(marker)!=="done"){
+  const existingSkills=readPersonalPreviewSkills(organizationId,memberId);
+  for(const item of projectDemoSkills)if(!existingSkills.some(saved=>saved.id===item.id))savePersonalPreviewSkill(item,organizationId,memberId);
+  const knowledge=readKnowledgeState(organizationId,memberId);
+  const extraKnowledge=projectDemoKnowledge.filter(item=>!knowledge.items.some(saved=>saved.id===item.id));
+  if(extraKnowledge.length)writeKnowledgeState(organizationId,memberId,{...knowledge,items:[...knowledge.items,...extraKnowledge]});
+  const reports=readPreviewReports(organizationId,memberId);
+  const extraReports=projectDemoReports.filter(item=>!reports.reports.some(saved=>saved.id===item.id));
+  if(extraReports.length)writePreviewReports(organizationId,memberId,{...reports,reports:[...reports.reports,...extraReports]});
+  sessionStorage.setItem(marker,"done");
+ }
+ ensureFirstGrowthProjectOutline(organizationId,memberId);
+ ensureFirstGrowthDiagnosisSkill(organizationId,memberId);
+ ensureFirstGrowthKnowledge(organizationId,memberId);
+ ensureFirstGrowthReferenceReport(organizationId,memberId);
+ refresh();
+},[organizationId,memberId,pathname]);
  useEffect(()=>{refresh();setDetailId("");setTemplateName("");setConfirm(null);setFilter(new URLSearchParams(location.hash.split("?")[1]||"").get("status")||"全部");setGroupFilter("全部分组");setGroups(readPreviewProjectGroups());setGroupManager(false);setQuery("");setSearch("")},[pathname]);
  useEffect(()=>{const params=new URLSearchParams((location.hash.split("?")[1]||location.search.slice(1)));const requested=params.get("projectId");if(!requested)return;const found=readPreviewProjects(organizationId,memberId).find(p=>p.id===requested);if(!found)return;setDetailId(found.id);setDetailTab(found.id===GROWTH_PROJECT_ID?"resources":"tasks");setMilestone(found.milestone);setProgress(found.progress);setStatus(found.status==="已归档"?found.previousStatus||"进行中":found.status)},[pathname]);
  useEffect(()=>{if((detailId||templateName)&&!dialog.current?.open)dialog.current?.showModal();else if(!detailId&&!templateName&&dialog.current?.open)dialog.current.close()},[detailId,templateName]);
