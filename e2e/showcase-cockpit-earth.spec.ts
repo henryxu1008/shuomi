@@ -25,7 +25,7 @@ test("purple cockpit hero loads a real textured 3D globe without a GIF", async (
   expect(globeBox!.x + globeBox!.width).toBeLessThanOrEqual(heroBox!.x + heroBox!.width + 1);
   await expect(page.locator('[class*="overviewGlobe"] svg')).toHaveCount(0);
   await expect(page.getByRole("heading", {name:"经营全局 · 一屏掌握"})).toBeVisible();
-  await expect(page.getByText("汇聚多店铺经营表现、核心指标与风险动态，让每一次决策都有清晰依据。")).toBeVisible();
+  await expect(page.getByText("按平台、站点及时间范围查看经营指标、演示订单和店铺连接情况。")).toBeVisible();
   const copy = await page.locator('[class*="overviewFeature"] [class*="heroCopy"]').boundingBox();
   expect(copy).not.toBeNull();
   expect(copy!.x + copy!.width).toBeLessThanOrEqual(globeBox!.x + 2);

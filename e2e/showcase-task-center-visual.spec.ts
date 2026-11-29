@@ -12,7 +12,7 @@ async function seedTaskTestData(page:import("@playwright/test").Page){
    {id:"e2e-error",name:"测试异常任务",description:"授权异常",scope:"演示店铺",state:"errors",time:now},
    {id:"e2e-plan",name:"每日店铺经营简报",description:"演示定时计划",scope:"演示店铺",state:"scheduled",frequency:"每天 08:30",time:now}
   ];
-  sessionStorage.setItem("shuomi-task-center-demo-v1",JSON.stringify(rows));
+  sessionStorage.setItem("shuomi-task-center-demo-v1:SM-ENT-000001:admin",JSON.stringify(rows));
  });
  await page.reload();
 }
@@ -68,7 +68,7 @@ test("task center dual theme surfaces, grid alignment and modal visibility",asyn
 // The user-facing task detail deliberately has no fake failure/completion controls.
 async function executorEvent(page:import("@playwright/test").Page,id:string,change:Record<string,unknown>,event:string){
  await page.evaluate(({id,change,event})=>{
-  const key="shuomi-task-center-demo-v1";
+  const key="shuomi-task-center-demo-v1:SM-ENT-000001:admin";
   const rows=JSON.parse(sessionStorage.getItem(key)??"[]");
   const task=rows.find((row:{id:string})=>row.id===id);
   if(!task)throw new Error("Missing executor fixture: "+id);
@@ -81,12 +81,12 @@ test("task lifecycle preserves review conversation, handles retry and retains co
  await seedTaskTestData(page);
  const base="/shuomi/#/workbench/ai/tasks";
  await page.goto(base+"/pending");
- await page.getByRole("button",{name:"去确认",exact:true}).first().click();
+ await page.locator('[class*="taskRow"]').filter({hasText:"美国站潜力商品分析"}).getByRole("button",{name:"去确认",exact:true}).click();
  let dialog=page.getByRole("dialog");
  await dialog.getByRole("textbox",{name:"处理说明"}).fill("演示：先核对商品筛选规则");
  await dialog.getByRole("button",{name:"发送消息",exact:true}).click();
  await dialog.getByRole("button",{name:"关闭弹窗"}).click();
- await page.getByRole("button",{name:"去确认",exact:true}).first().click();
+ await page.locator('[class*="taskRow"]').filter({hasText:"美国站潜力商品分析"}).getByRole("button",{name:"去确认",exact:true}).click();
  await expect(page.getByRole("log").getByText("演示：先核对商品筛选规则",{exact:true})).toBeVisible();
  await dialog.getByRole("button",{name:"确认并继续执行",exact:true}).click();
  await page.goto(base+"/running");
@@ -123,7 +123,7 @@ test("schedule exposes an independent executor record in plan history",async({pa
  await expect(dialog.getByRole("button",{name:"发起一次演示执行",exact:true})).toHaveCount(0);
  // The scheduler, not the plan detail UI, originates execution records.
  await page.evaluate(()=>{
-  const key="shuomi-task-center-demo-v1";
+  const key="shuomi-task-center-demo-v1:SM-ENT-000001:admin";
   const rows=JSON.parse(sessionStorage.getItem(key)??"[]");
   const plan=rows.find((row:{id:string})=>row.id==="e2e-plan");
   if(!plan)throw new Error("Missing schedule fixture");

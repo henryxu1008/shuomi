@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import styles from "./chat-new-preview.module.css";
+import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
 import {readPreviewProjects, createPreviewProject, savePreviewProject, projectTemplates} from "./showcase-project-data";
 import {readEnabledPreviewSkills,readPersonalPreviewSkills,savePersonalPreviewSkill} from "./showcase-skill-library";
 import {savePersonalKnowledge,readKnowledgeState} from "./showcase-knowledge-groups";
@@ -309,11 +310,9 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const resourceLabel = selectedResources.length ? selectedResources.join("、") : "由硕米自动匹配";
     if(modeIndex===6){
       try{
-        const key="shuomi-task-center-demo-v1";
-        const existing=JSON.parse(sessionStorage.getItem(key)||"[]");
-        const rows=Array.isArray(existing)?existing:[];
-        const item={id:crypto.randomUUID(),name:request.slice(0,60),description:"通过硕米Chat创建的任务草案，待人工确认执行",scope:selectedStores.join("、")||"通用业务",state:"pending",time:"刚刚创建"};
-        sessionStorage.setItem(key,JSON.stringify([item,...rows]));
+        const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
+        const item:ShowcaseTask={id:crypto.randomUUID(),name:request.slice(0,60),description:"通过硕米Chat创建的任务草案，待人工确认执行",scope:selectedStores.join("、")||"通用业务",state:"pending",time:"刚刚创建",projectId:linkedProjectId||undefined};
+        saveShowcaseTaskCenterTasks(organizationId,memberId,[item,...rows]);
         setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已保存任务草案至任务中心「待确认」。当前仅为本地演示数据，尚未实际执行。可前往任务中心查看并确认。"}]);
         setChatActive(true);setConfirmation(false);setDraft("");onAction("任务草案已加入任务中心待确认（演示）");return;
       }catch{onAction("演示任务保存失败，请检查浏览器存储权限");return;}
