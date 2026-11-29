@@ -75,7 +75,9 @@ test("cockpit quick actions navigate to the intended existing pages", async ({ p
   await expect(page).toHaveURL(/#\/workbench\/overview\/stores/);
   await page.goto(cockpit);
   const dashboard = page.locator('[data-dashboard="operations"]');
-  await expect(dashboard).toContainText("尚无与当前店铺范围关联的可核验任务数据");
+  await expect(dashboard.getByRole("article",{name:"AI 执行与待办"})).toBeVisible();
+  await expect(dashboard).toContainText("任务中心演示记录");
+  await expect(dashboard).toContainText("待确认");
   await dashboard.getByRole("button", { name: "查看任务中心", exact: true }).click();
   await expect(page).toHaveURL(/#\/workbench\/ai\/tasks(?:\?|$)/);
   await page.goto(cockpit);
