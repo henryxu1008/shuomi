@@ -79,14 +79,14 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
   ];
   const links=(store:ReturnType<typeof readDemoStoreBindings>[number]|undefined,extra:ProjectResourceLink[])=>[...storeLink(store),...extra];
   const batchLink:ProjectResourceLink[]=batch?[{kind:"batch",id:batch.id,label:batch.name,status:"演示可引用",path:"/workbench/data/mine",note:"我的数据中已有的POD演示批次"}]:[];
-  const projects:PreviewProject[]=[
+  const projects:PreviewProject[]=([
    {id:projectId("pod"),name:"POD 服装新品开发与图片审核",goal:"沿现有POD服装批次完成印花审核、SKU匹配和产品图复核",scope:us?.name??"美国站目标店铺待选择",category:"商品开发",milestone:"逐SKU商品图复核",progress:35,status:"进行中",updated:now,visited:now,reports:[],links:links(us,[...batchLink,knowledgeLink("pod",knowledge[0].name),skillLink("pod",skills[0].name)]),resources:[],started:true},
    {id:projectId("growth"),name:"SHEIN 美国站经营诊断与改善",goal:"验证店铺数据来源、诊断经营异常并核对改善方案",scope:us?.name??"美国站目标店铺待选择",category:"店铺经营",milestone:"经营数据权限确认",progress:0,status:"待确认",updated:now-1800000,visited:now-1800000,reports:[],links:links(us,[knowledgeLink("growth",knowledge[1].name),skillLink("growth",skills[1].name),reportLink("growth",reports[0].title)]),resources:[],started:true},
    {id:projectId("listing"),name:"英国站商品刊登异常恢复",goal:"复核店铺商品价格、库存及需要补齐的平台字段",scope:uk?.name??"英国站目标店铺待选择",category:"商品优化",milestone:"修复异常与退回重做",progress:20,status:"待确认",updated:now-3600000,visited:now-3600000,reports:[],links:links(uk,[knowledgeLink("listing",knowledge[2].name),skillLink("listing",skills[2].name)]),resources:[],started:true},
    {id:projectId("finished"),name:"加拿大站商品内容质量阶段复盘",goal:"模拟完成商品资料与SKU字段校对并形成内部阶段验收",scope:ca?.name??"加拿大站目标店铺待选择",category:"商品优化",milestone:"阶段验收完成",progress:100,status:"已完成",updated:now-7200000,visited:now-7200000,reports:[],links:links(ca,[skillLink("listing",skills[2].name),reportLink("finished",reports[1].title)]),resources:[],started:true,
     finalAcceptance:{confirmedAt:now-7200000,confirmedBy:"admin（模拟）",conclusion:"已完成人工演示资料核对和阶段复盘，不代表商品已在真实平台发布。",taskFingerprint:fingerprint(tasks.filter(t=>t.projectId===projectId("finished"))),reportIds:[reportId("finished")]}},
    {id:projectId("archived"),name:"英国站候选商品调研归档",goal:"整理候选产品的可证实供货信息，保存阶段研究报告",scope:uk?.name??"英国站候选商品",category:"新品调研",milestone:"已归档",progress:100,status:"已归档",archivedAt:now-86400000,previousStatus:"已完成",updated:now-86400000,visited:now-86400000,reports:[],links:links(uk,[knowledgeLink("research",knowledge[3].name),skillLink("research",skills[3].name),reportLink("research",reports[2].title)]),resources:[],started:true}
-  ].map(p=>({...p,resources:(p.links??[]).map(link=>link.label)}));
+   ] as PreviewProject[]).map(p=>({...p,resources:(p.links??[]).map(link=>link.label)}));
   // Only replace the five demo domains in this account. Nothing else is cleared.
   const scope=encodeURIComponent(org)+":"+encodeURIComponent(member);
   sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,JSON.stringify(projects));
