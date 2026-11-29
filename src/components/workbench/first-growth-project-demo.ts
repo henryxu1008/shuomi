@@ -156,8 +156,8 @@ export function createFirstGrowthProjectDemo(organizationId:string,memberId:stri
  savePreviewProject(project,organizationId,memberId);
  const tasks=readShowcaseTaskCenterTasks(organizationId,memberId);
  const additions:ShowcaseTask[]=[
-  {id:"growth-us-check-source-v1",projectId:GROWTH_PROJECT_ID,resourceIds:[GROWTH_SKILL_ID,...(knowledge?[knowledge.id]:[])],name:"核对目标店铺与经营数据来源",description:store?"核对"+store.name+"的经营指标、权限、时间范围及缺失字段；尚未读取实时经营数据":"当前未找到当前成员可用的美国站店铺；先在店铺中心选择或完成授权",scope:project.scope,state:"pending",time:"等待确认",history:[{time:"演示创建",event:"已在硕米Chat建立店铺及数据核对任务；未执行外部调用"}]},
-  {id:"growth-us-weekly-plan-v1",projectId:GROWTH_PROJECT_ID,resourceIds:[GROWTH_SKILL_ID,...(knowledge?[knowledge.id]:[])],name:"每周经营复盘计划",description:"演示周期计划配置；后台调度器未接通，待数据核对及正式授权后启用",scope:project.scope,state:"scheduled",paused:true,frequency:"每周一 09:00",time:"计划未启用",history:[{time:"演示创建",event:"已创建暂停的周期计划，未实际调度"}]}
+  {id:"growth-us-check-source-v1",projectId:GROWTH_PROJECT_ID,createdAt:new Date().toISOString(),resourceIds:[GROWTH_SKILL_ID,...(knowledge?[knowledge.id]:[])],name:"核对目标店铺与经营数据来源",description:store?"核对"+store.name+"的经营指标、权限、时间范围及缺失字段；尚未读取实时经营数据":"当前未找到当前成员可用的美国站店铺；先在店铺中心选择或完成授权",scope:project.scope,state:"pending",time:"等待确认",history:[{time:"演示创建",event:"已在硕米Chat建立店铺及数据核对任务；未执行外部调用"}]},
+  {id:"growth-us-weekly-plan-v1",projectId:GROWTH_PROJECT_ID,createdAt:new Date().toISOString(),resourceIds:[GROWTH_SKILL_ID,...(knowledge?[knowledge.id]:[])],name:"每周经营复盘计划",description:"演示周期计划配置；后台调度器未接通，待数据核对及正式授权后启用",scope:project.scope,state:"scheduled",paused:true,frequency:"每周一 09:00",time:"计划未启用",history:[{time:"演示创建",event:"已创建暂停的周期计划，未实际调度"}]}
  ];
  saveShowcaseTaskCenterTasks(organizationId,memberId,[...additions.filter(t=>!tasks.some(existing=>existing.id===t.id)),...tasks]);
  return {projectId:project.id,created:true,storeName:store?.name??null,status:store?"ready":"needs-store",skillId:GROWTH_SKILL_ID,knowledgeId:knowledge?.id??""};

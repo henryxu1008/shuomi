@@ -355,7 +355,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     if(modeIndex===6){
       try{
         const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
-        const item:ShowcaseTask={id:crypto.randomUUID(),name:request.slice(0,60),description:"通过硕米Chat创建的任务草案，待人工确认执行",scope:selectedStores.join("、")||"通用业务",state:"pending",time:"刚刚创建",projectId:linkedProjectId||undefined};
+        const item:ShowcaseTask={id:crypto.randomUUID(),createdAt:new Date().toISOString(),name:request.slice(0,60),description:"通过硕米Chat创建的任务草案，待人工确认执行",scope:selectedStores.join("、")||"通用业务",state:"pending",time:"刚刚创建",projectId:linkedProjectId||undefined};
         saveShowcaseTaskCenterTasks(organizationId,memberId,[item,...rows]);
         setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已保存任务草案至任务中心「待确认」。当前仅为本地演示数据，尚未实际执行。可前往任务中心查看并确认。"}]);
         setChatActive(true);setConfirmation(false);setDraft("");onAction("任务草案已加入任务中心待确认（演示）");return;
@@ -365,7 +365,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       if(!scheduleTime||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(scheduleTime)){onAction("请设置有效的执行时间");return;}
       try{
         const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
-        const task:ShowcaseTask={id:crypto.randomUUID(),name:request.slice(0,60),description:"由当前会话保存的周期执行计划（本地演示，未创建后台调度作业）",scope:storeLabel,state:"scheduled",time:"未实际调度",frequency:scheduleDescription,paused:true,projectId:linkedProjectId||undefined,history:[{time:"创建时",event:"计划已保存；等待正式调度接入与权限校验"}]};
+        const task:ShowcaseTask={id:crypto.randomUUID(),createdAt:new Date().toISOString(),name:request.slice(0,60),description:"由当前会话保存的周期执行计划（本地演示，未创建后台调度作业）",scope:storeLabel,state:"scheduled",time:"未实际调度",frequency:scheduleDescription,paused:true,projectId:linkedProjectId||undefined,history:[{time:"创建时",event:"计划已保存；等待正式调度接入与权限校验"}]};
         saveShowcaseTaskCenterTasks(organizationId,memberId,[task,...rows]);
         setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已保存定时计划到任务中心「定时任务」："+task.name+"。执行安排："+scheduleDescription+"。计划暂处于暂停状态，尚未接入自动调度；可在任务中心查看并管理。"}]);
         setChatActive(true);setConfirmation(false);setDraft("");onAction("定时计划已保存至任务中心（本地演示）");return;

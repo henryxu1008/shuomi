@@ -11,6 +11,7 @@ import {readDemoOrders} from "../stores/showcase-order-demo";
 import {readShowcaseTaskCenterTasks} from "../showcase-task-center";
 import {readShowcaseUploadTasks,showcaseUploadTasksEvent} from "../listing/showcase-upload-tasks";
 import {deriveLiveRisks} from "./showcase-live-risks";
+import {readPreviewProjects} from "../showcase-project-data";
 import type {DemoGoal} from "../showcase-goal-form";
 import {purchaseStatusOf} from "../showcase-procurement-model";
 
@@ -43,22 +44,16 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
     };
   },[organizationId,memberId]);
   const taskRecords=useMemo(()=>readShowcaseTaskCenterTasks(organizationId,memberId),[organizationId,memberId,taskRevision]);
-  const taskCounts={
-    pending:taskRecords.filter(t=>t.state==="pending"||t.state==="revision").length,
-    running:taskRecords.filter(t=>t.state==="running").length,
-    errors:taskRecords.filter(t=>t.state==="errors").length,
-    scheduled:taskRecords.filter(t=>t.state==="scheduled"&&!t.paused).length
+  const matchesStore=(store:{name:string;platform:string;site:string;type:string})=>{
+    const query=activeFilters.search.trim().toLocaleLowerCase();
+    return (activeFilters.platform==="全部平台"||store.platform===activeFilters.platform)
+      &&(activeFilters.site==="全部站点"||store.site===activeFilters.site)
+      &&(activeFilters.type==="全部店铺类型"||store.type===activeFilters.type)
+      &&(!query||[store.name,store.platform,store.site,store.type].some(value=>value.toLocaleLowerCase().includes(query)));
   };
-  const relevantTasks=taskRecords.filter(t=>t.state==="pending"||t.state==="revision"||t.state==="running"||t.state==="errors"||t.state==="scheduled"&&!t.paused)
-    .sort((a,b)=>(a.state==="errors"?0:a.state==="pending"||a.state==="revision"?1:a.state==="running"?2:3)-(b.state==="errors"?0:b.state==="pending"||b.state==="revision"?1:b.state==="running"?2:3))
-    .slice(0,3);
-  const visibleStores = stores.filter(store => {
-    const query = activeFilters.search.trim().toLocaleLowerCase();
-    return (activeFilters.platform === "全部平台" || store.platform === activeFilters.platform)
-      && (activeFilters.site === "全部站点" || store.site === activeFilters.site)
-      && (activeFilters.type === "全部店铺类型" || store.type === activeFilters.type)
-      && (!query || [store.name, store.platform, store.site, store.type].some(value => value.toLocaleLowerCase().includes(query)));
-  });
+  const visibleStores=stores.filter(matchesStore);
+  const storeScope=bindings.visible.filter(s=>!s.archived&&matchesStore({...s,site:s.region}));
+  const storeRestricted=activeFilters.platform!=="全部平台"||activeFilters.site!=="全部站点"||activeFilters.type!=="全部店铺类型"||Boolean(activeFilters.search.trim());
   const [ordersRevision,setOrdersRevision]=useState(0);
   useEffect(()=>{
     const refresh=()=>setOrdersRevision(v=>v+1);
@@ -68,14 +63,37 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
   const demoOrders=useMemo(()=>readDemoOrders(organizationId,bindings.visible),[organizationId,bindings.visible,ordersRevision]);
   const timeStart=activeFilters.time==="最近7天"?Date.now()-7*86400000:activeFilters.time==="最近30天"?Date.now()-30*86400000:null;
   const visibleIds=new Set(visibleStores.map(store=>store.id));
-  const scopedOrders=demoOrders.filter(order=>visibleIds.has(order.storeId)&&(timeStart===null||(Number.isFinite(Date.parse(order.created))&&Date.parse(order.created)>=timeStart)));
+  const inPeriod=(value?:string)=>{
+    if(timeStart===null)return true;
+    const date=value?Date.parse(value):NaN;
+    return Number.isFinite(date)&&date>=timeStart&&date<=Date.now();
+  };
+  const scopedOrders=demoOrders.filter(order=>visibleIds.has(order.storeId)&&inPeriod(order.created));
+  const projects=readPreviewProjects(organizationId,memberId);
+  const scopedTasks=taskRecords.filter(task=>{
+    if(timeStart!==null&&!inPeriod(task.createdAt)&&!(task.history??[]).some(entry=>/^\d{4}[-/]/.test(entry.time)&&inPeriod(entry.time))&&!(/^\d{4}[-/]/.test(task.time)&&inPeriod(task.time)))return false;
+    if(!storeRestricted)return true;
+    const project=projects.find(p=>p.id===task.projectId);
+    const projectStoreIds=project?.links?.filter(link=>link.kind==="store").map(link=>link.id)??[];
+    const names=(task.scope+"、"+(project?.scope??"")).split(/[、，,;；·→\s]+/).filter(Boolean);
+    const linkedIds=task.storeIds?.length?task.storeIds:bindings.visible.filter(s=>projectStoreIds.includes(s.id)||names.includes(s.name)||names.includes(s.id)).map(s=>s.id);
+    return storeScope.some(s=>linkedIds.includes(s.id));
+  });
+  const taskCounts={
+    pending:scopedTasks.filter(t=>t.state==="pending"||t.state==="revision").length,
+    running:scopedTasks.filter(t=>t.state==="running").length,
+    errors:scopedTasks.filter(t=>t.state==="errors").length,
+    scheduled:scopedTasks.filter(t=>t.state==="scheduled"&&!t.paused).length
+  };
+  const relevantTasks=scopedTasks.filter(t=>t.state==="pending"||t.state==="revision"||t.state==="running"||t.state==="errors"||t.state==="scheduled"&&!t.paused)
+    .sort((a,b)=>(a.state==="errors"?0:a.state==="pending"||a.state==="revision"?1:a.state==="running"?2:3)-(b.state==="errors"?0:b.state==="pending"||b.state==="revision"?1:b.state==="running"?2:3))
+    .slice(0,3);
+
   const ordersByStore=new Map<string,number>();
   for(const order of scopedOrders)ordersByStore.set(order.storeId,(ordersByStore.get(order.storeId)??0)+1);
   type Attention={id:string;name:string;description:string;category:string;tone:"amber"|"medium"|"pending";label:string;route:string;select?:{key:string;value:string}};
   const [attentionFilter,setAttentionFilter]=useState("全部"),[attentionAll,setAttentionAll]=useState(false);
   const attention:Attention[]=[];
-  const allBound=bindings.visible.filter(s=>!s.archived);
-  const storeScope=allBound.filter(s=>visibleIds.has(s.id)||(!s.platformStoreId&&activeFilters.site==="全部站点"&&activeFilters.platform==="全部平台"&&activeFilters.type==="全部店铺类型"&&!activeFilters.search));
   for(const st of storeScope){
    const days=st.serviceExpiresAt?(Date.parse(st.serviceExpiresAt)-Date.now())/86400000:null;
    const issue=st.connectionIssue||(st.platformIdStatus==="获取失败"?"平台店铺ID获取失败":st.platformStoreId&&!demoStoreServiceActive(st)?"店铺服务期已到期":days!==null&&days>0&&days<=7?"店铺服务即将到期":null);
@@ -84,9 +102,9 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
   let goals:DemoGoal[]=[];try{const saved=JSON.parse(sessionStorage.getItem("shuomi:cockpit-demo-goals-v2:"+organizationId+":"+memberId)||"[]");if(Array.isArray(saved))goals=saved.filter(g=>g&&Array.isArray(g.storeIds))}catch{}
   const risks=deriveLiveRisks(organizationId,memberId,bindings.visible.filter(s=>Boolean(s.platformStoreId)),demoOrders,goals);
   for(const risk of risks.filter(r=>visibleIds.has(r.storeId)))attention.push({id:"risk:"+risk.id,name:risk.title+" · "+risk.store,description:risk.detail,category:"经营预警",tone:risk.level==="高风险"?"amber":"medium",label:risk.level,route:"/workbench/overview/alerts",select:{key:"shuomi:cockpit-advice-v1:"+organizationId+":"+memberId+":risk",value:risk.id}});
-  for(const task of taskRecords.filter(t=>["pending","revision","errors"].includes(t.state)))attention.push({id:"task:"+task.id,name:task.name,description:task.description,category:"任务待办",tone:task.state==="errors"?"amber":"pending",label:task.state==="errors"?"异常":task.state==="revision"?"待修改":"待确认",route:"/workbench/ai/tasks/"+(task.state==="errors"?"errors":"pending")+"?taskId="+encodeURIComponent(task.id)});
-  for(const task of readShowcaseUploadTasks(organizationId,memberId).filter(t=>visibleIds.has(t.storeId)&&["待补全","待审核","待平台提交"].includes(t.status)))attention.push({id:"listing:"+task.id,name:task.batchName+" · "+task.storeName,description:task.status+" · "+task.productCount+" 件商品",category:"刊登管理",tone:"pending",label:task.status,route:"/workbench/listing/"+(task.status==="待补全"?"missing":task.status==="待审核"?"review":"waiting")});
-  for(const order of demoOrders.filter(o=>visibleIds.has(o.storeId)&&o.stage<3)){
+  for(const task of scopedTasks.filter(t=>["pending","revision","errors"].includes(t.state)))attention.push({id:"task:"+task.id,name:task.name,description:task.description,category:"任务待办",tone:task.state==="errors"?"amber":"pending",label:task.state==="errors"?"异常":task.state==="revision"?"待修改":"待确认",route:"/workbench/ai/tasks/"+(task.state==="errors"?"errors":"pending")+"?taskId="+encodeURIComponent(task.id)});
+  for(const task of readShowcaseUploadTasks(organizationId,memberId).filter(t=>visibleIds.has(t.storeId)&&inPeriod(t.createdAt)&&["待补全","待审核","待平台提交"].includes(t.status)))attention.push({id:"listing:"+task.id,name:task.batchName+" · "+task.storeName,description:task.status+" · "+task.productCount+" 件商品",category:"刊登管理",tone:"pending",label:task.status,route:"/workbench/listing/"+(task.status==="待补全"?"missing":task.status==="待审核"?"review":"waiting")});
+  for(const order of scopedOrders.filter(o=>o.stage<3)){
    const status=order.purchaseId?purchaseStatusOf(order):null;
    if(status==="待支付"){attention.push({id:"purchase:"+order.purchaseId,name:order.name,description:order.id+" · 待支付",category:"采购管理",tone:"pending",label:"待支付",route:"/workbench/store-purchases",select:{key:"shuomi:purchase-detail:"+organizationId+":"+memberId,value:order.purchaseId!}});continue}
    if(status&&status!=="已关闭")continue;
@@ -105,7 +123,7 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
   const detailStore=visibleStores.find(item=>item.id===detailStoreId);
   const detailDemoOrders=detailStore?ordersByStore.get(detailStore.id)??0:0;
   const updateFilter = (key: keyof typeof emptyFilters, value: string) => setFilters(current => ({ ...current, [key]: value }));
-  const resetFilters = () => { setFilters(emptyFilters); setActiveFilters(emptyFilters); setTablePage(1); };
+  const resetFilters = () => { setFilters(emptyFilters); setActiveFilters(emptyFilters); setTablePage(1); setDetailStoreId(null); setAttentionFilter("全部"); setAttentionAll(false); };
 
   return <section className={styles.page} data-dashboard="operations">
     <section className={styles.metrics} aria-label="经营指标">
@@ -126,7 +144,7 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
         </div>
       </article>
       <article className={styles.aiTasksCard} aria-label="AI 执行与待办">
-        <header><h2>AI 执行与待办</h2><span>任务中心演示记录</span></header>
+        <header><h2>AI 执行与待办</h2><span>任务中心演示记录 · {scopeLabel}</span></header>
         <div className={styles.cockpitTaskCounters}>
           {([{label:"待确认",value:taskCounts.pending,route:"/workbench/ai/tasks/pending"},{label:"执行中",value:taskCounts.running,route:"/workbench/ai/tasks/running"},{label:"异常",value:taskCounts.errors,route:"/workbench/ai/tasks/errors"},{label:"定时计划",value:taskCounts.scheduled,route:"/workbench/ai/tasks/scheduled"}] as const).map(item=>
             <button type="button" key={item.label} onClick={()=>router.push(item.route)}><strong>{item.value}</strong><small>{item.label}</small></button>
@@ -135,7 +153,7 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
         <div className={styles.cockpitTaskRows}>
           {relevantTasks.length?relevantTasks.map(task=><button key={task.id} type="button" onClick={()=>router.push(task.state==="errors"?"/workbench/ai/tasks/errors":task.state==="pending"||task.state==="revision"?"/workbench/ai/tasks/pending":task.state==="scheduled"?"/workbench/ai/tasks/scheduled":"/workbench/ai/tasks/running")}>
             <span className={styles.cockpitTaskName}>{task.name}</span><span className={styles.cockpitTaskStatus}>{task.state==="errors"?"异常":task.state==="pending"||task.state==="revision"?"待确认":task.state==="scheduled"?"定时计划":"执行中"}</span>
-          </button>):<p>当前账号没有待处理的演示任务；可进入任务中心查看全部记录。</p>}
+          </button>):<p>当前筛选范围没有待处理的演示任务；可进入任务中心查看全部记录。</p>}
         </div>
         <div className={styles.cockpitTaskFoot}><span>与任务中心同源 · 演示任务不代表真实 AI 执行</span><button type="button" onClick={()=>router.push("/workbench/ai/tasks")}>查看任务中心</button></div>
       </article>
@@ -154,19 +172,19 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
           <input value={filters.search} onChange={event => updateFilter("search", event.target.value)} placeholder="搜索店铺" aria-label="搜索店铺" />
         </label>
         <button type="button" onClick={resetFilters}>重置</button>
-        <button type="button" onClick={() => { setActiveFilters(filters); setTablePage(1); }}>确认</button>
+        <button type="button" onClick={() => { setActiveFilters(filters); setTablePage(1); setDetailStoreId(null); setAttentionFilter("全部"); setAttentionAll(false); }}>确认</button>
       </div>
     </div>
 
     <section className={styles.digestRow} aria-label="经营表现与支持追踪">
     <section className={styles.metricsDigest} aria-label="核心经营指标">
-      <header className={styles.digestHeader}><div><h2>经营表现</h2><span>核心指标 · {scopeLabel} · 按当前筛选汇总</span></div><button type="button" onClick={()=>router.push("/workbench/overview/stores")}>店铺详情</button></header>
+      <header className={styles.digestHeader}><div><h2>经营表现</h2><span>核心指标 · {scopeLabel} · 按当前筛选汇总</span></div></header>
       <div className={styles.digestMain}>
         <div className={styles.digestLead}><span>总 GMV</span><div><strong>—</strong><small>平台成交金额待接入</small></div><p>{visibleStores.length} 家店铺 · {scopeLabel} · 经营目标见目标管理</p></div>
         <div className={styles.digestNoTrend} role="status"><strong>经营趋势待接入</strong><span>暂未获得平台按日期返回的 GMV，不展示推测走势</span></div>
       </div>
       <div className={styles.digestDetails}>
-        <article><span className={styles.digestLabel}><ShoppingCart size={15}/>订单量</span><strong>{scopedOrders.length?scopedOrders.length.toLocaleString("zh-CN"):"—"}</strong><small>{scopedOrders.length?"当前范围演示订单 · 非实时平台数据":"平台订单未接入，当前无演示订单"}</small><div className={styles.digestProgress}><i data-tone="purple"/></div></article>
+        <article><span className={styles.digestLabel}><ShoppingCart size={15}/>订单量</span><strong>{scopedOrders.length.toLocaleString("zh-CN")}</strong><small>{scopedOrders.length?"当前范围演示订单 · 非实时平台数据":"平台订单未接入，当前无演示订单"}</small><div className={styles.digestProgress}><i data-tone="purple"/></div></article>
         <article><span className={styles.digestLabel}><Eye size={15}/>曝光量</span><strong>—</strong><small>平台商品曝光统计待接入</small><div className={styles.digestProgress}><i data-tone="cyan"/></div></article>
         <article><span className={styles.digestLabel}><MousePointerClick size={15}/>点击量</span><strong>—</strong><small>平台商品点击统计待接入</small><div className={styles.digestProgress}><i data-tone="red"/></div></article>
       </div>
@@ -175,7 +193,7 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
       <header><h2>经营关注与待办</h2><button type="button" className={styles.alertLink} onClick={()=>{setAttentionFilter("全部");setAttentionAll(v=>!v)}}>{attentionAll?"收起":"查看全部"} <ArrowRight size={13}/></button></header>
       <div className={styles.supportTrackerBody}>
         <div className={styles.supportAlertSummary}>
-          <div className={styles.alertCountSummary}><strong>{attention.length}</strong><small>项</small><span>经营关注事项</span></div>
+          <div className={styles.alertCountSummary}><strong>{attention.length}</strong><small>项</small><span title="订单、刊登和任务按所选时间筛选；店铺连接、服务期、库存与经营目标风险为当前状态。">经营关注事项</span></div>
           <select className={styles.attentionSelect} aria-label="关注事项分类" value={attentionFilter} onChange={e=>{setAttentionFilter(e.target.value);setAttentionAll(false)}}>{["全部","经营预警","任务待办","店铺状态","刊登管理","订单履约","采购管理"].map(category=><option key={category} value={category}>{category}（{category==="全部"?attention.length:attention.filter(a=>a.category===category).length}）</option>)}</select>
           <ul className={attentionAll?styles.attentionExpanded:undefined}>{!attentionRows.length?<li>当前范围暂无需要关注的事项。</li>:null}{attentionRows.slice(0,attentionAll?attentionRows.length:4).map(item=><li key={item.id} data-tone={item.tone}><button className={styles.attentionRow} type="button" onClick={()=>openAttention(item)}><i><TriangleAlert size={16}/></i><span><b title={item.name}>{item.name}</b><small title={item.description}>{item.category} · {item.description}</small></span><em>{item.label}</em></button></li>)}</ul>
         </div>
@@ -186,7 +204,7 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
               return <line key={index} x1="100" y1="19" x2="100" y2="34" transform={`rotate(${angle} 100 100)`} data-active={riskShare!==null&&index<Math.round(riskShare/100*28)?"true":"false"}/>;
             })}
           </svg>
-          <span><small>经营风险占比</small><strong>{riskShare===null?"—":riskShare+"%"}</strong></span>
+          <span><small title="当前店铺风险及筛选范围内待办">经营风险占比</small><strong>{riskShare===null?"—":riskShare+"%"}</strong></span>
         </div>
       </div>
     </article>
@@ -201,7 +219,7 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
           return <div className={styles.matrixRow} role="row" key={row.id}>
             <span className={styles.matrixStore}><i><Store size={15}/></i><strong>{row.name}<small>{row.type}</small></strong></span>
             <span>{row.platform} · {row.site}</span>
-            <span className={styles.matrixMetric}><strong>{demoOrderCount?demoOrderCount.toLocaleString("zh-CN"):"—"}</strong>{demoOrderCount?<small>演示</small>:null}</span>
+            <span className={styles.matrixMetric}><strong>{demoOrderCount.toLocaleString("zh-CN")}</strong>{demoOrderCount?<small>演示</small>:null}</span>
             <span className={styles.matrixMetric}>—</span>
             <span className={styles.matrixMetric}>—</span>
             <span><em data-status={row.issue?"需关注":"待评估"} className={styles.matrixConnection}>{row.issue??"无已知异常"}</em></span>
@@ -225,7 +243,7 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
       <section className={styles.cockpitStoreDialog} role="dialog" aria-modal="true" aria-label={detailStore.name+"经营详情"}>
         <header><div><h2>{detailStore.name}</h2><p>{detailStore.platform} · {detailStore.site} · {detailStore.type}</p></div><button type="button" onClick={()=>setDetailStoreId(null)}>关闭</button></header>
         <div className={styles.cockpitStoreStats}>
-          <div><small>订单量</small><strong>{detailDemoOrders?detailDemoOrders.toLocaleString("zh-CN"):"—"}</strong><span>{detailDemoOrders?"演示订单，仅当前筛选范围":"平台真实订单未接入"}</span></div>
+          <div><small>订单量</small><strong>{detailDemoOrders.toLocaleString("zh-CN")}</strong><span>{detailDemoOrders?"演示订单，仅当前筛选范围":"平台真实订单未接入"}</span></div>
           <div><small>曝光量</small><strong>—</strong><span>平台指标待接入</span></div>
           <div><small>点击量</small><strong>—</strong><span>平台指标待接入</span></div>
         </div>

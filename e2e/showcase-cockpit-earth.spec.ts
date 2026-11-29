@@ -90,9 +90,7 @@ test("cockpit quick actions navigate to the intended existing pages", async ({ p
   await rows.first().click();
   await expect(page).toHaveURL(/#\/workbench\/stores(?:\?|$)/);
   await page.goto(cockpit);
-  await page.getByRole("button", { name: "店铺详情", exact: true }).click();
-  await expect(page).toHaveURL(/#\/workbench\/overview\/stores/);
-  await page.goto(cockpit);
+  await expect(page.getByRole("button", { name: "店铺详情", exact: true })).toHaveCount(0);
   const dashboard = page.locator('[data-dashboard="operations"]');
   await expect(dashboard.getByRole("article",{name:"AI 执行与待办"})).toBeVisible();
   await expect(dashboard).toContainText("任务中心演示记录");
@@ -703,4 +701,36 @@ test("task center modes retain readable light/dark surfaces and functional task 
  await page.getByRole("button",{name:"切换深色主题"}).click();
  await expect(page.locator(".dark .showcase-shell")).toBeVisible();
  await expect(root.locator('[class*="taskTable"]').first()).toBeVisible();
+});
+
+test("cockpit applies store and time scope to task counts and attention rows",async({page})=>{
+ await page.goto(cockpit);
+ const root=page.locator('[data-dashboard="operations"]');
+ await expect(root).toBeVisible();
+ const matrix=root.getByRole("table",{name:"店铺经营数据"});
+ const row=matrix.locator('[role="row"]').nth(1);
+ await expect(row).toBeVisible();
+ const name=(await row.locator('[class*="matrixStore"] strong').innerText()).split("\n")[0].trim();
+ await page.evaluate(name=>{
+  const key="shuomi-task-center-clean-v1:SM-ENT-000001:admin";
+  const task=(id:string,scope:string,createdAt:string)=>({id,name:id,description:"范围验收",scope,state:"pending",time:createdAt,createdAt});
+  sessionStorage.setItem(key,JSON.stringify([task("筛选匹配任务",name,new Date().toISOString()),task("筛选历史任务",name,"2020-01-01T00:00:00Z"),task("无关联店铺任务","通用业务",new Date().toISOString())]));
+  window.dispatchEvent(new CustomEvent("shuomi-project-tasks-changed",{detail:{organizationId:"SM-ENT-000001",memberId:"admin"}}));
+ },name);
+ const ai=root.getByRole("article",{name:"AI 执行与待办"});
+ await expect(ai.getByRole("button",{name:"3 待确认"})).toBeVisible();
+ await root.getByRole("textbox",{name:"搜索店铺"}).fill(name);
+ await root.getByRole("button",{name:"确认",exact:true}).click();
+ await expect(ai.getByRole("button",{name:"2 待确认"})).toBeVisible();
+ await root.getByRole("combobox",{name:"时间",exact:true}).selectOption("最近7天");
+ await root.getByRole("button",{name:"确认",exact:true}).click();
+ await expect(ai.getByRole("button",{name:"1 待确认"})).toBeVisible();
+ await expect(ai).toContainText("筛选匹配任务");
+ await expect(ai).not.toContainText("筛选历史任务");
+ const attention=root.locator('article[class*="supportTracker"]');
+ await attention.getByRole("combobox",{name:"关注事项分类"}).selectOption("任务待办");
+ await expect(attention.locator('button[class*="attentionRow"]')).toHaveCount(1);
+ await expect(attention).toContainText("筛选匹配任务");
+ await root.getByRole("button",{name:"重置",exact:true}).click();
+ await expect(ai.getByRole("button",{name:"3 待确认"})).toBeVisible();
 });
