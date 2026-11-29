@@ -8,6 +8,7 @@ async function openProjects(page:import("@playwright/test").Page){
 
 test("project fixture statuses and linked resources appear together",async({page})=>{
  await openProjects(page);
+ await expect(page.getByRole("button",{name:"最近访问",exact:true})).toHaveCount(0);
  for(const id of ["demo-project-shein-growth","demo-project-pod-images","demo-project-selected-sales","demo-project-completed-review"])
   await expect(page.locator('tr[data-project-id="'+id+'"]')).toBeVisible();
  await page.locator('tr[data-project-id="demo-project-pod-images"]').getByRole("button",{name:"查看详情"}).click();
@@ -72,4 +73,24 @@ test("POD project routes to source review and reflects recorded rejection after 
  await page.locator('tr[data-project-id="demo-project-pod-images"]').getByRole("button",{name:"查看详情"}).click();
  await detail.getByRole("button",{name:"执行任务"}).click();
  await expect(detail.getByText(/印花审核 0\/3 张通过/)).toBeVisible();
+});
+
+test("selected-market task only completes for a user-created collection record",async({page})=>{
+ await openProjects(page);
+ await page.locator('tr[data-project-id="demo-project-selected-sales"]').getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await detail.getByRole("button",{name:"执行任务"}).click();
+ await expect(detail.getByText(/选择SKU并创建采集批次/).first()).toBeVisible();
+ await detail.getByRole("button",{name:"关闭项目详情"}).click();
+ await page.evaluate(()=>{
+  const org="SM-ENT-000001";
+  const key="shuomi-demo-collection-batches-"+org;
+  const existing=JSON.parse(sessionStorage.getItem(key)||"[]");
+  const batch={id:"SIM-SHUOMI-USER-E2E",organizationId:org,ownerMemberId:"admin",source:"硕米优选",method:"演示采集",name:"用户选择的SKU批次",createdAt:"2026-11-29",status:"已采集 · 待上传",demo:true,products:[{id:"selected-item",name:"测试商品",sku:"SMYX-DEMO-001",source:"硕米优选",price:"¥29.00",status:"演示数据"}]};
+  sessionStorage.setItem(key,JSON.stringify([batch,...existing]));
+  window.dispatchEvent(new CustomEvent("shuomi:demo-batches-updated",{detail:{organizationId:org}}));
+ });
+ await page.locator('tr[data-project-id="demo-project-selected-sales"]').getByRole("button",{name:"查看详情"}).click();
+ await detail.getByRole("button",{name:"执行任务"}).click();
+ await expect(detail.getByText(/用户选择的SKU批次|已完成/).first()).toBeVisible();
 });
