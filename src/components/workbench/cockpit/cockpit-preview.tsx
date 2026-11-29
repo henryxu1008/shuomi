@@ -9,6 +9,7 @@ import {useDemoStoreBindings,demoStoreServiceActive} from "../store-binding-demo
 import {getDemoMembership} from "../../../../showcase/demo-identity";
 import {readDemoOrders} from "../stores/showcase-order-demo";
 import {readShowcaseTaskCenterTasks} from "../showcase-task-center";
+import {businessSourceEvents} from "../project-business-source";
 import {readShowcaseUploadTasks,showcaseUploadTasksEvent} from "../listing/showcase-upload-tasks";
 import {deriveLiveRisks} from "./showcase-live-risks";
 import {readPreviewProjects} from "../showcase-project-data";
@@ -39,10 +40,14 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
     window.addEventListener("shuomi-project-tasks-changed",changed);
     window.addEventListener("focus",refresh);
     window.addEventListener("pageshow",refresh);
+    const sourceEvents=new Set([...businessSourceEvents,"shuomi:pod:print-lineage:change","shuomi:demo-batches-updated"]);
+    sourceEvents.delete("focus");
+    sourceEvents.forEach(event=>window.addEventListener(event,refresh));
     return()=>{
       window.removeEventListener("shuomi-project-tasks-changed",changed);
       window.removeEventListener("focus",refresh);
       window.removeEventListener("pageshow",refresh);
+      sourceEvents.forEach(event=>window.removeEventListener(event,refresh));
     };
   },[organizationId,memberId]);
   const taskRecords=useMemo(()=>readShowcaseTaskCenterTasks(organizationId,memberId),[organizationId,memberId,taskRevision]);

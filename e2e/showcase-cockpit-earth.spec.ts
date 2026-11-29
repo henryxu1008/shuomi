@@ -712,37 +712,54 @@ test("cockpit applies store and time scope to task counts and attention rows",as
  await expect(row).toBeVisible();
  const name=(await row.locator('[class*="matrixStore"] strong').innerText()).split("\n")[0].trim();
  const ai=root.getByRole("article",{name:"AI 执行与待办"});
- // The admin workspace now includes two pending project fixtures by default.
- await expect(ai.getByRole("button",{name:"2 待确认",exact:true})).toBeVisible();
+ // Measure existing source-backed tasks before adding the scope fixtures. Never
+ // overwrite their status: POD and selected-product tasks are owned by source records.
+ const pending=ai.getByRole("button",{name:/^\d+ 待确认$/});
+ const attention=root.locator('article[class*="supportTracker"]');
+ const readPending=async()=>Number((await pending.innerText()).match(/\d+/)?.[0]);
+ const selectStore=async()=>{
+  await root.getByRole("textbox",{name:"搜索店铺"}).fill(name);
+  await root.getByRole("button",{name:"确认",exact:true}).click();
+ };
+ const selectToday=async()=>{
+  await root.getByRole("button",{name:"选择日期",exact:true}).click();
+  const dates=root.getByRole("group",{name:"日期范围"});
+  const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")});
+  await dates.getByLabel("开始日期").fill(today);
+  await dates.getByLabel("结束日期").fill(today);
+  await dates.getByRole("button",{name:"确定",exact:true}).click();
+  await root.getByRole("button",{name:"确认",exact:true}).click();
+ };
+ await expect(pending).toBeVisible();
+ const allBefore=await readPending();
+ expect(allBefore).toBeGreaterThan(0);
+ await selectStore();
+ const storeBefore=await readPending();
+ await selectToday();
+ const todayBefore=await readPending();
+ await attention.getByRole("combobox",{name:"关注事项分类"}).selectOption("任务待办");
+ const attentionBefore=await attention.locator('button[class*="attentionRow"]').count();
+ await root.getByRole("button",{name:"重置",exact:true}).click();
+ await expect(pending).toHaveAccessibleName(allBefore+" 待确认");
  await page.evaluate(name=>{
   const key="shuomi-task-center-clean-v1:SM-ENT-000001:admin";
   const task=(id:string,scope:string,createdAt:string)=>({id,name:id,description:"范围验收",scope,state:"pending",time:createdAt,createdAt});
-  // Isolate the three scope test records without deleting the production demo fixtures.
-  // The reader merges saved states for these fixture IDs back into its default records.
-  const completedFixtures=["demo-task-pod-approval","demo-task-selected-collect","demo-task-selected-adapt"].map(id=>({...task(id,"通用业务","2020-01-01T00:00:00Z"),state:"completed"}));
-  sessionStorage.setItem(key,JSON.stringify([...completedFixtures,task("筛选匹配任务",name,new Date().toISOString()),task("筛选历史任务",name,"2020-01-01T00:00:00Z"),task("无关联店铺任务","通用业务",new Date().toISOString())]));
+  const prior=JSON.parse(sessionStorage.getItem(key)||"[]");
+  sessionStorage.setItem(key,JSON.stringify([...prior,task("筛选匹配任务",name,new Date().toISOString()),task("筛选历史任务",name,"2020-01-01T00:00:00Z"),task("无关联店铺任务","通用业务",new Date().toISOString())]));
   window.dispatchEvent(new CustomEvent("shuomi-project-tasks-changed",{detail:{organizationId:"SM-ENT-000001",memberId:"admin"}}));
  },name);
- await expect(ai.getByRole("button",{name:"3 待确认"})).toBeVisible();
- await root.getByRole("textbox",{name:"搜索店铺"}).fill(name);
- await root.getByRole("button",{name:"确认",exact:true}).click();
- await expect(ai.getByRole("button",{name:"2 待确认"})).toBeVisible();
- await root.getByRole("button",{name:"选择日期",exact:true}).click();
- const dates=root.getByRole("group",{name:"日期范围"});
- const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")});
- await dates.getByLabel("开始日期").fill(today);
- await dates.getByLabel("结束日期").fill(today);
- await dates.getByRole("button",{name:"确定",exact:true}).click();
- await root.getByRole("button",{name:"确认",exact:true}).click();
- await expect(ai.getByRole("button",{name:"1 待确认"})).toBeVisible();
- await expect(ai).toContainText("筛选匹配任务");
- await expect(ai).not.toContainText("筛选历史任务");
- const attention=root.locator('article[class*="supportTracker"]');
+ await expect(pending).toHaveAccessibleName((allBefore+3)+" 待确认");
+ await selectStore();
+ await expect(pending).toHaveAccessibleName((storeBefore+2)+" 待确认");
+ await selectToday();
+ await expect(pending).toHaveAccessibleName((todayBefore+1)+" 待确认");
  await attention.getByRole("combobox",{name:"关注事项分类"}).selectOption("任务待办");
- await expect(attention.locator('button[class*="attentionRow"]')).toHaveCount(1);
+ await expect(attention.locator('button[class*="attentionRow"]')).toHaveCount(attentionBefore+1);
  await expect(attention).toContainText("筛选匹配任务");
+ await expect(attention).not.toContainText("筛选历史任务");
+ await expect(attention).not.toContainText("无关联店铺任务");
  await root.getByRole("button",{name:"重置",exact:true}).click();
- await expect(ai.getByRole("button",{name:"3 待确认"})).toBeVisible();
+ await expect(pending).toHaveAccessibleName((allBefore+3)+" 待确认");
 });
 
 test("cockpit simulated traffic and GMV follow the shared date and store scope",async({page})=>{
