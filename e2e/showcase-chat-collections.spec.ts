@@ -473,3 +473,39 @@ test("maximize expands both Chat panels and restores the header without losing s
   expect(page.url()).toBe(url);
  }
 });
+
+test("wide history preview restores the actual work mode and pending project proposal",async({page})=>{
+ await page.setViewportSize({width:1800,height:1100});
+ await page.goto("/shuomi/#/workbench/ai/chat/new");
+ const nav=page.getByRole("navigation",{name:"硕米Chat快捷导航"});
+ const modes=page.getByRole("complementary",{name:"选择执行方式"});
+ const input=page.getByLabel("描述你的业务目标");
+ await nav.getByRole("button",{name:"＋ 新建会话",exact:true}).click();
+ await input.fill("历史功能恢复验收");
+ await page.getByRole("button",{name:"发送消息",exact:true}).click();
+ await modes.getByRole("button",{name:"加入我的项目",exact:true}).click();
+ await modes.getByRole("button",{name:/创建无需店铺的创业项目/}).click();
+ await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
+ const proposal=page.getByRole("region",{name:"会话内确认任务"});
+ await proposal.getByRole("textbox",{name:"项目名称"}).fill("恢复项目方案");
+ await expect(proposal).toContainText("预期成果");
+ await nav.getByRole("button",{name:"最近",exact:true}).click();
+ await page.getByRole("button",{name:"更多操作：历史功能恢复验收"}).click();
+ await page.getByRole("menuitem",{name:"加入收藏会话"}).click();
+ for(const view of ["最近","收藏"]){
+  await nav.getByRole("button",{name:view,exact:true}).click();
+  await page.getByRole("button",{name:"查看会话：历史功能恢复验收"}).click();
+  const dialog=page.getByRole("dialog",{name:"查看会话演示"});
+  await expect(dialog.getByLabel("历史对话内容")).toContainText("历史功能恢复验收");
+  await expect(dialog.getByLabel("历史会话信息")).toContainText("加入我的项目");
+  const bounds=await dialog.boundingBox();expect(bounds!.width).toBeGreaterThan(900);expect(bounds!.width).toBeGreaterThan(bounds!.height);
+  if(view==="最近")await dialog.getByRole("button",{name:"返回列表"}).click();
+  else await dialog.getByRole("button",{name:"继续会话"}).click();
+ }
+ await expect(modes.getByRole("button",{name:"加入我的项目",exact:true})).toHaveAttribute("aria-pressed","true");
+ await expect(proposal.getByRole("textbox",{name:"项目名称"})).toHaveValue("恢复项目方案");
+ await expect(proposal.getByRole("button",{name:"确认创建项目"})).toBeVisible();
+ await proposal.getByRole("button",{name:"确认创建项目"}).click();
+ await expect(page.getByLabel("聊天记录")).toContainText("恢复项目方案");
+ await expect(page.getByLabel("聊天记录").getByRole("button",{name:"启动项目",exact:true})).toBeVisible();
+});
