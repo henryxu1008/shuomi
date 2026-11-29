@@ -91,10 +91,24 @@ export const projectTemplates=[
 {name:"跨境 OPC 创业",category:"OPC创业",description:"梳理创业目标、平台与商品方向，将启动准备和阶段验证纳入项目。",milestones:["创业规划","启动准备","阶段验证"]}
 ] as const;
 const seed:PreviewProject[]=[];
-export function readPreviewProjects():PreviewProject[]{try{const raw=sessionStorage.getItem(KEY);if(raw){const parsed:unknown=JSON.parse(raw);if(Array.isArray(parsed)){const custom=(parsed as PreviewProject[]).filter(p=>p&&typeof p.id==="string"&&!p.id.startsWith("demo-project-")&&!LEGACY_PREVIEW_PROJECT_NAMES.has(p.name));const existing=new Map((parsed as PreviewProject[]).filter(p=>p&&typeof p.id==="string"&&p.id.startsWith("demo-project-")&&!RETIRED_DEMO_IDS.has(p.id)).map(p=>[p.id,p]));return [...custom,...seed.map(p=>{const previous=existing.get(p.id);return previous?{...p,status:previous.status,progress:previous.progress,visited:previous.visited,updated:previous.updated,archivedAt:previous.archivedAt,previousStatus:previous.previousStatus,reports:[...new Set([...p.reports,...previous.reports])]}:p})]}}}catch{}return seed.map(p=>({...p,reports:[...p.reports],resources:[...p.resources],links:p.links?.map(x=>({...x})),stages:p.stages?.map(x=>({...x}))}))}
-export function writePreviewProjects(p:PreviewProject[]){sessionStorage.setItem(KEY,JSON.stringify(p))}
-export function savePreviewProject(p:PreviewProject){const records=readPreviewProjects();writePreviewProjects(records.some(x=>x.id===p.id)?records.map(x=>x.id===p.id?p:x):[p,...records]);return p}
-export function createPreviewProject(input:{name:string;goal:string;scope:string;template?:string;resources:string[]}){const template=projectTemplates.find(x=>x.name===input.template);const now=Date.now();return savePreviewProject({id:crypto.randomUUID(),name:input.name.trim(),goal:input.goal.trim(),scope:input.scope||"通用业务",category:template?.category||"自定义项目",milestone:template?.milestones[0]||"明确目标和执行计划",progress:0,status:"进行中",updated:now,visited:now,reports:[],resources:input.resources,template:template?.name})}
+const projectKey=(org:string,member:string)=>KEY+":"+encodeURIComponent(org)+":"+encodeURIComponent(member);
+export function readPreviewProjects(org="SM-ENT-000001",member="admin"):PreviewProject[]{
+ try{const raw=sessionStorage.getItem(projectKey(org,member));if(!raw)return seed.map(p=>({...p}));
+ const parsed:unknown=JSON.parse(raw);
+ return Array.isArray(parsed)?(parsed as PreviewProject[]).filter(p=>p&&typeof p.id==="string"&&!RETIRED_DEMO_IDS.has(p.id)&&!LEGACY_PREVIEW_PROJECT_NAMES.has(p.name)):[];}catch{return []}
+}
+export function writePreviewProjects(p:PreviewProject[],org="SM-ENT-000001",member="admin"){
+ sessionStorage.setItem(projectKey(org,member),JSON.stringify(p));
+ window.dispatchEvent(new CustomEvent("shuomi-projects-changed",{detail:{organizationId:org,memberId:member}}));
+}
+export function savePreviewProject(p:PreviewProject,org="SM-ENT-000001",member="admin"){
+ const records=readPreviewProjects(org,member);
+ writePreviewProjects(records.some(x=>x.id===p.id)?records.map(x=>x.id===p.id?p:x):[p,...records],org,member);return p;
+}
+export function createPreviewProject(input:{name:string;goal:string;scope:string;template?:string;resources:string[]},org="SM-ENT-000001",member="admin"){
+ const template=projectTemplates.find(x=>x.name===input.template);const now=Date.now();
+ return savePreviewProject({id:crypto.randomUUID(),name:input.name.trim(),goal:input.goal.trim(),scope:input.scope||"通用业务",category:template?.category||"自定义项目",milestone:template?.milestones[0]||"明确目标和执行计划",progress:0,status:"进行中",updated:now,visited:now,reports:[],resources:input.resources,template:template?.name},org,member);
+}
 export function projectChatUrl(mode:"create"|"reference",value=""){return "/workbench/ai/chat/new?preview=1&projectMode="+mode+(mode==="create"?"&projectTemplate=":"&projectId=")+encodeURIComponent(value)}
 
 /** Browser-local project groups are independent of business template categories. */
