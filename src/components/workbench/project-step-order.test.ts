@@ -1,0 +1,32 @@
+import {describe,expect,it} from "vitest";
+import {orderedProjectTasks,firstIncompleteTaskIndex,isFiniteExecutionTask} from "./project-step-order";
+import {summarizeProjectWorkflow,type PreviewProject} from "./showcase-project-data";
+
+describe("project tasks follow a single confirmed sequence",()=>{
+ it("sorts by fixed sequence rather than errors, pending and running priority",()=>{
+  const rows=[{id:"third",sequence:3,state:"errors"},{id:"first",sequence:1,state:"completed"},{id:"second",sequence:2,state:"running"}];
+  const ordered=orderedProjectTasks(rows);
+  expect(ordered.map(x=>x.id)).toEqual(["first","second","third"]);
+  expect(firstIncompleteTaskIndex(ordered)).toBe(1);
+ });
+ it("only exposes the earliest incomplete execution step",()=>{
+  const rows=orderedProjectTasks([{id:"a",state:"completed"},{id:"b",state:"pending"},{id:"c",state:"errors"}]);
+  expect(firstIncompleteTaskIndex(rows)).toBe(1);
+  expect(rows.filter(isFiniteExecutionTask)).toHaveLength(3);
+  expect(firstIncompleteTaskIndex(rows.map(x=>({...x,state:"completed"})))).toBe(-1);
+ });
+ it("does not make a project wait for a future task while current step runs",()=>{
+  const project={status:"进行中"} as PreviewProject;
+  const tasks=[
+   {id:"first",state:"completed" as const},
+   {id:"second",state:"running" as const},
+   {id:"third",state:"pending" as const},
+   {id:"monitor",state:"running" as const,sourceKind:"analysis" as const}
+  ];
+  const result=summarizeProjectWorkflow(project,tasks);
+  expect(result.status).toBe("进行中");
+  expect(result.total).toBe(3);
+  expect(result.completed).toBe(1);
+  expect(result.progress).toBe(33);
+ });
+});
