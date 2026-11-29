@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import styles from "./chat-new-preview.module.css";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
-import {readPreviewProjects, createPreviewProject, savePreviewProject, projectTemplates} from "./showcase-project-data";
+import {readPreviewProjects, createPreviewProject, savePreviewProject, projectTemplates, type ProjectResourceLink} from "./showcase-project-data";
 import {readEnabledPreviewSkills,readPersonalPreviewSkills,savePersonalPreviewSkill} from "./showcase-skill-library";
 import {savePersonalKnowledge,readKnowledgeState} from "./showcase-knowledge-groups";
 import {savePreviewReport,readPreviewReports} from "./showcase-report-center";
@@ -351,6 +351,45 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     (!storeSite || row[2] === storeSite) &&
     (!storeType || row[3] === storeType)
   );
+  // Advisory resource check: never prevents creating a project with zero resources.
+  // Recognize only explicit business-data requests; an unrelated project needs no store.
+  const projectNeedsStore=/((店铺|店内|店铺经营|店铺订单|店铺商品|店铺利润|店铺数据).{0,18}(分析|诊断|改善|优化|监测|复盘|提升|报告|经营|数据))|((分析|诊断|改善|优化|监测|复盘|提升).{0,18}(店铺|店铺数据|店铺经营))/.test(draft);
+  const validStoreRecords=readDemoStoreBindings(organizationId).filter(store=>
+    store.ownerMemberId===memberId&&!store.archived&&Boolean(store.platformStoreId)&&
+    store.platformIdStatus!=="获取失败"&&!store.connectionIssue&&demoStoreServiceActive(store));
+  const validSelectedStores=selectedStores.filter(name=>validStoreRecords.some(store=>store.name===name));
+  const personalSkillRows=readPersonalPreviewSkills(organizationId,memberId);
+  const personalKnowledgeRows=readKnowledgeState(organizationId,memberId).items;
+  const personalReportRows=readPreviewReports(organizationId,memberId).reports;
+  const catalogNames=[...readEnabledPreviewSkills(organizationId,memberId),
+    ...personalSkillRows.map(item=>item.name),...personalKnowledgeRows.map(item=>item.name),
+    ...personalReportRows.map(item=>item.title)];
+  const invalidResourceNames=selectedResources.filter(name=>!catalogNames.includes(name)&&
+    !readPreviewProjects(organizationId,memberId).some(project=>project.name===name)&&
+    !(resourceGroups["我的智能体"]??[]).includes(name)&&
+    !(resourceGroups["我的工具"]??[]).includes(name));
+  const suggestedResources=modeIndex===2 && /(SHEIN|经营|店铺|运营)/i.test(draft)
+    ? [...personalSkillRows.map(item=>({name:item.name,kind:"skill"})),
+       ...personalKnowledgeRows.map(item=>({name:item.name,kind:"knowledge"})),
+       ...personalReportRows.map(item=>({name:item.title,kind:"report"}))]
+       .filter(item=>/(SHEIN|经营|店铺)/i.test(item.name)&&!selectedResources.includes(item.name)).slice(0,3)
+    : [];
+  const resolveSelectedLinks=():ProjectResourceLink[]=>{
+   const links:ProjectResourceLink[]=[];
+   for(const name of validSelectedStores){
+    const store=validStoreRecords.find(row=>row.name===name);
+    if(store)links.push({kind:"store",id:store.id,label:store.name,status:"演示可引用",path:"/workbench/stores"});
+   }
+   for(const name of selectedResources){
+    const skill=personalSkillRows.find(row=>row.name===name&&row.id);
+    const knowledge=personalKnowledgeRows.find(row=>row.name===name);
+    const report=personalReportRows.find(row=>row.title===name);
+    if(skill)links.push({kind:"skill",id:skill.id!,label:name,status:"演示可引用",path:"/workbench/agents/skills/mine"});
+    else if(knowledge)links.push({kind:"knowledge",id:knowledge.id,label:name,status:"演示可引用",path:"/workbench/ai/knowledge/mine"});
+    else if(report)links.push({kind:"report",id:report.id,label:name,status:"演示可引用",path:"/workbench/ai/reports/all"});
+   }
+   return links.filter((link,i,all)=>all.findIndex(row=>row.kind===link.kind&&row.id===link.id)===i);
+  };
   const weekdayNames = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
   const scheduleDescription = scheduleFrequency === "daily"
     ? "每天 " + scheduleTime
@@ -431,7 +470,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       if(linkedProjectId){onAction("当前会话已经关联项目，请继续描述工作或新建会话。");setConfirmation(false);return;}
       const resolvedProjectName=projectName.trim()||request.replace(/^(?:帮我|请|创建|新建|建立|一个|做一个|加入)+/g,"").trim().slice(0,32)||"新建业务演示项目";
       if(resolvedProjectName===GROWTH_PROJECT_NAME&&organizationId==="SM-ENT-000001"&&memberId==="admin"){createGrowthDemo();return;}
-      try{const p=createPreviewProject({name:resolvedProjectName,goal:request,scope:selectedStores.join("、"),template:projectEntry.template?.name,resources:selectedResources},organizationId,memberId);setLinkedProjectId(p.id);setSelectedResources(old=>[...new Set([...old,p.name])]);setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已创建本地演示项目："+p.name+"。\n如何推进：①在当前会话继续描述项目阶段目标；②针对每个阶段发起任务并在任务中心确认执行；③在「进行中项目」查看进度、关联资料和报告。项目本身不会自动执行任务。"}]);setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");return;}catch{onAction("本地项目保存失败，请检查浏览器存储权限");return;}
+      try{const links=resolveSelectedLinks();const p=createPreviewProject({name:resolvedProjectName,goal:request,scope:validSelectedStores.join("、"),template:projectEntry.template?.name,resources:links.map(link=>link.label)},organizationId,memberId);if(links.length)savePreviewProject({...p,links},organizationId,memberId);setLinkedProjectId(p.id);setSelectedResources(old=>[...new Set([...old,p.name])]);setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已创建本地演示项目："+p.name+"。\n如何推进：①在当前会话继续描述项目阶段目标；②针对每个阶段发起任务并在任务中心确认执行；③在「进行中项目」查看进度、关联资料和报告。项目本身不会自动执行任务。"}]);setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");return;}catch{onAction("本地项目保存失败，请检查浏览器存储权限");return;}
     }
     const replyByMode = [
       "",
@@ -466,6 +505,22 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           {existingProjectId?<label><span>选择已有项目</span><select aria-label="选择已有项目" value={existingProjectId} onChange={e=>setExistingProjectId(e.target.value)}>{availableProjects.map(project=><option key={project.id} value={project.id}>{project.name}</option>)}</select></label>:<label><span>项目名称</span><input aria-label="项目名称" value={projectName} onChange={e=>setProjectName(e.target.value)} placeholder="请输入项目名称" required/></label>}
           {projectEntry.template&&!existingProjectId&&<p>项目模板：{projectEntry.template.name}</p>}
           <p>{existingProjectId?"关联后继续当前会话，原项目的任务、资源和报告保持不变。":"确认后创建项目并在「我的项目」中管理，不自动启动后台任务。"}</p>
+        </section>}
+        {modeIndex===2&&!existingProjectId&&<section className={styles.scheduleFields} aria-label="资源就绪检查" style={{gap:10}}>
+          <strong>资源就绪检查 · 按需引用，不强制配置</strong>
+          {projectNeedsStore&&!validSelectedStores.length?<p role="status">当前目标涉及店铺经营数据，但尚未选定有效店铺。可以先创建项目；涉及店铺数据的步骤须等待绑定和授权。店铺只能在「店铺中心」绑定，不能由 AI 创建。</p>:null}
+          {invalidResourceNames.length?<p role="status">以下已选资源暂未在当前账号找到，请核对后使用：{invalidResourceNames.join("、")}</p>:null}
+          {suggestedResources.length?<div style={{display:"grid",gap:7}}>
+            <small>发现可复用的资源（不自动引用）：</small>
+            {suggestedResources.map(item=><div key={item.kind+":"+item.name} style={{display:"flex",gap:8,alignItems:"center",justifyContent:"space-between"}}>
+              <span>{item.name}</span><button type="button" onClick={()=>setSelectedResources(current=>current.includes(item.name)?current:[...current,item.name])}>引用已有</button>
+            </div>)}
+          </div>:<p>未发现需要补充的明确匹配项；可以不选择任何资源，直接创建项目。</p>}
+          <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+            <button type="button" onClick={()=>{setPendingResources(selectedResources);setDrawer("resources")}}>选择已有资源</button>
+            <button type="button" onClick={()=>{setPendingStores(selectedStores);setDrawer("stores")}}>选择已绑定店铺</button>
+          </div>
+          <small>缺少知识或技能时，可之后通过硕米 Chat 单独创建并审核，再从项目引用。不会自动伪造资源。</small>
         </section>}
         <div className={styles.confirmSummary}>{modeIndex === 1 && <><span>执行安排</span><strong>{scheduleDescription}</strong></>}<span>执行方式</span><strong>{mode.title}</strong><span>工作内容</span><p>{draft}</p><span>关联店铺</span><p>{selectedStores.length ? selectedStores.join("、") : "未关联店铺"}</p><span>引用资源</span><p>{selectedResources.length ? selectedResources.join("、") : "由硕米自动匹配"}</p></div>
         <footer className={styles.drawerFooter}><button onClick={() => setConfirmation(false)}>返回修改</button><button type="button" aria-expanded={confirmDetailsOpen} onClick={()=>setConfirmDetailsOpen(value=>!value)}>{confirmDetailsOpen?"收起详情":"查看详情"}</button><button className={styles.primary} onClick={confirmAction}>确认并继续</button></footer>
