@@ -51,3 +51,30 @@
 .groupRow form input{min-width:0;flex:1}
 @media(max-width:1100px){.toolbar{flex-wrap:wrap}.toolbar>input{flex:1 1 100%;max-width:none}.controls{justify-content:flex-start;width:100%}}
 @media(max-width:650px){.page{width:calc(100% - 24px)}.hero{flex-wrap:wrap;min-height:auto;padding:17px}.hero>button{margin-left:auto}.controls{flex-wrap:wrap}.calendar{right:auto;left:0;min-width:min(320px,calc(100vw - 64px))}.dialog{padding:16px}.groupRow{flex-wrap:wrap}}
+
+/* Shared report-management layout: compact rows, consistent actions and filters */
+.searchForm{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.searchForm input{flex:1;min-width:150px;width:100%}
+.toolbar>.searchForm{flex:1;max-width:none}
+.rowActions{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.rowActions button{flex:none;padding:7px 10px;min-height:34px}
+.rowActions button+button{margin-left:0}
+.tableWrap th:first-child{width:33%}
+.tableWrap th:nth-child(2){width:12%}
+.tableWrap th:nth-child(3){width:15%}
+.tableWrap th:nth-child(4){width:15%}
+.tableWrap th:last-child{width:25%}
+.pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid var(--line);color:var(--muted)}
+.pagination>div{display:flex;align-items:center;gap:8px}
+.page button:disabled{opacity:.45;cursor:not-allowed}
+.moreActions{display:grid;gap:12px}
+.moreActions button{text-align:left}
+.moreActions label{display:grid;gap:8px;color:var(--text)}
+.moreActions label select{width:100%}
+.page .danger{border-color:#d65d72;color:#ff9aa9}
+.downloadOptions{margin:0;border:1px solid var(--line);border-radius:7px;padding:12px;display:grid;gap:12px}
+.downloadOptions legend{padding:0 6px}
+.downloadOptions label{display:flex;align-items:center;gap:10px;line-height:1.5}
+.downloadOptions input{width:16px;height:16px;flex:none;accent-color:#7367f0}
+@media(max-width:1100px){.toolbar>.searchForm{flex:1 1 100%}.controls{width:100%;justify-content:flex-start}.tableWrap table{min-width:850px}}
+@media(max-width:650px){.searchForm{width:100%}.pagination{flex-wrap:wrap}.dialog{width:min(620px,100%)}}
