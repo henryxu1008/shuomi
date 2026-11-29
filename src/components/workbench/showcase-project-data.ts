@@ -193,8 +193,12 @@ export function upgradeLegacyDemoProjects(org="SM-ENT-000001",member="admin"){
   }));
   // A fixture that was previously marked completed but had no signed review
   // must go through explicit final acceptance. Archived historical examples stay archived.
-  const status:ProjectStatus=p.status==="已归档"?"已归档":p.status==="已完成"&&!p.finalAcceptance?"待确认":p.status;
-  const upgraded={...p,links,resources:links.map(link=>link.label),stages:normalizeStages,status};
+  const isCompletedFixture=p.id===completedProjectScenario.id&&p.status==="已完成"&&!p.finalAcceptance;
+  const finalAcceptance=isCompletedFixture?{confirmedAt:p.updated,confirmedBy:"admin（演示）",
+   conclusion:"旧版演示商品检查与内容优化任务已标记完成；此为模拟验收记录，不代表真实平台刊登或真实授权。",
+   taskFingerprint:projectTaskFingerprint(demoProjectTasks.filter(t=>t.projectId===p.id)),reportIds:[]}:p.finalAcceptance;
+  const status:ProjectStatus=p.status==="已归档"?"已归档":p.status==="已完成"&&!finalAcceptance?"待确认":p.status;
+  const upgraded={...p,links,resources:links.map(link=>link.label),stages:normalizeStages,status,finalAcceptance};
   if(JSON.stringify(upgraded)!==JSON.stringify(p))changed++;
   return upgraded;
  });
