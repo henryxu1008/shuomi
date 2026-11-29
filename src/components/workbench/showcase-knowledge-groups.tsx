@@ -3,6 +3,7 @@ import {useEffect,useState} from "react";
 import {useRouter} from "next/navigation";
 import styles from "./showcase-knowledge-groups.module.css";
 import {readPreviewProjects} from "./showcase-project-data";
+import {ensureFirstGrowthKnowledge} from "./first-growth-project-demo";
 
 export type KnowledgeItem={id:string;name:string;origin:"官方"|"我的";group:string;description:string;updated?:number};
 type KnowledgeState={groups:string[];items:KnowledgeItem[]};
@@ -82,6 +83,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
  const [moveTarget,setMoveTarget]=useState("");
  useEffect(()=>{
   const refresh=()=>setState(readKnowledgeState(organizationId,memberId));
+  if(organizationId==="SM-ENT-000001"&&memberId==="admin"){try{ensureFirstGrowthKnowledge(organizationId,memberId)}catch(error){setNotice("经营分析知识模拟初始化失败："+String(error instanceof Error?error.message:error))}}
   refresh();setFilter("全部分组");window.addEventListener("shuomi-knowledge-changed",refresh);
   return()=>window.removeEventListener("shuomi-knowledge-changed",refresh);
  },[organizationId,memberId]);
