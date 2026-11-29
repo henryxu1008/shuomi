@@ -463,7 +463,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     if(confirm&&message.approval==="skill"){const goal=(message.text.split("\n").find(line=>line.startsWith("技能目标："))?.slice(5).trim()||message.outcomeSections?.[0]?.content?.split("\n")[0]||"技能流程草案");if(goal){savedResourceName=skillEntry.mode==="edit"&&skillEntry.name?skillEntry.name:goal;savedResourceId=readPersonalPreviewSkills(organizationId,memberId).find(s=>s.name===savedResourceName)?.id||crypto.randomUUID();savePersonalPreviewSkill({id:savedResourceId,name:savedResourceName,description:(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n")||goal},organizationId,memberId);}}
     if(confirm&&savedResourceName&&savedResourceId&&projectId){
       const project=readPreviewProjects(organizationId,memberId).find(item=>item.id===projectId&&item.status!=="已归档");
-      if(project){
+      if(project&&!project.started){
         const link:ProjectResourceLink={kind:message.approval,id:savedResourceId,label:savedResourceName,status:"演示可引用",path:message.approval==="knowledge"?"/workbench/ai/knowledge/mine":message.approval==="skill"?"/workbench/agents/skills/mine":"/workbench/ai/reports/all",note:"本项目生成，可独立复用"};
         const links=[...(project.links??[]).filter(x=>x.kind!==link.kind||x.id!==link.id),link];
         savePreviewProject({...project,links,resources:[...new Set([...project.resources,savedResourceName])],updated:Date.now()},organizationId,memberId);
@@ -490,6 +490,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const storeLabel = selectedStores.length ? selectedStores.join("、") : "通用业务";
     const resourceLabel = selectedResources.length ? selectedResources.join("、") : "由硕米自动匹配";
     if(modeIndex===6){
+      if(linkedProjectId&&readPreviewProjects(organizationId,memberId).some(p=>p.id===linkedProjectId&&p.started)){onAction("此项目已确认执行计划，不能临时添加任务。请先在项目规划阶段确定完整步骤。");setConfirmation(false);return;}
       try{
         const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
         const item:ShowcaseTask={id:crypto.randomUUID(),createdAt:new Date().toISOString(),name:request.slice(0,60),description:"通过硕米Chat创建的任务草案，待人工确认执行",scope:selectedStores.join("、")||"通用业务",storeIds:resolveSelectedLinks().filter(l=>l.kind==="store").map(l=>l.id),resourceIds:resolveSelectedLinks().filter(l=>l.kind!=="store").map(l=>l.id),state:"pending",time:"刚刚创建",projectId:linkedProjectId||undefined};
@@ -499,6 +500,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       }catch{onAction("演示任务保存失败，请检查浏览器存储权限");return;}
     }
     if(modeIndex===1){
+      if(linkedProjectId&&readPreviewProjects(organizationId,memberId).some(p=>p.id===linkedProjectId&&p.started)){onAction("此项目执行计划已经锁定，不能从会话中增加定时任务。");setConfirmation(false);return;}
       if(!scheduleTime||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(scheduleTime)){onAction("请设置有效的执行时间");return;}
       try{
         const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
