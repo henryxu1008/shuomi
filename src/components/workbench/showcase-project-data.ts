@@ -148,7 +148,13 @@ export function ensureProjectDemoWorkspace(org="SM-ENT-000001",member="admin"){
  const marker="shuomi-project-multi-state-fixtures-v1:"+org+":"+member;
  if(sessionStorage.getItem(marker)==="done")return false;
  const current=readPreviewProjects(org,member);
- const fixtures=[...demoProjectScenarios,completedProjectScenario];
+ const completedTasks=demoProjectTasks.filter(task=>task.projectId===completedProjectScenario.id);
+ const completedExample:PreviewProject={...completedProjectScenario,finalAcceptance:{
+  confirmedAt:Date.now()-7200000,confirmedBy:"admin",
+  conclusion:"演示商品资料检查、内容优化与阶段审核均已完成，仅作为项目验收流程示例，不代表真实平台刊登。",
+  taskFingerprint:projectTaskFingerprint(completedTasks),reportIds:[]
+ }};
+ const fixtures=[...demoProjectScenarios,completedExample];
  const missing=fixtures.filter(item=>!current.some(existing=>existing.id===item.id));
  if(missing.length)writePreviewProjects([...current,...missing],org,member);
  sessionStorage.setItem(marker,"done");
