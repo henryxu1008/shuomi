@@ -17,9 +17,15 @@ test("project fixture statuses and linked resources appear together",async({page
  await detail.getByRole("button",{name:"项目资源"}).click();
  await expect(detail.getByText("POD 多变体图片审核流程（演示）")).toBeVisible();
  await detail.getByRole("button",{name:"引用已有报告"}).click();
- await expect(detail.getByRole("dialog",{name:"引用已有报告"})).toBeVisible();
- await detail.getByRole("button",{name:"关闭资源选择"}).click();
- await expect(detail.getByRole("dialog",{name:"引用已有报告"})).toHaveCount(0);
+ const picker=page.getByRole("dialog",{name:"引用已有资源",exact:true});
+ await expect(picker).toBeVisible();
+ await expect(picker.getByRole("heading",{name:"引用已有报告",exact:true})).toBeVisible();
+ await picker.getByRole("textbox",{name:"搜索已有资源"}).fill("不存在的报告-验收");
+ await expect(picker.getByText("暂无可引用资源，请先在对应菜单创建或确认已有资源。")).toBeVisible();
+ await picker.getByRole("button",{name:"关闭资源选择"}).click();
+ await expect(picker).toHaveCount(0);
+ await expect(detail).toBeVisible();
+ await expect(detail.getByText("POD 多变体图片审核流程（演示）")).toBeVisible();
  await detail.getByRole("button",{name:"关闭项目详情"}).click();
  await expect(detail).toHaveCount(0);
 });

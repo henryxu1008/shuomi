@@ -711,13 +711,18 @@ test("cockpit applies store and time scope to task counts and attention rows",as
  const row=matrix.locator('[role="row"]').nth(1);
  await expect(row).toBeVisible();
  const name=(await row.locator('[class*="matrixStore"] strong').innerText()).split("\n")[0].trim();
+ const ai=root.getByRole("article",{name:"AI 执行与待办"});
+ // The admin workspace now includes two pending project fixtures by default.
+ await expect(ai.getByRole("button",{name:"2 待确认",exact:true})).toBeVisible();
  await page.evaluate(name=>{
   const key="shuomi-task-center-clean-v1:SM-ENT-000001:admin";
   const task=(id:string,scope:string,createdAt:string)=>({id,name:id,description:"范围验收",scope,state:"pending",time:createdAt,createdAt});
-  sessionStorage.setItem(key,JSON.stringify([task("筛选匹配任务",name,new Date().toISOString()),task("筛选历史任务",name,"2020-01-01T00:00:00Z"),task("无关联店铺任务","通用业务",new Date().toISOString())]));
+  // Isolate the three scope test records without deleting the production demo fixtures.
+  // The reader merges saved states for these fixture IDs back into its default records.
+  const completedFixtures=["demo-task-pod-approval","demo-task-selected-collect","demo-task-selected-adapt"].map(id=>({...task(id,"通用业务","2020-01-01T00:00:00Z"),state:"completed"}));
+  sessionStorage.setItem(key,JSON.stringify([...completedFixtures,task("筛选匹配任务",name,new Date().toISOString()),task("筛选历史任务",name,"2020-01-01T00:00:00Z"),task("无关联店铺任务","通用业务",new Date().toISOString())]));
   window.dispatchEvent(new CustomEvent("shuomi-project-tasks-changed",{detail:{organizationId:"SM-ENT-000001",memberId:"admin"}}));
  },name);
- const ai=root.getByRole("article",{name:"AI 执行与待办"});
  await expect(ai.getByRole("button",{name:"3 待确认"})).toBeVisible();
  await root.getByRole("textbox",{name:"搜索店铺"}).fill(name);
  await root.getByRole("button",{name:"确认",exact:true}).click();
