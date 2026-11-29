@@ -114,7 +114,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
     <td><strong>{item.name}</strong></td><td>{item.origin}</td><td><span className={styles.groupLabel}>{item.group||"未分组"}</span></td>
     <td>{item.updated?new Date(item.updated).toLocaleDateString("zh-CN"):"—"}</td>
     <td><div className={styles.rowActions}>
-     <button type="button" onClick={()=>router.push("/workbench/ai/chat/new?preview=1&knowledgeMode=reference&knowledgeName="+encodeURIComponent(item.name))}>使用</button>
+     <button type="button" onClick={()=>router.push("/workbench/ai/chat/new?preview=1&knowledgeMode=reference&knowledgeId="+encodeURIComponent(item.id)+"&knowledgeName="+encodeURIComponent(item.name))}>使用</button>
      <button type="button" onClick={()=>setReading(item.id)}>查看内容</button>
      <button type="button" aria-label={item.name+"的更多操作"} onClick={()=>{setMore(more===item.id?null:item.id);setMoveTarget(item.group)}}>更多</button>
     </div></td>
@@ -122,7 +122,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
    {!visible.length&&<tr><td colSpan={5} className={styles.emptyCell}>{hasKnowledge?"没有符合条件的知识库":"暂无知识库"}</td></tr>}
   </tbody></table></div>
 {visible.length>10&&<div className={styles.pagination}><span>每页10条 · 第 {currentPage} / {totalPages} 页</span><div><button type="button" disabled={currentPage<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={currentPage>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>下一页</button></div></div>}
-  {reading&&state.items.some(x=>x.id===reading)&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setReading(null)}}><section className={styles.dialog} role="dialog" aria-modal="true" aria-label="知识库完整内容"><header><h2>{state.items.find(x=>x.id===reading)?.name}</h2><button type="button" aria-label="关闭知识内容" onClick={()=>setReading(null)}>×</button></header><p style={{whiteSpace:"pre-wrap",lineHeight:1.85,maxHeight:"65vh",overflowY:"auto"}}>{state.items.find(x=>x.id===reading)?.description}</p><footer><button className={styles.primary} type="button" onClick={()=>setReading(null)}>关闭</button></footer></section></div>}
+  {reading&&state.items.some(x=>x.id===reading)&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setReading(null)}}><section className={styles.dialog} role="dialog" aria-modal="true" aria-label="知识库完整内容"><header><h2>{state.items.find(x=>x.id===reading)?.name}</h2><button type="button" aria-label="关闭知识内容" onClick={()=>setReading(null)}>×</button></header><p style={{whiteSpace:"pre-wrap",lineHeight:1.85,maxHeight:"65vh",overflowY:"auto"}}>{state.items.find(x=>x.id===reading)?.description}</p><footer><button type="button" onClick={()=>setReading(null)}>关闭</button><button className={styles.primary} type="button" onClick={()=>{const item=state.items.find(x=>x.id===reading);if(!item)return;setReading(null);router.push("/workbench/ai/chat/new?preview=1&knowledgeMode=reference&knowledgeId="+encodeURIComponent(item.id)+"&knowledgeName="+encodeURIComponent(item.name))}}>使用知识</button></footer></section></div>}
   {more&&state.items.some(x=>x.id===more)&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMore(null)}}>
    <section className={styles.dialog} role="dialog" aria-modal="true" aria-label="知识库更多操作">
     <header><h2>知识库操作</h2><button type="button" aria-label="关闭更多操作" onClick={()=>setMore(null)}>×</button></header>
