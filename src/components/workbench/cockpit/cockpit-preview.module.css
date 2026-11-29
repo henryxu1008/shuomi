@@ -1411,18 +1411,22 @@
 .page .aiTasksCard{gap:11px!important;min-width:0;overflow:hidden}
 .page .aiTasksCard>header{flex:none}
 .cockpitTaskCounters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.page .cockpitTaskCounters button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-width:0;padding:9px 4px;background:#18283c;border:1px solid var(--line);border-radius:7px;color:#e8e7f6;cursor:pointer}
+.page .cockpitTaskCounters button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-width:0;padding:9px 4px;background:#393d55;border:1px solid #44485e;border-radius:7px;color:#e8e7f6;cursor:pointer}
 .cockpitTaskCounters strong{font-size:19px;line-height:1;font-variant-numeric:tabular-nums}
 .cockpitTaskCounters small{font-size:11px;color:#c5c5d6;white-space:nowrap}
 .cockpitTaskRows{display:grid;gap:5px;min-height:0;overflow:auto}
-.page .cockpitTaskRows button{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;min-height:33px;text-align:left;color:#e8e7f6;background:#18283c;border:1px solid var(--line);border-radius:7px;cursor:pointer}
+.page .cockpitTaskRows button{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;min-height:33px;text-align:left;color:#e8e7f6;background:#393d55;border:1px solid #44485e;border-radius:7px;cursor:pointer}
 .cockpitTaskName{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cockpitTaskStatus{color:#cabfff;font-size:11px;white-space:nowrap}
 .cockpitTaskRows p{font-size:12px;line-height:1.5;color:#c5c5d6;margin:0}
 .cockpitTaskFoot{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-top:auto}
 .cockpitTaskFoot span{font-size:11px;line-height:1.5;color:#c5c5d6}
-.page .cockpitTaskFoot button{flex:none;padding:7px 10px;min-height:30px;font-size:12px;color:#e8e7f6;background:#18283c;border:1px solid var(--line);border-radius:7px;cursor:pointer}
-:global(.light) .page .cockpitTaskCounters button,:global(.light) .page .cockpitTaskRows button,:global(.light) .page .cockpitTaskFoot button{color:#444050;background:#f7fafd;border-color:var(--line)}
+.page .cockpitTaskFoot button{flex:none;padding:7px 10px;min-height:30px;font-size:12px;color:#e8e7f6;background:#393d55;border:1px solid #44485e;border-radius:7px;cursor:pointer}
+:global(.light) .page .cockpitTaskCounters button,:global(.light) .page .cockpitTaskRows button,:global(.light) .page .cockpitTaskFoot button{color:#444050;background:#f8f7fa;border-color:#e6e6f1}
 :global(.light) .page .cockpitTaskCounters small,:global(.light) .page .cockpitTaskFoot span,:global(.light) .page .cockpitTaskRows p{color:#6f6b7d}
 :global(.light) .page .cockpitTaskStatus{color:#6357c7}
+/* Keep all AI task controls on the same Vuexy surface as their parent card. */
+.page .cockpitTaskCounters button:hover,.page .cockpitTaskRows button:hover,.page .cockpitTaskFoot button:hover{background:#464a63;border-color:#7367f0}
+.page .cockpitTaskCounters button:focus-visible,.page .cockpitTaskRows button:focus-visible,.page .cockpitTaskFoot button:focus-visible{outline:2px solid #a99fff;outline-offset:2px}
+:global(.light) .page .cockpitTaskCounters button:hover,:global(.light) .page .cockpitTaskRows button:hover,:global(.light) .page .cockpitTaskFoot button:hover{background:#eeebff;border-color:#7367f0}
 @media(max-width:600px){.cockpitTaskCounters{grid-template-columns:repeat(2,minmax(0,1fr))}.cockpitTaskFoot{flex-wrap:wrap}}
