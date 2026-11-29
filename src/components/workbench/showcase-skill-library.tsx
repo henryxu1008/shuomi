@@ -6,6 +6,7 @@ import {BookOpen, LibraryBig, Users, Info, Layers3, MessageSquare, Zap} from "lu
 import styles from "./showcase-skill-library.module.css";
 import {ensureFirstGrowthDiagnosisSkill} from "./first-growth-project-demo";
 import {readPreviewProjects} from "./showcase-project-data";
+import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 type SkillPart={key:string;title:string;body:string};
 function splitSkillDefinition(value:string):SkillPart[]{
  const parts=value.split(/(?=【[^】]+】)/g).filter(x=>x.trim());
@@ -56,6 +57,7 @@ export function readEnabledPreviewSkills(organizationId="SM-ENT-000001",memberId
  }catch{return []}
 }
 export function readPersonalPreviewSkills(organizationId="SM-ENT-000001",memberId="admin"):PersonalPreviewSkill[]{
+ ensureRebuiltDemoSuite(organizationId,memberId);
  try{const raw=sessionStorage.getItem(scopedKey(personalKey,organizationId,memberId));
   if(raw){const a=JSON.parse(raw);if(Array.isArray(a)){const own=a.filter(x=>typeof x?.name==="string"&&typeof x?.description==="string") as PersonalPreviewSkill[];return own}}
  }catch{}
