@@ -96,7 +96,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
  const [moveTarget,setMoveTarget]=useState("");
  useEffect(()=>{
   const refresh=()=>setState(readKnowledgeState(organizationId,memberId));
-  if(organizationId==="SM-ENT-000001"&&memberId==="admin"){try{ensureFirstGrowthKnowledge(organizationId,memberId)}catch(error){setNotice("经营分析知识模拟初始化失败："+String(error instanceof Error?error.message:error))}}
+  if(organizationId==="SM-ENT-000001"&&memberId==="admin"&&sessionStorage.getItem(rebuiltSuiteKey(organizationId,memberId))!=="done"){try{ensureFirstGrowthKnowledge(organizationId,memberId)}catch(error){setNotice("经营分析知识模拟初始化失败："+String(error instanceof Error?error.message:error))}}
   refresh();setFilter("全部分组");window.addEventListener("shuomi-knowledge-changed",refresh);
   return()=>window.removeEventListener("shuomi-knowledge-changed",refresh);
  },[organizationId,memberId]);
