@@ -420,7 +420,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           {existingProjectId?<label><span>选择已有项目</span><select aria-label="选择已有项目" value={existingProjectId} onChange={e=>setExistingProjectId(e.target.value)}>{availableProjects.map(project=><option key={project.id} value={project.id}>{project.name}</option>)}</select></label>:<label><span>项目名称</span><input aria-label="项目名称" value={projectName} onChange={e=>setProjectName(e.target.value)} placeholder="请输入项目名称" required/></label>}
           {projectEntry.template&&!existingProjectId&&<p>项目模板：{projectEntry.template.name}</p>}
           <p>{existingProjectId?"关联后继续当前会话，原项目的任务、资源和报告保持不变。":"确认后创建项目并在「我的项目」中管理，不自动启动后台任务。"}</p>
-        </section>
+        </section>}
         <div className={styles.confirmSummary}>{modeIndex === 1 && <><span>执行安排</span><strong>{scheduleDescription}</strong></>}<span>执行方式</span><strong>{mode.title}</strong><span>工作内容</span><p>{draft}</p><span>关联店铺</span><p>{selectedStores.length ? selectedStores.join("、") : "未关联店铺"}</p><span>引用资源</span><p>{selectedResources.length ? selectedResources.join("、") : "由硕米自动匹配"}</p></div>
         <footer className={styles.drawerFooter}><button onClick={() => setConfirmation(false)}>返回修改</button><button type="button" aria-expanded={confirmDetailsOpen} onClick={()=>setConfirmDetailsOpen(value=>!value)}>{confirmDetailsOpen?"收起详情":"查看详情"}</button><button className={styles.primary} onClick={confirmAction}>确认并继续</button></footer>
         {confirmDetailsOpen&&<section className={styles.draftDetails} aria-label="当前任务计划完整详情">
