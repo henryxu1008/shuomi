@@ -84,7 +84,7 @@ test("selected-market task only completes for a user-created collection record",
  await detail.getByRole("button",{name:"关闭项目详情"}).click();
  await page.evaluate(()=>{
   const org="SM-ENT-000001";
-  const key="shuomi-demo-collection-batches-"+org;
+  const key="shuomi:demo-collection-batches-v1:"+org;
   const existing=JSON.parse(sessionStorage.getItem(key)||"[]");
   const batch={id:"SIM-SHUOMI-USER-E2E",organizationId:org,ownerMemberId:"admin",source:"硕米优选",method:"演示采集",name:"用户选择的SKU批次",createdAt:"2026-11-29",status:"已采集 · 待上传",demo:true,products:[{id:"selected-item",name:"测试商品",sku:"SMYX-DEMO-001",source:"硕米优选",price:"¥29.00",status:"演示数据"}]};
   sessionStorage.setItem(key,JSON.stringify([batch,...existing]));
@@ -92,5 +92,5 @@ test("selected-market task only completes for a user-created collection record",
  });
  await page.locator('tr[data-project-id="demo-project-selected-sales"]').getByRole("button",{name:"查看详情"}).click();
  await detail.getByRole("button",{name:"执行任务"}).click();
- await expect(detail.getByText(/用户选择的SKU批次|已完成/).first()).toBeVisible();
+ await expect(detail.getByText(/已从硕米优选实际加入 1 款商品/).first()).toBeVisible();
 });
