@@ -160,6 +160,48 @@ export function ensureProjectDemoWorkspace(org="SM-ENT-000001",member="admin"){
  sessionStorage.setItem(marker,"done");
  return missing.length>0;
 }
+/**
+ * Non-destructive migration of older demo fixture records.
+ * Never rewrite user-defined projects, existing source links, execution tasks
+ * or manually authored milestone text.
+ */
+export function upgradeLegacyDemoProjects(org="SM-ENT-000001",member="admin"){
+ if(org!=="SM-ENT-000001"||member!=="admin"||typeof sessionStorage==="undefined")return 0;
+ const marker="shuomi-project-final-acceptance-fixtures-v2:"+org+":"+member;
+ if(sessionStorage.getItem(marker)==="done")return 0;
+ const existing=readPreviewProjects(org,member);
+ const known=new Map([...demoProjectScenarios,completedProjectScenario].map(p=>[p.id,p]));
+ let changed=0;
+ const next=existing.map(p=>{
+  const template=known.get(p.id);
+  if(!template)return p;
+  const prior=p.links??[];
+  // Preserve real bindings. Placeholder links cannot be treated as a resolved resource.
+  const fixturePlaceholder=(link:ProjectResourceLink)=>(
+   link.kind==="store"&&["demo-shein-store-one","pod-target"].includes(link.id)||
+   link.kind==="batch"&&["pod-apparel-demo","selected-collected"].includes(link.id)
+  );
+  const fixedLinks=prior.map(link=>fixturePlaceholder(link)?{...link,status:"待选择" as const,note:"旧演示占位引用；请从当前账号实际店铺或批次选择，原数据不会被覆盖"}:link);
+  const hasRealStore=fixedLinks.some(link=>link.kind==="store"&&link.status==="演示可引用");
+  const hasRealBatch=fixedLinks.some(link=>link.kind==="batch"&&link.status==="演示可引用");
+  const links=fixedLinks.filter(link=>!(fixturePlaceholder(link)&&((link.kind==="store"&&hasRealStore)||(link.kind==="batch"&&hasRealBatch))));
+  const normalizeStages=p.stages?.map(stage=>({
+   ...stage,
+   detail:stage.detail,
+   // These are planning steps, not actual business approval states.
+   state:stage.state
+  }));
+  // A fixture that was previously marked completed but had no signed review
+  // must go through explicit final acceptance. Archived historical examples stay archived.
+  const status:ProjectStatus=p.status==="已归档"?"已归档":p.status==="已完成"&&!p.finalAcceptance?"待确认":p.status;
+  const upgraded={...p,links,resources:links.map(link=>link.label),stages:normalizeStages,status};
+  if(JSON.stringify(upgraded)!==JSON.stringify(p))changed++;
+  return upgraded;
+ });
+ if(changed)writePreviewProjects(next,org,member);
+ sessionStorage.setItem(marker,"done");
+ return changed;
+}
 export function writePreviewProjects(p:PreviewProject[],org="SM-ENT-000001",member="admin"){
  sessionStorage.setItem(projectKey(org,member),JSON.stringify(p));
  window.dispatchEvent(new CustomEvent("shuomi-projects-changed",{detail:{organizationId:org,memberId:member}}));
