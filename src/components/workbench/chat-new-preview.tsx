@@ -120,18 +120,37 @@ function createLocalReviewDraft(kind:ApprovalKind,prompt:string,resources:string
  const title=prompt.split("\n")[0].replace(/^(?:主题|技能目标|报告主题|整理主题)[:：]\s*/,"").trim().slice(0,80)||"未命名内容";
  const original=prompt.match(/(?:资料原文|规则原文|原始资料)[:：]([\s\S]*)/)?.[1]?.trim();
  if(kind==="knowledge"){
-  if(!original||original.length<12)return null;
-  return [{heading:title,content:"用户提供的知识记录 · 尚未验证平台规则"},
-  {heading:"资料原文",content:original.slice(0,5000)},
-  {heading:"资料来源",content:"来自当前用户输入。关联资源："+(resources.join("、")||"未指定")},
-  {heading:"审核事项",content:"请确认平台、站点、规则版本及生效日期；系统未自动添加任何平台政策。"}];
+  const pod=/pod|印花|主图|详情图|图片|卫衣|短袖/i.test(prompt);
+  const store=/店铺|shein|经营|销售|订单/i.test(prompt);
+  const steps=pod?[
+    "确认目标产品、颜色、尺码与目标站点",
+    "检查主图、详情图、素材及变体之间的对应关系",
+    "依照已确认的图片规格检查背景、语言与内容一致性",
+    "将不符合要求的内容退回处理，保留审核记录"
+  ]:store?[
+    "确定要分析的店铺及统计时间范围",
+    "汇总曝光、点击、订单及销售指标",
+    "对比不同周期并找出需要关注的商品或异常",
+    "形成改进建议并记录后续复盘结果"
+  ]:[
+    "确定使用场景及资料范围",
+    "按主题整理规则、步骤与注意事项",
+    "记录引用来源及维护责任",
+    "使用时根据实际业务条件复核"
+  ];
+  return [{heading:title,content:"知识条目草案 · 交互演示"},
+  {heading:"适用场景",content:"围绕「"+title+"」提供可以复用的操作规范。"},
+  {heading:"操作步骤",content:steps.map((step,index)=>(index+1)+". "+step).join("\n")},
+  {heading:"原始资料及引用",content:original?"本次用户提供：\n"+original.slice(0,5000):"根据用户描述生成演示规范；未引用或验证外部平台政策。"+(resources.length?"\n已选资源："+resources.join("、"):"")},
+  {heading:"使用与维护",content:"保存后可在我的知识库查看、引用和更新；正式业务使用前应核对平台规则版本。"}];
  }
  if(kind==="skill")return previewSections({id:0,role:"assistant",text:"技能目标："+title+"\n关联资源："+(resources.join("、")||"未关联"),approval:"skill"});
- return [{heading:title,content:"本地报告大纲，尚无经营数据及结论"},
-  {heading:"分析需求",content:prompt.slice(0,3000)},
-  {heading:"业务范围",content:"关联店铺："+(stores.join("、")||"未选择")+"\n引用资源："+(resources.join("、")||"未选择")},
-  {heading:"待核验指标",content:"销售额、订单、曝光、点击、成本与费用；均需在授权取得后核验。"},
-  {heading:"结论与建议",content:"待取得真实数据后补充；此处不虚构经营业绩。"}];
+ return [{heading:title,content:"完整交互演示报告 · 业务数值均为示意，不代表已执行统计"},
+  {heading:"一、目标与分析范围",content:"需求："+prompt.slice(0,3000)+"\n关联店铺："+(stores.join("、")||"演示店铺范围")+"\n引用资源："+(resources.join("、")||"当前会话")},
+  {heading:"二、关键指标看板",content:"演示指标：曝光量、点击量、点击率、订单数、销售额、商品数量。\n交互演示中展示指标结构及其关系，正式数据由有权限的店铺数据源提供。"},
+  {heading:"三、商品与经营诊断",content:"优先关注曝光较高但点击偏低、点击较高但转化偏低、以及刊登状态异常的商品。\n可从店铺商品或经营预警进入详情，在任务中心创建针对性处理任务。"},
+  {heading:"四、行动计划",content:"1. 核对目标店铺与时间范围。\n2. 按点击率和订单表现整理重点商品。\n3. 为需要处理的商品创建待确认任务。\n4. 在下一周期复盘处理结果。"},
+  {heading:"五、结论与下一步",content:"本次展示报告的章节、关联和保存体验，不虚构经营指标。保存后可在「我的报告」查看，并关联至现有项目。"}];
 }
 
 /** Deterministic conversational UX rehearsal. No external AI, orders or analytics are executed. */
@@ -410,9 +429,9 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");onAction("已关联已有项目："+existing.name);return;
       }
       if(linkedProjectId){onAction("当前会话已经关联项目，请继续描述工作或新建会话。");setConfirmation(false);return;}
-      if(!projectName.trim()){onAction("请填写项目名称");return;}
-      if(projectName.trim()===GROWTH_PROJECT_NAME&&organizationId==="SM-ENT-000001"&&memberId==="admin"){createGrowthDemo();return;}
-      try{const p=createPreviewProject({name:projectName,goal:request,scope:selectedStores.join("、"),template:projectEntry.template?.name,resources:selectedResources},organizationId,memberId);setLinkedProjectId(p.id);setSelectedResources(old=>[...new Set([...old,p.name])]);setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已创建本地演示项目："+p.name+"。\n如何推进：①在当前会话继续描述项目阶段目标；②针对每个阶段发起任务并在任务中心确认执行；③在「进行中项目」查看进度、关联资料和报告。项目本身不会自动执行任务。"}]);setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");return;}catch{onAction("本地项目保存失败，请检查浏览器存储权限");return;}
+      const resolvedProjectName=projectName.trim()||request.replace(/^(?:帮我|请|创建|新建|建立|一个|做一个|加入)+/g,"").trim().slice(0,32)||"新建业务演示项目";
+      if(resolvedProjectName===GROWTH_PROJECT_NAME&&organizationId==="SM-ENT-000001"&&memberId==="admin"){createGrowthDemo();return;}
+      try{const p=createPreviewProject({name:resolvedProjectName,goal:request,scope:selectedStores.join("、"),template:projectEntry.template?.name,resources:selectedResources},organizationId,memberId);setLinkedProjectId(p.id);setSelectedResources(old=>[...new Set([...old,p.name])]);setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已创建本地演示项目："+p.name+"。\n如何推进：①在当前会话继续描述项目阶段目标；②针对每个阶段发起任务并在任务中心确认执行；③在「进行中项目」查看进度、关联资料和报告。项目本身不会自动执行任务。"}]);setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");return;}catch{onAction("本地项目保存失败，请检查浏览器存储权限");return;}
     }
     const replyByMode = [
       "",
