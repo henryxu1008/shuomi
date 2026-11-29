@@ -2,17 +2,8 @@
 import {readPreviewProjects,savePreviewProject,type PreviewProject} from "./showcase-project-data";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
 
-/** Fixed plan order; never sort a project by urgency or task status. */
-export function orderedProjectTasks<T extends {sequence?:number;state:string;sourceKind?:string}>(tasks:readonly T[]):T[]{
- return tasks.map((task,index)=>({task,index})).sort((a,b)=>
-  (a.task.sequence??a.index)-(b.task.sequence??b.index)||a.index-b.index).map(x=>x.task);
-}
-export function isFiniteExecutionTask(task:{state:string;sourceKind?:string}){
- return task.state!=="scheduled"&&task.sourceKind!=="goal"&&task.sourceKind!=="analysis";
-}
-export function firstIncompleteTaskIndex<T extends {state:string;sourceKind?:string}>(tasks:readonly T[]):number{
- return tasks.findIndex(task=>isFiniteExecutionTask(task)&&task.state!=="completed");
-}
+export {orderedProjectTasks,isFiniteExecutionTask,firstIncompleteTaskIndex} from "./project-step-order";
+
 /** Freeze AI-proposed stages and linked resources when the user confirms the project plan. */
 export function confirmPlannedProject(org:string,member:string,id:string):{ok:boolean;message:string}{
  const project=readPreviewProjects(org,member).find(p=>p.id===id);
