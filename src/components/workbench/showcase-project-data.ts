@@ -88,6 +88,19 @@ export const completedProjectScenario:PreviewProject={
  {title:"审核与验收记录",state:"已完成",detail:"保存演示验收记录；未提交真实平台"})
 };
 export type DemoProjectTask={id:string;name:string;description:string;scope:string;state:"pending"|"running"|"completed"|"errors"|"scheduled"|"revision";time:string;progress?:number;frequency?:string;paused?:boolean;history?:{time:string;event:string}[];conversation?:{role:"user"|"assistant";text:string}[];result?:string;planId?:string;projectId?:string;resourceIds?:string[];businessPath?:string;businessLabel?:string};
+/**
+ * Universal project state rule. Business modules own source records, the task
+ * center owns execution state, and project screens only summarize those tasks.
+ * Scheduled plans are not counted as completed one-off work.
+ */
+export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly Pick<DemoProjectTask,"state">[]){
+ const executable=tasks.filter(task=>task.state!=="scheduled");
+ const total=executable.length;
+ const completed=executable.filter(task=>task.state==="completed").length;
+ const needsAttention=executable.filter(task=>["pending","revision","errors"].includes(task.state)).length;
+ const status:ProjectStatus=project.status==="已归档"?"已归档":!total?project.status:needsAttention?"待确认":completed===total?"已完成":"进行中";
+ return {status,total,completed,needsAttention,progress:total?Math.round(completed/total*100):null};
+}
 export const demoProjectTasks:DemoProjectTask[]=[
  {id:"demo-task-growth-scope",resourceIds:["demo-knowledge-profit","demo-skill-profit","demo-report-growth"],projectId:"demo-project-shein-growth",name:"核对一号店与经营数据授权",description:"待确认当前登录账号是否有一号店及经营指标权限，未调用真实数据",scope:"SHEIN美国站 一号店",state:"running",time:"模拟准备中",progress:30,history:[{time:"演示",event:"创建权限与数据核对任务"}]},
  {id:"demo-task-growth-weekly",resourceIds:["demo-skill-profit","demo-report-growth"],projectId:"demo-project-shein-growth",name:"每周利润与经营复盘",description:"仅保存周期计划样例；后台调度尚未接通",scope:"SHEIN美国站 一号店",state:"scheduled",time:"未真实调度",frequency:"每周一 09:00"},
