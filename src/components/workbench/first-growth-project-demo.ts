@@ -84,6 +84,29 @@ export function ensureFirstGrowthDiagnosisSkill(organizationId:string,memberId:s
  }
  return {skillId,skillName:skill.name,created:!savedSkill,linked:shouldSave};
 }
+/** Step three: save a reusable knowledge item in My Knowledge; link its actual ID from the first project. */
+export function ensureFirstGrowthKnowledge(organizationId:string,memberId:string){
+ const project=ensureFirstGrowthProjectOutline(organizationId,memberId);
+ let item=readKnowledgeState(organizationId,memberId).items.find(x=>x.origin==="我的"&&x.name===GROWTH_KNOWLEDGE_NAME);
+ const existed=Boolean(item);
+ if(!item){
+  const saved=savePersonalKnowledge(organizationId,memberId,GROWTH_KNOWLEDGE_NAME,GROWTH_KNOWLEDGE_CONTENT);
+  if(!saved)throw new Error("无法保存经营分析知识，请检查演示存储");
+  item=readKnowledgeState(organizationId,memberId).items.find(x=>x.origin==="我的"&&x.name===GROWTH_KNOWLEDGE_NAME);
+ }
+ if(!item)throw new Error("知识库保存后未找到对应记录");
+ const current=readPreviewProjects(organizationId,memberId).find(x=>x.id===project.id)??project;
+ const oldLinks=current.links??[];
+ const matching=oldLinks.find(x=>x.kind==="knowledge"&&(x.id===item.id||x.id==="pending-growth-knowledge"||x.label===GROWTH_KNOWLEDGE_NAME));
+ const desired:ProjectResourceLink={kind:"knowledge",id:item.id,label:item.name,status:"演示可引用",path:"/workbench/ai/knowledge/mine",note:"我的知识库独立知识条目（演示V1）；项目只引用知识ID"};
+ const links:ProjectResourceLink[]=matching?oldLinks.map(x=>x===matching?desired:x).filter(x=>x.kind!=="knowledge"||x.id!=="pending-growth-knowledge"): [...oldLinks,desired];
+ const changed=JSON.stringify(oldLinks)!==JSON.stringify(links);
+ if(changed){
+  const stages=current.stages?.map((stage,index)=>index===1?{...stage,state:"已完成" as const,detail:"经营诊断技能和经营分析知识均已保存到各自菜单，并由项目引用；尚未连接真实数据接口"}:stage);
+  savePreviewProject({...current,links,resources:links.map(link=>link.label),stages,milestone:"第四步：核对经营数据与可用能力",updated:Date.now()},organizationId,memberId);
+ }
+ return {knowledgeId:item.id,knowledgeName:item.name,created:!existed,linked:changed};
+}
 export type FirstGrowthDemoResult={projectId:string;created:boolean;storeName:string|null;status:"ready"|"needs-store";skillId:string;knowledgeId:string};
 export function createFirstGrowthProjectDemo(organizationId:string,memberId:string):FirstGrowthDemoResult{
  const current=readPreviewProjects(organizationId,memberId).find(p=>p.id===GROWTH_PROJECT_ID);
