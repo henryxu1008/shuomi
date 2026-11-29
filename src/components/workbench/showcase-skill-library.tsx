@@ -52,7 +52,7 @@ export function readPersonalPreviewSkills(organizationId="SM-ENT-000001",memberI
  return [];
 }
 export function savePersonalPreviewSkill(skill:PersonalPreviewSkill,organizationId="SM-ENT-000001",memberId="admin"){
- try{sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify([...readPersonalPreviewSkills(organizationId,memberId).filter(x=>x.name!==skill.name),skill]))}catch{}
+ try{sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify([...readPersonalPreviewSkills(organizationId,memberId).filter(x=>x.name!==skill.name&&(!skill.id||x.id!==skill.id)),skill]));window.dispatchEvent(new CustomEvent("shuomi-skills-changed",{detail:{organizationId,memberId}}))}catch{}
 }
 const groupKey=(organizationId:string,memberId:string)=>"shuomi-preview-skill-groups-clean-v1:"+encodeURIComponent(organizationId)+":"+encodeURIComponent(memberId);
 type SkillGroups={groups:string[];assignments:Record<string,string>};
@@ -79,6 +79,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const [groupNotice,setGroupNotice]=useState("");
  const dialog=useRef<HTMLDialogElement>(null);
  useEffect(()=>{setFilter("全部");setQuery("");setSearch("");setIntro(null);setEnabled(readEnabledPreviewSkills(organizationId,memberId));setPersonal(readPersonalPreviewSkills(organizationId,memberId));setGroupState(readSkillGroups(organizationId,memberId));setGroupFilter("全部分组")},[pathname,organizationId,memberId]);
+ useEffect(()=>{const sync=(event:Event)=>{const detail=(event as CustomEvent<{organizationId:string;memberId:string}>).detail;if(detail?.organizationId===organizationId&&detail?.memberId===memberId)setPersonal(readPersonalPreviewSkills(organizationId,memberId))};window.addEventListener("shuomi-skills-changed",sync);return()=>window.removeEventListener("shuomi-skills-changed",sync)},[organizationId,memberId]);
  useEffect(()=>{if(intro&&!dialog.current?.open)dialog.current?.showModal();else if(!intro&&dialog.current?.open)dialog.current.close()},[intro]);
  const go=(p:string)=>{const href=root+(p?"/"+p:"");if(onSectionSelect)onSectionSelect(href);else router.push(href+"?preview=1")};
  const chat=(mode:string,name="")=>router.push("/workbench/ai/chat/new?preview=1&skillMode="+mode+"&skill="+encodeURIComponent(name));
@@ -191,7 +192,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  {!cards.length&&!mine.length&&<p className={styles.emptyText}>{search?"未找到匹配技能":filter==="我的创建"?"还没有自建技能":"暂无已启用的技能"}</p>}
  </section>}
  </>}
- {detailPreview&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setDetailSkill(null)}}><section className={styles.groupDialog} role="dialog" aria-modal="true" aria-label="完整技能定义"><header><h2>{detailPreview.name}</h2><button type="button" aria-label="关闭技能详情" onClick={()=>setDetailSkill(null)}>×</button></header><p style={{whiteSpace:"pre-wrap",lineHeight:1.8,maxHeight:"65vh",overflowY:"auto"}}>{detailPreview.description}</p><footer><button className={styles.primary} onClick={()=>setDetailSkill(null)}>关闭</button></footer></section></div>}
+ {detailPreview&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setDetailSkill(null)}}><section className={styles.groupDialog} role="dialog" aria-modal="true" aria-label="完整技能定义"><header><h2>{detailPreview.name}</h2><button type="button" aria-label="关闭技能详情" onClick={()=>setDetailSkill(null)}>×</button></header><p style={{whiteSpace:"pre-wrap",lineHeight:1.8,maxHeight:"65vh",overflowY:"auto"}}>{detailPreview.description}</p>{detailPreview.projectIds?.length?<div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",padding:"8px 0"}}><strong>关联项目</strong>{detailPreview.projectIds.map(id=><button type="button" key={id} onClick={()=>router.push("/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(id))}>查看所属项目</button>)}</div>:null}<footer><button className={styles.primary} onClick={()=>setDetailSkill(null)}>关闭</button></footer></section></div>}
  <dialog ref={dialog} className={styles.introDialog} onClose={()=>setIntro(null)} aria-label="官方技能介绍">{selected&&<><header><h2>官方技能介绍</h2><button onClick={()=>setIntro(null)} aria-label="关闭">×</button></header><h3>{selected[0]}</h3><p>{selected[1]}</p><dl><dt>技能来源</dt><dd>硕米官方</dd><dt>适用范围</dt><dd>{selected[2]}</dd><dt>使用提醒</dt><dd>{selected[4]}</dd></dl></>}</dialog>
  </main>
 }
