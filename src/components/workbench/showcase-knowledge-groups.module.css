@@ -103,3 +103,29 @@
 .dangerSection p{font-size:12px;color:var(--kg-muted);line-height:1.7;margin:0}
 .root button.dangerButton{justify-self:start;background:transparent;border:1px solid #d45d71;color:#f28fa0}
 @media(max-width:650px){.dialogHeader,.detailMeta,.detailContent,.dialogFooter{padding-left:16px;padding-right:16px}.manageSubject{margin:14px 16px 0}.manageSection,.dangerSection{padding:16px}}
+
+/* Chapter-based knowledge editor: larger than management dialogs, with sticky actions. */
+.editorDialog{width:min(980px,calc(100vw - 36px));max-height:90dvh;overflow:hidden;padding:0;gap:0;display:flex;flex-direction:column}
+.editorDialog .dialogHeader{flex-shrink:0}
+.editorIntro{margin:0;color:var(--kg-muted);font-size:13px;line-height:1.7}
+.editorBody{flex:1;min-height:0;overflow-y:auto;padding:22px 26px;display:grid;gap:22px}
+.editorSection{min-width:0;display:grid;gap:14px}
+.editorHeading{display:flex;gap:12px;align-items:center}
+.editorStep{display:grid;place-items:center;flex:0 0 34px;height:34px;border:1px solid var(--kg-line);border-radius:8px;background:var(--kg-raised);color:#a9a3ff;font-weight:700;font-size:12px}
+.editorHeading>div{display:grid;gap:4px}
+.editorHeading h3{font-size:15px;font-weight:700;color:var(--kg-text);margin:0}
+.editorHeading small{color:var(--kg-muted);font-size:12px;line-height:1.6}
+.editorFields{display:grid;grid-template-columns:minmax(0,2fr) minmax(180px,1fr);gap:14px}
+.editorFields .editField,.editorChapter .editField{font-weight:600;color:var(--kg-text);font-size:13px;gap:8px}
+.editorFields input,.editorFields select,.editorChapter input{width:100%;min-height:40px}
+.editorChapters{display:grid;gap:12px}
+.editorChapter{padding:18px;border:1px solid var(--kg-line);border-radius:9px;background:var(--kg-raised);display:grid;gap:14px}
+.editorChapterHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.editorChapterHead strong{font-size:13px;color:var(--kg-text)}
+.root .editorChapterHead button{min-height:30px;padding:4px 9px;font-size:12px}
+.editorChapter textarea{min-height:130px;max-height:360px;resize:vertical;padding:12px 13px;line-height:1.7;font-weight:400;background:var(--kg-surface);width:100%;white-space:pre-wrap}
+.root .addChapter{justify-self:start;border:1px dashed #7367f0;background:transparent;color:var(--kg-text)}
+.editorSummary{margin:0;border:1px solid var(--kg-line);background:var(--kg-raised);border-radius:7px;color:var(--kg-muted);padding:12px 14px;font-size:12px;line-height:1.7}
+.editorError{margin:0;padding:10px 24px;color:#ff9fad;font-size:13px;line-height:1.5;border-top:1px solid var(--kg-line)}
+.editorDialog .dialogFooter{flex-shrink:0}
+@media(max-width:700px){.editorDialog{width:calc(100vw - 18px);max-height:94dvh}.editorBody{padding:16px}.editorFields{grid-template-columns:1fr}.editorChapter{padding:13px}.editorHeading{align-items:flex-start}}
