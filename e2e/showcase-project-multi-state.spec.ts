@@ -94,3 +94,23 @@ test("selected-market task only completes for a user-created collection record",
  await detail.getByRole("button",{name:"执行任务"}).click();
  await expect(detail.getByText(/已从硕米优选实际加入 1 款商品/).first()).toBeVisible();
 });
+
+test("generic project launches a linked task from its own detail, not a POD-only workflow",async({page})=>{
+ await openProjects(page);
+ await page.locator('tr[data-project-id="demo-project-selected-sales"]').getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await detail.getByRole("button",{name:"执行任务"}).click();
+ await detail.getByRole("button",{name:"新建关联任务"}).click();
+ await expect(page).toHaveURL(/taskMode=task/);
+ await expect(page).toHaveURL(/projectId=demo-project-selected-sales/);
+});
+
+test("project status is computed from linked actionable tasks rather than static stage labels",async({page})=>{
+ await openProjects(page);
+ const project=page.locator('tr[data-project-id="demo-project-selected-sales"]');
+ await expect(project.getByText("待确认", {exact:true})).toBeVisible();
+ await project.getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await expect(detail.getByText("待确认",{exact:true}).first()).toBeVisible();
+ await expect(detail.getByRole("button",{name:"新建关联任务"})).toBeVisible();
+});
