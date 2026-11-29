@@ -10,12 +10,13 @@ import {demoProjectTasks} from "./showcase-project-data";
 import {readPodPrintLineage} from "./pod-print-lineage";
 import {isShowcasePODScope,showcasePODReviewPrints,SHOWCASE_SDS_POD_BATCH_ID} from "./pod-showcase-print-demo";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
+import {withBusinessSourceState,businessSourceEvents} from "./project-business-source";
 import {readPersonalPreviewSkills} from "./showcase-skill-library";
 import {readKnowledgeState} from "./showcase-knowledge-groups";
 import {readPreviewReports} from "./showcase-report-center";
 
 type Mode="all"|"pending"|"running"|"completed"|"errors"|"scheduled";
-export type ShowcaseTask={id:string;name:string;description:string;scope:string;storeIds?:string[];createdAt?:string;state:"pending"|"running"|"completed"|"errors"|"scheduled"|"revision";time:string;progress?:number;frequency?:string;paused?:boolean;history?:{time:string;event:string}[];conversation?:{role:"user"|"assistant";text:string}[];result?:string;planId?:string;projectId?:string;resourceIds?:string[];businessPath?:string;businessLabel?:string};
+export type ShowcaseTask={id:string;name:string;description:string;scope:string;storeIds?:string[];createdAt?:string;state:"pending"|"running"|"completed"|"errors"|"scheduled"|"revision";time:string;progress?:number;frequency?:string;paused?:boolean;history?:{time:string;event:string}[];conversation?:{role:"user"|"assistant";text:string}[];result?:string;planId?:string;projectId?:string;resourceIds?:string[];businessPath?:string;businessLabel?:string;sourceKind?:"listing"|"order"|"goal";sourceId?:string;sourceStoreId?:string};
 const base:ShowcaseTask[]=demoProjectTasks.map(task=>({...task,paused:task.state==="scheduled"?true:task.paused,createdAt:new Date(Date.now()-86400000).toISOString()}));
 const modes:Mode[]=["pending","running","completed","errors","scheduled"];
 const labels:Record<Mode,string>={all:"任务中心",pending:"待确认",running:"进行中",completed:"已完成",errors:"异常任务",scheduled:"定时任务"};
@@ -59,7 +60,7 @@ function withSelectedSourceStatus(list:ShowcaseTask[],org:string,member:string):
  return list.map(t=>t.id===task.id?{...t,state:products?"completed" as const:"pending" as const,progress:products?100:0,description:products?"已从硕米优选实际加入 "+products+" 款商品到 "+selected.length+" 个当前账号批次（演示数据）。":"请从硕米优选选择SKU并加入当前账号采集批次；预置样例不计入已执行。",result:products?selected.map(batch=>batch.name+"（"+batch.id+"）").join("；"):undefined,time:products?"来自我的数据采集批次":"等待商品选择"}:t);
 }
 function applySourceStatus(list:ShowcaseTask[],org:string,member:string):ShowcaseTask[]{
- return withSelectedSourceStatus(withPodSourceStatus(list,org,member),org,member);
+ return withBusinessSourceState(withSelectedSourceStatus(withPodSourceStatus(list,org,member),org,member),org,member);
 }
 export function readShowcaseTaskCenterTasks(organizationId="SM-ENT-000001",memberId="admin"):ShowcaseTask[]{
  const scopedBase=mainScope(organizationId,memberId)?base:[];
@@ -75,7 +76,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
  const segment=pathname.split("/").pop() as Mode;const mode:Mode=modes.includes(segment)?segment:"all";
  const [tasks,setTasks]=useState<ShowcaseTask[]>(()=>readShowcaseTaskCenterTasks(organizationId,memberId)),[input,setInput]=useState(""),[query,setQuery]=useState(""),[scheduleFilter,setScheduleFilter]=useState("全部"),[filter,setFilter]=useState("全部"),[selected,setSelected]=useState<string|null>(null),[dialog,setDialog]=useState<"detail"|"review"|"ai"|"create"|"new"|null>(null),[notice,setNotice]=useState(""),[draft,setDraft]=useState({name:"",scope:"通用业务",frequency:"每天",time:"08:30"}),[note,setNote]=useState(""),[suggestion,setSuggestion]=useState(""),[messages,setMessages]=useState<{role:"user"|"assistant";text:string}[]>([]),[resolved,setResolved]=useState(false);
  useEffect(()=>{try{saveShowcaseTaskCenterTasks(organizationId,memberId,tasks)}catch{}},[tasks,organizationId,memberId]);
- useEffect(()=>{const refresh=()=>setTasks(readShowcaseTaskCenterTasks(organizationId,memberId));window.addEventListener("shuomi:pod:print-lineage:change",refresh);window.addEventListener("shuomi:demo-batches-updated",refresh);return()=>{window.removeEventListener("shuomi:pod:print-lineage:change",refresh);window.removeEventListener("shuomi:demo-batches-updated",refresh)}},[organizationId,memberId]);
+ useEffect(()=>{const refresh=()=>setTasks(readShowcaseTaskCenterTasks(organizationId,memberId));window.addEventListener("shuomi:pod:print-lineage:change",refresh);window.addEventListener("shuomi:demo-batches-updated",refresh);businessSourceEvents.forEach(event=>window.addEventListener(event,refresh));return()=>{window.removeEventListener("shuomi:pod:print-lineage:change",refresh);window.removeEventListener("shuomi:demo-batches-updated",refresh);businessSourceEvents.forEach(event=>window.removeEventListener(event,refresh))}},[organizationId,memberId]);
  useEffect(()=>{setInput("");setQuery("");setFilter("全部");setScheduleFilter("全部");setDialog(null);setNotice("")},[mode]);
  useEffect(()=>{if(!dialog)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setDialog(null)};document.addEventListener("keydown",close);return()=>document.removeEventListener("keydown",close)},[dialog]);
  const task=tasks.find(t=>t.id===selected);
