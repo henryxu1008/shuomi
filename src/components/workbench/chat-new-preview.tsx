@@ -308,7 +308,6 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         if(!saved){onAction("报告主题为空，未保存演示报告");return;}
       }catch{onAction("报告演示数据保存失败，请检查浏览器存储权限");return}}
     }
-    if(confirm&&message.approval==="report"&&linkedProjectId){const p=readPreviewProjects(organizationId,memberId).find(p=>p.id===linkedProjectId&&p.status!=="已归档");const name=message.outcomeSections?.[0]?.heading||message.text.split("\n").find(x=>x.startsWith("报告主题："))?.slice(5).trim();if(p&&name){try{savePreviewProject({...p,reports:[...p.reports,name],updated:Date.now()},organizationId,memberId)}catch{onAction("本地成果保存失败");return}}}
     if(confirm&&message.approval==="knowledge"){
       const name=message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("主题：")||line.startsWith("整理主题："))?.replace(/^(主题：|整理主题：)/,"").trim();
       if(name){try{savePersonalKnowledge(organizationId,memberId,name,(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n"))}catch{onAction("知识库演示记录保存失败");return}}
