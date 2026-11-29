@@ -61,7 +61,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
      (link.kind==="store"&&!readDemoStoreBindings(organizationId).some(store=>store.id===link.id&&store.ownerMemberId===memberId&&!store.archived&&store.platformStoreId&&demoStoreServiceActive(store)))||
      (link.kind==="batch"&&!readDemoCollectionBatches(organizationId,memberId).some(batch=>batch.id===link.id)));
    const links=[...existing.filter(link=>!staleForKind(link)),{...item,status:"演示可引用" as const,note:item.kind==="report"?"已有报告作为执行参考；不改变报告来源":undefined}];
-  if(save({...detail,links,resources:links.map(link=>link.label),scope:item.kind==="store"?item.label:detail.scope,updated:Date.now()})){setResourcePicker(null);setResourceQuery("");setNotice("已关联当前账户中的"+(item.kind==="store"?"店铺":item.kind==="batch"?"商品批次":"资源")+"，原始数据仍由对应业务模块管理")}
+  if(save({...detail,links,resources:links.map(link=>link.label),scope:detail.scope,updated:Date.now()})){setResourcePicker(null);setResourceQuery("");setNotice("已关联当前账户中的"+(item.kind==="store"?"店铺":item.kind==="batch"?"商品批次":"资源")+"，原始数据仍由对应业务模块管理")}
  };
  const unlinkResource=()=>{
   if(!detail||!unlinkTarget)return;
@@ -188,7 +188,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
    <div className={s.projectIdentity}><span className={s.status} data-status={derivedStatus}>{derivedStatus}</span><strong>{executionTasks.length?executionTasks.filter(t=>t.state==="completed").length+"/"+executionTasks.length+" 项完成":"暂无执行任务"}</strong></div>
    {executionTasks.length?<><div className={s.projectProgressTrack}><span style={{width:(derivedProgress??0)+"%"}}/></div><p className={s.projectProgressCaption}>按可执行任务完成数计算（定时计划不计入），不代表实际经营目标达成率</p></>:<p className={s.projectProgressCaption}>暂无关联执行任务；可仅引用资源或按需创建任务。</p>}
    <div className={s.projectFact}><small>当前阶段</small><strong>{detail.milestone}</strong></div>
-   <div className={s.projectFact}><small>关联范围</small><span>{detail.scope}</span></div>
+   <div className={s.projectFact}><small>项目业务范围</small><span>{detail.scope}</span></div>{resolvedResourceLinks.some(link=>link.kind==="store"&&link.status==="演示可引用")&&<div className={s.projectFact}><small>已引用店铺</small><span>{resolvedResourceLinks.filter(link=>link.kind==="store"&&link.status==="演示可引用").map(link=>link.label).join("、")}</span></div>}
    <div className={s.projectFact}><small>当前工作</small><span>{currentTask?.name??"暂无关联任务"}</span></div>
    <div className={s.projectFact}><small>项目目标</small><span>{detail.goal}</span></div>
     {detail.status!=="已归档"&&<div className={s.projectFact} aria-label="更新项目进展">
