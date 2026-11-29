@@ -442,7 +442,7 @@ test("project proposal is clear and creation stays separate from starting",async
  const project=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]")[0]);
  expect((await project()).started).toBe(false);
  await thread.getByRole("button",{name:"启动项目",exact:true}).click();
- await expect(thread).toContainText("首阶段准备任务已进入任务中心待确认");
+ await expect(thread).toContainText("执行计划已确认，已按顺序建立");
  expect((await project()).started).toBe(true);
  await expect(thread.getByRole("button",{name:"启动项目",exact:true})).toHaveCount(0);
 });
