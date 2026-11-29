@@ -98,7 +98,11 @@ export function reconcileSixDemoProjects(org:string,member:string){
   }
   addSpecificResources(project,links,org,member);
   const normalized=links.map(link=>link.kind==="module"&&link.id==="listing"?{...link,path:"/workbench/listing"}:link);
-  const next={...project,links:normalized,resources:normalized.map(link=>link.label)};
+  const original=[...demoProjectScenarios,completedProjectScenario].find(row=>row.id===project.id);
+  const priorLabels=new Set((project.links??[]).map(row=>row.label));
+  const originalLabels=new Set(original?.resources??[]);
+  const independentLabels=project.resources.filter(label=>!priorLabels.has(label)&&!originalLabels.has(label));
+  const next={...project,links:normalized,resources:[...new Set([...normalized.map(link=>link.label),...independentLabels])]};
   if(JSON.stringify(project.links??[])!==JSON.stringify(normalized)){changed++;return next;}
   return project;
  });
