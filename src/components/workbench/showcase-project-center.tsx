@@ -102,7 +102,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const save=(p:PreviewProject)=>{try{savePreviewProject(p,organizationId,memberId);refresh();return true}catch{setNotice("无法保存本地演示记录，请检查浏览器存储权限。");return false}};
  const open=(p:PreviewProject)=>{setDetailTab(p.id===GROWTH_PROJECT_ID?"resources":"tasks");save({...p,visited:Date.now()});setDetailId(p.id);setMilestone(p.milestone);setProgress(p.progress);setStatus(p.status==="已归档"?p.previousStatus||"进行中":p.status);setReport("");setConfirm(null)};
  const close=()=>{setDetailId("");setTemplateName("");setConfirm(null)};
- const update=()=>{if(!detail||detail.status==="已归档"||!milestone.trim())return;const next={...detail,milestone:milestone.trim(),progress:status==="已完成"?100:Math.min(progress,99),status,updated:Date.now()};if(save(next))setNotice("项目进展已保存")};
+ const update=()=>{if(!detail||detail.status==="已归档"||!milestone.trim())return;if(status==="已完成"&&linkedTasks.some(task=>task.state!=="completed")){setNotice("仍有未完成或待确认的项目任务，不能直接标记项目已完成");return;}const next={...detail,milestone:milestone.trim(),progress:status==="已完成"?100:Math.min(progress,99),status,updated:Date.now()};if(save(next))setNotice("项目进展已保存")};
  const archive=()=>{if(!detail)return;const now=Date.now();const next:PreviewProject=confirm==="restore"?{...detail,status:detail.previousStatus||"进行中",archivedAt:undefined,updated:now}:{...detail,status:"已归档",previousStatus:detail.status==="已归档"?detail.previousStatus:detail.status,archivedAt:now,updated:now};if(save(next)){setNotice(confirm==="restore"?"项目已恢复":"项目已归档，成果已保留");close()}};
  const chat=(mode:"create"|"reference",value="")=>{close();router.push(projectChatUrl(mode,value))};
  const view=records.filter(p=>tab==="archived"?p.status==="已归档":tab==="recent"?p.status!=="已归档"&&p.visited>0:tab==="active"?["进行中","待确认"].includes(p.status):p.status!=="已归档").filter(p=>(filter==="全部"||(filter==="最近访问"?p.visited>0:p.status===filter||p.category===filter))&&[p.name,p.goal,p.scope,p.category,p.milestone].join(" ").includes(search)).sort((a,b)=>(tab==="recent"||filter==="最近访问")?b.visited-a.visited:b.updated-a.updated);
@@ -155,6 +155,14 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
    <div className={s.projectFact}><small>关联范围</small><span>{detail.scope}</span></div>
    {detail.id!==GROWTH_PROJECT_ID?<div className={s.projectFact}><small>当前工作</small><span>{currentTask?.name??"暂无关联任务"}</span></div>:null}
    <div className={s.projectFact}><small>项目目标</small><span>{detail.goal}</span></div>
+    {detail.status!=="已归档"&&<div className={s.projectFact} aria-label="更新项目进展">
+      <small>更新项目状态与里程碑</small>
+      <select aria-label="项目状态" value={status} onChange={e=>setStatus(e.target.value as Exclude<ProjectStatus,"已归档">)}>
+        <option value="进行中">进行中</option><option value="待确认">待确认</option><option value="已完成">已完成</option>
+      </select>
+      <input aria-label="当前项目里程碑" value={milestone} maxLength={100} onChange={e=>setMilestone(e.target.value)} placeholder="当前里程碑"/>
+      <button type="button" onClick={update} disabled={!milestone.trim()}>保存进展</button>
+    </div>}
   </aside>
   <section className={s.projectMain}>
    <nav className={s.projectDetailTabs} aria-label="项目详情内容">
