@@ -167,7 +167,7 @@ export function ensureProjectDemoWorkspace(org="SM-ENT-000001",member="admin"){
  */
 export function upgradeLegacyDemoProjects(org="SM-ENT-000001",member="admin"){
  if(org!=="SM-ENT-000001"||member!=="admin"||typeof sessionStorage==="undefined")return 0;
- const marker="shuomi-project-final-acceptance-fixtures-v2:"+org+":"+member;
+ const marker="shuomi-project-final-acceptance-fixtures-v3:"+org+":"+member;
  if(sessionStorage.getItem(marker)==="done")return 0;
  const existing=readPreviewProjects(org,member);
  const known=new Map([...demoProjectScenarios,completedProjectScenario].map(p=>[p.id,p]));
