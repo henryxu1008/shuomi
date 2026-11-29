@@ -3,13 +3,13 @@ import {readPreviewProjects,writePreviewProjects,demoProjectScenarios,completedP
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
 import {readDemoStoreBindings,demoStoreServiceActive,type DemoStoreBinding} from "./store-binding-demo";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
-import {readPreviewReports} from "./showcase-report-center";
-import {readPersonalPreviewSkills} from "./showcase-skill-library";
-import {readKnowledgeState} from "./showcase-knowledge-groups";
+import {readPreviewReports,writePreviewReports,projectDemoReports,ensureGrowthReferenceReport} from "./showcase-report-center";
+import {readPersonalPreviewSkills,savePersonalPreviewSkill,projectDemoSkills} from "./showcase-skill-library";
+import {readKnowledgeState,writeKnowledgeState,projectDemoKnowledge,savePersonalKnowledge} from "./showcase-knowledge-groups";
 import {readShowcaseUploadTasks} from "./listing/showcase-upload-tasks";
 import {readBusinessSourceRecords,projectBusinessSourceTask} from "./project-business-source";
 import {SHOWCASE_SDS_POD_BATCH_ID} from "./pod-showcase-print-demo";
-import {GROWTH_PROJECT_ID,GROWTH_SKILL_ID,GROWTH_KNOWLEDGE_NAME} from "./first-growth-project-demo";
+import {GROWTH_PROJECT_ID,GROWTH_SKILL_ID,GROWTH_KNOWLEDGE_NAME,GROWTH_SKILL_CONTENT,GROWTH_KNOWLEDGE_CONTENT} from "./first-growth-project-demo";
 
 const ORG="SM-ENT-000001",ADMIN="admin";
 const POD="demo-project-pod-images",SELECTED="demo-project-selected-sales",GROWTH="demo-project-shein-growth";
@@ -66,9 +66,30 @@ function plannedTask(id:string,projectId:string,name:string,description:string,b
   time:"等待处理",businessPath,businessLabel:businessPath?"原业务模块":undefined,
   createdAt:new Date().toISOString()};
 }
+/** Backfill only checked-in, clearly labeled demo resources; never overwrite user edits. */
+function ensureSixDemoResources(org:string,member:string){
+ const marker="shuomi-six-project-resource-repair-v1:"+org+":"+member;
+ if(sessionStorage.getItem(marker)==="done")return;
+ const existingSkills=readPersonalPreviewSkills(org,member);
+ for(const skill of projectDemoSkills)
+  if(!existingSkills.some(item=>item.id===skill.id))savePersonalPreviewSkill(skill,org,member);
+ if(!readPersonalPreviewSkills(org,member).some(item=>item.id===GROWTH_SKILL_ID))
+  savePersonalPreviewSkill({id:GROWTH_SKILL_ID,name:"SHEIN 店铺经营诊断与改善技能",description:GROWTH_SKILL_CONTENT,demo:true,projectIds:[GROWTH_PROJECT_ID]},org,member);
+ const knowledge=readKnowledgeState(org,member);
+ const needed=projectDemoKnowledge.filter(item=>!knowledge.items.some(existing=>existing.id===item.id));
+ if(needed.length)writeKnowledgeState(org,member,{...knowledge,items:[...knowledge.items,...needed]});
+ if(!readKnowledgeState(org,member).items.some(item=>item.name===GROWTH_KNOWLEDGE_NAME&&item.origin==="我的"))
+  savePersonalKnowledge(org,member,GROWTH_KNOWLEDGE_NAME,GROWTH_KNOWLEDGE_CONTENT);
+ const reports=readPreviewReports(org,member);
+ const missing=projectDemoReports.filter(item=>!reports.reports.some(existing=>existing.id===item.id));
+ if(missing.length)writePreviewReports(org,member,{...reports,reports:[...reports.reports,...missing]});
+ ensureGrowthReferenceReport(org,member);
+ sessionStorage.setItem(marker,"done");
+}
 /** Upgrade only the six known walkthrough projects; never manufacture real orders, approvals or live metrics. */
 export function reconcileSixDemoProjects(org:string,member:string){
  if(org!==ORG||member!==ADMIN||typeof sessionStorage==="undefined")return {projects:0,tasks:0};
+ ensureSixDemoResources(org,member);
  const knownIds=new Set([...demoProjectScenarios,completedProjectScenario].map(p=>p.id).concat(GROWTH_PROJECT_ID));
  const existing=readPreviewProjects(org,member);
  const stores=readDemoStoreBindings(org).filter(s=>s.ownerMemberId===member&&usable(s)).sort((a,b)=>a.id.localeCompare(b.id));
