@@ -107,11 +107,13 @@ export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly P
  const total=executable.length;
  const completed=executable.filter(task=>task.state==="completed").length;
  const needsAttention=executable.filter(task=>["pending","revision","errors"].includes(task.state)).length;
+ const current=executable.find(task=>task.state!=="completed");
+ const currentNeedsConfirmation=Boolean(current&&["pending","revision","errors"].includes(current.state));
  const fingerprint=projectTaskFingerprint(tasks);
  const acceptanceValid=Boolean(project.finalAcceptance&&project.finalAcceptance.taskFingerprint===fingerprint&&
   project.finalAcceptance.conclusion.trim());
  const readyForAcceptance=(!total||completed===total)&&!needsAttention;
- const status:ProjectStatus=project.status==="已归档"?"已归档":needsAttention?"待确认":
+ const status:ProjectStatus=project.status==="已归档"?"已归档":currentNeedsConfirmation?"待确认":
   !total&&!acceptanceValid?(project.status==="已完成"?"待确认":project.status):!readyForAcceptance?"进行中":acceptanceValid?"已完成":"待确认";
  return {status,total,completed,needsAttention,progress:total?Math.round(completed/total*100):null,readyForAcceptance,acceptanceValid,fingerprint};
 }
