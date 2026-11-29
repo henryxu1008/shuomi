@@ -71,6 +71,22 @@ export const demoProjectScenarios:PreviewProject[]=[
  {title:"归档",state:"已完成",detail:"保留全部示例任务和限制声明"})
  }
 ];
+/** Completed-but-not-archived scenario: useful for checking the distinction between completion and archiving. */
+export const completedProjectScenario:PreviewProject={
+ id:"demo-project-completed-review",
+ name:"SHEIN 商品信息优化阶段复盘项目",
+ goal:"模拟对两款商品完成信息检查、优化建议及阶段报告归档准备；成果是演示记录，不表示平台已上架。",
+ scope:"商品内容优化 · SHEIN 美国站",category:"商品优化",milestone:"阶段验收已完成",progress:100,status:"已完成",
+ updated:Date.now()-18000000,visited:Date.now()-3600000,
+ reports:[],resources:["商品优化流程","阶段审核结果"],
+ links:[R("module","listing","刊登管理","演示可引用","/workbench/supply/mine/procurement"),
+ R("skill","demo-skill-selected-listing","硕米优选选品与SHEIN刊登检查（演示）","演示可引用","/workbench/agents/skills/mine"),
+ R("knowledge","demo-knowledge-selected","硕米优选货盘SKU采集与刊登规范（演示）","演示可引用","/workbench/ai/knowledge/mine")],
+ stages:stages(
+ {title:"商品信息检查",state:"已完成",detail:"模拟核对两款商品的基本属性"},
+ {title:"内容优化建议",state:"已完成",detail:"演示完成图片与标题建议整理"},
+ {title:"审核与验收记录",state:"已完成",detail:"保存演示验收记录；未提交真实平台"})
+};
 export type DemoProjectTask={id:string;name:string;description:string;scope:string;state:"pending"|"running"|"completed"|"errors"|"scheduled"|"revision";time:string;progress?:number;frequency?:string;paused?:boolean;history?:{time:string;event:string}[];conversation?:{role:"user"|"assistant";text:string}[];result?:string;planId?:string;projectId?:string;resourceIds?:string[]};
 export const demoProjectTasks:DemoProjectTask[]=[
  {id:"demo-task-growth-scope",resourceIds:["demo-knowledge-profit","demo-skill-profit","demo-report-growth"],projectId:"demo-project-shein-growth",name:"核对一号店与经营数据授权",description:"待确认当前登录账号是否有一号店及经营指标权限，未调用真实数据",scope:"SHEIN美国站 一号店",state:"running",time:"模拟准备中",progress:30,history:[{time:"演示",event:"创建权限与数据核对任务"}]},
@@ -96,6 +112,18 @@ export function readPreviewProjects(org="SM-ENT-000001",member="admin"):PreviewP
  try{const raw=sessionStorage.getItem(projectKey(org,member));if(!raw)return seed.map(p=>({...p}));
  const parsed:unknown=JSON.parse(raw);
  return Array.isArray(parsed)?(parsed as PreviewProject[]).filter(p=>p&&typeof p.id==="string"&&!RETIRED_DEMO_IDS.has(p.id)&&!LEGACY_PREVIEW_PROJECT_NAMES.has(p.name)):[];}catch{return []}
+}
+/** Add the UX fixtures only once to the admin demo workspace; never replace user projects. */
+export function ensureProjectDemoWorkspace(org="SM-ENT-000001",member="admin"){
+ if(org!=="SM-ENT-000001"||member!=="admin")return false;
+ const marker="shuomi-project-multi-state-fixtures-v1:"+org+":"+member;
+ if(sessionStorage.getItem(marker)==="done")return false;
+ const current=readPreviewProjects(org,member);
+ const fixtures=[...demoProjectScenarios,completedProjectScenario];
+ const missing=fixtures.filter(item=>!current.some(existing=>existing.id===item.id));
+ if(missing.length)writePreviewProjects([...current,...missing],org,member);
+ sessionStorage.setItem(marker,"done");
+ return missing.length>0;
 }
 export function writePreviewProjects(p:PreviewProject[],org="SM-ENT-000001",member="admin"){
  sessionStorage.setItem(projectKey(org,member),JSON.stringify(p));
