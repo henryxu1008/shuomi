@@ -196,8 +196,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [taskEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("taskMode"));
   const [knowledgeEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("knowledgeMode"));
   const [reportEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("reportMode"));
-  const [modeIndex, setModeIndex] = useState(taskEntry==="task"?6:taskEntry==="scheduled"?1:reportEntry==="create"?5:knowledgeEntry==="create"?3:projectEntry.mode==="create"?2:skillEntry.mode==="create"||skillEntry.mode==="edit"?4:typeof resumed?.modeIndex==="number"&&Number.isInteger(resumed.modeIndex)&&resumed.modeIndex>=0&&resumed.modeIndex<modes.length?resumed.modeIndex:0);
-  const [draft, setDraft] = useState(skillEntry.mode==="edit"&&readPersonalPreviewSkills(organizationId,memberId).some(s=>s.name===skillEntry.name)?"编辑技能："+skillEntry.name:projectEntry.template?projectEntry.template.description:projectEntry.project?"继续推进："+projectEntry.project.name:resumed?.draft||"");
+  const [modeIndex, setModeIndex] = useState(taskEntry==="task"?6:taskEntry==="scheduled"?1:reportEntry==="create"?5:knowledgeEntry==="create"?3:(projectEntry.mode==="create"||projectEntry.mode==="plan")?2:skillEntry.mode==="create"||skillEntry.mode==="edit"?4:typeof resumed?.modeIndex==="number"&&Number.isInteger(resumed.modeIndex)&&resumed.modeIndex>=0&&resumed.modeIndex<modes.length?resumed.modeIndex:0);
+  const [draft, setDraft] = useState(skillEntry.mode==="edit"&&readPersonalPreviewSkills(organizationId,memberId).some(s=>s.name===skillEntry.name)?"编辑技能："+skillEntry.name:projectEntry.template?projectEntry.template.description:projectEntry.project?(projectEntry.mode==="plan"?"请根据项目目标重新规划任务顺序与所需资源："+projectEntry.project.goal:"继续推进："+projectEntry.project.name):resumed?.draft||"");
   const [drawer, setDrawer] = useState<"resources" | "stores" | null>(null);
   const [resourceTab, setResourceTab] = useState("我的知识库");
   const [resourceSearch, setResourceSearch] = useState("");
@@ -514,6 +514,17 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       if(existingProjectId){
         const existing=readPreviewProjects(organizationId,memberId).find(project=>project.id===existingProjectId&&project.status!=="已归档");
         if(!existing){onAction("所选项目不存在或已归档，请重新选择");return;}
+        if(projectEntry.mode==="plan"){
+          if(existing.started){onAction("项目已启动并锁定执行计划，不能在当前版本中重新编排");setConfirmation(false);return;}
+          const stages=projectPlan.stages.map(stage=>({title:stage.title,state:"待开始" as const,detail:stage.period+" · "+stage.detail}));
+          if(!stages.length){onAction("未生成可执行的任务安排，请补充项目目标");return;}
+          const candidateLinks=resolveSelectedLinks(matchingNames);
+          const links=candidateLinks.length?candidateLinks:existing.links??[];
+          savePreviewProject({...existing,stages,links,resources:links.map(link=>link.label),milestone:stages[0].title,
+           status:"待确认",started:false,duration:projectPlan.duration,expectedOutcomes:projectPlan.outcomes,updated:Date.now()},organizationId,memberId);
+          setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",createdProjectId:existing.id,text:"已更新项目启动前的AI规划（演示）：共"+stages.length+"个顺序任务，已核对所选资源。请进入项目查看完整步骤，确认后再启动；本操作未执行原业务任务。"}]);
+          setLinkedProjectId(existing.id);setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");onAction("项目启动前的AI任务计划已更新");return;
+        }
         setLinkedProjectId(existing.id);
         setSelectedResources(old=>[...new Set([...old,existing.name,...(existing.links??[]).filter(link=>link.kind!=="store").map(link=>link.label)])]);
         const activeStoreNames=new Set(readDemoStoreBindings(organizationId).filter(store=>store.ownerMemberId===memberId&&!store.archived&&store.platformStoreId&&store.platformIdStatus!=="获取失败"&&!store.connectionIssue&&demoStoreServiceActive(store)).map(store=>store.name));
@@ -591,7 +602,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
            <p className={styles.projectOutcomeHint}>已有报告只作为参考；新生成的报告独立保存到「我的报告」，项目按需引用。</p>
           </section>
           </>}
-          <footer className={styles.projectPlanFooter}><span className={styles.projectFooterNote}>{existingProjectId?"现有项目的资料与任务不变":"资源均为按需引用，确认后保存项目计划"}</span><button type="button" onClick={()=>{setConfirmation(false);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button><button className={styles.primary} type="button" onClick={confirmAction}>{existingProjectId?"确认加入项目":"确认创建项目"}</button></footer>
+          <footer className={styles.projectPlanFooter}><span className={styles.projectFooterNote}>{existingProjectId?"现有项目的资料与任务不变":"资源均为按需引用，确认后保存项目计划"}</span><button type="button" onClick={()=>{setConfirmation(false);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button><button className={styles.primary} type="button" onClick={confirmAction}>{existingProjectId?(projectEntry.mode==="plan"?"保存AI规划":"确认加入项目"):"确认创建项目"}</button></footer>
         </div>}
         {modeIndex!==2&&<>
         <div className={styles.confirmSummary}>{modeIndex === 1 && <><span>执行安排</span><strong>{scheduleDescription}</strong></>}<span>执行方式</span><strong>{mode.title}</strong><span>工作内容</span><p>{draft}</p><span>关联店铺</span><p>{selectedStores.length ? selectedStores.join("、") : "未关联店铺"}</p><span>引用资源</span><p>{selectedResources.length ? selectedResources.join("、") : "由硕米自动匹配"}</p></div>
