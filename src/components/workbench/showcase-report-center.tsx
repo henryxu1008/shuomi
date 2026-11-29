@@ -5,6 +5,7 @@ import {useRouter} from "next/navigation";
 import styles from "./showcase-report-center.module.css";
 import {WorkbenchDateRange} from "./workbench-date-picker";
 import {readPreviewProjects} from "./showcase-project-data";
+import {ensureRebuiltDemoSuite} from "./showcase-suite-reset-2026";
 import {downloadReportDocx,printReportPdf} from "./report-download";
 
 export type PreviewReport={id:string;title:string;type:string;createdAt:number;favorite:boolean;group:string;summary:string;projectId?:string;documentPath?:string;source?:"chat"|"demo"|"task"};
@@ -82,6 +83,7 @@ SKU覆盖、MOQ、演示供货价、演示库存、供货发货地、可配送�
 const scopedDemoReports=(_org:string,_member:string):PreviewReport[]=>[];
 const key=(org:string,member:string)=>"shuomi-reports-clean-v1:"+encodeURIComponent(org)+":"+encodeURIComponent(member);
 export function readPreviewReports(org:string,member:string):ReportStore{
+ ensureRebuiltDemoSuite(org,member);
  try{const raw=sessionStorage.getItem(key(org,member));if(!raw)return {groups:[],reports:scopedDemoReports(org,member)};const v=JSON.parse(raw);return {
   groups:Array.isArray(v.groups)?v.groups.filter((x:unknown):x is string=>typeof x==="string"&&x.length>0&&x.length<=40):[],
   reports:(()=>{const own:Array<PreviewReport>=Array.isArray(v.reports)?v.reports.filter((r:PreviewReport)=>r&&typeof r.id==="string"&&typeof r.title==="string"&&typeof r.createdAt==="number"):[];const seed=scopedDemoReports(org,member);return [...own.filter(r=>!seed.some(d=>d.id===r.id)),...seed.map(d=>own.find(r=>r.id===d.id)??d)]})()};}
