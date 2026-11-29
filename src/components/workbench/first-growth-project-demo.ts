@@ -5,6 +5,7 @@ import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo
 import {readPreviewProjects,savePreviewProject,type PreviewProject,type ProjectResourceLink,type ProjectStage} from "./showcase-project-data";
 import {readPersonalPreviewSkills,savePersonalPreviewSkill} from "./showcase-skill-library";
 import {readKnowledgeState,savePersonalKnowledge} from "./showcase-knowledge-groups";
+import {ensureGrowthReferenceReport,GROWTH_REFERENCE_REPORT_ID} from "./showcase-report-center";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
 
 export const GROWTH_PROJECT_ID="shuomi-growth-shein-us-30d-v1";
@@ -123,6 +124,19 @@ export function ensureFirstGrowthKnowledge(organizationId:string,memberId:string
   savePreviewProject({...current,links,resources:links.map(link=>link.label),stages,milestone:"第四步：核对经营数据与可用能力",updated:Date.now()},organizationId,memberId);
  }
  return {knowledgeId:item.id,knowledgeName:item.name,created:!existed,linked:changed};
+}
+/** Reference a standalone sample report from My Reports; do not change its origin. */
+export function ensureFirstGrowthReferenceReport(organizationId:string,memberId:string){
+ const report=ensureGrowthReferenceReport(organizationId,memberId);
+ const project=ensureFirstGrowthProjectOutline(organizationId,memberId);
+ const links=project.links??[];
+ const hasLink=links.some(link=>link.kind==="report"&&link.id===report.id);
+ if(!hasLink){
+  const nextLinks:ProjectResourceLink[]=[...links,{kind:"report",id:GROWTH_REFERENCE_REPORT_ID,label:report.title,status:"演示可引用",path:"/workbench/ai/reports/all",note:"独立模拟报告，项目仅引用，不属于项目执行成果"}];
+  const stages=project.stages?.map(stage=>stage.title==="参考报告"?{...stage,state:"已完成" as const,detail:"已引用我的报告："+report.title+"（独立模拟示例）"}:stage);
+  savePreviewProject({...project,links:nextLinks,resources:nextLinks.map(link=>link.label),stages,updated:Date.now()},organizationId,memberId);
+ }
+ return {reportId:report.id,linked:!hasLink};
 }
 export type FirstGrowthDemoResult={projectId:string;created:boolean;storeName:string|null;status:"ready"|"needs-store";skillId:string;knowledgeId:string};
 export function createFirstGrowthProjectDemo(organizationId:string,memberId:string):FirstGrowthDemoResult{
