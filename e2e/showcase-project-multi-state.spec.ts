@@ -48,10 +48,10 @@ test("POD project displays its actual batch, connected skill and original review
  await openProjects(page);
  await page.locator('tr[data-project-id="suite26-project-pod"]').getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
- await detail.getByRole("button",{name:"项目资源",exact:true}).click();
+ await detail.getByRole("button",{name:"计划资源",exact:true}).click();
  await expect(detail.getByText("SDS POD · 2款公开目录商品（演示）",{exact:true}).first()).toBeVisible();
  await expect(detail.getByText("POD 印花与SKU关联检查技能（重建演示）").first()).toBeVisible();
- await detail.getByRole("button",{name:"执行任务",exact:true}).click();
+ await detail.getByRole("button",{name:"执行步骤",exact:true}).click();
  await expect(detail.getByText("POD 印花审核（3张）").first()).toBeVisible();
  await expect(detail.getByText("POD 商品图逐SKU审核与刊登准备").first()).toBeVisible();
 });
@@ -74,16 +74,28 @@ test("project final acceptance is source-aware, and completed sample has simulat
  await expect(detail.getByText("加拿大站商品资料核对阶段验收（模拟）").first()).toBeVisible();
 });
 
-test("new task creation keeps exact parent project ID and review actions stay in business modules",async({page})=>{
+test("confirmed project shows one ordered execution list and does not allow mid-flight changes",async({page})=>{
  await openProjects(page);
  await page.locator('tr[data-project-id="suite26-project-listing"]').getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
- await detail.getByRole("button",{name:"执行任务",exact:true}).click();
- await expect(detail.getByText("英国站商品价格库存异常核对").first()).toBeVisible();
- await expect(detail.getByText("商品字段与刊登规则退回补全").first()).toBeVisible();
- await detail.getByRole("button",{name:"新建关联任务"}).click();
- await expect(page).toHaveURL(/projectId=suite26-project-listing/);
+ await expect(detail.getByRole("button",{name:"执行步骤",exact:true})).toHaveAttribute("aria-pressed","true");
+ const steps=detail.getByRole("list",{name:"按顺序执行的项目任务"});
+ await expect(steps).toBeVisible();
+ const rows=detail.locator('[data-task-id]');
+ await expect(rows).toHaveCount(2);
+ await expect(rows.nth(0).getByText("英国站商品价格库存异常核对")).toBeVisible();
+ await expect(rows.nth(0)).toHaveAttribute("data-step","current");
+ await expect(rows.nth(0).getByRole("button",{name:"去处理"})).toBeVisible();
+ await expect(rows.nth(1).getByText("商品字段与刊登规则退回补全")).toBeVisible();
+ await expect(rows.nth(1)).toHaveAttribute("data-step","future");
+ await expect(rows.nth(1).getByRole("button")).toHaveCount(0);
+ for(const label of ["当前需要处理","新建关联任务","引用已有任务","关联业务记录","解除关联"])
+  await expect(detail.getByText(label,{exact:true})).toHaveCount(0);
+ await detail.getByRole("button",{name:"计划资源",exact:true}).click();
+ await expect(detail.getByRole("button",{name:"解除引用"})).toHaveCount(0);
+ await expect(detail.getByRole("button",{name:"选择已有店铺"})).toHaveCount(0);
 });
+
 
 test("refresh keeps the fresh demo instead of restoring the old six fixtures",async({page})=>{
  await openProjects(page);
@@ -91,4 +103,17 @@ test("refresh keeps the fresh demo instead of restoring the old six fixtures",as
  for(const id of ids.slice(0,4))await expect(page.locator('tr[data-project-id="'+id+'"]')).toBeVisible();
  const count=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]").length);
  expect(count).toBe(5);
+});
+
+test("POD sequence shows completed step, actionable review, and queued downstream image workflow",async({page})=>{
+ await openProjects(page);
+ await page.locator('tr[data-project-id="suite26-project-pod"]').getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ const rows=detail.locator("[data-task-id]");
+ await expect(rows).toHaveCount(3);
+ await expect(rows.nth(0)).toHaveAttribute("data-step","done");
+ await expect(rows.nth(1)).toHaveAttribute("data-step","current");
+ await expect(rows.nth(1).getByRole("button",{name:"去处理"})).toBeVisible();
+ await expect(rows.nth(2)).toHaveAttribute("data-step","future");
+ await expect(rows.nth(2).getByRole("button")).toHaveCount(0);
 });
