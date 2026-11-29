@@ -402,7 +402,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     onAction(mode.action + " · 演示草案已生成");
   };
 
-  return <div className={styles.workspace} data-chat-active={chatActive}>
+  return <><div className={styles.workspace} data-chat-active={chatActive}>
       <section className={styles.composer} aria-label={chatActive ? "会话消息与输入区" : "新建会话输入区"} data-conversation-composer="stable">
         <header className={styles.composerIntro}><div><h2>有什么想交给硕米？</h2><p>{chatActive ? "当前会话的消息和处理结果在这里继续显示，不切换页面。" : "直接描述问题或工作目标，硕米协助整理并回复。"}</p></div><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>{organizationId==="SM-ENT-000001"&&memberId==="admin"&&(readPreviewProjects(organizationId,memberId).some(project=>project.name===GROWTH_PROJECT_NAME)?<a href="#/workbench/ai/projects/mine?preview=1" style={{fontSize:13}}>前往我的项目</a>:<button type="button" onClick={createGrowthDemo}>创建首个项目计划</button>)}{chatActive && <button className={styles.newConversation} onClick={startNewConversation}>＋ 新会话</button>}</div></header>
         <div className={styles.thread} ref={threadRef} aria-label="聊天记录" aria-live="polite">{!chatActive && !confirmation && <p className={styles.threadEmpty}>在下方输入需求，消息和处理结果会持续显示在这里。</p>}{messages.map(item => <article key={item.id} className={item.role === "user" ? styles.userTurn : styles.assistantTurn}><span>{item.role === "user" ? "我" : "硕米 · 演示回复"}</span><p>{item.text}</p>{item.approval && <div className={styles.approvalActions}><span>{item.jobStatus==="ready"?"草案已就绪，请打开预览审核":item.jobStatus==="running"?"服务端正在生成，可关闭页面后回来查看":item.jobStatus==="blocked"?"需要补充资料原文":item.jobStatus==="failed"?"生成失败，需要重试":"生成请求待处理"}</span><div>{item.jobStatus==="ready"?<><button className={styles.approveButton} onClick={()=>setExpandedDraftId(item.id)}>查看完整{item.approval==="skill"?"技能":item.approval==="report"?"报告":"知识条目"}</button><button onClick={()=>handleApproval(item,false)}>继续修改</button></>:item.jobStatus==="blocked"?item.approval==="knowledge"?<button onClick={()=>{const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");setModeIndex(3);setDraft((original?.text||"整理商品适配规则")+"\n资料原文：");document.getElementById("chat-new-prompt")?.focus()}}>补充资料原文</button>:<span>生成服务未接入</span>:item.jobStatus==="failed"?<button onClick={()=>resumeGeneration(item)}>重试生成</button>:<button type="button" disabled>生成中</button>}</div></div>}</article>)}
@@ -505,5 +505,5 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
 
 
 
-  </div>;
+  </div></>;
 }
