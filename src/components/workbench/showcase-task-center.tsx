@@ -37,7 +37,13 @@ function withPodSourceStatus(list:ShowcaseTask[],org:string,member:string):Showc
  const state:ShowcaseTask["state"]=rejected?"revision":reviews.length===total&&approved===total?"completed":"pending";
  const summary="印花审核 "+approved+"/"+total+" 张通过"+(rejected?"，"+rejected+" 张退回或驳回":"")+
  "；以 POD 素材管理工具的逐图审核记录为准";
- return list.map(t=>t.id===task.id?{...t,state,progress:Math.round(approved/total*100),time:"来源：POD审核记录",result:summary,description:summary,businessPath:"/workbench/tools/mine?tool=pod&tab=review&printId="+encodeURIComponent(nextPrint.printId)+"&version="+nextPrint.version,businessLabel:"POD素材管理工具 · 印花审核"}:t);
+ const validBindings=current.bindings.filter(binding=>current.reviews.some(review=>review.printId===binding.printId&&review.version===binding.printVersion&&review.status==="审核通过"));
+ const associatedSkus=new Set(validBindings.map(binding=>binding.productId+"@"+binding.variantId));
+ return list.map(t=>{
+  if(t.id===task.id)return {...t,state,progress:Math.round(approved/total*100),time:"来源：POD印花审核记录",result:summary,description:summary,businessPath:"/workbench/tools/mine?tool=pod&tab=review&printId="+encodeURIComponent(nextPrint.printId)+"&version="+nextPrint.version,businessLabel:"POD素材管理工具 · 印花审核"};
+  if(t.id==="demo-task-pod-sku-bind")return {...t,state:associatedSkus.size?"completed" as const:"pending" as const,progress:associatedSkus.size?100:0,time:"来源：SKU印花绑定记录",description:"已关联 "+associatedSkus.size+" 个商品SKU。仅代表已通过审核的印花完成绑定，不代表产品图或刊登通过。",result:"来源于POD绑定表；具体关联SKU数量："+associatedSkus.size,businessPath:"/workbench/tools/mine?tool=pod&tab=review",businessLabel:"POD素材管理工具 · SKU印花关联"};
+  return t;
+ });
 }
 export function readShowcaseTaskCenterTasks(organizationId="SM-ENT-000001",memberId="admin"):ShowcaseTask[]{
  const scopedBase=mainScope(organizationId,memberId)?base:[];
