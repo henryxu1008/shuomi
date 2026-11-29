@@ -13,8 +13,8 @@ export const officialSkills=[
  ["场景化商品展示","结合真实使用情境展现商品特点，突出场景价值与核心卖点，帮助消费者理解应用方式。","商品图片 · 场景展示","图片制作","避免误导商品实际用途"],
  ["卖点详情图编排","梳理商品核心卖点与图片展示顺序，合理组织详情图内容，让信息表达更加清楚。","商品图片 · 详情展示","图片制作","检查卖点与参数真实"]
 ] as const;
-const enabledKey="shuomi-preview-enabled-skills";
-const personalKey="shuomi-preview-personal-skills";
+const enabledKey="shuomi-preview-enabled-skills-clean-v1";
+const personalKey="shuomi-preview-personal-skills-clean-v1";
 export type PersonalPreviewSkill={name:string;description:string;id?:string;projectIds?:string[];demo?:boolean};
 export const projectDemoSkills:PersonalPreviewSkill[]=[
  {id:"demo-skill-profit",name:"SHEIN 店铺利润诊断流程（演示）",projectIds:["demo-project-shein-growth"],demo:true,description:`【目标】建立店铺经营成本核对与利润诊断步骤，属于方法草案，并不自动读取真实店铺数据。
@@ -47,14 +47,14 @@ export function readEnabledPreviewSkills(organizationId="SM-ENT-000001",memberId
 }
 export function readPersonalPreviewSkills(organizationId="SM-ENT-000001",memberId="admin"):PersonalPreviewSkill[]{
  try{const raw=sessionStorage.getItem(scopedKey(personalKey,organizationId,memberId));
-  if(raw){const a=JSON.parse(raw);if(Array.isArray(a)){const own=a.filter(x=>typeof x?.name==="string"&&typeof x?.description==="string") as PersonalPreviewSkill[];return organizationId==="SM-ENT-000001"&&memberId==="admin"?[...own.filter(x=>!projectDemoSkills.some(d=>d.id===x.id)),...projectDemoSkills.map(d=>own.find(x=>x.id===d.id)??d)]:own}}
+  if(raw){const a=JSON.parse(raw);if(Array.isArray(a)){const own=a.filter(x=>typeof x?.name==="string"&&typeof x?.description==="string") as PersonalPreviewSkill[];return own}}
  }catch{}
- return organizationId==="SM-ENT-000001"&&memberId==="admin"?projectDemoSkills.map(x=>({...x})):[];
+ return [];
 }
 export function savePersonalPreviewSkill(skill:PersonalPreviewSkill,organizationId="SM-ENT-000001",memberId="admin"){
  try{sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify([...readPersonalPreviewSkills(organizationId,memberId).filter(x=>x.name!==skill.name),skill]))}catch{}
 }
-const groupKey=(organizationId:string,memberId:string)=>"shuomi-preview-skill-groups-v1:"+encodeURIComponent(organizationId)+":"+encodeURIComponent(memberId);
+const groupKey=(organizationId:string,memberId:string)=>"shuomi-preview-skill-groups-clean-v1:"+encodeURIComponent(organizationId)+":"+encodeURIComponent(memberId);
 type SkillGroups={groups:string[];assignments:Record<string,string>};
 const emptyGroups=():SkillGroups=>({groups:[],assignments:{}});
 function readSkillGroups(org:string,member:string):SkillGroups{
