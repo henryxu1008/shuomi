@@ -9,7 +9,7 @@ vi.mock("./store-binding-demo",()=>({readDemoStoreBindings:()=>fixtures.stores})
 vi.mock("./listing/showcase-upload-tasks",()=>({readShowcaseUploadTasks:()=>fixtures.listings,showcaseUploadTasksEvent:"shuomi:listing-upload-tasks-updated"}));
 vi.mock("./stores/showcase-order-demo",()=>({readDemoOrders:()=>fixtures.orders}));
 import {readBusinessSourceRecords,projectBusinessSourceTask,withBusinessSourceState} from "./project-business-source";
-import {summarizeProjectWorkflow,type PreviewProject} from "./showcase-project-data";
+import {summarizeProjectWorkflow,projectTaskFingerprint,type PreviewProject} from "./showcase-project-data";
 
 beforeEach(()=>{
  sessionStorage.clear();
@@ -74,16 +74,39 @@ describe("business source project task projection",()=>{
 
  it("does not let continuous operating monitoring block the completion of finite project tasks",()=>{
   const project={status:"进行中"} as PreviewProject;
-  const summary=summarizeProjectWorkflow(project,[
-   {state:"completed"},
-   {state:"running",sourceKind:"analysis"},
-   {state:"pending",sourceKind:"goal"},
-   {state:"scheduled"}
-  ]);
+  const tasks=[
+   {id:"t1",state:"completed" as const},
+   {id:"t2",state:"running" as const,sourceKind:"analysis" as const},
+   {id:"t3",state:"pending" as const,sourceKind:"goal" as const},
+   {id:"t4",state:"scheduled" as const}
+  ];
+  const summary=summarizeProjectWorkflow(project,tasks);
   expect(summary.total).toBe(1);
   expect(summary.completed).toBe(1);
   expect(summary.progress).toBe(100);
-  expect(summary.status).toBe("已完成");
+  expect(summary.status).toBe("待确认");
+  expect(summary.readyForAcceptance).toBe(true);
+ });
+
+ it("requires explicit acceptance and invalidates acceptance if a task is returned or added",()=>{
+  const tasks=[{id:"task-1",state:"completed" as const}];
+  const project={id:"p1",status:"进行中"} as PreviewProject;
+  const before=summarizeProjectWorkflow(project,tasks);
+  expect(before.progress).toBe(100);
+  expect(before.status).toBe("待确认");
+  expect(before.acceptanceValid).toBe(false);
+  const signed={...project,status:"已完成" as const,finalAcceptance:{confirmedAt:Date.now(),confirmedBy:"admin",conclusion:"已核对业务结果并完成项目验收",taskFingerprint:projectTaskFingerprint(tasks),reportIds:[]}};
+  expect(summarizeProjectWorkflow(signed,tasks).status).toBe("已完成");
+  expect(summarizeProjectWorkflow(signed,[{id:"task-1",state:"revision"}]).status).toBe("待确认");
+  expect(summarizeProjectWorkflow(signed,[...tasks,{id:"task-2",state:"completed"}]).status).toBe("待确认");
+ });
+ it("does not require a report when a resource-only project has sufficient acceptance evidence",()=>{
+  const p={status:"进行中"} as PreviewProject;
+  const before=summarizeProjectWorkflow(p,[]);
+  expect(before.readyForAcceptance).toBe(true);
+  expect(before.status).toBe("待确认");
+  const accepted={...p,finalAcceptance:{confirmedAt:Date.now(),confirmedBy:"admin",conclusion:"调研材料和知识条目均已确认完成",taskFingerprint:projectTaskFingerprint([]),reportIds:[]}};
+  expect(summarizeProjectWorkflow(accepted,[]).status).toBe("已完成");
  });
 
 });
