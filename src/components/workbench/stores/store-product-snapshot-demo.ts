@@ -95,12 +95,12 @@ export function saveSimulatedStorePriceStock(snapshot:StoreProductSnapshot,platf
  if(!platformProductId||!sku)throw Error("缺少商品或SKU标识");
  if(!Number.isSafeInteger(stock)||stock<0||stock>999999999)throw Error("库存须为0至999999999的整数");
  const value=price.trim();
- if(!/^(US\\$|CA\\$|£|€|¥)\\d+(?:\\.\\d{1,2})?$/.test(value))throw Error("请保留原售价币种，并输入有效的非负金额（最多两位小数）");
+ if(!/^(US\$|CA\$|£|€|¥)\d+(?:\.\d{1,2})?$/.test(value))throw Error("请保留原售价币种，并输入有效的非负金额（最多两位小数）");
  const source=readStoreProductSnapshot(snapshot.organizationId,snapshot.storeId,snapshot.platformStoreId)??snapshot;
  if(source.simulated!==true)throw Error("不能修改真实平台快照");
  const row=source.rows.find(r=>r.platformProductId===platformProductId&&r.sku===sku);
  if(!row)throw Error("商品已变化或SKU不存在，请刷新并重新选择");
- const prefix=(row.price??"").match(/^(US\\$|CA\\$|£|€|¥)/)?.[0];
+ const prefix=(row.price??"").match(/^(US\$|CA\$|£|€|¥)/)?.[0];
  if(!prefix)throw Error("原始售价币种未知，请先核对商品信息");
  if(!value.startsWith(prefix))throw Error("售价币种必须与当前商品一致");
  const amount=Number(value.slice(prefix.length));
