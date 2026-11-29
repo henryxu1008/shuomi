@@ -9,6 +9,10 @@ import {useDemoStoreBindings,demoStoreServiceActive} from "../store-binding-demo
 import {getDemoMembership} from "../../../../showcase/demo-identity";
 import {readDemoOrders} from "../stores/showcase-order-demo";
 import {readShowcaseTaskCenterTasks} from "../showcase-task-center";
+import {readShowcaseUploadTasks,showcaseUploadTasksEvent} from "../listing/showcase-upload-tasks";
+import {deriveLiveRisks} from "./showcase-live-risks";
+import type {DemoGoal} from "../showcase-goal-form";
+import {purchaseStatusOf} from "../showcase-procurement-model";
 
 type StoreSummary={id:string;name:string;platform:string;site:string;type:string;impressions:string;clicks:string;status:string;issue?:string};
 
@@ -58,8 +62,8 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
   const [ordersRevision,setOrdersRevision]=useState(0);
   useEffect(()=>{
     const refresh=()=>setOrdersRevision(v=>v+1);
-    window.addEventListener("focus",refresh);window.addEventListener("pageshow",refresh);window.addEventListener("storage",refresh);
-    return()=>{window.removeEventListener("focus",refresh);window.removeEventListener("pageshow",refresh);window.removeEventListener("storage",refresh)};
+    window.addEventListener("focus",refresh);window.addEventListener("pageshow",refresh);window.addEventListener("storage",refresh);window.addEventListener("shuomi:demo-orders-updated",refresh);window.addEventListener(showcaseUploadTasksEvent,refresh);
+    return()=>{window.removeEventListener("focus",refresh);window.removeEventListener("pageshow",refresh);window.removeEventListener("storage",refresh);window.removeEventListener("shuomi:demo-orders-updated",refresh);window.removeEventListener(showcaseUploadTasksEvent,refresh)};
   },[]);
   const demoOrders=useMemo(()=>readDemoOrders(organizationId,bindings.visible),[organizationId,bindings.visible,ordersRevision]);
   const timeStart=activeFilters.time==="最近7天"?Date.now()-7*86400000:activeFilters.time==="最近30天"?Date.now()-30*86400000:null;
@@ -67,7 +71,32 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
   const scopedOrders=demoOrders.filter(order=>visibleIds.has(order.storeId)&&(timeStart===null||(Number.isFinite(Date.parse(order.created))&&Date.parse(order.created)>=timeStart)));
   const ordersByStore=new Map<string,number>();
   for(const order of scopedOrders)ordersByStore.set(order.storeId,(ordersByStore.get(order.storeId)??0)+1);
-  const connectionIssues=visibleStores.filter(store=>store.issue);
+  type Attention={id:string;name:string;description:string;category:string;tone:"amber"|"medium"|"pending";label:string;route:string;select?:{key:string;value:string}};
+  const [attentionFilter,setAttentionFilter]=useState("全部"),[attentionAll,setAttentionAll]=useState(false);
+  const attention:Attention[]=[];
+  const allBound=bindings.visible.filter(s=>!s.archived);
+  const storeScope=allBound.filter(s=>visibleIds.has(s.id)||(!s.platformStoreId&&activeFilters.site==="全部站点"&&activeFilters.platform==="全部平台"&&activeFilters.type==="全部店铺类型"&&!activeFilters.search));
+  for(const st of storeScope){
+   const days=st.serviceExpiresAt?(Date.parse(st.serviceExpiresAt)-Date.now())/86400000:null;
+   const issue=st.connectionIssue||(st.platformIdStatus==="获取失败"?"平台店铺ID获取失败":st.platformStoreId&&!demoStoreServiceActive(st)?"店铺服务期已到期":days!==null&&days>0&&days<=7?"店铺服务即将到期":null);
+   if(issue)attention.push({id:"store:"+st.id,name:st.name,description:issue,category:"店铺状态",tone:issue.includes("即将")?"medium":"amber",label:issue.includes("即将")?"预警":"异常",route:"/workbench/stores"});
+  }
+  let goals:DemoGoal[]=[];try{const saved=JSON.parse(sessionStorage.getItem("shuomi:cockpit-demo-goals-v2:"+organizationId+":"+memberId)||"[]");if(Array.isArray(saved))goals=saved.filter(g=>g&&Array.isArray(g.storeIds))}catch{}
+  const risks=deriveLiveRisks(organizationId,memberId,bindings.visible.filter(s=>Boolean(s.platformStoreId)),demoOrders,goals);
+  for(const risk of risks.filter(r=>visibleIds.has(r.storeId)))attention.push({id:"risk:"+risk.id,name:risk.title+" · "+risk.store,description:risk.detail,category:"经营预警",tone:risk.level==="高风险"?"amber":"medium",label:risk.level,route:"/workbench/overview/alerts",select:{key:"shuomi:cockpit-advice-v1:"+organizationId+":"+memberId+":risk",value:risk.id}});
+  for(const task of taskRecords.filter(t=>["pending","revision","errors"].includes(t.state)))attention.push({id:"task:"+task.id,name:task.name,description:task.description,category:"任务待办",tone:task.state==="errors"?"amber":"pending",label:task.state==="errors"?"异常":task.state==="revision"?"待修改":"待确认",route:"/workbench/ai/tasks/"+(task.state==="errors"?"errors":"pending")+"?taskId="+encodeURIComponent(task.id)});
+  for(const task of readShowcaseUploadTasks(organizationId,memberId).filter(t=>visibleIds.has(t.storeId)&&["待补全","待审核","待平台提交"].includes(t.status)))attention.push({id:"listing:"+task.id,name:task.batchName+" · "+task.storeName,description:task.status+" · "+task.productCount+" 件商品",category:"刊登管理",tone:"pending",label:task.status,route:"/workbench/listing/"+(task.status==="待补全"?"missing":task.status==="待审核"?"review":"waiting")});
+  for(const order of demoOrders.filter(o=>visibleIds.has(o.storeId)&&o.stage<3)){
+   const status=order.purchaseId?purchaseStatusOf(order):null;
+   if(status==="待支付"){attention.push({id:"purchase:"+order.purchaseId,name:order.name,description:order.id+" · 待支付",category:"采购管理",tone:"pending",label:"待支付",route:"/workbench/store-purchases",select:{key:"shuomi:purchase-detail:"+organizationId+":"+memberId,value:order.purchaseId!}});continue}
+   if(status&&status!=="已关闭")continue;
+   if(order.fulfillmentSource==="硕米自营")continue;
+   const label=order.fulfillmentSource==="硕米优选"?"待采购":"待发货";
+   attention.push({id:"order:"+order.id,name:order.name,description:order.id+" · "+label,category:"订单履约",tone:"pending",label,route:"/workbench/store-orders",select:{key:"shuomi:order-detail:"+organizationId+":"+memberId,value:JSON.stringify({id:order.id,storeId:order.storeId})}});
+  }
+  const attentionRows=attention.filter(a=>attentionFilter==="全部"||a.category===attentionFilter).sort((a,b)=>["amber","medium","pending"].indexOf(a.tone)-["amber","medium","pending"].indexOf(b.tone));
+  const riskShare=attention.length?Math.round(attention.filter(a=>a.tone!=="pending").length/attention.length*100):null;
+  const openAttention=(a:Attention)=>{if(a.select)try{sessionStorage.setItem(a.select.key,a.select.value)}catch{}router.push(a.route)};
   const scopeLabel=activeFilters.time;
   const pageSize = 10;
   const pageCount = Math.max(1, Math.ceil(visibleStores.length / pageSize));
@@ -87,7 +116,7 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
             <h1>经营全局 · 一屏掌握</h1>
             <p className={styles.heroIntro}>按平台、站点及时间范围查看经营指标、演示订单和店铺连接情况。</p>
             <div className={styles.heroScope}>当前：{visibleStores.length} 家店铺 <i aria-hidden="true" /> {scopeLabel} <i aria-hidden="true" /> GMV / 曝光 / 点击待接入</div>
-            <div className={styles.heroHighlights} aria-label="经营总览能力"><span>多店经营指标</span><span>店铺连接提醒</span><span>订单与流量分析</span></div>
+            <div className={styles.heroHighlights} aria-label="经营总览能力"><span>多店经营指标</span><span>经营关注与待办</span><span>订单与流量分析</span></div>
           </div>
           <div className={styles.overviewAside}>
             <div className={styles.overviewGlobe} aria-hidden="true">
@@ -143,20 +172,21 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
       </div>
     </section>
     <article className={styles.supportTracker}>
-      <header><h2>店铺连接提醒</h2><button type="button" className={styles.alertLink} onClick={() => router.push("/workbench/store-center")}>检查店铺 <ArrowRight size={13}/></button></header>
+      <header><h2>经营关注与待办</h2><button type="button" className={styles.alertLink} onClick={()=>{setAttentionFilter("全部");setAttentionAll(v=>!v)}}>{attentionAll?"收起":"查看全部"} <ArrowRight size={13}/></button></header>
       <div className={styles.supportTrackerBody}>
         <div className={styles.supportAlertSummary}>
-          <div className={styles.alertCountSummary}><strong>{connectionIssues.length||"—"}</strong><small>项</small><span>店铺连接需关注</span></div>
-          <ul>{connectionIssues.length===0?<li>当前筛选没有已记录的店铺连接异常，经营风险评级仍待平台经营数据接入。</li>:null}{connectionIssues.map(item=><li key={item.id} data-tone="amber"><i><TriangleAlert size={16}/></i><span><b>{item.name}</b><small>{item.issue} · 请前往店铺中心检测连接</small></span><em>需关注</em></li>)}</ul>
+          <div className={styles.alertCountSummary}><strong>{attention.length}</strong><small>项</small><span>经营关注事项</span></div>
+          <select className={styles.attentionSelect} aria-label="关注事项分类" value={attentionFilter} onChange={e=>{setAttentionFilter(e.target.value);setAttentionAll(false)}}>{["全部","经营预警","任务待办","店铺状态","刊登管理","订单履约","采购管理"].map(category=><option key={category} value={category}>{category}（{category==="全部"?attention.length:attention.filter(a=>a.category===category).length}）</option>)}</select>
+          <ul className={attentionAll?styles.attentionExpanded:undefined}>{!attentionRows.length?<li>当前范围暂无需要关注的事项。</li>:null}{attentionRows.slice(0,attentionAll?attentionRows.length:4).map(item=><li key={item.id} data-tone={item.tone}><button className={styles.attentionRow} type="button" onClick={()=>openAttention(item)}><i><TriangleAlert size={16}/></i><span><b title={item.name}>{item.name}</b><small title={item.description}>{item.category} · {item.description}</small></span><em>{item.label}</em></button></li>)}</ul>
         </div>
-        <div className={styles.supportGauge} role="img" aria-label="经营风险占比暂无真实数据">
+        <div className={styles.supportGauge} role="img" aria-label={riskShare===null?"暂无关注事项":"异常及预警占关注事项比例 "+riskShare+"%"}>
           <svg viewBox="0 0 200 200" aria-hidden="true">
             {Array.from({ length: 28 }, (_, index) => {
               const angle = -135 + index * (270 / 27);
-              return <line key={index} x1="100" y1="19" x2="100" y2="34" transform={`rotate(${angle} 100 100)`} data-active="false"/>;
+              return <line key={index} x1="100" y1="19" x2="100" y2="34" transform={`rotate(${angle} 100 100)`} data-active={riskShare!==null&&index<Math.round(riskShare/100*28)?"true":"false"}/>;
             })}
           </svg>
-          <span><small>经营风险占比</small><strong>—</strong></span>
+          <span><small>经营风险占比</small><strong>{riskShare===null?"—":riskShare+"%"}</strong></span>
         </div>
       </div>
     </article>

@@ -33,6 +33,7 @@ import {ShowcaseReportCenter} from "./showcase-report-center";
 import { ShowcasePurchaseManagement } from "./stores/showcase-purchase-management";
 import { ShowcaseStoreCenter } from "./stores/showcase-store-center";
 import {readStoreProductSnapshot,buildAdminStoreSyncDemo} from "./stores/store-product-snapshot-demo";
+import {deriveLiveRisks} from "./cockpit/showcase-live-risks";
 import {readDemoOrders} from "./stores/showcase-order-demo";
 import {SectionPageTabs,sectionForPath} from "./console/section-page-tabs";
 
@@ -254,15 +255,7 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
   const readRisks=():Record<string,RiskRecord>=>{try{return JSON.parse(localStorage.getItem(riskKey)||"{}")||{}}catch{return {}}};
   const [riskHistory,setRiskHistory]=useState<Record<string,RiskRecord>>(readRisks);
   const [riskScope,setRiskScope]=useState(riskKey);
-  const currentRisks:Risk[]=matrixStores.flatMap(s=>{
-    const p=matrixProgress(s.id),g=activeGoalFor(s.id);
-    const items:Risk[]=[];
-    const common={storeId:s.id,store:s.name,site:s.region,type:s.type};
-    if(p!==null&&p<90&&g){const orders=g?goalOrders(g):scenarioOrders.filter(o=>o.storeId===s.id&&o.created.startsWith("2026-11-"));const sales=orders.reduce((n,o)=>n+Number(o.amount.replace(/[^0-9.]/g,"")),0);items.push({...common,id:s.id+"-goal",level:p<50?"高风险":"中风险",title:"经营目标进度落后",detail:(g.period==="每周"?"本周":"11月")+"目标完成 "+p+"%（演示）",metric:g.metric==="订单量"?orders.length+" / "+g.value+" 单":(orders[0]?.amount.match(/^[^0-9]+/)?.[0]??"")+sales.toFixed(2)+" / "+Object.values(g.currencyTargets??{})[0],impact:(g.period==="每周"?"周度":"月度")+g.metric+"目标未达预期",kind:g.metric+"预警"});}
-    const snap=readStoreProductSnapshot(organizationId,s.id,s.platformStoreId!)??buildAdminStoreSyncDemo(organizationId,s.id,s.platformStoreId!);
-    for(const row of snap?.rows??[])if(row.platformStatus==="模拟已上架"&&typeof row.stock==="number"&&row.stock<=5)items.push({...common,id:row.platformProductId+"-stock",level:"高风险",title:"商品库存不足",detail:row.name+" · 剩余 "+row.stock+" 件（演示）",metric:"剩余 "+row.stock+" 件 / 阈值 5 件",impact:"潜在缺货及履约风险",kind:"库存预警",productId:row.platformProductId});
-    return items;
-  });
+  const currentRisks=deriveLiveRisks(organizationId,memberId,matrixStores,scenarioOrders,demoGoals);
   const liveRiskSignature=JSON.stringify(currentRisks);
   useEffect(()=>{setRiskHistory(readRisks());setRiskScope(riskKey)},[riskKey]);
   useEffect(()=>{if(riskScope!==riskKey||!pathname.startsWith("/workbench/overview/")||!matrixStores.length)return;
