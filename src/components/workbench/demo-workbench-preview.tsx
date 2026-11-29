@@ -402,9 +402,9 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
   if (pathname === "/workbench/supply/selected") return <ShowcaseSelectedMarket organizationId={organizationId} memberId={memberId}/>;
   if (pathname === "/workbench/ai/reports" || ["/all","/favorites","/recent"].some(suffix=>pathname === "/workbench/ai/reports"+suffix)) return <ShowcaseReportCenter pathname={pathname} organizationId={organizationId} memberId={memberId} tabNavigation={tabNavigation}/>;
   if (hasRouteDetailPreview(pathname)) return <RouteDetailPreview pathname={pathname} organizationId={organizationId} memberId={memberId} tabNavigation={tabNavigation} />;
-  if (pathname === "/workbench/ai/chat") return <div className={`${styles.page} ${styles.chatLandingPreview}`}>
+  if (pathname === "/workbench/ai/chat") return <div data-chat-page className={`${styles.page} ${styles.chatLandingPreview}`}>
     {notice ? <div className={styles.notice} role="status"><span>{notice}</span><button onClick={() => setNotice("")}>×</button></div> : null}
-    <header className={styles.header}><div><div className={styles.breadcrumb}>AI工作台 / 硕米Chat</div><h1>硕米Chat</h1><p>发起新会话、继续历史工作、收藏重要成果，协同业务资料与智能执行。</p></div></header>
+    <header data-chat-page-intro className={styles.header}><div><div className={styles.breadcrumb}>AI工作台 / 硕米Chat</div><h1>硕米Chat</h1><p>发起新会话、继续历史工作、收藏重要成果，协同业务资料与智能执行。</p></div></header>
     <ChatNewPreview organizationId={organizationId} memberId={memberId}/>
   </div>;
 

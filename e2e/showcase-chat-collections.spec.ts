@@ -437,3 +437,39 @@ test("project proposal is clear and creation stays separate from starting",async
  expect((await project()).started).toBe(true);
  await expect(thread.getByRole("button",{name:"启动项目",exact:true})).toHaveCount(0);
 });
+
+test("maximize expands both Chat panels and restores the header without losing state",async({page})=>{
+ await page.setViewportSize({width:1800,height:1200});
+ for(const path of ["/workbench/ai/chat","/workbench/ai/chat/new"]){
+  await page.goto("/shuomi/#"+path);
+  const workspace=page.locator('[data-chat-expanded]');
+  const intro=page.locator('[data-chat-page-intro]');
+  const thread=page.getByLabel("聊天记录");
+  const sidebar=page.getByRole("complementary",{name:"选择执行方式"});
+  const nav=page.getByRole("navigation",{name:"硕米Chat快捷导航"});
+  const input=page.getByLabel("描述你的业务目标");
+  await expect(intro).toBeVisible();
+  await nav.getByRole("button",{name:"＋ 新建会话",exact:true}).click();
+  await input.fill("最大化验收对话");
+  await page.getByRole("button",{name:"发送消息",exact:true}).click();
+  await sidebar.getByRole("button",{name:"发起任务",exact:true}).click();
+  await input.fill("保留当前输入");
+  const before=await thread.evaluate(el=>el.clientHeight);
+  const sideBefore=await sidebar.evaluate(el=>el.clientHeight);
+  const url=page.url();
+  await nav.getByRole("button",{name:"最大化会话",exact:true}).click();
+  await expect(workspace).toHaveAttribute("data-chat-expanded","true");
+  await expect(intro).toBeHidden();
+  expect(await thread.evaluate(el=>el.clientHeight)).toBeGreaterThan(before);
+  expect(await sidebar.evaluate(el=>el.clientHeight)).toBeGreaterThan(sideBefore);
+  await expect(input).toHaveValue("保留当前输入");
+  await expect(thread).toContainText("最大化验收对话");
+  await expect(sidebar.getByRole("button",{name:"发起任务",exact:true})).toHaveAttribute("aria-pressed","true");
+  await nav.getByRole("button",{name:"还原会话",exact:true}).click();
+  await expect(intro).toBeVisible();
+  await expect(workspace).toHaveAttribute("data-chat-expanded","false");
+  expect(Math.abs(await thread.evaluate(el=>el.clientHeight)-before)).toBeLessThanOrEqual(2);
+  await expect(input).toHaveValue("保留当前输入");
+  expect(page.url()).toBe(url);
+ }
+});

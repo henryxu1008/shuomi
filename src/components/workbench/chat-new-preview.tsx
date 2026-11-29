@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import styles from "./chat-new-preview.module.css";
 import {buildProjectPlan} from "./showcase-project-plan";
 import {ShowcaseChatNavigation} from "./showcase-chat-navigation";
@@ -226,6 +226,21 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [showExistingProject,setShowExistingProject]=useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
+  const workspaceRef=useRef<HTMLDivElement>(null);
+  const [expanded,setExpanded]=useState(false);
+  const [reclaimedHeight,setReclaimedHeight]=useState(120);
+  const keepChatBottom=useRef(false);
+  const toggleExpanded=()=>{
+    const thread=threadRef.current;
+    keepChatBottom.current=Boolean(thread&&thread.scrollHeight-thread.scrollTop-thread.clientHeight<32);
+    if(!expanded){
+      const page=workspaceRef.current?.closest<HTMLElement>("[data-chat-page]");
+      const intro=page?.querySelector<HTMLElement>("[data-chat-page-intro]");
+      if(page&&intro)setReclaimedHeight(Math.ceil(intro.getBoundingClientRect().height+(parseFloat(getComputedStyle(page).rowGap)||0)));
+    }
+    setExpanded(value=>!value);
+  };
+  useEffect(()=>{if(keepChatBottom.current&&threadRef.current)threadRef.current.scrollTop=threadRef.current.scrollHeight;keepChatBottom.current=false},[expanded]);
   const mode = modes[modeIndex];
   const modeGuide=guideFor===null?null:modeGuides[guideFor];
   const jobMessages=messages.filter(message=>message.jobId&&message.jobStatus!=="ready"&&message.jobStatus!=="failed"&&message.jobStatus!=="blocked");
@@ -527,9 +542,9 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     onAction(mode.action + " · 演示草案已生成");
   };
 
-  return <><div className={styles.workspace} data-chat-active={chatActive}>
+  return <><div ref={workspaceRef} className={styles.workspace} data-chat-active={chatActive} data-chat-expanded={expanded} style={{"--chat-reclaimed-height":`${reclaimedHeight}px`} as CSSProperties}>
       <section className={styles.composer} aria-label={chatActive ? "会话消息与输入区" : "新建会话输入区"} data-conversation-composer="stable">
-        <header className={styles.composerIntro}><div><h2>有什么想交给硕米？</h2><p>{chatActive ? "当前会话的消息和处理结果在这里继续显示，不切换页面。" : "直接描述问题或工作目标，硕米协助整理并回复。"}</p></div><ShowcaseChatNavigation active="new" onNew={startNewConversation}/></header>
+        <header className={styles.composerIntro}><div><h2>有什么想交给硕米？</h2><p>{chatActive ? "当前会话的消息和处理结果在这里继续显示，不切换页面。" : "直接描述问题或工作目标，硕米协助整理并回复。"}</p></div><ShowcaseChatNavigation active="new" onNew={startNewConversation} expanded={expanded} onToggleExpanded={toggleExpanded}/></header>
         <div className={styles.thread} ref={threadRef} aria-label="聊天记录" aria-live="polite">{!chatActive && !confirmation && <p className={styles.threadEmpty}>在下方输入需求，消息和处理结果会持续显示在这里。</p>}{messages.map(item => <article key={item.id} className={item.role === "user" ? styles.userTurn : styles.assistantTurn}><span>{item.role === "user" ? "我" : "硕米 AI · 交互演示"}</span><p>{item.text}</p>{item.createdProjectId&&(()=>{const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===item.createdProjectId);return project?<div className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>{project.name}</strong><span>{project.started?"已启动":"待启动"}</span></div><p>当前阶段：{project.milestone} · 进度 {project.progress}%</p><div className={styles.projectProgress}><i style={{width:project.progress+"%"}}/></div><p>下一步：{project.stages?.[0]?.detail||"确认首阶段任务"}</p><footer className={styles.projectPlanFooter}><a href={"#/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(project.id)}>查看项目</a>{!project.started&&project.status!=="已归档"&&<button type="button" className={styles.primary} onClick={()=>startProject(project.id)}>启动项目</button>}</footer></div>:null})()}{item.approval && <div className={styles.approvalActions}><span>{item.jobStatus==="ready"?"草案已就绪，请打开预览审核":item.jobStatus==="running"?"服务端正在生成，可关闭页面后回来查看":item.jobStatus==="blocked"?"需要补充资料原文":item.jobStatus==="failed"?"生成失败，需要重试":"生成请求待处理"}</span><div>{item.jobStatus==="ready"?<><button className={styles.approveButton} onClick={()=>setExpandedDraftId(item.id)}>查看完整{item.approval==="skill"?"技能":item.approval==="report"?"报告":"知识条目"}</button><button onClick={()=>handleApproval(item,false)}>继续修改</button></>:item.jobStatus==="blocked"?item.approval==="knowledge"?<button onClick={()=>{const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");setModeIndex(3);setDraft((original?.text||"整理商品适配规则")+"\n资料原文：");document.getElementById("chat-new-prompt")?.focus()}}>补充资料原文</button>:<span>生成服务未接入</span>:item.jobStatus==="failed"?<button onClick={()=>resumeGeneration(item)}>重试生成</button>:<button type="button" disabled>生成中</button>}</div></div>}</article>)}
         {confirmation && <section className={styles.inlineConfirmation} aria-label="会话内确认任务">
         <header><div><h2 id="chat-confirm-title">{modeIndex===2?"项目方案":`确认${mode.title}`}</h2><p>{modeIndex===2?"已根据你的目标整理计划，请审核后确认。":"请核对当前内容和关联范围，再继续下一步。"}</p></div><button aria-label="关闭" onClick={() => setConfirmation(false)}>×</button></header>
