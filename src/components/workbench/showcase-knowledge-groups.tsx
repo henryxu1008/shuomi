@@ -5,7 +5,7 @@ import styles from "./showcase-knowledge-groups.module.css";
 
 export type KnowledgeItem={id:string;name:string;origin:"官方"|"我的";group:string;description:string;updated?:number};
 type KnowledgeState={groups:string[];items:KnowledgeItem[]};
-const prefix="shuomi-showcase-knowledge-groups-v1";
+const prefix="shuomi-showcase-knowledge-groups-clean-v1";
 export const projectDemoKnowledge:KnowledgeItem[]=[
  {id:"demo-knowledge-profit",name:"SHEIN 经营指标与利润核对规范（演示）",origin:"我的",group:"",updated:Date.now()-86400000,description:`【适用项目】SHEIN 美国站30天利润提升项目。
 【经营数据字段】销售金额、有效订单、退款金额、平台佣金、商品采购成本、物流成本、其他费用、汇率和统计日期。不同币种、站点的数据不得直接相加。
@@ -32,7 +32,7 @@ export const projectDemoKnowledge:KnowledgeItem[]=[
 【边界】本条为演示规范，非外部真实市场研究资料。`}
 ];
 const blank=():KnowledgeState=>({groups:[],items:[]});
-const seeded=(org:string,member:string)=>org==="SM-ENT-000001"&&member==="admin"?projectDemoKnowledge.map(x=>({...x})):[];
+const seeded=(_org:string,_member:string):KnowledgeItem[]=>[];
 const storageKey=(org:string,member:string)=>prefix+":"+org+":"+member;
 export function readKnowledgeState(org:string,member:string):KnowledgeState{
  try{
