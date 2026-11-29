@@ -366,30 +366,16 @@ test("knowledge landing navigation aligns with cards and opens Chat new conversa
  await expect(page).toHaveURL(/\/workbench\/ai\/chat\/new\?preview=1/);
 });
 
-test("project archive restores shared create action and My Projects manages custom groups without deleting projects",async({page})=>{
+test("archived and active projects retain shared creation without unnecessary group controls",async({page})=>{
  await page.goto("/shuomi/#/workbench/ai/projects/archived");
  const archived=page.locator('[data-project-showcase="true"]');
  await expect(archived.getByRole("button",{name:"新建项目"})).toBeVisible();
  await page.goto("/shuomi/#/workbench/ai/projects/mine");
  const root=page.locator('[data-project-showcase="true"]');
- await expect(root.getByRole("button",{name:"管理分组"})).toBeVisible();
- await root.getByRole("button",{name:"管理分组"}).click();
- const dialog=page.getByRole("dialog",{name:"管理项目分组"});
- await expect(dialog).toBeVisible();
- await dialog.getByRole("textbox",{name:"新分组名称"}).fill("美国站业务");
- await dialog.getByRole("button",{name:"创建分组"}).click();
- await expect(dialog.getByText("美国站业务")).toBeVisible();
- await dialog.getByRole("button",{name:"完成"}).click();
- await expect(dialog).not.toBeVisible();
+ await expect(root.getByRole("button",{name:"新建项目"})).toBeVisible();
+ await expect(root.getByRole("button",{name:"管理分组"})).toHaveCount(0);
  await expect(root.getByRole("combobox",{name:"按项目分组筛选"})).toHaveCount(0);
- await root.getByRole("button",{name:"管理分组"}).click();
- await dialog.getByRole("button",{name:"重命名"}).click();
- await dialog.getByRole("textbox",{name:"重命名美国站业务"}).fill("重点项目");
- await dialog.getByRole("button",{name:"保存"}).click();
- await expect(dialog.getByText("重点项目")).toBeVisible();
- await dialog.getByRole("button",{name:"删除分组"}).click();
- await expect(dialog.getByText("重点项目")).toHaveCount(0);
- await dialog.getByRole("button",{name:"完成"}).click();
+ await expect(root.locator('tr[data-project-id="demo-project-pod-images"]')).toBeVisible();
 });
 
 test("knowledge creation stays visible on all tabs; personal groups manage enabled knowledge",async({page})=>{
@@ -647,11 +633,11 @@ test("My Skills keeps filtering and group management visible with independent gr
  await dialog.getByRole("button",{name:"完成"}).click();
 });
 
-test("My Projects and My Reports omit group filter but keep group management",async({page})=>{
+test("My Projects hide redundant group controls while My Reports keep their own group management",async({page})=>{
  await page.goto("/shuomi/#/workbench/ai/projects/mine");
  const projects=page.locator('[data-project-showcase="true"]');
  await expect(projects.getByRole("combobox",{name:"按项目分组筛选"})).toHaveCount(0);
- await expect(projects.getByRole("button",{name:"管理分组"})).toBeVisible();
+ await expect(projects.getByRole("button",{name:"管理分组"})).toHaveCount(0);
  await page.goto("/shuomi/#/workbench/ai/reports");
  const reports=page.locator('[data-report-center]');
  await expect(reports.getByRole("combobox",{name:"报告分组"})).toHaveCount(0);
