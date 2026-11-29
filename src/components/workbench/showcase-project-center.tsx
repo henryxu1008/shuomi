@@ -5,8 +5,8 @@ import {useRouter} from "next/navigation";
 import {Plus,Target,MessagesSquare,ListChecks,FileCheck2} from "lucide-react";
 import {PROJECT_ROOT,projectTemplates,projectChatUrl,readPreviewProjects,savePreviewProject,readPreviewProjectGroups,writePreviewProjectGroups,demoProjectTasks,type DemoProjectTask,type PreviewProject,type ProjectStatus} from "./showcase-project-data";
 import s from "./showcase-project-center.module.css";
-import {projectDemoSkills} from "./showcase-skill-library";
-import {projectDemoKnowledge} from "./showcase-knowledge-groups";
+import {readPersonalPreviewSkills} from "./showcase-skill-library";
+import {readKnowledgeState} from "./showcase-knowledge-groups";
 import {readPreviewReports} from "./showcase-report-center";
 import {readShowcaseTaskCenterTasks} from "./showcase-task-center";
 const titles:Record<string,string>={home:"项目中心",active:"进行中项目",mine:"我的项目",recent:"最近访问",templates:"项目模板",archived:"已归档项目"};
@@ -36,8 +36,8 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const taskLabel=(state:DemoProjectTask["state"])=>({pending:"待确认",running:"进行中",completed:"已完成",errors:"异常阻断",scheduled:"定时计划",revision:"待修改"}[state]);
  const goProjectTasks=(id:string)=>{close();router.push("/workbench/ai/tasks?preview=1&projectId="+encodeURIComponent(id))};
  const previewResource=(kind:string,id:string)=>{
-  if(kind==="skill"){const item=projectDemoSkills.find(s=>s.id===id);if(item){setResourcePreview({title:item.name,content:item.description});return;}}
-  if(kind==="knowledge"){const item=projectDemoKnowledge.find(k=>k.id===id);if(item){setResourcePreview({title:item.name,content:item.description});return;}}
+  if(kind==="skill"){const item=readPersonalPreviewSkills(organizationId,memberId).find(s=>s.id===id);if(item){setResourcePreview({title:item.name,content:item.description});return;}}
+  if(kind==="knowledge"){const item=readKnowledgeState(organizationId,memberId).items.find(k=>k.id===id);if(item){setResourcePreview({title:item.name,content:item.description});return;}}
   if(kind==="report"){const item=readPreviewReports(organizationId,memberId).reports.find(r=>r.id===id);if(item){setResourcePreview({title:item.title,content:item.summary});return;}}
  };
 
@@ -123,7 +123,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
      <button type="button" className={s.projectAllTasks} onClick={()=>goProjectTasks(detail.id)}>查看全部任务</button>
     </>:detailTab==="resources"?<>
      <div className={s.projectTabHeading}><h3>关联资源</h3><span>共 {detail.links?.length??0} 项</span></div>
-     {detail.links?.length?<div className={s.projectCompactList}>{detail.links.map(link=><div key={link.kind+":"+link.id} className={s.projectResourceRow}><div><strong>{link.label}</strong><small>{link.status}</small></div><div>{["skill","knowledge","report"].includes(link.kind)&&link.id.startsWith("demo-")?<button type="button" onClick={()=>previewResource(link.kind,link.id)}>查看</button>:null}{link.path?<button type="button" onClick={()=>router.push(link.path+"?preview=1")}>前往</button>:null}</div></div>)}</div>:<p className={s.projectEmpty}>暂无关联资源</p>}
+     {detail.links?.length?<div className={s.projectCompactList}>{detail.links.map(link=><div key={link.kind+":"+link.id} className={s.projectResourceRow}><div><strong>{link.label}</strong><small>{link.status}</small></div><div>{["skill","knowledge","report"].includes(link.kind)?<button type="button" onClick={()=>previewResource(link.kind,link.id)}>查看</button>:null}{link.path?<button type="button" onClick={()=>router.push(link.path+"?preview=1")}>前往</button>:null}</div></div>)}</div>:<p className={s.projectEmpty}>暂无关联资源</p>}
     </>:<>
      <div className={s.projectTabHeading}><h3>项目成果</h3><span>{linkedReports.length} 份关联报告</span></div>
      {linkedReports.length?<div className={s.projectCompactList}>{linkedReports.map(r=><div key={r.id} className={s.projectCompactRow}><div><strong>{r.title}</strong><small>演示报告 · 来源项目已关联 · {new Date(r.createdAt).toLocaleDateString("zh-CN")}</small></div><button type="button" onClick={()=>previewResource("report",r.id)}>查看</button>{r.documentPath?<a className={s.projectDocumentLink} href={"https://github.com/zhonghaizhong/shuomi/blob/main/public"+r.documentPath} target="_blank" rel="noopener noreferrer">文档</a>:null}</div>)}</div>:<p className={s.projectEmpty}>暂无已生成报告，请从任务中心核对生成结果。</p>}
