@@ -105,10 +105,14 @@ test("linked Figma home, official catalog, enabled skills and closed team",async
  await expect(card.getByText("已启用",{exact:true})).toBeVisible();
  await page.goto("/shuomi/#/workbench/agents/skills/mine");
  await expect(root.locator('[data-skill-name="商品标题整理"]')).toBeVisible();
- await root.locator('[data-skill-name="商品标题整理"]').getByRole("button",{name:"去会话引用"}).click();
+ await root.locator('[data-skill-name="商品标题整理"]').getByRole("button",{name:"使用",exact:true}).click();
  await expect(page).toHaveURL(/chat\/new\?preview=1&skillMode=reference/);
  await page.goto("/shuomi/#/workbench/agents/skills/mine");
- await root.locator('[data-skill-name="商品标题整理"]').getByRole("button",{name:"停用"}).click();
+ const enabledRow=root.locator('[data-skill-name="商品标题整理"]');
+ await enabledRow.getByRole("button",{name:"更多",exact:true}).click();
+ const skillManager=page.getByRole("dialog",{name:"技能更多操作"});
+ await expect(skillManager).toContainText("商品标题整理");
+ await skillManager.getByRole("button",{name:"停用官方技能",exact:true}).click();
  await expect(root.locator('[data-skill-name="商品标题整理"]')).toHaveCount(0);
  await root.getByRole("button",{name:"创建我的技能"}).click();
  await expect(page).toHaveURL(/chat\/new\?preview=1&skillMode=create/);
@@ -547,10 +551,20 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await dialog.getByRole("textbox",{name:"新分组名称"}).fill("市场分析");
  await dialog.getByRole("button",{name:"创建分组"}).click();
  await dialog.getByRole("button",{name:"完成"}).click();
- await reports.getByRole("combobox",{name:"美国站商品市场调研演示所属分组"}).selectOption("市场分析");
- await reports.getByRole("row").filter({hasText:"美国站商品市场调研演示"}).getByRole("button",{name:"收藏",exact:true}).click();
+ const reportRow=reports.getByRole("row").filter({hasText:"美国站商品市场调研演示"});
+ await expect(reportRow.getByRole("cell",{name:"未分组",exact:true})).toBeVisible();
+ await reportRow.getByRole("button",{name:"更多",exact:true}).click();
+ const reportManager=page.getByRole("dialog",{name:"报告管理",exact:true});
+ await expect(reportManager).toContainText("美国站商品市场调研演示");
+ await reportManager.getByRole("combobox",{name:"报告所属分组",exact:true}).selectOption("市场分析");
+ await expect(reportManager).toHaveCount(0);
+ await expect(reportRow.getByRole("cell",{name:"市场分析",exact:true})).toBeVisible();
+ await reportRow.getByRole("button",{name:"更多",exact:true}).click();
+ await reportManager.getByRole("button",{name:"收藏报告",exact:true}).click();
+ await expect(reportManager).toHaveCount(0);
  await page.goto("/shuomi/#/workbench/ai/reports/favorites");
  await expect(page.locator("[data-report-center]").getByText("美国站商品市场调研演示")).toBeVisible();
+ await expect(page.locator("[data-report-center]").getByRole("row").filter({hasText:"美国站商品市场调研演示"}).getByRole("cell",{name:"市场分析",exact:true})).toBeVisible();
 });
 
 test("My Skills keeps filtering and group management visible with independent growth skill",async({page})=>{
