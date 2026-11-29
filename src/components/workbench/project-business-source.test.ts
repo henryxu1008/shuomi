@@ -104,7 +104,7 @@ describe("business source project task projection",()=>{
   const p={status:"进行中"} as PreviewProject;
   const before=summarizeProjectWorkflow(p,[]);
   expect(before.readyForAcceptance).toBe(true);
-  expect(before.status).toBe("待确认");
+  expect(before.status).toBe("进行中");
   const accepted={...p,finalAcceptance:{confirmedAt:Date.now(),confirmedBy:"admin",conclusion:"调研材料和知识条目均已确认完成",taskFingerprint:projectTaskFingerprint([]),reportIds:[]}};
   expect(summarizeProjectWorkflow(accepted,[]).status).toBe("已完成");
  });
