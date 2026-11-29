@@ -143,6 +143,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
    </nav>
    <div className={s.projectTabContent}>
     {detailTab==="tasks"?<>
+     {detail.stages?.length?<><div className={s.projectTabHeading}><h3>项目准备与执行步骤</h3><span>逐项配置，不自动执行</span></div><div className={s.projectCompactList}>{detail.stages.map((stage,index)=><div key={stage.title} className={s.projectCompactRow}><div><strong>{String(index+1).padStart(2,"0")} · {stage.title}</strong><small>{stage.detail}</small></div><span className={s.projectTaskStatus}>{stage.state}</span></div>)}</div></>:null}
      <div className={s.projectTabHeading}><h3>当前需要处理</h3><span>{actionableTasks.length?actionableTasks.length+" 项待处理":"暂无待确认或异常"}</span></div>
      {actionableTasks.length?<div className={s.projectCompactList}>{actionableTasks.map(t=><div key={t.id} className={s.projectCompactRow}><div><strong>{t.name}</strong><small>{t.description}</small></div><button type="button" className={s.primary} onClick={()=>{close();router.push(taskDetailUrl(t))}}>{relatedTaskLabel(t)}</button></div>)}</div>:<p className={s.projectEmpty}>当前没有需要人工处理的事项。</p>}
      <div className={s.projectTabHeading}><h3>执行任务</h3><span>已完成 {taskCounters.completed} / 共 {linkedTasks.length} 项</span></div>
