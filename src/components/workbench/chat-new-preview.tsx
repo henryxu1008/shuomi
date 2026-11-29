@@ -324,7 +324,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const labels: Record<ApprovalKind, string> = { knowledge: "知识库", skill: "技能", report: "报告" };
     const label = labels[message.approval];
     if(confirm&&message.approval==="report"){
-      const title=message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("报告主题："))?.slice(5).trim();
+      const title=(message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("报告主题："))?.slice(5).trim());
       if(title){try{
         const saved=savePreviewReport(organizationId,memberId,title,(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n"),linkedProjectId||undefined);
         if(!saved){onAction("报告主题为空，未保存演示报告");return;}
@@ -332,9 +332,9 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     }
     if(confirm&&message.approval==="knowledge"){
       const name=message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("主题：")||line.startsWith("整理主题："))?.replace(/^(主题：|整理主题：)/,"").trim();
-      if(name){try{savePersonalKnowledge(organizationId,memberId,name,(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n"))}catch{onAction("知识库演示记录保存失败");return}}
+      if(name){try{if(!savePersonalKnowledge(organizationId,memberId,name,(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n"))){onAction("同名知识条目已存在，请修改标题后再保存");return;}}catch{onAction("知识库演示记录保存失败");return}}
     }
-    if(confirm&&message.approval==="skill"){const goal=message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("技能目标："))?.slice(5).trim();if(goal)savePersonalPreviewSkill({name:skillEntry.mode==="edit"&&skillEntry.name?skillEntry.name:goal,description:(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n")||goal},organizationId,memberId);}
+    if(confirm&&message.approval==="skill"){const goal=(message.text.split("\n").find(line=>line.startsWith("技能目标："))?.slice(5).trim()||message.outcomeSections?.[0]?.content?.split("\n")[0]||"技能流程草案");if(goal)savePersonalPreviewSkill({name:skillEntry.mode==="edit"&&skillEntry.name?skillEntry.name:goal,description:(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n")||goal},organizationId,memberId);}
     setMessages(current => current.map(item => item.id === message.id ? { ...item, approval: undefined } : item).concat({
       id: Date.now(),
       role: "assistant",
@@ -354,6 +354,16 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已保存任务草案至任务中心「待确认」。当前仅为本地演示数据，尚未实际执行。可前往任务中心查看并确认。"}]);
         setChatActive(true);setConfirmation(false);setDraft("");onAction("任务草案已加入任务中心待确认（演示）");return;
       }catch{onAction("演示任务保存失败，请检查浏览器存储权限");return;}
+    }
+    if(modeIndex===1){
+      if(!scheduleTime||!/^\\d{2}:\\d{2}$/.test(scheduleTime)){onAction("请设置有效的执行时间");return;}
+      try{
+        const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
+        const task:ShowcaseTask={id:crypto.randomUUID(),name:request.slice(0,60),description:"由当前会话保存的周期执行计划（本地演示，未创建后台调度作业）",scope:storeLabel,state:"scheduled",time:"未实际调度",frequency:scheduleDescription,paused:true,projectId:linkedProjectId||undefined,history:[{time:"创建时",event:"计划已保存；等待正式调度接入与权限校验"}]};
+        saveShowcaseTaskCenterTasks(organizationId,memberId,[task,...rows]);
+        setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已保存定时计划到任务中心「定时任务」："+task.name+"。执行安排："+scheduleDescription+"。计划暂处于暂停状态，尚未接入自动调度；可在任务中心查看并管理。"}]);
+        setChatActive(true);setConfirmation(false);setDraft("");onAction("定时计划已保存至任务中心（本地演示）");return;
+      }catch{onAction("定时任务保存失败，请检查浏览器存储权限");return;}
     }
     if(modeIndex===2){
       if(linkedProjectId){onAction("当前会话已经关联项目，请继续描述工作或新建会话。");setConfirmation(false);return;}
@@ -387,7 +397,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           {scheduleFrequency === "weekly" && <label><span>执行星期</span><select value={scheduleWeekday} onChange={event => setScheduleWeekday(event.target.value)}>{weekdayNames.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label>}
           {scheduleFrequency === "monthly" && <label><span>每月几号</span><select value={scheduleMonthday} onChange={event => setScheduleMonthday(event.target.value)}>{Array.from({ length: 28 }, (_, index) => String(index + 1)).map(day => <option key={day} value={day}>{day} 日</option>)}</select></label>}
           <label><span>执行时间</span><input type="time" value={scheduleTime} onChange={event => setScheduleTime(event.target.value)} /></label>
-          <p>确认后会生成定时任务演示草案，不会真实创建任务。</p>
+          <p>确认后保存可在任务中心查看的暂停计划；未接入调度器前不会实际触发执行。</p>
         </section>}
         {modeIndex===2&&<section className={styles.scheduleFields}><label><span>项目名称</span><input aria-label="项目名称" value={projectName} onChange={e=>setProjectName(e.target.value)} placeholder="请输入项目名称" required/></label>{projectEntry.template&&<p>项目模板：{projectEntry.template.name}</p>}<p>确认后保存本地演示项目并自动关联会话。</p></section>}
         <div className={styles.confirmSummary}>{modeIndex === 1 && <><span>执行安排</span><strong>{scheduleDescription}</strong></>}<span>执行方式</span><strong>{mode.title}</strong><span>工作内容</span><p>{draft}</p><span>关联店铺</span><p>{selectedStores.length ? selectedStores.join("、") : "未关联店铺"}</p><span>引用资源</span><p>{selectedResources.length ? selectedResources.join("、") : "由硕米自动匹配"}</p></div>
@@ -401,7 +411,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
            <div><dt>关联资源</dt><dd>{selectedResources.length?selectedResources.join("、"):"未手动关联，需执行时确认可用资源"}</dd></div>
            <div><dt>当前状态</dt><dd>等待确认 · 本地交互演示</dd></div></dl>
           <div className={styles.draftDetailsUsage}><strong>确认后如何处理</strong>
-           <span>{modeIndex===2?"仅保存演示项目与关联资料；不会自动启动后台持续执行。需在任务中心发起和确认具体任务。":modeIndex===1?"生成定时计划演示草案，尚未建立后台定时调度或真实自动执行。":"保存到任务中心待确认；具体执行仍需在任务中心审核，不会自动修改业务。"}</span></div>
+           <span>{modeIndex===2?"仅保存演示项目与关联资料；不会自动启动后台持续执行。需在任务中心发起和确认具体任务。":modeIndex===1?"保存到任务中心「定时任务」，默认暂停；尚未建立后台调度或真实执行。":"保存到任务中心待确认；具体执行仍需在任务中心审核，不会自动修改业务。"}</span></div>
         </section>}
         </section>}
         {feedback && <p role="status" className={styles.threadEmpty}>{feedback}</p>}
