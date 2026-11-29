@@ -50,11 +50,22 @@ function withPodSourceStatus(list:ShowcaseTask[],org:string,member:string):Showc
   return t;
  });
 }
+/** Real selection records, excluding seeded walkthrough fixtures, own the "added to batch" task. */
+function withSelectedSourceStatus(list:ShowcaseTask[],org:string,member:string):ShowcaseTask[]{
+ const task=list.find(t=>t.id==="demo-task-selected-collect");
+ if(!task||org!=="SM-ENT-000001"||member!=="admin")return list;
+ const selected=readDemoCollectionBatches(org,member).filter(batch=>batch.id!=="SIM-SHUOMI-APPAREL-20261128"&&batch.products.some(product=>product.source==="硕米优选"));
+ const products=selected.reduce((sum,batch)=>sum+batch.products.filter(product=>product.source==="硕米优选").length,0);
+ return list.map(t=>t.id===task.id?{...t,state:products?"completed" as const:"pending" as const,progress:products?100:0,description:products?"已从硕米优选实际加入 "+products+" 款商品到 "+selected.length+" 个当前账号批次（演示数据）。":"请从硕米优选选择SKU并加入当前账号采集批次；预置样例不计入已执行。",result:products?selected.map(batch=>batch.name+"（"+batch.id+"）").join("；"):undefined,time:products?"来自我的数据采集批次":"等待商品选择"}:t);
+}
+function applySourceStatus(list:ShowcaseTask[],org:string,member:string):ShowcaseTask[]{
+ return withSelectedSourceStatus(withPodSourceStatus(list,org,member),org,member);
+}
 export function readShowcaseTaskCenterTasks(organizationId="SM-ENT-000001",memberId="admin"):ShowcaseTask[]{
  const scopedBase=mainScope(organizationId,memberId)?base:[];
  try{
   const raw=sessionStorage.getItem(scopedKey(organizationId,memberId))??(mainScope(organizationId,memberId)?sessionStorage.getItem(key):null);
-  if(raw){const x:unknown=JSON.parse(raw);if(Array.isArray(x)){const list=x.filter((t):t is ShowcaseTask=>Boolean(t&&typeof t.id==="string"&&typeof t.name==="string"&&[...modes,"revision"].includes(t.state)));const custom=list.filter(t=>!t.id.startsWith("demo-task-"));const prior=new Map(list.filter(t=>t.id.startsWith("demo-task-")).map(t=>[t.id,t]));return withPodSourceStatus([...custom,...scopedBase.map(t=>{const old=prior.get(t.id);return old?{...t,state:old.state,progress:old.progress,history:old.history,conversation:old.conversation,result:old.result,time:old.time,paused:old.paused}:t})],organizationId,memberId)}}}catch{}return withPodSourceStatus(scopedBase,organizationId,memberId)}
+  if(raw){const x:unknown=JSON.parse(raw);if(Array.isArray(x)){const list=x.filter((t):t is ShowcaseTask=>Boolean(t&&typeof t.id==="string"&&typeof t.name==="string"&&[...modes,"revision"].includes(t.state)));const custom=list.filter(t=>!t.id.startsWith("demo-task-"));const prior=new Map(list.filter(t=>t.id.startsWith("demo-task-")).map(t=>[t.id,t]));return applySourceStatus([...custom,...scopedBase.map(t=>{const old=prior.get(t.id);return old?{...t,state:old.state,progress:old.progress,history:old.history,conversation:old.conversation,result:old.result,time:old.time,paused:old.paused}:t})],organizationId,memberId)}}}catch{}return applySourceStatus(scopedBase,organizationId,memberId)}
 export function saveShowcaseTaskCenterTasks(organizationId:string,memberId:string,tasks:ShowcaseTask[]){
  sessionStorage.setItem(scopedKey(organizationId,memberId),JSON.stringify(tasks));
  window.dispatchEvent(new CustomEvent("shuomi-project-tasks-changed",{detail:{organizationId,memberId}}));
@@ -64,7 +75,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
  const segment=pathname.split("/").pop() as Mode;const mode:Mode=modes.includes(segment)?segment:"all";
  const [tasks,setTasks]=useState<ShowcaseTask[]>(()=>readShowcaseTaskCenterTasks(organizationId,memberId)),[input,setInput]=useState(""),[query,setQuery]=useState(""),[scheduleFilter,setScheduleFilter]=useState("全部"),[filter,setFilter]=useState("全部"),[selected,setSelected]=useState<string|null>(null),[dialog,setDialog]=useState<"detail"|"review"|"ai"|"create"|"new"|null>(null),[notice,setNotice]=useState(""),[draft,setDraft]=useState({name:"",scope:"通用业务",frequency:"每天",time:"08:30"}),[note,setNote]=useState(""),[suggestion,setSuggestion]=useState(""),[messages,setMessages]=useState<{role:"user"|"assistant";text:string}[]>([]),[resolved,setResolved]=useState(false);
  useEffect(()=>{try{saveShowcaseTaskCenterTasks(organizationId,memberId,tasks)}catch{}},[tasks,organizationId,memberId]);
- useEffect(()=>{const refresh=()=>setTasks(readShowcaseTaskCenterTasks(organizationId,memberId));window.addEventListener("shuomi:pod:print-lineage:change",refresh);return()=>window.removeEventListener("shuomi:pod:print-lineage:change",refresh)},[organizationId,memberId]);
+ useEffect(()=>{const refresh=()=>setTasks(readShowcaseTaskCenterTasks(organizationId,memberId));window.addEventListener("shuomi:pod:print-lineage:change",refresh);window.addEventListener("shuomi:demo-batches-updated",refresh);return()=>{window.removeEventListener("shuomi:pod:print-lineage:change",refresh);window.removeEventListener("shuomi:demo-batches-updated",refresh)}},[organizationId,memberId]);
  useEffect(()=>{setInput("");setQuery("");setFilter("全部");setScheduleFilter("全部");setDialog(null);setNotice("")},[mode]);
  useEffect(()=>{if(!dialog)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setDialog(null)};document.addEventListener("keydown",close);return()=>document.removeEventListener("keydown",close)},[dialog]);
  const task=tasks.find(t=>t.id===selected);
