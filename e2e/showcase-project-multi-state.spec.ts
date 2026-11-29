@@ -220,3 +220,26 @@ test("resource-only project requires final acceptance evidence and can complete 
  await expect(detail.getByText("最终验收已通过")).toBeVisible();
  await expect(detail.getByText("已完成",{exact:true}).first()).toBeVisible();
 });
+
+test("six demo projects reconcile real source IDs without creating fake approvals or replacing custom projects",async({page})=>{
+ await openProjects(page);
+ const data=await page.evaluate(()=>{
+  const org="SM-ENT-000001",member="admin";
+  const projects=JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:"+org+":"+member)||"[]") as Array<{id:string;links?:Array<{kind:string;id:string}>}>;
+  const tasks=JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:"+org+":"+member)||"[]") as Array<{id:string;projectId?:string;sourceKind?:string;state:string}>;
+  return {projects,tasks};
+ });
+ for(const projectId of ["demo-project-shein-growth","demo-project-pod-images","demo-project-selected-sales","demo-project-completed-review","demo-project-market-research","shuomi-growth-shein-us-30d-v1"])
+  expect(data.projects.some(p=>p.id===projectId)).toBe(true);
+ const pod=data.projects.find(p=>p.id==="demo-project-pod-images")!;
+ expect(pod.links?.some(l=>l.kind==="batch"&&l.id==="SIM-SDS-POD-TWO-20261126")).toBe(true);
+ expect(pod.links?.some(l=>l.id==="pod-apparel-demo")).toBe(false);
+ expect(data.tasks.some(t=>t.id==="demo-flow-pod-product-image-review-v1"&&t.projectId===pod.id&&t.state!=="completed")).toBe(true);
+ const selected=data.projects.find(p=>p.id==="demo-project-selected-sales")!;
+ expect(selected.links?.some(l=>l.kind==="batch"&&l.id.startsWith("SIM-SHUOMI-"))).toBe(true);
+ expect(data.tasks.some(t=>t.id==="demo-flow-selected-sales-verification-v1"&&t.state!=="completed")).toBe(true);
+ const growth=data.projects.find(p=>p.id==="demo-project-shein-growth")!;
+ expect(growth.links?.some(l=>l.kind==="store"&&l.id==="SIM-ADMIN-01")).toBe(true);
+ const archived=data.projects.find(p=>p.id==="demo-project-market-research")!;
+ expect(data.tasks.some(t=>t.id==="demo-flow-pod-product-image-review-v1"&&t.projectId===archived.id)).toBe(false);
+});
