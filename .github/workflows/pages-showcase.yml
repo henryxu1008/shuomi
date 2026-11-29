@@ -34,6 +34,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build interactive static showcase
         run: pnpm run build:pages
+      - name: Verify linked business project states
+        run: pnpm exec vitest run src/components/workbench/project-business-source.test.ts
       - name: Verify POD print images are included in Pages artifact
         run: |
           for image in butterfly-peony-original butterfly-peony-monochrome butterfly-peony-warm butterfly-peony-cluster; do
