@@ -1,0 +1,47 @@
+import {beforeEach,describe,expect,it,vi} from "vitest";
+const store=vi.hoisted(()=>({
+ projects:[] as Array<Record<string,unknown>>,
+ tasks:[] as Array<Record<string,unknown>>
+}));
+vi.mock("./showcase-project-data",()=>({
+ readPreviewProjects:()=>store.projects,
+ savePreviewProject:(p:Record<string,unknown>)=>{store.projects=store.projects.map(x=>x.id===p.id?p:x);return p}
+}));
+vi.mock("./showcase-task-center",()=>({
+ readShowcaseTaskCenterTasks:()=>store.tasks,
+ saveShowcaseTaskCenterTasks:(_org:string,_member:string,tasks:Array<Record<string,unknown>>)=>{store.tasks=tasks}
+}));
+import {confirmPlannedProject} from "./project-execution-plan";
+beforeEach(()=>{
+ store.projects=[{id:"p1",name:"测试项目",status:"待确认",started:false,scope:"SHEIN美国站",
+  links:[{kind:"store",id:"SIM-ADMIN-01"},{kind:"knowledge",id:"known-1"}],
+  stages:[
+   {title:"核对店铺",detail:"查看授权",state:"待开始"},
+   {title:"商品优化",detail:"调用原业务记录",state:"待开始"},
+   {title:"效果复盘",detail:"形成报告",state:"待开始"}
+  ]}];
+ store.tasks=[];
+});
+describe("AI project plan confirmation",()=>{
+ it("creates every planned task in order and freezes store and resource references",()=>{
+  const result=confirmPlannedProject("org","admin","p1");
+  expect(result.ok).toBe(true);
+  expect(store.tasks).toHaveLength(3);
+  expect(store.tasks.map(t=>t.sequence)).toEqual([1,2,3]);
+  expect(store.tasks.map(t=>t.name)).toEqual(["核对店铺","商品优化","效果复盘"]);
+  expect(store.tasks.every(t=>t.state==="pending")).toBe(true);
+  expect(store.tasks[0].storeIds).toEqual(["SIM-ADMIN-01"]);
+  expect(store.tasks[0].resourceIds).toEqual(["known-1"]);
+  expect(store.projects[0].started).toBe(true);
+  const again=confirmPlannedProject("org","admin","p1");
+  expect(again.ok).toBe(false);
+  expect(store.tasks).toHaveLength(3);
+ });
+ it("requires an AI plan with explicit steps and refuses archived projects",()=>{
+  store.projects[0].stages=[];
+  expect(confirmPlannedProject("org","admin","p1").ok).toBe(false);
+  store.projects[0].status="已归档";
+  expect(confirmPlannedProject("org","admin","p1").ok).toBe(false);
+  expect(store.tasks).toHaveLength(0);
+ });
+});
