@@ -16,8 +16,7 @@ export type BusinessSourceRecord={
 export const businessSourceEvents=[showcaseUploadTasksEvent,"shuomi:demo-orders-updated","shuomi:store-product-snapshot-updated","shuomi:cockpit-goals-updated","storage","focus"] as const;
 const goalKey=(org:string,member:string)=>"shuomi:cockpit-demo-goals-v2:"+org+":"+member;
 function scopedStores(org:string,member:string){
- // Demonstration data is member-scoped. Do not include other team members' records
- // in a task picker, even if the current operator can view aggregate dashboards.
+ // Members see their own stores; the admin can see organization-wide records.
  return readDemoStoreBindings(org).filter(store=>(member==="admin"||store.ownerMemberId===member)&&!store.archived&&Boolean(store.platformStoreId));
 }
 export function readBusinessSourceRecords(org:string,member:string):BusinessSourceRecord[]{
@@ -51,7 +50,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
   const from=day.toISOString().slice(0,10);
   const matching=allOrders.filter(o=>goal.storeIds.includes(o.storeId)&&o.created.slice(0,10)>=from&&o.created.slice(0,10)<=now.toISOString().slice(0,10));
   let ratio:number|null=null;
-  if(goal.metric==="订单量"&&Number(goal.value)>0)ratio=matching.length/Number(goal.value);
+  if(goal.metric==="订单量"&&matching.length>0&&Number(goal.value)>0)ratio=matching.length/Number(goal.value);
   if(goal.metric==="销售额"&&matching.length>0&&goal.currencyTargets){
    const entries=Object.entries(goal.currencyTargets);
    if(entries.length===1){const [currency,target]=entries[0];const symbol:Record<string,string>={USD:"US$",CAD:"CA$",GBP:"£",EUR:"€",CNY:"¥"};const unit=symbol[currency];const amount=matching.map(o=>o.amount).filter(x=>unit&&x.startsWith(unit)).map(x=>Number(x.slice(unit.length).replace(/,/g,"")));if(unit&&amount.length===matching.length&&Number(target)>0)ratio=amount.reduce((a,b)=>a+b,0)/Number(target);}
@@ -59,7 +58,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
   const pct=ratio===null?0:Math.max(0,Math.min(100,Math.round(ratio*100)));
   const name=goal.name;
   return {kind:"goal" as const,id:goal.id||"goal:"+encodeURIComponent(goal.name)+":"+goal.storeIds.join(",")+":"+goal.period,storeId:goal.storeIds[0],name,subtitle:goal.metric+" · "+goal.period+" · "+goal.store,
-   path:"/workbench/cockpit",state:goal.active===false?"pending" as const:"running" as const,progress:pct,
+   path:"/workbench/cockpit",state:!(goal.active??Boolean(goal.demoScenario))?"pending" as const:"running" as const,progress:pct,
    summary:ratio===null?"经营目标已引用，但当前数据不足以可靠计算完成比例；请到运营驾驶舱核对。":
    "经营目标当前演示完成比例："+Math.round(ratio*100)+"%。达到目标不代表分析任务自动完成，需另行记录复盘结论。"};
  });
