@@ -77,8 +77,8 @@ SKU覆盖、MOQ、演示供货价、演示库存、供货发货地、可配送�
 六、结论
 现阶段只完成了演示候选品资料对照和方法复盘。项目按模拟场景归档，未形成真实市场选品投资决策。`}
 ];
-const scopedDemoReports=(org:string,member:string)=>org==="SM-ENT-000001"&&member==="admin"?projectDemoReports.map(r=>({...r})):[];
-const key=(org:string,member:string)=>"shuomi-reports-demo-v1:"+encodeURIComponent(org)+":"+encodeURIComponent(member);
+const scopedDemoReports=(_org:string,_member:string):PreviewReport[]=>[];
+const key=(org:string,member:string)=>"shuomi-reports-clean-v1:"+encodeURIComponent(org)+":"+encodeURIComponent(member);
 export function readPreviewReports(org:string,member:string):ReportStore{
  try{const raw=sessionStorage.getItem(key(org,member));if(!raw)return {groups:[],reports:scopedDemoReports(org,member)};const v=JSON.parse(raw);return {
   groups:Array.isArray(v.groups)?v.groups.filter((x:unknown):x is string=>typeof x==="string"&&x.length>0&&x.length<=40):[],
