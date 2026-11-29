@@ -49,7 +49,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
   if(link.kind==="batch"&&!readDemoCollectionBatches(organizationId,memberId).some(batch=>batch.id===link.id))return {...link,status:"待选择" as const,note:"当前账号找不到此商品批次，请重新选择"};
    if(link.kind==="store"){
    const store=readDemoStoreBindings(organizationId).find(x=>x.id===link.id);
-   if(!store||store.archived||!store.platformStoreId||store.ownerMemberId!==memberId||store.connectionIssue||!demoStoreServiceActive(store))return {...link,status:"待选择" as const,note:"当前店铺不可用，需重新选择或确认授权"};
+   if(!store||store.archived||!store.platformStoreId||(memberId!=="admin"&&store.ownerMemberId!==memberId)||store.connectionIssue||!demoStoreServiceActive(store))return {...link,status:"待选择" as const,note:"当前店铺不可用，需重新选择或确认授权"};
   }
   return link;
  })??[];
@@ -59,14 +59,14 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
   ...(detail?.finalAcceptance?.reportIds??[]).filter(id=>!readPreviewReports(organizationId,memberId).reports.some(row=>row.id===id)).map(id=>"验收引用报告已失效："+id)];
  if(summary.acceptanceValid&&acceptanceBlockers.length>0)derivedStatus="待确认";
  const finalAcceptanceValid=summary.acceptanceValid&&acceptanceBlockers.length===0;
-  const availableProjectResources=resourcePicker==="store"?readDemoStoreBindings(organizationId).filter(store=>store.ownerMemberId===memberId&&!store.archived&&!!store.platformStoreId&&!store.connectionIssue&&demoStoreServiceActive(store)).map(store=>({kind:"store" as const,id:store.id,label:store.name+" · "+store.region,path:"/workbench/stores?storeId="+encodeURIComponent(store.id)})):resourcePicker==="batch"?readDemoCollectionBatches(organizationId,memberId).map(batch=>({kind:"batch" as const,id:batch.id,label:batch.name+" · "+batch.products.length+"款商品",path:"/workbench/data/mine"})):resourcePicker==="skill"?readPersonalPreviewSkills(organizationId,memberId).filter(x=>x.id).map(x=>({kind:"skill" as const,id:x.id!,label:x.name,path:"/workbench/agents/skills/mine"})):resourcePicker==="knowledge"?readKnowledgeState(organizationId,memberId).items.map(x=>({kind:"knowledge" as const,id:x.id,label:x.name,path:"/workbench/ai/knowledge/mine"})):resourcePicker==="report"?readPreviewReports(organizationId,memberId).reports.map(x=>({kind:"report" as const,id:x.id,label:x.title,path:"/workbench/ai/reports/all"})):[];
+  const availableProjectResources=resourcePicker==="store"?readDemoStoreBindings(organizationId).filter(store=>(memberId==="admin"||store.ownerMemberId===memberId)&&!store.archived&&!!store.platformStoreId&&!store.connectionIssue&&demoStoreServiceActive(store)).map(store=>({kind:"store" as const,id:store.id,label:store.name+" · "+store.region,path:"/workbench/stores?storeId="+encodeURIComponent(store.id)})):resourcePicker==="batch"?readDemoCollectionBatches(organizationId,memberId).map(batch=>({kind:"batch" as const,id:batch.id,label:batch.name+" · "+batch.products.length+"款商品",path:"/workbench/data/mine"})):resourcePicker==="skill"?readPersonalPreviewSkills(organizationId,memberId).filter(x=>x.id).map(x=>({kind:"skill" as const,id:x.id!,label:x.name,path:"/workbench/agents/skills/mine"})):resourcePicker==="knowledge"?readKnowledgeState(organizationId,memberId).items.map(x=>({kind:"knowledge" as const,id:x.id,label:x.name,path:"/workbench/ai/knowledge/mine"})):resourcePicker==="report"?readPreviewReports(organizationId,memberId).reports.map(x=>({kind:"report" as const,id:x.id,label:x.title,path:"/workbench/ai/reports/all"})):[];
  const visibleProjectResources=availableProjectResources.filter(x=>x.label.toLocaleLowerCase().includes(resourceQuery.toLocaleLowerCase())&&(!detail?.links?.some(link=>link.kind===x.kind&&link.id===x.id)));
  const attachResource=(item:(typeof availableProjectResources)[number])=>{
   if(!detail)return;
   const existing=detail.links??[];
    const staleForKind=(link:(typeof existing)[number])=>link.kind===item.kind&&["store","batch"].includes(link.kind)&&
     (link.status==="待选择"||link.status==="待配置"||
-     (link.kind==="store"&&!readDemoStoreBindings(organizationId).some(store=>store.id===link.id&&store.ownerMemberId===memberId&&!store.archived&&store.platformStoreId&&demoStoreServiceActive(store)))||
+     (link.kind==="store"&&!readDemoStoreBindings(organizationId).some(store=>store.id===link.id&&(memberId==="admin"||store.ownerMemberId===memberId)&&!store.archived&&store.platformStoreId&&demoStoreServiceActive(store)))||
      (link.kind==="batch"&&!readDemoCollectionBatches(organizationId,memberId).some(batch=>batch.id===link.id)));
    const links=[...existing.filter(link=>!staleForKind(link)),{...item,status:"演示可引用" as const,note:item.kind==="report"?"已有报告作为执行参考；不改变报告来源":undefined}];
   if(save({...detail,links,resources:links.map(link=>link.label),scope:detail.scope,updated:Date.now()})){setResourcePicker(null);setResourceQuery("");setNotice("已关联当前账户中的"+(item.kind==="store"?"店铺":item.kind==="batch"?"商品批次":"资源")+"，原始数据仍由对应业务模块管理")}
