@@ -57,7 +57,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
   const links=(detail.links??[]).filter(x=>!(x.kind===unlinkTarget.kind&&x.id===unlinkTarget.id));
   if(save({...detail,links,resources:links.map(link=>link.label),updated:Date.now()})){setUnlinkTarget(null);setNotice("已解除项目引用，原资源未删除")}
  };
- const relatedTaskLabel=(task:DemoProjectTask)=>task.state==="errors"?"去处理":task.state==="pending"?"去确认":task.state==="revision"?"去修改":"查看任务";
+ const relatedTaskLabel=(task:DemoProjectTask)=>task.businessPath?"前往业务处理":task.state==="errors"?"去处理":task.state==="pending"?"去确认":task.state==="revision"?"去修改":"查看任务";
  const taskDetailUrl=(task:DemoProjectTask)=>"/workbench/ai/tasks?preview=1&projectId="+encodeURIComponent(task.projectId??detail?.id??"")+"&taskId="+encodeURIComponent(task.id);
  const taskLabel=(state:DemoProjectTask["state"])=>({pending:"待确认",running:"进行中",completed:"已完成",errors:"异常阻断",scheduled:"定时计划",revision:"待修改"}[state]);
  const goProjectTasks=(id:string)=>{close();router.push("/workbench/ai/tasks?preview=1&projectId="+encodeURIComponent(id))};
@@ -172,7 +172,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
     {detailTab==="tasks"?<>
      {detail.stages?.length?<><div className={s.projectTabHeading}><h3>项目准备与执行步骤</h3><span>逐项配置，不自动执行</span></div><div className={s.projectCompactList}>{detail.stages.map((stage,index)=><div key={stage.title} className={s.projectCompactRow}><div><strong>{String(index+1).padStart(2,"0")} · {stage.title}</strong><small>{stage.detail}</small></div><span className={s.projectTaskStatus}>{stage.state}</span></div>)}</div></>:null}
      <div className={s.projectTabHeading}><h3>当前需要处理</h3><span>{actionableTasks.length?actionableTasks.length+" 项待处理":"暂无待确认或异常"}</span></div>
-     {actionableTasks.length?<div className={s.projectCompactList}>{actionableTasks.map(t=><div key={t.id} className={s.projectCompactRow}><div><strong>{t.name}</strong><small>{t.description}</small></div><button type="button" className={s.primary} onClick={()=>{close();router.push(taskDetailUrl(t))}}>{relatedTaskLabel(t)}</button></div>)}</div>:<p className={s.projectEmpty}>当前没有需要人工处理的事项。</p>}
+     {actionableTasks.length?<div className={s.projectCompactList}>{actionableTasks.map(t=><div key={t.id} className={s.projectCompactRow}><div><strong>{t.name}</strong><small>{t.description}</small></div><button type="button" className={s.primary} onClick={()=>{close();router.push(t.businessPath?t.businessPath+"?preview=1":taskDetailUrl(t))}}>{relatedTaskLabel(t)}</button></div>)}</div>:<p className={s.projectEmpty}>当前没有需要人工处理的事项。</p>}
      <div className={s.projectTabHeading}><h3>执行任务</h3><span>已完成 {taskCounters.completed} / 共 {linkedTasks.length} 项</span></div>
      {linkedTasks.length?<div className={s.projectCompactList}>{priorityTasks.map(t=><div key={t.id} className={s.projectCompactRow}><div><strong>{t.name}</strong><small>{t.time}</small></div><span className={s.projectTaskStatus} data-task-state={t.state}>{taskLabel(t.state)}</span><button type="button" onClick={()=>{close();router.push(taskDetailUrl(t))}}>查看</button></div>)}</div>:<p className={s.projectEmpty}>暂无关联任务</p>}
      <button type="button" className={s.projectAllTasks} onClick={()=>goProjectTasks(detail.id)}>查看全部任务</button>
