@@ -3,6 +3,7 @@ import {useEffect,useState} from "react";
 import {useRouter} from "next/navigation";
 import styles from "./showcase-knowledge-groups.module.css";
 import {readPreviewProjects} from "./showcase-project-data";
+import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {ensureFirstGrowthKnowledge} from "./first-growth-project-demo";
 
 type EditSection={key:string;title:string;body:string};
@@ -45,6 +46,7 @@ const blank=():KnowledgeState=>({groups:[],items:[]});
 const seeded=(_org:string,_member:string):KnowledgeItem[]=>[];
 const storageKey=(org:string,member:string)=>prefix+":"+org+":"+member;
 export function readKnowledgeState(org:string,member:string):KnowledgeState{
+ ensureRebuiltDemoSuite(org,member);
  try{
   const raw=sessionStorage.getItem(storageKey(org,member));if(!raw)return {groups:[],items:seeded(org,member)};
   const value=JSON.parse(raw);
