@@ -174,3 +174,25 @@ test("project list excludes scheduled plans from its completion denominator",asy
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail.getByText(/项完成/).first()).toBeVisible();
 });
+
+test("any project can link original listing, order and operating-analysis sources without duplicating review",async({page})=>{
+ await openProjects(page);
+ await page.locator('tr[data-project-id="demo-project-selected-sales"]').getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await detail.getByRole("button",{name:"执行任务",exact:true}).click();
+ await detail.getByRole("button",{name:"关联业务记录"}).click();
+ const picker=detail.getByRole("dialog",{name:"关联业务记录"});
+ await expect(picker).toBeVisible();
+ for(const label of ["商品刊登","订单履约","经营目标","经营分析"])
+  await expect(picker.getByRole("button",{name:label,exact:true})).toBeVisible();
+ await picker.getByRole("button",{name:"经营分析",exact:true}).click();
+ await expect(picker.getByRole("textbox",{name:"搜索业务记录"})).toBeVisible();
+ const candidates=picker.getByRole("button",{name:"关联",exact:true});
+ if(await candidates.count()){
+  await candidates.first().click();
+  await expect(picker).toHaveCount(0);
+  await expect(detail.getByText(/经营分析 · /).first()).toBeVisible();
+ }else{
+  await expect(picker.getByText(/当前没有符合条件的业务记录/)).toBeVisible();
+ }
+});
