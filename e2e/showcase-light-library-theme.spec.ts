@@ -99,8 +99,10 @@ test("linked Figma home, official catalog, enabled skills and closed team",async
  await expect(root.locator("[data-skill-name]")).toHaveCount(1);
  const card=root.locator('[data-skill-name="商品标题整理"]');
  await card.getByRole("button",{name:"介绍"}).click();
- await expect(root.getByRole("dialog",{name:"官方技能介绍"})).toBeVisible();
- await root.getByRole("button",{name:"关闭",exact:true}).click();
+ const officialIntro=root.getByRole("dialog",{name:"官方技能介绍"});
+ await expect(officialIntro).toBeVisible();
+ await officialIntro.getByRole("button",{name:"关闭",exact:true}).click();
+ await expect(officialIntro).not.toBeVisible();
  await card.getByRole("button",{name:"启用",exact:true}).click();
  await expect(card.getByText("已启用",{exact:true})).toBeVisible();
  await page.goto("/shuomi/#/workbench/agents/skills/mine");
@@ -187,7 +189,12 @@ test("skill pages share the approved tools header and readable dual-theme contro
     await card.getByRole("button",{name:"介绍"}).click();
     const dialog=root.getByRole("dialog",{name:"官方技能介绍"});await expect(dialog).toBeVisible();
     expect(isLight(await dialog.evaluate(el=>getComputedStyle(el).backgroundColor))).toBe(theme==="light");
+    await dialog.getByRole("button",{name:"关闭官方技能介绍",exact:true}).click();
+    await expect(dialog).not.toBeVisible();
+    await card.getByRole("button",{name:"介绍"}).click();
+    await expect(dialog).toBeVisible();
     await dialog.getByRole("button",{name:"关闭",exact:true}).click();
+    await expect(dialog).not.toBeVisible();
    }
   }
  }
