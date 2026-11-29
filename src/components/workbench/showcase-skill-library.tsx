@@ -4,7 +4,6 @@ import {useState,useEffect,useRef} from "react";
 import {useRouter} from "next/navigation";
 import {BookOpen, LibraryBig, Users, Info, Layers3, MessageSquare, Zap} from "lucide-react";
 import styles from "./showcase-skill-library.module.css";
-import {readPreviewProjects} from "./showcase-project-data";
 import {ensureFirstGrowthDiagnosisSkill} from "./first-growth-project-demo";
 const root="/workbench/agents/skills";
 export const officialSkills=[
@@ -72,6 +71,9 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const [filter,setFilter]=useState("全部"),[query,setQuery]=useState(""),[search,setSearch]=useState("");
  const [intro,setIntro]=useState<string|null>(null);
  const [detailSkill,setDetailSkill]=useState<string|null>(null);
+ const [moreSkill,setMoreSkill]=useState<string|null>(null);
+ const [moveSkillGroup,setMoveSkillGroup]=useState("");
+ const [skillPage,setSkillPage]=useState(1);
  const [groupState,setGroupState]=useState<SkillGroups>(()=>readSkillGroups(organizationId,memberId));
  const [groupFilter,setGroupFilter]=useState("全部分组");
  const [groupOpen,setGroupOpen]=useState(false);
@@ -97,8 +99,12 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const cards=officialSkills.filter(s=>(category==="official"?(filter==="全部"||s[3]===filter):enabled.includes(s[0])&&filter!=="我的创建")&&match(s.join(" ")));
  const mine=category==="mine"&&filter!=="官方技能"?personal.filter(s=>match(s.name+" "+s.description)):[];
  const detailPreview=personal.find(item=>item.name===detailSkill);
- const referringProjects=detailPreview?.id?readPreviewProjects(organizationId,memberId).filter(project=>project.links?.some(link=>link.kind==="skill"&&link.id===detailPreview.id)):[];
+
  const mySkillRows=[...officialSkills.filter(item=>enabled.includes(item[0])).map(item=>({key:"official:"+item[0],name:item[0],description:item[1],source:"官方技能",enabled:true})),...personal.map(item=>({key:"personal:"+item.name,name:item.name,description:item.description,source:"我的创建",enabled:true}))].filter(item=>(item.name+" "+item.description).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+ const totalSkillPages=Math.max(1,Math.ceil(mySkillRows.length/10));
+ const currentSkillPage=Math.min(skillPage,totalSkillPages);
+ const displayedSkills=mySkillRows.slice((currentSkillPage-1)*10,currentSkillPage*10);
+ const selectedMoreSkill=mySkillRows.find(item=>item.key===moreSkill);
  return <main className={styles.shell} data-skill-showcase="true" data-skill-flow={category}>
  <header className={styles.hero}><div className={styles.heroCopy}><div className={styles.breadcrumb}>AI工作台 / 技能库</div><h1>技能库</h1><p>选择官方模板、我的技能或团队技能；需要时再在 AI 会话中调用。</p></div><button type="button" className={styles.primary} onClick={()=>chat("create")}>创建我的技能</button></header>
  {tabNavigation}
@@ -158,7 +164,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
 
  {category==="mine"?<>
   <section className={styles.mineToolbar} data-skill-management="mine" aria-label="我的技能筛选">
-   <form className={styles.mineFilters} onSubmit={e=>{e.preventDefault();setSearch(query.trim())}}>
+   <form className={styles.mineFilters} onSubmit={e=>{e.preventDefault();setSearch(query.trim());setSkillPage(1)}}>
     <input aria-label="搜索技能名称" value={query} placeholder="搜索技能名称" onChange={e=>setQuery(e.target.value)}/>
     <button type="submit" className={styles.primary}>确定</button>
    </form>
@@ -166,18 +172,28 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
   </section>
   <section className={styles.mineTableWrap}><table className={styles.mineTable}>
    <thead><tr><th>技能名称</th><th>来源</th><th>所属分组</th><th>状态</th><th>操作</th></tr></thead>
-   <tbody>{mySkillRows.map(item=><tr key={item.key} data-skill-name={item.name}>
-    <td><strong>{item.name}</strong><small>{item.description}</small></td><td>{item.source}</td>
-    <td><select aria-label={item.name+"所属分组"} value={groupState.assignments[item.key]||""} onChange={e=>commitGroups({...groupState,assignments:{...groupState.assignments,[item.key]:e.target.value}},"所属分组已更新")}><option value="">未分组</option>{groupState.groups.map(g=><option key={g}>{g}</option>)}</select></td>
+   <tbody>{displayedSkills.map(item=><tr key={item.key} data-skill-name={item.name}>
+    <td><strong>{item.name}</strong></td><td>{item.source==="我的创建"?"我的":"官方"}</td>
+    <td>{groupState.assignments[item.key]||"未分组"}</td>
     <td><span className={styles.enabled}>已启用</span></td>
     <td><div className={styles.mineRowActions}>
-     <button type="button" onClick={()=>chat("reference",item.name)}>去会话引用</button>
-     {item.source==="我的创建"?<><button type="button" onClick={()=>setDetailSkill(item.name)}>查看完整技能</button><button type="button" onClick={()=>chat("edit",item.name)}>编辑</button></>:<button type="button" onClick={()=>toggle(item.name)}>停用</button>}
+     <button type="button" className={styles.primary} onClick={()=>chat("reference",item.name)}>使用</button>
+     <button type="button" onClick={()=>item.source==="我的创建"?setDetailSkill(item.name):setIntro(item.name)}>查看内容</button>
+     <button type="button" onClick={()=>{setMoveSkillGroup(groupState.assignments[item.key]||"");setMoreSkill(item.key)}}>更多</button>
     </div></td>
    </tr>)}
    {!mySkillRows.length&&<tr><td colSpan={5} className={styles.mineEmpty}>{search?"没有符合条件的技能":"暂无已启用的技能"}</td></tr>}
    </tbody>
   </table></section>
+  {mySkillRows.length>10&&<div className={styles.skillPagination}><span>每页10条 · 第 {currentSkillPage} / {totalSkillPages} 页</span><div><button type="button" disabled={currentSkillPage<=1} onClick={()=>setSkillPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={currentSkillPage>=totalSkillPages} onClick={()=>setSkillPage(p=>Math.min(totalSkillPages,p+1))}>下一页</button></div></div>}
+  {selectedMoreSkill&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMoreSkill(null)}}><section className={styles.groupDialog} role="dialog" aria-modal="true" aria-label="技能更多操作">
+    <header><h2>技能管理</h2><button type="button" onClick={()=>setMoreSkill(null)} aria-label="关闭更多操作">×</button></header>
+    <p>{selectedMoreSkill.name}</p>
+    {selectedMoreSkill.source==="我的创建"&&<button type="button" onClick={()=>{chat("edit",selectedMoreSkill.name);setMoreSkill(null)}}>编辑技能</button>}
+    <label className={styles.groupField}>移动到分组<select aria-label="移动技能分组" value={moveSkillGroup} onChange={e=>setMoveSkillGroup(e.target.value)}><option value="">未分组</option>{groupState.groups.map(g=><option key={g} value={g}>{g}</option>)}</select></label>
+    {selectedMoreSkill.source==="官方技能"&&<button type="button" onClick={()=>{toggle(selectedMoreSkill.name);setMoreSkill(null)}}>停用官方技能</button>}
+    <footer><button type="button" onClick={()=>setMoreSkill(null)}>取消</button><button type="button" className={styles.primary} onClick={()=>{commitGroups({...groupState,assignments:{...groupState.assignments,[selectedMoreSkill.key]:moveSkillGroup}},"所属分组已更新");setMoreSkill(null)}}>确认移动</button></footer>
+   </section></div>}
   {groupOpen&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setGroupOpen(false)}}>
    <section className={styles.groupDialog} role="dialog" aria-modal="true" aria-label="管理技能分组">
     <header><h2>管理技能分组</h2><button type="button" aria-label="关闭技能分组管理" onClick={()=>setGroupOpen(false)}>×</button></header>
@@ -195,7 +211,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  {!cards.length&&!mine.length&&<p className={styles.emptyText}>{search?"未找到匹配技能":filter==="我的创建"?"还没有自建技能":"暂无已启用的技能"}</p>}
  </section>}
  </>}
- {detailPreview&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setDetailSkill(null)}}><section className={styles.groupDialog} role="dialog" aria-modal="true" aria-label="完整技能定义"><header><h2>{detailPreview.name}</h2><button type="button" aria-label="关闭技能详情" onClick={()=>setDetailSkill(null)}>×</button></header><p style={{whiteSpace:"pre-wrap",lineHeight:1.8,maxHeight:"65vh",overflowY:"auto"}}>{detailPreview.description}</p>{referringProjects.length?<div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",padding:"8px 0"}}><strong>被项目引用</strong>{referringProjects.map(project=><button type="button" key={project.id} onClick={()=>router.push("/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(project.id))}>{project.name}</button>)}</div>:<p style={{fontSize:12,opacity:.75}}>当前没有项目引用此技能；可以独立使用。</p>}<footer><button className={styles.primary} onClick={()=>setDetailSkill(null)}>关闭</button></footer></section></div>}
+ {detailPreview&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setDetailSkill(null)}}><section className={styles.groupDialog} role="dialog" aria-modal="true" aria-label="完整技能定义"><header><h2>{detailPreview.name}</h2><button type="button" aria-label="关闭技能详情" onClick={()=>setDetailSkill(null)}>×</button></header><p style={{whiteSpace:"pre-wrap",lineHeight:1.8,maxHeight:"65vh",overflowY:"auto"}}>{detailPreview.description}</p><footer><button className={styles.primary} onClick={()=>setDetailSkill(null)}>关闭</button></footer></section></div>}
  <dialog ref={dialog} className={styles.introDialog} onClose={()=>setIntro(null)} aria-label="官方技能介绍">{selected&&<><header><h2>官方技能介绍</h2><button onClick={()=>setIntro(null)} aria-label="关闭">×</button></header><h3>{selected[0]}</h3><p>{selected[1]}</p><dl><dt>技能来源</dt><dd>硕米官方</dd><dt>适用范围</dt><dd>{selected[2]}</dd><dt>使用提醒</dt><dd>{selected[4]}</dd></dl></>}</dialog>
  </main>
 }
