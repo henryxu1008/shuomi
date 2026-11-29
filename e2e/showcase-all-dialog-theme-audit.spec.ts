@@ -84,7 +84,7 @@ for(const c of cases){
     await expect(page.locator('[data-chat-collection-preview="recent"]')).toBeVisible();
     await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem("shuomi-ai-workbench-reset-20261125-v1"))).toBe("done");
     await page.evaluate(()=>{
-     sessionStorage.setItem("shuomi-showcase-chat-collections-v1",JSON.stringify([
+     localStorage.setItem("shuomi-showcase-chat-history-v2:SM-ENT-000001:admin",JSON.stringify([
       {id:"e2e-dialog-conversation",title:"一号店转化率下降分析",description:"测试弹窗",time:"刚刚",favorite:false}
      ]));
     });
@@ -107,6 +107,10 @@ for(const c of cases){
    }
    await expect(dialog,c.name+" dialog should close cleanly").not.toBeVisible();
    await expect(page.locator("main.showcase-content")).toBeVisible();
+   if(c.menu){
+    await expect(root.getByRole("button",{name:c.menu})).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>{const rows=JSON.parse(localStorage.getItem("shuomi-showcase-chat-history-v2:SM-ENT-000001:admin")||"[]");return rows.find((item:{id:string})=>item.id==="e2e-dialog-conversation");})).toMatchObject({id:"e2e-dialog-conversation",title:"一号店转化率下降分析",favorite:false});
+   }
   });
  }
 }
