@@ -30,13 +30,14 @@ function withPodSourceStatus(list:ShowcaseTask[],org:string,member:string):Showc
  const reviews=showcasePODReviewPrints.map(print=>current.reviews.find(r=>r.printId===print.printId&&r.version===print.version)).filter((r):r is NonNullable<typeof r>=>Boolean(r));
  const task=list.find(t=>t.id==="demo-task-pod-approval");
  if(!task)return list;
+ const nextPrint=showcasePODReviewPrints.find(print=>!current.reviews.some(r=>r.printId===print.printId&&r.version===print.version&&r.status!=="待审核"))??showcasePODReviewPrints[0];
  const approved=reviews.filter(r=>r.status==="审核通过").length;
  const rejected=reviews.filter(r=>r.status==="驳回"||r.status==="退回重做").length;
  const total=showcasePODReviewPrints.length;
  const state:ShowcaseTask["state"]=rejected?"revision":reviews.length===total&&approved===total?"completed":"pending";
  const summary="印花审核 "+approved+"/"+total+" 张通过"+(rejected?"，"+rejected+" 张退回或驳回":"")+
  "；以 POD 素材管理工具的逐图审核记录为准";
- return list.map(t=>t.id===task.id?{...t,state,progress:Math.round(approved/total*100),time:"来源：POD审核记录",result:summary,description:summary,businessPath:"/workbench/tools/mine?tool=pod&tab=review",businessLabel:"POD素材管理工具 · 产品图审核"}:t);
+ return list.map(t=>t.id===task.id?{...t,state,progress:Math.round(approved/total*100),time:"来源：POD审核记录",result:summary,description:summary,businessPath:"/workbench/tools/mine?tool=pod&tab=review&printId="+encodeURIComponent(nextPrint.printId)+"&version="+nextPrint.version,businessLabel:"POD素材管理工具 · 印花审核"}:t);
 }
 export function readShowcaseTaskCenterTasks(organizationId="SM-ENT-000001",memberId="admin"):ShowcaseTask[]{
  const scopedBase=mainScope(organizationId,memberId)?base:[];
