@@ -1,0 +1,81 @@
+"use client";
+
+/** One scoped first-project demo, created from Shuomi Chat without inventing store authorization or outcomes. */
+import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
+import {readPreviewProjects,savePreviewProject,type PreviewProject,type ProjectResourceLink,type ProjectStage} from "./showcase-project-data";
+import {readPersonalPreviewSkills,savePersonalPreviewSkill} from "./showcase-skill-library";
+import {readKnowledgeState,savePersonalKnowledge} from "./showcase-knowledge-groups";
+import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
+
+export const GROWTH_PROJECT_ID="shuomi-growth-shein-us-30d-v1";
+export const GROWTH_SKILL_ID="shuomi-skill-us-store-diagnosis-v1";
+export const GROWTH_KNOWLEDGE_NAME="SHEIN 美国站经营数据分析与复盘规范";
+export const GROWTH_PROJECT_NAME="SHEIN 美国站30天经营提升项目";
+
+export const GROWTH_SKILL_CONTENT=`【使用范围】已经完成账号权限核验的SHEIN美国站店铺。技能本身是业务操作规范，不能替代实际数据接口。
+【输入】企业与成员身份、有效平台店铺ID、起止日期、曝光、点击、订单、退款、商品及SKU指标，以及可核实的成本和币种字段。
+【步骤】
+1. 读取店铺中心记录，确认授权、服务期限、站点、负责人及平台ID。
+2. 核对每个经营指标的来源、日期及统计口径；缺少的字段形成待补全清单。
+3. 数据齐备时比较点击率、订单变化和商品表现；不得以演示数字推断真实利润。
+4. 按影响程度形成问题、证据、建议和风险说明。
+5. 将改善方案提交人工确认；未经确认不能自动改价格、库存、广告或商品内容。
+6. 对确认后执行的任务保存结果与来源；符合条件时再生成阶段报告。
+【输出】核对清单、经营诊断摘要、待确认建议、来源明确的经营改善报告。
+【异常】店铺失效、授权失败、数据缺失或费用未知时暂停对应步骤，任务中心显示原因及补全入口。
+【执行边界】这是可引用的演示技能定义。当前未接通真实AI执行和平台经营数据接口，不能标记为已实际诊断或提升利润。`;
+
+export const GROWTH_KNOWLEDGE_CONTENT=`【适用范围】SHEIN美国站店铺经营分析，内部演示知识V1。
+【指标与口径】曝光量=平台提供的有效曝光记录；点击量=实际点击记录；点击率=点击量/曝光量（曝光大于0时）；订单量、支付订单数与退款必须分别标注统计口径。
+【数据质量】所有指标保存店铺ID、站点、数据来源、时区、时间范围、采集时间；缺失字段不能用假设值填充，跨币种不能直接相加。
+【利润条件】仅在销售净额、采购成本、运费、佣金、税费及其他适用费用均有可信来源时计算净利润；不得从曝光点击推算利润。
+【诊断方法】先核对数据质量，再识别趋势及异常；改善建议注明依据与风险，必要时提交人工确认。
+【报告规则】报告包含来源数据、已验证结论、未验证假设、待确认清单、执行负责人及阶段结果。
+【版本与权限】任务引用的知识版本应固定记录；只对当前组织有权限的成员开放。
+【说明】本条不是SHEIN官方规则，不代表系统已取得实时平台数据。`;
+
+export type FirstGrowthDemoResult={projectId:string;created:boolean;storeName:string|null;status:"ready"|"needs-store";skillId:string;knowledgeId:string};
+export function createFirstGrowthProjectDemo(organizationId:string,memberId:string):FirstGrowthDemoResult{
+ const current=readPreviewProjects(organizationId,memberId).find(p=>p.id===GROWTH_PROJECT_ID);
+ if(current){
+  const knowledge=readKnowledgeState(organizationId,memberId).items.find(x=>x.name===GROWTH_KNOWLEDGE_NAME);
+  return {projectId:current.id,created:false,storeName:current.links?.find(x=>x.kind==="store")?.label??null,status:current.links?.some(x=>x.kind==="store"&&x.status==="演示可引用")?"ready":"needs-store",skillId:GROWTH_SKILL_ID,knowledgeId:knowledge?.id??""};
+ }
+ const stores=readDemoStoreBindings(organizationId).filter(store=>store.platform==="SHEIN"&&store.region==="美国站"&&!store.archived&&store.status==="已绑定"&&store.platformStoreId&&store.platformIdStatus!=="获取失败"&&!store.connectionIssue&&demoStoreServiceActive(store)&&store.ownerMemberId===memberId);
+ const store=stores[0];
+ if(!readPersonalPreviewSkills(organizationId,memberId).some(x=>x.id===GROWTH_SKILL_ID)){
+  savePersonalPreviewSkill({id:GROWTH_SKILL_ID,name:"SHEIN 店铺经营诊断与改善技能",description:GROWTH_SKILL_CONTENT,projectIds:[GROWTH_PROJECT_ID],demo:true},organizationId,memberId);
+ }
+ let knowledge=readKnowledgeState(organizationId,memberId).items.find(x=>x.name===GROWTH_KNOWLEDGE_NAME);
+ if(!knowledge){
+  savePersonalKnowledge(organizationId,memberId,GROWTH_KNOWLEDGE_NAME,GROWTH_KNOWLEDGE_CONTENT);
+  knowledge=readKnowledgeState(organizationId,memberId).items.find(x=>x.name===GROWTH_KNOWLEDGE_NAME);
+ }
+ const now=Date.now();
+ const links:ProjectResourceLink[]=[
+  store?{kind:"store",id:store.id,label:store.name,status:"演示可引用",path:"/workbench/stores",note:"演示店铺绑定ID="+store.id+"；并不代表实时平台授权"}:{kind:"store",id:"pending-us-store",label:"SHEIN美国站目标店铺",status:"待选择",path:"/workbench/stores",note:"当前成员没有符合服务、平台ID与连接要求的已绑定店铺"},
+  {kind:"skill",id:GROWTH_SKILL_ID,label:"SHEIN 店铺经营诊断与改善技能",status:"演示可引用",path:"/workbench/agents/skills/mine",note:"技能定义已保存；AI及平台数据调用尚未连接"},
+  ...(knowledge?[{kind:"knowledge" as const,id:knowledge.id,label:knowledge.name,status:"演示可引用" as const,path:"/workbench/ai/knowledge/mine",note:"内部演示知识V1"}]:[])
+ ];
+ const stages:ProjectStage[]=[
+  {title:"店铺和经营数据核对",state:"待确认",detail:"先确认店铺权限及经营数据来源，完成后才可诊断"},
+  {title:"经营问题诊断",state:"待开始",detail:"使用已创建的技能与知识；缺失数据时暂停"},
+  {title:"改善方案确认",state:"待开始",detail:"人工核对具体建议后才能安排后续执行"},
+  {title:"每周复盘与阶段报告",state:"待开始",detail:"周期计划未启用；报告仅在有证据的任务完成后生成"}
+ ];
+ const project:PreviewProject={
+  id:GROWTH_PROJECT_ID,name:GROWTH_PROJECT_NAME,
+  goal:"针对当前可用的SHEIN美国站店铺核对经营数据、识别问题、形成需人工确认的改善建议，并规划30天阶段复盘；不虚构经营效果。",
+  scope:store?store.name+" · SHEIN美国站":"SHEIN美国站 · 待选择店铺",
+  category:"店铺经营",milestone:"核对店铺和经营数据",progress:0,status:"待确认",updated:now,visited:now,reports:[],
+  resources:links.map(x=>x.label),links,stages
+ };
+ savePreviewProject(project,organizationId,memberId);
+ const tasks=readShowcaseTaskCenterTasks(organizationId,memberId);
+ const additions:ShowcaseTask[]=[
+  {id:"growth-us-check-source-v1",projectId:GROWTH_PROJECT_ID,resourceIds:[GROWTH_SKILL_ID,...(knowledge?[knowledge.id]:[])],name:"核对目标店铺与经营数据来源",description:store?"核对"+store.name+"的经营指标、权限、时间范围及缺失字段；尚未读取实时经营数据":"当前未找到当前成员可用的美国站店铺；先在店铺中心选择或完成授权",scope:project.scope,state:"pending",time:"等待确认",history:[{time:"演示创建",event:"已在硕米Chat建立店铺及数据核对任务；未执行外部调用"}]},
+  {id:"growth-us-weekly-plan-v1",projectId:GROWTH_PROJECT_ID,resourceIds:[GROWTH_SKILL_ID,...(knowledge?[knowledge.id]:[])],name:"每周经营复盘计划",description:"演示周期计划配置；后台调度器未接通，待数据核对及正式授权后启用",scope:project.scope,state:"scheduled",paused:true,frequency:"每周一 09:00",time:"计划未启用",history:[{time:"演示创建",event:"已创建暂停的周期计划，未实际调度"}]}
+ ];
+ saveShowcaseTaskCenterTasks(organizationId,memberId,[...additions.filter(t=>!tasks.some(existing=>existing.id===t.id)),...tasks]);
+ return {projectId:project.id,created:true,storeName:store?.name??null,status:store?"ready":"needs-store",skillId:GROWTH_SKILL_ID,knowledgeId:knowledge?.id??""};
+}
