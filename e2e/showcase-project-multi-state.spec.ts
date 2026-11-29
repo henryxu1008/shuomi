@@ -43,9 +43,10 @@ test("unfinished project cannot mark complete; archived detail is read only and 
  await openProjects(page);
  await page.locator('tr[data-project-id="demo-project-pod-images"]').getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
- await detail.getByRole("combobox",{name:"项目状态"}).selectOption("已完成");
+ await expect(detail.getByRole("combobox",{name:"项目状态"})).toHaveCount(0);
+ await expect(detail.getByText(/由关联任务自动计算/)).toBeVisible();
  await detail.getByRole("button",{name:"保存进展"}).click();
- await expect(page.getByRole("status").getByText(/仍有未完成或待确认/)).toBeVisible();
+ await expect(detail.getByText("待确认",{exact:true}).first()).toBeVisible();
  await detail.getByRole("button",{name:"关闭项目详情"}).click();
  await page.goto("/shuomi/#/workbench/ai/projects/archived");
  const archived=page.locator('tr[data-project-id="demo-project-market-research"]');
