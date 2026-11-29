@@ -186,3 +186,16 @@
 .projectCompactRow>div:first-child{flex:1;min-width:0}
 .projectSide .projectFact:last-child{margin-bottom:4px}
 @media(max-width:760px){.projectCompactRow{flex-wrap:wrap}.projectCompactRow>div:first-child{flex-basis:100%}.projectAllTasks{float:none}}
+
+/* Project references are optional links to independently managed resources. */
+.projectResourcePickerActions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.projectResourcePickerActions button{min-height:32px!important;font-size:12px!important}
+.projectOverlay{position:fixed;inset:0;z-index:2100;background:rgba(0,0,0,.68);display:grid;place-items:center;padding:16px}
+.projectPickerDialog{width:min(650px,96vw);max-height:85dvh;overflow:hidden;display:flex;flex-direction:column;gap:14px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:20px}
+.projectPickerDialog header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.projectPickerDialog h2{font-size:18px;margin:0;color:var(--title)}
+.projectPickerDialog>input{width:100%;min-height:38px}
+.projectPickerDialog>p{line-height:1.7;color:var(--text)}
+.projectPickerItems{overflow-y:auto;min-height:45px;max-height:50dvh;border:1px solid var(--line);border-radius:8px}
+.projectPickerItems .projectResourceRow:first-child{border-top:0}
+.projectPickerDialog footer{display:flex;justify-content:flex-end;gap:8px}
