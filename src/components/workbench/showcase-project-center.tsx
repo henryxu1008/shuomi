@@ -27,6 +27,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const [taskRevision,setTaskRevision]=useState(0);
  const [taskPicker,setTaskPicker]=useState(false);const [taskPickerQuery,setTaskPickerQuery]=useState("");const [businessPicker,setBusinessPicker]=useState<BusinessSourceKind|null>(null);const [businessQuery,setBusinessQuery]=useState("");const [taskUnlink,setTaskUnlink]=useState<{id:string;name:string}|null>(null);
  const [detailTab,setDetailTab]=useState<"tasks"|"resources"|"results">("resources");
+ const [showProgressEditor,setShowProgressEditor]=useState(false);
   const [acceptanceNote,setAcceptanceNote]=useState("");const [acceptanceReportIds,setAcceptanceReportIds]=useState<string[]>([]);
  const [detailId,setDetailId]=useState("");const [templateName,setTemplateName]=useState("");const [confirm,setConfirm]=useState<"archive"|"restore"|null>(null);const [milestone,setMilestone]=useState("");const [progress,setProgress]=useState(0);const [status,setStatus]=useState<Exclude<ProjectStatus,"已归档">>("进行中");const [report,setReport]=useState("");const [notice,setNotice]=useState("");
  const dialog=useRef<HTMLDialogElement>(null);const groupsDialog=useRef<HTMLDialogElement>(null);
@@ -157,12 +158,12 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  refresh();
 },[organizationId,memberId,pathname]);
  useEffect(()=>{refresh();setDetailId("");setTemplateName("");setConfirm(null);setFilter(new URLSearchParams(location.hash.split("?")[1]||"").get("status")||"全部");setGroupFilter("全部分组");setGroups(readPreviewProjectGroups());setGroupManager(false);setQuery("");setSearch("")},[pathname]);
- useEffect(()=>{const params=new URLSearchParams((location.hash.split("?")[1]||location.search.slice(1)));const requested=params.get("projectId");if(!requested)return;const found=readPreviewProjects(organizationId,memberId).find(p=>p.id===requested);if(!found)return;setDetailId(found.id);setDetailTab("tasks");setMilestone(found.milestone);setProgress(found.progress);setStatus(found.status==="已归档"?found.previousStatus||"进行中":found.status)},[pathname]);
+ useEffect(()=>{const params=new URLSearchParams((location.hash.split("?")[1]||location.search.slice(1)));const requested=params.get("projectId");if(!requested)return;const found=readPreviewProjects(organizationId,memberId).find(p=>p.id===requested);if(!found)return;setDetailId(found.id);setDetailTab("resources");setShowProgressEditor(false);setMilestone(found.milestone);setProgress(found.progress);setStatus(found.status==="已归档"?found.previousStatus||"进行中":found.status)},[pathname]);
  useEffect(()=>{if((detailId||templateName)&&!dialog.current?.open)dialog.current?.showModal();else if(!detailId&&!templateName&&dialog.current?.open)dialog.current.close()},[detailId,templateName]);
  const go=(suffix="",state="")=>{setDetailId("");setTemplateName("");const target=PROJECT_ROOT+(suffix?"/"+suffix:"");if(onSectionSelect)onSectionSelect(target);else router.push(target+"?preview=1"+(state?"&status="+encodeURIComponent(state):""));if(state||suffix===tab)setFilter(state||"全部")};
  const save=(p:PreviewProject)=>{try{savePreviewProject(p,organizationId,memberId);refresh();return true}catch{setNotice("无法保存本地演示记录，请检查浏览器存储权限。");return false}};
- const open=(p:PreviewProject)=>{setDetailTab("tasks");save({...p,visited:Date.now()});setDetailId(p.id);setMilestone(p.milestone);setProgress(p.progress);setStatus(p.status==="已归档"?p.previousStatus||"进行中":p.status);setReport("");setConfirm(null)};
- const close=()=>{setAcceptanceNote("");setAcceptanceReportIds([]);setDetailId("");setTemplateName("");setConfirm(null);setTaskPicker(false);setTaskPickerQuery("");setTaskUnlink(null);setBusinessPicker(null);setBusinessQuery("");setResourcePicker(null);setUnlinkTarget(null);setResourcePreview(null)};
+ const open=(p:PreviewProject)=>{setDetailTab("resources");setShowProgressEditor(false);save({...p,visited:Date.now()});setDetailId(p.id);setMilestone(p.milestone);setProgress(p.progress);setStatus(p.status==="已归档"?p.previousStatus||"进行中":p.status);setReport("");setConfirm(null)};
+ const close=()=>{setShowProgressEditor(false);setAcceptanceNote("");setAcceptanceReportIds([]);setDetailId("");setTemplateName("");setConfirm(null);setTaskPicker(false);setTaskPickerQuery("");setTaskUnlink(null);setBusinessPicker(null);setBusinessQuery("");setResourcePicker(null);setUnlinkTarget(null);setResourcePreview(null)};
  const confirmFinalAcceptance=()=>{
    if(!detail||detail.status==="已归档")return;
    if(!summary.readyForAcceptance||acceptanceBlockers.length){setNotice("仍存在未完成任务或失效业务资源，无法完成最终验收");return;}
@@ -224,20 +225,23 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  <header className={s.projectDialogHeader}><div><h2>项目详情</h2><p>{detail.name}</p></div><button type="button" aria-label="关闭项目详情" onClick={close}>×</button></header>
  <div className={s.projectDetailBody}>
   <aside className={s.projectSide}>
-   <div className={s.projectIdentity}><span className={s.status} data-status={derivedStatus}>{derivedStatus}</span><strong>{executionTasks.length?executionTasks.filter(t=>t.state==="completed").length+"/"+executionTasks.length+" 项完成":"暂无执行任务"}</strong></div>
-   {executionTasks.length?<><div className={s.projectProgressTrack}><span style={{width:(derivedProgress??0)+"%"}}/></div><p className={s.projectProgressCaption}>按一次性执行任务完成数计算（定时计划、持续经营监控不计入），不代表经营目标达成率</p></>:<p className={s.projectProgressCaption}>暂无关联执行任务；可仅引用资源或按需创建任务。</p>}
-   <div className={s.projectFact}><small>当前阶段</small><strong>{detail.milestone}</strong></div>
-   <div className={s.projectFact}><small>项目业务范围</small><span>{detail.scope}</span></div>{resolvedResourceLinks.some(link=>link.kind==="store"&&link.status==="演示可引用")&&<div className={s.projectFact}><small>已引用店铺</small><span>{resolvedResourceLinks.filter(link=>link.kind==="store"&&link.status==="演示可引用").map(link=>link.label).join("、")}</span></div>}
-   <div className={s.projectFact}><small>当前工作</small><span>{currentTask?.name??"暂无关联任务"}</span></div>
-   <div className={s.projectFact}><small>项目目标</small><span>{detail.goal}</span></div>
-    {detail.status!=="已归档"&&<div className={s.projectFact} aria-label="更新项目进展">
-      <small>更新项目状态与里程碑</small>
-      {executionTasks.length?<small>当前项目状态「{derivedStatus}」由关联任务自动计算；可更新里程碑，不可手动覆盖任务结果。</small>:<select aria-label="项目状态" value={status} onChange={e=>setStatus(e.target.value as Exclude<ProjectStatus,"已归档">)}>
-        <option value="进行中">进行中</option><option value="待确认">待确认</option><option value="已完成">已完成</option>
-      </select>}
-      <input aria-label="当前项目里程碑" value={milestone} maxLength={100} onChange={e=>setMilestone(e.target.value)} placeholder="当前里程碑"/>
-      <button type="button" onClick={update} disabled={!milestone.trim()}>保存进展</button>
+   <div className={s.projectSideTop}>
+    <span className={s.status} data-status={derivedStatus}>{derivedStatus}</span>
+    {executionTasks.length>0&&<strong className={s.projectSideCount}>{executionTasks.filter(t=>t.state==="completed").length}/{executionTasks.length} 项完成</strong>}
+   </div>
+   {executionTasks.length>0&&<div className={s.projectProgressTrack} aria-label="任务完成进度"><span style={{width:(derivedProgress??0)+"%"}}/></div>}
+   <div className={s.projectOverviewSection}><small>项目目标</small><p>{detail.goal}</p></div>
+   <div className={s.projectOverviewSection}><small>业务范围</small><p>{detail.scope||"暂未限定"}</p></div>
+   <div className={s.projectOverviewSection}><small>当前阶段</small><strong>{detail.milestone||"待规划"}</strong></div>
+   {currentTask&&<div className={s.projectOverviewSection}><small>当前待处理</small><p>{currentTask.name}</p></div>}
+   {detail.status!=="已归档"&&<div className={s.projectProgressEditor}>
+    <button type="button" className={s.projectEditToggle} aria-expanded={showProgressEditor} onClick={()=>setShowProgressEditor(v=>!v)}>{showProgressEditor?"收起编辑":"编辑项目进展"}</button>
+    {showProgressEditor&&<div className={s.projectEditFields}>
+     {executionTasks.length===0&&<label>项目状态<select aria-label="项目状态" value={status} onChange={e=>setStatus(e.target.value as Exclude<ProjectStatus,"已归档">)}><option value="进行中">进行中</option><option value="待确认">待确认</option><option value="已完成">已完成</option></select></label>}
+     <label>当前阶段<input aria-label="当前项目里程碑" value={milestone} maxLength={100} onChange={e=>setMilestone(e.target.value)} placeholder="填写当前阶段"/></label>
+     <button type="button" className={s.primary} onClick={()=>{update();setShowProgressEditor(false)}} disabled={!milestone.trim()}>保存进展</button>
     </div>}
+   </div>}
   </aside>
   <section className={s.projectMain}>
    <nav className={s.projectDetailTabs} aria-label="项目详情内容">
@@ -256,20 +260,19 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
      <div className={s.projectTabHeading}><h3>项目引用资源</h3><span>共 {resolvedResourceLinks.length} 项</span></div><div className={s.projectResourcePickerActions}>{detail.status!=="已归档"&&<><button type="button" onClick={()=>{setResourcePicker("store");setResourceQuery("")}}>选择已有店铺</button><button type="button" onClick={()=>{setResourcePicker("batch");setResourceQuery("")}}>选择商品批次</button><button type="button" onClick={()=>{setResourcePicker("skill");setResourceQuery("")}}>引用技能</button><button type="button" onClick={()=>{setResourcePicker("knowledge");setResourceQuery("")}}>引用知识</button><button type="button" onClick={()=>{setResourcePicker("report");setResourceQuery("")}}>引用已有报告</button></>}</div><p className={s.projectEmpty}>引用不改变资源归属；解除引用也不会删除原资源。</p>
      {resolvedResourceLinks.length?<div className={s.projectCompactList}>{resolvedResourceLinks.map(link=><div key={link.kind+":"+link.id} className={s.projectResourceRow}><div><strong>{link.label}</strong><small>{link.status}{link.note?" · "+link.note:""}</small></div><div>{["skill","knowledge","report"].includes(link.kind)?<button type="button" onClick={()=>previewResource(link.kind,link.id)}>查看</button>:null}{link.path?<button type="button" onClick={()=>{const path=link.path;if(!path)return;router.push(link.kind==="store"?"/workbench/stores?preview=1&storeId="+encodeURIComponent(link.id):path+(path.includes("?")?"&":"?")+"preview=1")}}>前往</button>:null}{detail.status!=="已归档"&&<button type="button" onClick={()=>setUnlinkTarget({kind:link.kind,id:link.id,label:link.label})}>解除引用</button>}</div></div>)}</div>:<p className={s.projectEmpty}>暂无关联资源</p>}
     </>:<>
-     <div className={s.projectTabHeading}><h3>最终成果验收</h3><span>{finalAcceptanceValid?"已确认完成":summary.readyForAcceptance?"待最终确认":"等待执行任务完成"}</span></div>
-       {finalAcceptanceValid&&detail.finalAcceptance?<div className={s.projectStageBlock}><strong>最终验收已通过</strong><p>确认人：{detail.finalAcceptance.confirmedBy} · {new Date(detail.finalAcceptance.confirmedAt).toLocaleString("zh-CN")}</p><p>{detail.finalAcceptance.conclusion}</p><small>报告引用 {detail.finalAcceptance.reportIds.length} 份；业务审核仍由原模块负责</small></div>:<>
-        <p className={s.projectEmpty}>任务执行完成不代表项目目标已经验收。请核对实际任务结果、业务记录及可用成果后，再确认项目完成。报告可选，不能强制所有项目生成报告。</p>
-        {acceptanceBlockers.length?<div className={s.projectStageBlock}><h4>待解决事项（{acceptanceBlockers.length}）</h4>{acceptanceBlockers.map((text,i)=><p key={i}>{text}</p>)}</div>:<p className={s.projectEmpty}>已满足任务完成条件，请填写最终成果结论并确认。</p>}
-        {detail.status!=="已归档"&&<div className={s.projectStageBlock}>
-          <label htmlFor="project-final-acceptance">最终验收结论</label>
-          <textarea id="project-final-acceptance" aria-label="最终验收结论" value={acceptanceNote} onChange={e=>setAcceptanceNote(e.target.value)} maxLength={2000} rows={3} placeholder="记录完成的目标、证据和仍需关注的事项；不能将模拟上架当作真实平台回执"/>
-          {linkedReports.length>0&&<div><strong>引用本项目报告（可选）</strong>{linkedReports.map(r=><label key={r.id} style={{display:"flex",alignItems:"center",gap:8,marginTop:8}}><input type="checkbox" checked={acceptanceReportIds.includes(r.id)} onChange={e=>setAcceptanceReportIds(old=>e.target.checked?[...old,r.id]:old.filter(x=>x!==r.id))}/>{r.title}</label>)}</div>}
-          <button type="button" className={s.primary} disabled={!summary.readyForAcceptance||acceptanceBlockers.length>0||acceptanceNote.trim().length<8} onClick={confirmFinalAcceptance}>确认项目最终完成</button>
-        </div>}
-       </>}
-       <div className={s.projectTabHeading}><h3>项目产生的成果</h3><span>{linkedReports.length} 份来源于本项目的报告</span></div>
-     {linkedReports.length?<div className={s.projectCompactList}>{linkedReports.map(r=><div key={r.id} className={s.projectCompactRow}><div><strong>{r.title}</strong><small>演示报告 · 来源项目已关联 · {new Date(r.createdAt).toLocaleDateString("zh-CN")}</small></div><button type="button" onClick={()=>previewResource("report",r.id)}>查看</button>{r.documentPath?<a className={s.projectDocumentLink} href={"https://github.com/zhonghaizhong/shuomi/blob/main/public"+r.documentPath} target="_blank" rel="noopener noreferrer">文档</a>:null}</div>)}</div>:<p className={s.projectEmpty}>暂无本项目生成的报告；可继续会话生成阶段或最终报告。已有报告请在项目资源中引用。</p>}
-     {detail.reports.length>0?<div className={s.projectStageBlock}><h4>历史阶段备注</h4><p className={s.projectEmpty}>{detail.reports.join(" · ")}</p></div>:null}
+     <div className={s.projectTabHeading}><h3>项目成果</h3><span>记录与报告集中查看</span></div>
+     <p className={s.projectEmpty}>这里展示项目产生的报告和阶段结果；引用的历史报告请在「项目资源」查看。是否生成报告由实际需要决定。</p>
+     {linkedReports.length?<div className={s.projectCompactList}>{linkedReports.map(r=><div key={r.id} className={s.projectCompactRow}><div><strong>{r.title}</strong><small>{new Date(r.createdAt).toLocaleDateString("zh-CN")} · {r.type}</small></div><button type="button" onClick={()=>previewResource("report",r.id)}>查看报告</button></div>)}</div>:<div className={s.projectEmptyState}>暂无本项目生成的报告。可以继续会话开展工作，需要时再生成报告。</div>}
+     {detail.finalAcceptance&&<div className={s.projectStageBlock}><h4>完成记录</h4><p>{detail.finalAcceptance.conclusion}</p><small>确认时间：{new Date(detail.finalAcceptance.confirmedAt).toLocaleString("zh-CN")}</small></div>}
+     {!finalAcceptanceValid&&detail.status!=="已归档"&&<details className={s.projectAcceptanceDetails}><summary>项目完成确认（按需）</summary>
+      <div className={s.projectAcceptanceBody}>
+       <p>只有在执行任务完成、业务结果已核对后，才能确认项目完成；报告不是必填项。</p>
+       {acceptanceBlockers.length>0&&<div className={s.projectAcceptanceBlockers}><strong>尚需处理</strong>{acceptanceBlockers.map((text,i)=><p key={i}>{text}</p>)}</div>}
+       <label>完成结论<textarea id="project-final-acceptance" aria-label="最终验收结论" value={acceptanceNote} onChange={e=>setAcceptanceNote(e.target.value)} maxLength={2000} rows={5} placeholder="记录已达成的目标、核对依据和后续关注事项"/></label>
+       {linkedReports.length>0&&<fieldset className={s.projectAcceptanceReports}><legend>引用项目报告（可选）</legend>{linkedReports.map(r=><label key={r.id}><input type="checkbox" checked={acceptanceReportIds.includes(r.id)} onChange={e=>setAcceptanceReportIds(old=>e.target.checked?[...old,r.id]:old.filter(x=>x!==r.id))}/><span>{r.title}</span></label>)}</fieldset>}
+       <button type="button" className={s.primary} disabled={!summary.readyForAcceptance||acceptanceBlockers.length>0||acceptanceNote.trim().length<8} onClick={confirmFinalAcceptance}>确认项目完成</button>
+      </div>
+     </details>}
     </>}
    </div>
   </section>
