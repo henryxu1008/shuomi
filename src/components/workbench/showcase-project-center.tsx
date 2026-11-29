@@ -3,7 +3,7 @@ import type {ReactNode} from "react";
 import {useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {Plus,Target,MessagesSquare,ListChecks,FileCheck2} from "lucide-react";
-import {PROJECT_ROOT,projectTemplates,projectChatUrl,readPreviewProjects,savePreviewProject,readPreviewProjectGroups,writePreviewProjectGroups,ensureProjectDemoWorkspace,demoProjectTasks,type DemoProjectTask,type PreviewProject,type ProjectStatus} from "./showcase-project-data";
+import {PROJECT_ROOT,projectTemplates,projectChatUrl,readPreviewProjects,savePreviewProject,readPreviewProjectGroups,writePreviewProjectGroups,ensureProjectDemoWorkspace,summarizeProjectWorkflow,demoProjectTasks,type DemoProjectTask,type PreviewProject,type ProjectStatus} from "./showcase-project-data";
 import s from "./showcase-project-center.module.css";
 import {readPersonalPreviewSkills,projectDemoSkills,savePersonalPreviewSkill} from "./showcase-skill-library";
 import {readKnowledgeState,projectDemoKnowledge,writeKnowledgeState} from "./showcase-knowledge-groups";
@@ -35,10 +35,9 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const actionableTasks=priorityTasks.filter(t=>t.state==="errors"||t.state==="pending"||t.state==="revision");
  const currentTask=actionableTasks[0]??priorityTasks.find(t=>t.state==="running")??priorityTasks[0];
  const executionTasks=linkedTasks.filter(t=>t.state!=="scheduled");
- const derivedProgress=executionTasks.length?Math.round(executionTasks.filter(t=>t.state==="completed").length/executionTasks.length*100):null;
- const derivedStatus:ProjectStatus=detail?.status==="已归档"?"已归档":executionTasks.length===0?detail?.status??"进行中":
- executionTasks.some(t=>t.state==="pending"||t.state==="revision"||t.state==="errors")?"待确认":
- executionTasks.every(t=>t.state==="completed")?"已完成":"进行中";
+ const summary=summarizeProjectWorkflow(detail??{status:"进行中"} as PreviewProject,linkedTasks);
+ const derivedProgress=summary.progress;
+ const derivedStatus=summary.status;
  const linkedReports=detail?readPreviewReports(organizationId,memberId).reports.filter(r=>r.projectId===detail.id):[];
  const resolvedResourceLinks=detail?.links?.map(link=>{
   if(link.kind==="skill"&&!readPersonalPreviewSkills(organizationId,memberId).some(x=>x.id===link.id))return {...link,status:"待配置" as const,note:"该技能目前不在我的技能中"};
@@ -126,13 +125,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const update=()=>{if(!detail||detail.status==="已归档"||!milestone.trim())return;if(status==="已完成"&&executionTasks.some(task=>task.state!=="completed")){setNotice("仍有未完成或待确认的项目任务，不能直接标记项目已完成");return;}const resolved=executionTasks.length?derivedStatus:status;const next={...detail,milestone:milestone.trim(),progress:executionTasks.length?(derivedProgress??0):resolved==="已完成"?100:Math.min(progress,99),status:resolved,updated:Date.now()};if(save(next))setNotice("项目进展已保存")};
  const archive=()=>{if(!detail)return;const now=Date.now();const next:PreviewProject=confirm==="restore"?{...detail,status:detail.previousStatus||"进行中",archivedAt:undefined,updated:now}:{...detail,status:"已归档",previousStatus:detail.status==="已归档"?detail.previousStatus:detail.status,archivedAt:now,updated:now};if(save(next)){setNotice(confirm==="restore"?"项目已恢复":"项目已归档，成果已保留");close()}};
  const chat=(mode:"create"|"reference",value="")=>{close();router.push(projectChatUrl(mode,value))};
- const projectStatus=(p:PreviewProject):ProjectStatus=>{
-  if(p.status==="已归档")return "已归档";
-  const tasks=readShowcaseTaskCenterTasks(organizationId,memberId).filter(t=>t.projectId===p.id&&t.state!=="scheduled");
-  if(!tasks.length)return p.status;
-  if(tasks.some(t=>["pending","revision","errors"].includes(t.state)))return "待确认";
-  return tasks.every(t=>t.state==="completed")?"已完成":"进行中";
- };
+ const projectStatus=(p:PreviewProject):ProjectStatus=>summarizeProjectWorkflow(p,readShowcaseTaskCenterTasks(organizationId,memberId).filter(t=>t.projectId===p.id)).status;
  const view=records.filter(p=>tab==="archived"?p.status==="已归档":tab==="recent"?p.status!=="已归档"&&p.visited>0:tab==="active"?["进行中","待确认"].includes(projectStatus(p)):p.status!=="已归档").filter(p=>(filter==="全部"||(projectStatus(p)===filter||p.category===filter))&&[p.name,p.goal,p.scope,p.category,p.milestone].join(" ").includes(search)).sort((a,b)=>(tab==="recent"||filter==="最近访问")?b.visited-a.visited:b.updated-a.updated);
  const visible=tab==="home"?view.slice(0,4):view;
  const templates=projectTemplates.filter(p=>(filter==="全部"||p.category===filter)&&[p.name,p.description].join(" ").includes(search));
