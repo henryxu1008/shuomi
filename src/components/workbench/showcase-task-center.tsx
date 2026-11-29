@@ -65,10 +65,11 @@ function applySourceStatus(list:ShowcaseTask[],org:string,member:string):Showcas
 }
 export function readShowcaseTaskCenterTasks(organizationId="SM-ENT-000001",memberId="admin"):ShowcaseTask[]{
  ensureRebuiltDemoSuite(organizationId,memberId);
- const scopedBase=mainScope(organizationId,memberId)?base:[];
+ const fresh=sessionStorage.getItem(rebuiltSuiteKey(organizationId,memberId))==="done";
+  const scopedBase=mainScope(organizationId,memberId)&&!fresh?base:[];
  try{
   const raw=sessionStorage.getItem(scopedKey(organizationId,memberId))??(mainScope(organizationId,memberId)?sessionStorage.getItem(key):null);
-  if(raw){const x:unknown=JSON.parse(raw);if(Array.isArray(x)){const list=x.filter((t):t is ShowcaseTask=>Boolean(t&&typeof t.id==="string"&&typeof t.name==="string"&&[...modes,"revision"].includes(t.state)));const custom=list.filter(t=>!t.id.startsWith("demo-task-"));const prior=new Map(list.filter(t=>t.id.startsWith("demo-task-")).map(t=>[t.id,t]));return applySourceStatus([...custom,...scopedBase.map(t=>{const old=prior.get(t.id);return old?{...t,state:old.state,progress:old.progress,history:old.history,conversation:old.conversation,result:old.result,time:old.time,paused:old.paused}:t})],organizationId,memberId)}}}catch{}return applySourceStatus(scopedBase,organizationId,memberId)}
+  if(raw){const x:unknown=JSON.parse(raw);if(Array.isArray(x)){const list=x.filter((t):t is ShowcaseTask=>Boolean(t&&typeof t.id==="string"&&typeof t.name==="string"&&[...modes,"revision"].includes(t.state)));if(fresh)return applySourceStatus(list,organizationId,memberId);const custom=list.filter(t=>!t.id.startsWith("demo-task-"));const prior=new Map(list.filter(t=>t.id.startsWith("demo-task-")).map(t=>[t.id,t]));return applySourceStatus([...custom,...scopedBase.map(t=>{const old=prior.get(t.id);return old?{...t,state:old.state,progress:old.progress,history:old.history,conversation:old.conversation,result:old.result,time:old.time,paused:old.paused}:t})],organizationId,memberId)}}}catch{}return applySourceStatus(scopedBase,organizationId,memberId)}
 export function saveShowcaseTaskCenterTasks(organizationId:string,memberId:string,tasks:ShowcaseTask[]){
  sessionStorage.setItem(scopedKey(organizationId,memberId),JSON.stringify(tasks));
  window.dispatchEvent(new CustomEvent("shuomi-project-tasks-changed",{detail:{organizationId,memberId}}));
