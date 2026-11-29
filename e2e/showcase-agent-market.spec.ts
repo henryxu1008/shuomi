@@ -110,7 +110,7 @@ test("enter use opens Figma-based skill, knowledge and image configuration witho
  await page.goto(base+"/mine");
  await expect(page.getByRole("button",{name:"进入使用"}).first()).toBeVisible();
  // Seed only the current member's personal skill in the isolated browser.
- await page.evaluate(()=>sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1:SM-ENT-000001:admin",JSON.stringify([{name:"商品标题规范优化",description:"当前账号已保存的个人标题优化技能"}])));
+ await page.evaluate(()=>sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1",JSON.stringify([{name:"商品标题规范优化",description:"当前账号已保存的个人标题优化技能"}])));
  await page.getByRole("button",{name:"进入使用"}).first().click();
  const dialog=page.getByRole("dialog",{name:"商品优化智能体"});
  await expect(dialog).toContainText("步骤 1 · 选择技能（可选）");
