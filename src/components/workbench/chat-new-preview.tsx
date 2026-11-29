@@ -115,6 +115,25 @@ function previewSections(message:PreviewMessage):{heading:string;content:string}
   ];
 }
 
+/** Reviewable local work products; these never claim AI or external-source execution. */
+function createLocalReviewDraft(kind:ApprovalKind,prompt:string,resources:string[],stores:string[]):OutcomeSection[]|null{
+ const title=prompt.split("\n")[0].replace(/^(?:主题|技能目标|报告主题|整理主题)[:：]\s*/,"").trim().slice(0,80)||"未命名内容";
+ const original=prompt.match(/(?:资料原文|规则原文|原始资料)[:：]([\s\S]*)/)?.[1]?.trim();
+ if(kind==="knowledge"){
+  if(!original||original.length<12)return null;
+  return [{heading:title,content:"用户提供的知识记录 · 尚未验证平台规则"},
+  {heading:"资料原文",content:original.slice(0,5000)},
+  {heading:"资料来源",content:"来自当前用户输入。关联资源："+(resources.join("、")||"未指定")},
+  {heading:"审核事项",content:"请确认平台、站点、规则版本及生效日期；系统未自动添加任何平台政策。"}];
+ }
+ if(kind==="skill")return previewSections({id:0,role:"assistant",text:"技能目标："+title+"\n关联资源："+(resources.join("、")||"未关联"),approval:"skill"});
+ return [{heading:title,content:"本地报告大纲，尚无经营数据及结论"},
+  {heading:"分析需求",content:prompt.slice(0,3000)},
+  {heading:"业务范围",content:"关联店铺："+(stores.join("、")||"未选择")+"\n引用资源："+(resources.join("、")||"未选择")},
+  {heading:"待核验指标",content:"销售额、订单、曝光、点击、成本与费用；均需在授权取得后核验。"},
+  {heading:"结论与建议",content:"待取得真实数据后补充；此处不虚构经营业绩。"}];
+}
+
 export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin" }: Props) {
   const [projectEntry]=useState(()=>{const q=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const id=q.get("projectId");const template=projectTemplates.find(t=>t.name===q.get("projectTemplate"));const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===id&&p.status!=="已归档");return {mode:q.get("projectMode"),template,project}});
   const [linkedProjectId,setLinkedProjectId]=useState(projectEntry.project?.id||"");
@@ -212,9 +231,10 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     setMessages(current=>[...current,input,placeholder]);
     setChatActive(true);setDraft("");
     if(!outcomeApi){
-      setMessages(current=>current.map(m=>m.id===id?{...m,jobStatus:"blocked",text:kind==="knowledge"
-        ?"当前演示站尚未接入知识成果生成服务，因此这次没有真正生成知识条目，也没有保存到知识库。请在下方补充商品适配规则原文或可核验的资料；正式生成仍需接通服务端。"
-        :"当前演示站尚未接入成果生成服务；未启动实际生成，也没有可审核成果。请联系管理员接入服务后再试。"}:m));
+      const sections=createLocalReviewDraft(kind,request,selectedResources,selectedStores);
+      setMessages(current=>current.map(m=>m.id===id?{...m,jobStatus:sections?"ready":"blocked",outcomeSections:sections||undefined,text:sections
+        ?"已整理可审核的本地"+(kind==="knowledge"?"知识记录":kind==="skill"?"技能流程草案":"报告大纲草案")+"，可查看、修改和确认保存。未调用 AI 服务或外部平台。"
+        :"缺少可核对的资料原文。请在输入中提供「资料原文：」和具体规则，然后重新整理。"}:m));
       return;
     }
     try{
@@ -359,7 +379,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   return <div className={styles.workspace} data-chat-active={chatActive}>
       <section className={styles.composer} aria-label={chatActive ? "会话消息与输入区" : "新建会话输入区"} data-conversation-composer="stable">
         <header className={styles.composerIntro}><div><h2>有什么想交给硕米？</h2><p>{chatActive ? "当前会话的消息和处理结果在这里继续显示，不切换页面。" : "直接描述问题或工作目标，硕米协助整理并回复。"}</p></div><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>{organizationId==="SM-ENT-000001"&&memberId==="admin"&&(readPreviewProjects(organizationId,memberId).some(project=>project.name===GROWTH_PROJECT_NAME)?<a href="#/workbench/ai/projects/mine?preview=1" style={{fontSize:13}}>前往我的项目</a>:<button type="button" onClick={createGrowthDemo}>创建首个演示项目</button>)}{chatActive && <button className={styles.newConversation} onClick={startNewConversation}>＋ 新会话</button>}</div></header>
-        <div className={styles.thread} ref={threadRef} aria-label="聊天记录" aria-live="polite">{!chatActive && !confirmation && <p className={styles.threadEmpty}>在下方输入需求，消息和处理结果会持续显示在这里。</p>}{messages.map(item => <article key={item.id} className={item.role === "user" ? styles.userTurn : styles.assistantTurn}><span>{item.role === "user" ? "我" : "硕米 · 演示回复"}</span><p>{item.text}</p>{item.approval && <div className={styles.approvalActions}><span>{item.jobStatus==="ready"?"完整成果已生成，请打开审核":item.jobStatus==="running"?"服务端正在生成，可关闭页面后回来查看":item.jobStatus==="blocked"?"尚未接入生成服务，未启动后台任务":item.jobStatus==="failed"?"生成失败，需要重试":"生成请求待处理"}</span><div>{item.jobStatus==="ready"?<><button className={styles.approveButton} onClick={()=>setExpandedDraftId(item.id)}>查看完整{item.approval==="skill"?"技能":item.approval==="report"?"报告":"知识条目"}</button><button onClick={()=>handleApproval(item,false)}>继续修改</button></>:item.jobStatus==="blocked"?item.approval==="knowledge"?<button onClick={()=>{const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");setModeIndex(3);setDraft((original?.text||"整理商品适配规则")+"\n资料原文：");document.getElementById("chat-new-prompt")?.focus()}}>补充资料原文</button>:<span>生成服务未接入</span>:item.jobStatus==="failed"?<button onClick={()=>resumeGeneration(item)}>重试生成</button>:<button type="button" disabled>生成中</button>}</div></div>}</article>)}
+        <div className={styles.thread} ref={threadRef} aria-label="聊天记录" aria-live="polite">{!chatActive && !confirmation && <p className={styles.threadEmpty}>在下方输入需求，消息和处理结果会持续显示在这里。</p>}{messages.map(item => <article key={item.id} className={item.role === "user" ? styles.userTurn : styles.assistantTurn}><span>{item.role === "user" ? "我" : "硕米 · 演示回复"}</span><p>{item.text}</p>{item.approval && <div className={styles.approvalActions}><span>{item.jobStatus==="ready"?"草案已就绪，请打开预览审核":item.jobStatus==="running"?"服务端正在生成，可关闭页面后回来查看":item.jobStatus==="blocked"?"需要补充资料原文":item.jobStatus==="failed"?"生成失败，需要重试":"生成请求待处理"}</span><div>{item.jobStatus==="ready"?<><button className={styles.approveButton} onClick={()=>setExpandedDraftId(item.id)}>查看完整{item.approval==="skill"?"技能":item.approval==="report"?"报告":"知识条目"}</button><button onClick={()=>handleApproval(item,false)}>继续修改</button></>:item.jobStatus==="blocked"?item.approval==="knowledge"?<button onClick={()=>{const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");setModeIndex(3);setDraft((original?.text||"整理商品适配规则")+"\n资料原文：");document.getElementById("chat-new-prompt")?.focus()}}>补充资料原文</button>:<span>生成服务未接入</span>:item.jobStatus==="failed"?<button onClick={()=>resumeGeneration(item)}>重试生成</button>:<button type="button" disabled>生成中</button>}</div></div>}</article>)}
         {confirmation && <section className={styles.inlineConfirmation} aria-label="会话内确认任务">
         <header><div><h2 id="chat-confirm-title">确认{mode.title}</h2><p>请核对当前内容和关联范围，再继续下一步。</p></div><button aria-label="关闭" onClick={() => setConfirmation(false)}>×</button></header>
         {modeIndex === 1 && <section className={styles.scheduleFields} aria-label="定时安排">
