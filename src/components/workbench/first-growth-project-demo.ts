@@ -46,11 +46,28 @@ export function ensureFirstGrowthProjectOutline(organizationId:string,memberId:s
  const store=candidates.find(candidate=>candidate.id===retained?.id)??(retained?.id&&retained.id!=="pending-us-store"?undefined:candidates.length?candidates[Math.floor(Math.random()*candidates.length)]:undefined);
  const storeLink:ProjectResourceLink=store?{kind:"store",id:store.id,label:store.name,status:"演示可引用",path:"/workbench/stores",note:"已从当前成员可用的绑定店铺中选择；演示绑定不等于实时SHEIN授权"}:{kind:"store",id:"pending-us-store",label:"SHEIN 美国站店铺（待选择）",status:"待选择",path:"/workbench/stores",note:"当前没有符合权限、服务期限及连接状态的美国站店铺"};
  if(existing){
-  // Do not create or overwrite any skills, knowledge, tasks or reports.
-  if(retained?.id===storeLink.id&&retained.label===storeLink.label)return existing;
-  const links=[storeLink,...(existing.links??[]).filter(link=>link.kind!=="store")];
-  const stages=existing.stages?.map((stage,i)=>i===0?{...stage,state:store?"已完成" as const:"待开始" as const,detail:store?"已选定 "+store.name+"；店铺记录ID="+store.id+"。实际经营接口尚需单独核对":stage.detail}:stage);
-  return savePreviewProject({...existing,links,resources:links.map(link=>link.label),scope:store?store.name+" · SHEIN美国站":"SHEIN 美国站 · 待选择目标店铺",milestone:store?"第二步：创建经营诊断技能":existing.milestone,stages,updated:Date.now()},organizationId,memberId);
+  // Existing browser demo projects are migrated to four independent resource types.
+  // Do not delete external task records or source resources; only simplify THIS project's references.
+  const skill=readPersonalPreviewSkills(organizationId,memberId).find(x=>x.id===GROWTH_SKILL_ID||x.name==="SHEIN 店铺经营诊断与改善技能");
+  const knowledge=readKnowledgeState(organizationId,memberId).items.find(x=>x.name===GROWTH_KNOWLEDGE_NAME&&x.origin==="我的");
+  const links:ProjectResourceLink[]=[storeLink,
+   ...(existing.links??[]).filter(link=>link.kind==="skill"||link.kind==="knowledge"||link.kind==="report").map(link=>{
+    if(link.kind==="skill"&&skill&&(link.id===GROWTH_SKILL_ID||link.label===skill.name))return {...link,id:skill.id??GROWTH_SKILL_ID,label:skill.name,status:"演示可引用" as const};
+    if(link.kind==="knowledge"&&knowledge&&(link.id==="pending-growth-knowledge"||link.label===knowledge.name))return {...link,id:knowledge.id,label:knowledge.name,status:"演示可引用" as const};
+    return link;
+   }).filter((link,index,array)=>array.findIndex(candidate=>candidate.kind===link.kind&&candidate.id===link.id)===index)
+  ];
+  const reports=links.filter(link=>link.kind==="report").length;
+  const stages:ProjectStage[]=[
+  {title:"目标店铺",state:store?"已完成":"待开始",detail:store?"已绑定 "+store.name:"待选择有效的 SHEIN 美国站店铺"},
+  {title:"经营诊断技能",state:"待开始",detail:"在我的技能独立创建，项目按需引用"},
+  {title:"经营分析知识",state:"待开始",detail:"在我的知识库独立创建，项目按需引用"},
+  {title:"参考报告",state:"待开始",detail:"从我的报告选择已有报告，允许空置"}
+ ];
+  const scope=store?store.name+" · SHEIN美国站":"SHEIN 美国站 · 待选择目标店铺";
+  const updated:PreviewProject={...existing,goal:"以所选 SHEIN 美国站店铺为业务对象，参考独立知识、诊断技能和已有报告，形成30天经营提升思路；资源只按ID引用，不自动执行任务。",scope,links,resources:links.map(link=>link.label),stages,milestone:"资源引用配置",progress:0,status:existing.status==="已归档"?"已归档":"待确认",reports:[],updated:Date.now()};
+  if(JSON.stringify({...existing,updated:0})===JSON.stringify({...updated,updated:0}))return existing;
+  return savePreviewProject(updated,organizationId,memberId);
  }
  const now=Date.now();
  const links:ProjectResourceLink[]=[
@@ -65,7 +82,7 @@ export function ensureFirstGrowthProjectOutline(organizationId:string,memberId:s
   {title:"经营诊断、人工确认和阶段报告",state:"待开始",detail:"形成可核验的建议，报告完成后归入我的报告；历史报告也允许作为参考引用"},
   {title:"配置并确认每周复盘计划",state:"待开始",detail:"仅配置暂停状态的计划，需授权与数据可用后才能启用"}
  ];
- return savePreviewProject({id:GROWTH_PROJECT_ID,name:GROWTH_PROJECT_NAME,goal:"以当前可用的 SHEIN 美国站店铺为目标，逐项准备经营诊断资源，核对真实可用数据，形成30天经营改善计划和周期复盘；未经验证不宣称实际经营结果。",scope:store?store.name+" · SHEIN美国站":"SHEIN 美国站 · 待选择目标店铺",category:"店铺经营",milestone:store?"第二步：创建经营诊断技能":"第一步：确认目标店铺",progress:0,status:"待确认",updated:now,visited:0,reports:[],resources:links.map(link=>link.label),links,stages},organizationId,memberId);
+ return savePreviewProject({id:GROWTH_PROJECT_ID,name:GROWTH_PROJECT_NAME,goal:"以目标店铺、经营诊断技能、经营分析知识和已有报告四类独立资源，为30天经营提升提供分析依据与方案；不自动执行任务。",scope:store?store.name+" · SHEIN美国站":"SHEIN 美国站 · 待选择目标店铺",category:"店铺经营",milestone:"资源引用配置",progress:0,status:"待确认",updated:now,visited:0,reports:[],resources:links.map(link=>link.label),links,stages},organizationId,memberId);
 }
 /** Create only the first reusable skill and reference it from the existing growth project. */
 export function ensureFirstGrowthDiagnosisSkill(organizationId:string,memberId:string){
