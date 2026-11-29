@@ -40,6 +40,8 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
  const task=tasks.find(t=>t.id===selected);
  const params=typeof window==="undefined"?new URLSearchParams():new URLSearchParams(window.location.hash.split("?").slice(1).join("?"));
  const projectIdFilter=params.get("projectId")||"";
+ const taskIdFilter=params.get("taskId")||"";
+ useEffect(()=>{if(!taskIdFilter)return;const target=readShowcaseTaskCenterTasks(organizationId,memberId).find(t=>t.id===taskIdFilter);if(!target)return;setSelected(target.id);setDialog(target.state==="pending"||target.state==="errors"?"review":"detail");setMessages(target.conversation??[]);setResolved(false)},[taskIdFilter,organizationId,memberId]);
  const visible=tasks.filter(t=>(!projectIdFilter||t.projectId===projectIdFilter)&&(mode==="all"||t.state===mode)&&(mode!=="all"||filter==="全部"||stateLabel(t)===filter)&&(mode!=="scheduled"||scheduleFilter==="全部"||(scheduleFilter==="已暂停"?t.paused:!t.paused))&&[t.name,t.description,t.scope].join(" ").toLowerCase().includes(query.toLowerCase()));
  function saveConversation(t:ShowcaseTask,thread:{role:"user"|"assistant";text:string}[]){setTasks(old=>old.map(x=>x.id===t.id?{...x,conversation:thread}:x))}
  function runPlan(t:ShowcaseTask){if(t.paused)return;const id=crypto.randomUUID();setTasks(old=>[{id,name:t.name+" · 本次执行",description:"等待演示执行处理",scope:t.scope,state:"running",progress:0,time:"刚刚",planId:t.id,projectId:t.projectId,history:[{time:new Date().toLocaleString("zh-CN"),event:"从定时计划手动发起演示执行"}]},...old.map(x=>x.id===t.id?{...x,history:[...(x.history??[]),{time:new Date().toLocaleString("zh-CN"),event:"已发起演示执行 "+id}]}:x)]);setDialog(null);setNotice("已生成独立演示执行记录，可在进行中查看；定时计划保持不变。")}
