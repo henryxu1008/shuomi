@@ -118,3 +118,19 @@ test("project status is computed from linked actionable tasks rather than static
  await expect(detail.getByText("待确认",{exact:true}).first()).toBeVisible();
  await expect(detail.getByRole("button",{name:"新建关联任务"})).toBeVisible();
 });
+
+test("all project types share the same task, resource and outcome tabs",async({page})=>{
+ await openProjects(page);
+ for(const id of ["demo-project-shein-growth","demo-project-pod-images","demo-project-selected-sales","demo-project-completed-review","shuomi-growth-shein-us-30d-v1"]){
+  const row=page.locator('tr[data-project-id="'+id+'"]');
+  await expect(row).toBeVisible();
+  await row.getByRole("button",{name:"查看详情"}).click();
+  const detail=page.getByRole("dialog",{name:"项目详情"});
+  for(const name of ["执行任务","项目资源","项目成果"])await expect(detail.getByRole("button",{name,exact:true})).toBeVisible();
+  await detail.getByRole("button",{name:"项目成果",exact:true}).click();
+  await expect(detail.getByText("项目产生的成果")).toBeVisible();
+  await detail.getByRole("button",{name:"执行任务",exact:true}).click();
+  await expect(detail.getByRole("button",{name:"新建关联任务"})).toBeVisible();
+  await detail.getByRole("button",{name:"关闭项目详情"}).click();
+ }
+});
