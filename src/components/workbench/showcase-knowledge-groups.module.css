@@ -68,3 +68,38 @@
 .pagination button{min-height:34px;padding:6px 12px}
 .pagination button:disabled{opacity:.45;cursor:not-allowed}
 .rowActions{justify-content:flex-end}
+
+/* Shared table columns must obey one colgroup rather than competing th/td widths. */
+.table{table-layout:fixed!important;width:100%;border-collapse:collapse}
+.table th:nth-child(n),.table td:nth-child(n){width:auto!important}
+.table th,.table td{box-sizing:border-box;text-align:left;vertical-align:middle}
+.table td:last-child,.table th:last-child{white-space:nowrap}
+.rowActions{display:flex;align-items:center;justify-content:flex-start;gap:8px}
+.rowActions button{min-height:34px;flex:none}
+.detailDialog{width:min(850px,calc(100vw - 32px));padding:0;max-height:88dvh;overflow:hidden;display:flex;flex-direction:column;gap:0}
+.manageDialog{width:min(520px,calc(100vw - 32px));padding:0;max-height:88dvh;overflow-y:auto;gap:0}
+.dialogHeader{padding:20px 24px;border-bottom:1px solid var(--kg-line);background:var(--kg-surface)}
+.dialogHeader>div{min-width:0;display:grid;gap:6px}
+.dialogHeader h2{font-size:19px;line-height:1.4;overflow-wrap:anywhere;color:var(--kg-text)}
+.dialogEyebrow{font-size:12px;color:var(--kg-muted)}
+.detailMeta{padding:12px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;color:var(--kg-muted);font-size:12px;border-bottom:1px solid var(--kg-line)}
+.detailContent{min-height:0;overflow-y:auto;padding:20px 24px;display:grid;gap:18px}
+.detailSection{display:grid;gap:10px;min-width:0}
+.detailSection h3,.manageSection h3,.dangerSection h3{font-size:14px;font-weight:700;color:var(--kg-text);margin:0}
+.detailSection>p{font-size:13px;color:var(--kg-muted);line-height:1.75;margin:0}
+.knowledgeSections{display:grid;gap:10px}
+.knowledgeSection{display:grid;gap:7px;padding:14px 16px;border:1px solid var(--kg-line);border-radius:7px;background:var(--kg-raised)}
+.knowledgeSection h4{font-size:13px;color:var(--kg-text);font-weight:650;margin:0}
+.knowledgeSection p{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--kg-text);font-size:13px;line-height:1.85;margin:0}
+.dialogFooter{padding:14px 24px;border-top:1px solid var(--kg-line);background:var(--kg-surface)}
+.manageSubject{margin:18px 22px 0;padding:12px 14px;display:grid;gap:6px;border:1px solid var(--kg-line);border-radius:7px;background:var(--kg-raised);overflow-wrap:anywhere}
+.manageSubject small{font-size:12px;color:var(--kg-muted)}
+.manageSubject strong{font-size:14px;line-height:1.5}
+.manageSection{padding:20px 22px;display:grid;gap:12px}
+.manageSection>button{justify-self:start}
+.manageSection .editField{display:grid;gap:8px;width:100%}
+.manageSection .editField select{width:100%}
+.dangerSection{padding:18px 22px;display:grid;gap:10px;border-top:1px solid var(--kg-line)}
+.dangerSection p{font-size:12px;color:var(--kg-muted);line-height:1.7;margin:0}
+.root button.dangerButton{justify-self:start;background:transparent;border:1px solid #d45d71;color:#f28fa0}
+@media(max-width:650px){.dialogHeader,.detailMeta,.detailContent,.dialogFooter{padding-left:16px;padding-right:16px}.manageSubject{margin:14px 16px 0}.manageSection,.dangerSection{padding:16px}}
