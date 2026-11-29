@@ -106,10 +106,14 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
   if(extraReports.length)writePreviewReports(organizationId,memberId,{...reports,reports:[...reports.reports,...extraReports]});
   sessionStorage.setItem(marker,"done");
  }
- ensureFirstGrowthProjectOutline(organizationId,memberId);
- ensureFirstGrowthDiagnosisSkill(organizationId,memberId);
- ensureFirstGrowthKnowledge(organizationId,memberId);
- ensureFirstGrowthReferenceReport(organizationId,memberId);
+ const growthSeed="shuomi-project-growth-initialized-once-v1:"+organizationId+":"+memberId;
+ if(sessionStorage.getItem(growthSeed)!=="done"){
+  ensureFirstGrowthProjectOutline(organizationId,memberId);
+  ensureFirstGrowthDiagnosisSkill(organizationId,memberId);
+  ensureFirstGrowthKnowledge(organizationId,memberId);
+  ensureFirstGrowthReferenceReport(organizationId,memberId);
+  sessionStorage.setItem(growthSeed,"done");
+ }
  refresh();
 },[organizationId,memberId,pathname]);
  useEffect(()=>{refresh();setDetailId("");setTemplateName("");setConfirm(null);setFilter(new URLSearchParams(location.hash.split("?")[1]||"").get("status")||"全部");setGroupFilter("全部分组");setGroups(readPreviewProjectGroups());setGroupManager(false);setQuery("");setSearch("")},[pathname]);
