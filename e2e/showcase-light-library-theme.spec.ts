@@ -395,7 +395,8 @@ test("knowledge creation stays visible on all tabs; personal groups manage enabl
  await expect(knowledgeRow).toHaveCount(1);
  await expect(knowledgeRow.getByRole("combobox")).toHaveCount(0);
  await knowledgeRow.getByRole("button",{name:"跨境平台规则的更多操作"}).click();
- const moveDialog=page.getByRole("dialog",{name:"知识库更多操作"});
+ const moveDialog=page.getByRole("dialog",{name:"知识库管理",exact:true});
+ await expect(moveDialog).toBeVisible();
  await moveDialog.getByRole("combobox",{name:"移动到分组"}).selectOption("运营资料");
  await moveDialog.getByRole("button",{name:"确认移动"}).click();
  await expect(knowledgeRow.getByText("运营资料",{exact:true})).toBeVisible();
@@ -404,6 +405,7 @@ test("knowledge creation stays visible on all tabs; personal groups manage enabl
  await expect(root.getByText("跨境平台规则")).toBeVisible();
  await page.reload();
  await expect(root.getByRole("textbox",{name:"搜索知识库名称"})).toBeVisible();
+ await expect(knowledgeRow.getByText("运营资料",{exact:true})).toBeVisible();
  await root.getByRole("button",{name:"管理分组"}).click();
  await dialog.getByRole("button",{name:"删除分组"}).click();
  await dialog.getByRole("button",{name:"完成"}).click();
@@ -499,7 +501,14 @@ test("My Knowledge shows read-only group and moves it only through More",async({
  await manager.getByRole("button",{name:"创建分组"}).click();
  await manager.getByRole("button",{name:"完成"}).click();
  await row.getByRole("button",{name:/更多操作/}).click();
- const menu=page.getByRole("dialog",{name:"知识库更多操作"});
+ const menu=page.getByRole("dialog",{name:"知识库管理",exact:true});
+ await expect(menu).toBeVisible();
+ await menu.getByRole("combobox",{name:"移动到分组"}).selectOption("平台规则");
+ await menu.getByRole("button",{name:"关闭",exact:true}).click();
+ await expect(menu).toHaveCount(0);
+ await expect(row.getByText("未分组",{exact:true})).toBeVisible();
+ await row.getByRole("button",{name:/更多操作/}).click();
+ await expect(menu.getByRole("combobox",{name:"移动到分组"})).toHaveValue("");
  await menu.getByRole("combobox",{name:"移动到分组"}).selectOption("平台规则");
  await menu.getByRole("button",{name:"确认移动"}).click();
  await expect(row.getByText("平台规则",{exact:true})).toBeVisible();
