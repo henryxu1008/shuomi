@@ -379,7 +379,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         if(!existing){onAction("所选项目不存在或已归档，请重新选择");return;}
         setLinkedProjectId(existing.id);
         setSelectedResources(old=>[...new Set([...old,existing.name])]);
-        setSelectedStores(existing.scope&&existing.scope!=="通用业务"?existing.scope.split("、"):[]);
+        const activeStoreNames=new Set(readDemoStoreBindings(organizationId).filter(store=>store.ownerMemberId===memberId&&!store.archived&&store.platformStoreId&&store.platformIdStatus!=="获取失败"&&!store.connectionIssue&&demoStoreServiceActive(store)).map(store=>store.name));
+        setSelectedStores(existing.scope.split("、").map(name=>name.trim()).filter(name=>activeStoreNames.has(name)));
         setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已关联已有项目「"+existing.name+"」，本次会话可继续围绕项目目标开展工作。项目已有资源和任务在「我的项目」及对应业务菜单中管理；关联项目并不自动执行任务。"}]);
         setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");onAction("已关联已有项目："+existing.name);return;
       }
