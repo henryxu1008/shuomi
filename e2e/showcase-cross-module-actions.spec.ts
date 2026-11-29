@@ -52,7 +52,7 @@ test("task and project creation produce visible local drafts",async({page})=>{
   sessionStorage.setItem(key,JSON.stringify(store));
   window.dispatchEvent(new Event("shuomi-reports-changed"));
  },projectId);
- await expect(detail.getByText("增长计划成果",{exact:true})).toBeVisible();
+ await expect(detail.getByText("增长计划成果",{exact:true}).first()).toBeVisible();
  await expect(detail.getByText("1 份来源于本项目的报告",{exact:true})).toBeVisible();
  await expect(detail.getByText("独立参考报告",{exact:true})).toHaveCount(0);
  await expect(detail.getByText(/暂无本项目生成的报告/)).toHaveCount(0);
