@@ -34,6 +34,25 @@ export const GROWTH_KNOWLEDGE_CONTENT=`【适用范围】SHEIN美国站店铺经
 【版本与权限】任务引用的知识版本应固定记录；只对当前组织有权限的成员开放。
 【说明】本条不是SHEIN官方规则，不代表系统已取得实时平台数据。`;
 
+/** Only a project outline is prepared automatically. Related resources must be created or selected one by one in their owning menus. */
+export function ensureFirstGrowthProjectOutline(organizationId:string,memberId:string):PreviewProject{
+ const existing=readPreviewProjects(organizationId,memberId).find(project=>project.id===GROWTH_PROJECT_ID);
+ if(existing)return existing;
+ const now=Date.now();
+ const links:ProjectResourceLink[]=[
+  {kind:"store",id:"pending-us-store",label:"SHEIN 美国站店铺（待选择）",status:"待选择",path:"/workbench/stores",note:"第一步：从当前成员有权限的店铺中心选择；不可使用旧一号店"},
+  {kind:"skill",id:GROWTH_SKILL_ID,label:"SHEIN 店铺经营诊断与改善技能",status:"待配置",path:"/workbench/agents/skills/mine",note:"第二步：先在我的技能创建并确认，再通过项目资源引用"},
+  {kind:"knowledge",id:"pending-growth-knowledge",label:GROWTH_KNOWLEDGE_NAME,status:"待配置",path:"/workbench/ai/knowledge/mine",note:"第三步：先在我的知识库建立，再从项目选择实际知识ID"}
+ ];
+ const stages:ProjectStage[]=[
+  {title:"确认目标店铺与业务范围",state:"待开始",detail:"以当前店铺中心有效绑定记录为准，核对美国站及成员权限"},
+  {title:"创建并绑定经营诊断技能和知识",state:"待开始",detail:"资源保存到各自菜单，项目仅引用已存在的ID"},
+  {title:"核对指标来源与建立任务",state:"待开始",detail:"先确认曝光、点击、订单、成本等实际可用数据，缺少则生成待补全事项"},
+  {title:"经营诊断、人工确认和阶段报告",state:"待开始",detail:"形成可核验的建议，报告完成后归入我的报告；历史报告也允许作为参考引用"},
+  {title:"配置并确认每周复盘计划",state:"待开始",detail:"仅配置暂停状态的计划，需授权与数据可用后才能启用"}
+ ];
+ return savePreviewProject({id:GROWTH_PROJECT_ID,name:GROWTH_PROJECT_NAME,goal:"以当前可用的 SHEIN 美国站店铺为目标，逐项准备经营诊断资源，核对真实可用数据，形成30天经营改善计划和周期复盘；未经验证不宣称实际经营结果。",scope:"SHEIN 美国站 · 待选择目标店铺",category:"店铺经营",milestone:"第一步：确认目标店铺",progress:0,status:"待确认",updated:now,visited:0,reports:[],resources:links.map(link=>link.label),links,stages},organizationId,memberId);
+}
 export type FirstGrowthDemoResult={projectId:string;created:boolean;storeName:string|null;status:"ready"|"needs-store";skillId:string;knowledgeId:string};
 export function createFirstGrowthProjectDemo(organizationId:string,memberId:string):FirstGrowthDemoResult{
  const current=readPreviewProjects(organizationId,memberId).find(p=>p.id===GROWTH_PROJECT_ID);
