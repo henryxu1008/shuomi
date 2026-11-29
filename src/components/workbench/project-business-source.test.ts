@@ -57,4 +57,18 @@ describe("business source project task projection",()=>{
   expect(goal.state).toBe("running");
   expect(goal.summary).toContain("不代表分析任务自动完成");
  });
+ it("keeps exposure and click analytics connected to store source without auto-completing analysis",()=>{
+  fixtures.stores[0].createdAt=new Date(Date.now()-40*86400000).toISOString();
+  const source=readBusinessSourceRecords("org","admin").find(s=>s.kind==="analysis"&&s.storeId==="store-a")!;
+  expect(source).toBeDefined();
+  expect(source.summary).toContain("曝光");
+  expect(source.summary).toContain("点击");
+  expect(source.summary).toContain("GMV");
+  expect(source.path).toContain("storeId=store-a");
+  expect(source.state).not.toBe("completed");
+  const linked=projectBusinessSourceTask(source,"project-z");
+  expect(linked.sourceKind).toBe("analysis");
+  expect(withBusinessSourceState([linked],"org","admin")[0].state).not.toBe("completed");
+ });
+
 });
