@@ -196,3 +196,27 @@ test("any project can link original listing, order and operating-analysis source
   await expect(picker.getByText(/当前没有符合条件的业务记录/)).toBeVisible();
  }
 });
+
+test("resource-only project requires final acceptance evidence and can complete without a report",async({page})=>{
+ await openProjects(page);
+ await page.evaluate(()=>{
+  const key="shuomi-preview-projects-clean-v1:SM-ENT-000001:admin";
+  const old=JSON.parse(sessionStorage.getItem(key)||"[]");
+  const now=Date.now();
+  const project={id:"demo-final-acceptance-e2e",name:"纯知识调研成果验收演示",goal:"验证无业务任务、无报告仍可验收",scope:"知识整理",category:"自定义项目",milestone:"成果核对",progress:0,status:"进行中",updated:now,visited:now,reports:[],resources:[],links:[]};
+  sessionStorage.setItem(key,JSON.stringify([project,...old.filter((p:{id:string})=>p.id!==project.id)]));
+  window.dispatchEvent(new CustomEvent("shuomi-projects-changed",{detail:{organizationId:"SM-ENT-000001",memberId:"admin"}}));
+ });
+ const row=page.locator('tr[data-project-id="demo-final-acceptance-e2e"]');
+ await row.getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await detail.getByRole("button",{name:"项目成果"}).click();
+ await expect(detail.getByText("最终成果验收")).toBeVisible();
+ const submit=detail.getByRole("button",{name:"确认项目最终完成"});
+ await expect(submit).toBeDisabled();
+ await detail.getByRole("textbox",{name:"最终验收结论"}).fill("已完成资料整理和来源核对，项目成果符合预定目标");
+ await expect(submit).toBeEnabled();
+ await submit.click();
+ await expect(detail.getByText("最终验收已通过")).toBeVisible();
+ await expect(detail.getByText("已完成",{exact:true}).first()).toBeVisible();
+});
