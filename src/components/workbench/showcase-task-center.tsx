@@ -16,7 +16,7 @@ import {readKnowledgeState} from "./showcase-knowledge-groups";
 import {readPreviewReports} from "./showcase-report-center";
 
 type Mode="all"|"pending"|"running"|"completed"|"errors"|"scheduled";
-export type ShowcaseTask={id:string;name:string;description:string;scope:string;storeIds?:string[];createdAt?:string;state:"pending"|"running"|"completed"|"errors"|"scheduled"|"revision";time:string;progress?:number;frequency?:string;paused?:boolean;history?:{time:string;event:string}[];conversation?:{role:"user"|"assistant";text:string}[];result?:string;planId?:string;projectId?:string;resourceIds?:string[];businessPath?:string;businessLabel?:string;sourceKind?:"listing"|"order"|"goal";sourceId?:string;sourceStoreId?:string};
+export type ShowcaseTask={id:string;name:string;description:string;scope:string;storeIds?:string[];createdAt?:string;state:"pending"|"running"|"completed"|"errors"|"scheduled"|"revision";time:string;progress?:number;frequency?:string;paused?:boolean;history?:{time:string;event:string}[];conversation?:{role:"user"|"assistant";text:string}[];result?:string;planId?:string;projectId?:string;resourceIds?:string[];businessPath?:string;businessLabel?:string;sourceKind?:"listing"|"order"|"goal"|"analysis";sourceId?:string;sourceStoreId?:string};
 const base:ShowcaseTask[]=demoProjectTasks.map(task=>({...task,paused:task.state==="scheduled"?true:task.paused,createdAt:new Date(Date.now()-86400000).toISOString()}));
 const modes:Mode[]=["pending","running","completed","errors","scheduled"];
 const labels:Record<Mode,string>={all:"任务中心",pending:"待确认",running:"进行中",completed:"已完成",errors:"异常任务",scheduled:"定时任务"};
