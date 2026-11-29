@@ -5,6 +5,15 @@ import {useRouter} from "next/navigation";
 import {BookOpen, LibraryBig, Users, Info, Layers3, MessageSquare, Zap} from "lucide-react";
 import styles from "./showcase-skill-library.module.css";
 import {ensureFirstGrowthDiagnosisSkill} from "./first-growth-project-demo";
+import {readPreviewProjects} from "./showcase-project-data";
+type SkillPart={key:string;title:string;body:string};
+function splitSkillDefinition(value:string):SkillPart[]{
+ const parts=value.split(/(?=【[^】]+】)/g).filter(x=>x.trim());
+ return (parts.length?parts:[value]).map((piece,index)=>{
+  const match=piece.match(/^【([^】]+)】\s*/);
+  return {key:String(index),title:match?.[1]||"技能说明",body:(match?piece.slice(match[0].length):piece).trim()};
+ });
+}
 const root="/workbench/agents/skills";
 export const officialSkills=[
  ["商品标题整理","规范商品标题的结构与关键词层次，突出核心卖点和重要信息，帮助消费者快速理解商品特点。","商品标题 · 文案优化","标题优化","核对关键词与平台规则"],
@@ -71,6 +80,11 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const [filter,setFilter]=useState("全部"),[query,setQuery]=useState(""),[search,setSearch]=useState("");
  const [intro,setIntro]=useState<string|null>(null);
  const [detailSkill,setDetailSkill]=useState<string|null>(null);
+ const [editSkillId,setEditSkillId]=useState<string|null>(null);
+ const [editSkillName,setEditSkillName]=useState("");
+ const [editParts,setEditParts]=useState<SkillPart[]>([]);
+ const [editError,setEditError]=useState("");
+ const [removeSkillKey,setRemoveSkillKey]=useState<string|null>(null);
  const [moreSkill,setMoreSkill]=useState<string|null>(null);
  const [moveSkillGroup,setMoveSkillGroup]=useState("");
  const [skillPage,setSkillPage]=useState(1);
@@ -86,6 +100,33 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  useEffect(()=>{const sync=(event:Event)=>{const detail=(event as CustomEvent<{organizationId:string;memberId:string}>).detail;if(detail?.organizationId===organizationId&&detail?.memberId===memberId)setPersonal(readPersonalPreviewSkills(organizationId,memberId))};window.addEventListener("shuomi-skills-changed",sync);return()=>window.removeEventListener("shuomi-skills-changed",sync)},[organizationId,memberId]);
  useEffect(()=>{if(intro&&!dialog.current?.open)dialog.current?.showModal();else if(!intro&&dialog.current?.open)dialog.current.close()},[intro]);
  const go=(p:string)=>{const href=root+(p?"/"+p:"");if(onSectionSelect)onSectionSelect(href);else router.push(href+"?preview=1")};
+ const openSkillEditor=(name:string)=>{
+  const skill=personal.find(item=>item.name===name);if(!skill)return;
+  setEditSkillId(skill.id||skill.name);setEditSkillName(skill.name);
+  setEditParts(splitSkillDefinition(skill.description));setEditError("");setMoreSkill(null);setDetailSkill(null);
+ };
+ const saveSkillEdit=()=>{
+  if(!editingSkill)return;const name=editSkillName.trim();
+  const parts=editParts.map(part=>({...part,title:part.title.trim(),body:part.body.trim()}));
+  if(!name||parts.some(part=>!part.title||!part.body)){setEditError("请填写技能名称及每个章节的标题和正文");return}
+  if(personal.some(item=>item!==editingSkill&&item.name===name)){setEditError("技能名称重复，请修改后保存");return}
+  const next={...editingSkill,name,description:parts.map(part=>"【"+part.title+"】\n"+part.body).join("\n\n")};
+  try{
+   const changed=personal.map(item=>item===editingSkill?next:item);
+   sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify(changed));
+   setPersonal(changed);setEditSkillId(null);setGroupNotice("技能内容已保存");
+   window.dispatchEvent(new CustomEvent("shuomi-skills-changed",{detail:{organizationId,memberId}}));
+  }catch{setEditError("技能保存失败，请检查浏览器存储权限")}
+ };
+ const removeSkill=()=>{
+  const skill=personal.find(item=>"personal:"+item.name===removeSkillKey);
+  if(!skill){setRemoveSkillKey(null);return}
+  // Keep links in existing projects valid.
+  const links=readPreviewProjects(organizationId,memberId).filter(project=>project.links?.some(link=>link.kind==="skill"&&(link.id===skill.id||link.label===skill.name)));
+  if(links.length){setGroupNotice("该技能被 "+links.length+" 个项目引用，请先从项目解除引用");setRemoveSkillKey(null);return}
+  const next=personal.filter(item=>item!==skill);
+  try{sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify(next));setPersonal(next);setGroupNotice("技能已移出我的技能");setRemoveSkillKey(null);window.dispatchEvent(new CustomEvent("shuomi-skills-changed",{detail:{organizationId,memberId}}));}catch{setGroupNotice("移出技能失败")}
+ };
  const chat=(mode:string,name="")=>{const skill=personal.find(item=>item.name===name);router.push("/workbench/ai/chat/new?preview=1&skillMode="+mode+"&skill="+encodeURIComponent(name)+(skill?.id?"&skillId="+encodeURIComponent(skill.id):""))};
  const toggle=(name:string)=>{const next=enabled.includes(name)?enabled.filter(x=>x!==name):[...enabled,name];setEnabled(next);try{sessionStorage.setItem(scopedKey(enabledKey,organizationId,memberId),JSON.stringify(next))}catch{}};
  const commitGroups=(next:SkillGroups,notice:string)=>{try{saveSkillGroups(organizationId,memberId,next);setGroupState(next);setGroupNotice(notice)}catch{setGroupNotice("保存分组失败，请检查浏览器存储权限")}};
@@ -105,6 +146,9 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const currentSkillPage=Math.min(skillPage,totalSkillPages);
  const displayedSkills=mySkillRows.slice((currentSkillPage-1)*10,currentSkillPage*10);
  const selectedMoreSkill=mySkillRows.find(item=>item.key===moreSkill);
+ const editingSkill=personal.find(item=>item.id===editSkillId||(!item.id&&item.name===editSkillId));
+ const skillDetailSections=detailPreview?splitSkillDefinition(detailPreview.description):[];
+ const officialDetail=officialSkills.find(item=>item[0]===intro);
  return <main className={styles.shell} data-skill-showcase="true" data-skill-flow={category}>
  <header className={styles.hero}><div className={styles.heroCopy}><div className={styles.breadcrumb}>AI工作台 / 技能库</div><h1>技能库</h1><p>选择官方模板、我的技能或团队技能；需要时再在 AI 会话中调用。</p></div><button type="button" className={styles.primary} onClick={()=>chat("create")}>创建我的技能</button></header>
  {tabNavigation}
@@ -170,7 +214,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
    </form>
    <div className={styles.mineActions}><button type="button" onClick={()=>{setGroupNotice("");setGroupOpen(true)}}>管理分组</button></div>
   </section>
-  <section className={styles.mineTableWrap}><table className={styles.mineTable}>
+  <section className={styles.mineTableWrap}><table className={styles.mineTable}><colgroup><col style={{width:"34%"}}/><col style={{width:"12%"}}/><col style={{width:"17%"}}/><col style={{width:"12%"}}/><col style={{width:"25%"}}/></colgroup>
    <thead><tr><th>技能名称</th><th>来源</th><th>所属分组</th><th>状态</th><th>操作</th></tr></thead>
    <tbody>{displayedSkills.map(item=><tr key={item.key} data-skill-name={item.name}>
     <td><strong>{item.name}</strong></td><td>{item.source==="我的创建"?"我的":"官方"}</td>
@@ -189,9 +233,10 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
   {selectedMoreSkill&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMoreSkill(null)}}><section className={styles.groupDialog} role="dialog" aria-modal="true" aria-label="技能更多操作">
     <header><h2>技能管理</h2><button type="button" onClick={()=>setMoreSkill(null)} aria-label="关闭更多操作">×</button></header>
     <p>{selectedMoreSkill.name}</p>
-    {selectedMoreSkill.source==="我的创建"&&<button type="button" onClick={()=>{chat("edit",selectedMoreSkill.name);setMoreSkill(null)}}>编辑技能</button>}
+    {selectedMoreSkill.source==="我的创建"&&<button type="button" onClick={()=>openSkillEditor(selectedMoreSkill.name)}>编辑技能内容</button>}
     <label className={styles.groupField}>移动到分组<select aria-label="移动技能分组" value={moveSkillGroup} onChange={e=>setMoveSkillGroup(e.target.value)}><option value="">未分组</option>{groupState.groups.map(g=><option key={g} value={g}>{g}</option>)}</select></label>
-    {selectedMoreSkill.source==="官方技能"&&<button type="button" onClick={()=>{toggle(selectedMoreSkill.name);setMoreSkill(null)}}>停用官方技能</button>}
+    {selectedMoreSkill.source==="官方技能"&&<button type="button" onClick={()=>{toggle(selectedMoreSkill.name);setMoreSkill(null)}}>停用并移出我的技能</button>}
+    {selectedMoreSkill.source==="我的创建"&&<button type="button" className={styles.dangerButton} onClick={()=>{setRemoveSkillKey(selectedMoreSkill.key);setMoreSkill(null)}}>移出我的技能</button>}
     <footer><button type="button" onClick={()=>setMoreSkill(null)}>取消</button><button type="button" className={styles.primary} onClick={()=>{commitGroups({...groupState,assignments:{...groupState.assignments,[selectedMoreSkill.key]:moveSkillGroup}},"所属分组已更新");setMoreSkill(null)}}>确认移动</button></footer>
    </section></div>}
   {groupOpen&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setGroupOpen(false)}}>
@@ -211,7 +256,31 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  {!cards.length&&!mine.length&&<p className={styles.emptyText}>{search?"未找到匹配技能":filter==="我的创建"?"还没有自建技能":"暂无已启用的技能"}</p>}
  </section>}
  </>}
- {detailPreview&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setDetailSkill(null)}}><section className={styles.groupDialog} role="dialog" aria-modal="true" aria-label="完整技能定义"><header><h2>{detailPreview.name}</h2><button type="button" aria-label="关闭技能详情" onClick={()=>setDetailSkill(null)}>×</button></header><p style={{whiteSpace:"pre-wrap",lineHeight:1.8,maxHeight:"65vh",overflowY:"auto"}}>{detailPreview.description}</p><footer><button type="button" onClick={()=>setDetailSkill(null)}>关闭</button><button className={styles.primary} onClick={()=>{chat("reference",detailPreview.name);setDetailSkill(null)}}>使用技能</button></footer></section></div>}
+ {detailPreview&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setDetailSkill(null)}}><section className={`${styles.groupDialog} ${styles.skillDetailDialog}`} role="dialog" aria-modal="true" aria-label="完整技能定义">
+  <header className={styles.skillDialogHeader}><div><small>我的技能 / 查看内容</small><h2>{detailPreview.name}</h2></div><button type="button" aria-label="关闭技能详情" onClick={()=>setDetailSkill(null)}>×</button></header>
+  <div className={styles.skillMeta}><span>来源：我的</span><span>所属分组：{groupState.assignments["personal:"+detailPreview.name]||"未分组"}</span><span>状态：已启用（演示配置）</span></div>
+  <div className={styles.skillDetailBody}><section className={styles.skillSection}><h3>技能简介</h3><p>{detailPreview.name}，用于在会话中按定义的步骤辅助处理业务。</p></section>
+   {skillDetailSections.map((part,index)=><section className={styles.skillSection} key={part.key}><h3>{part.title}</h3><div className={styles.skillSectionContent}>{part.body.split(/\n/).map((line,i)=><p key={i}>{line}</p>)}</div></section>)}
+   <p className={styles.skillCaution}>已启用表示技能可被选择，不代表已接入真实经营数据或后台自动执行服务。</p>
+  </div>
+  <footer className={styles.skillDialogFooter}><button type="button" onClick={()=>setDetailSkill(null)}>关闭</button><button className={styles.primary} type="button" onClick={()=>{chat("reference",detailPreview.name);setDetailSkill(null)}}>使用技能</button></footer>
+ </section></div>}
+ {editSkillId&&editingSkill&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setEditSkillId(null)}}><form className={`${styles.groupDialog} ${styles.skillEditDialog}`} role="dialog" aria-modal="true" aria-label="编辑技能内容" onSubmit={e=>{e.preventDefault();saveSkillEdit()}}>
+  <header className={styles.skillDialogHeader}><div><small>我的技能 / 编辑</small><h2>编辑技能内容</h2><p>逐项维护技能的目标、输入、执行步骤、输出和异常处理。</p></div><button type="button" aria-label="关闭技能编辑" onClick={()=>setEditSkillId(null)}>×</button></header>
+  <div className={styles.skillEditBody}>
+   <section className={styles.skillEditSection}><h3><span>01</span> 基本信息</h3><label>技能名称<input aria-label="技能名称" maxLength={100} value={editSkillName} onChange={e=>setEditSkillName(e.target.value)} required/></label></section>
+   <section className={styles.skillEditSection}><h3><span>02</span> 技能内容与执行规则</h3><small>每个章节可独立编辑；建议包括输入条件、处理步骤、输出结果和使用边界。</small>
+    {editParts.map((part,index)=><div className={styles.skillEditPart} key={part.key}><div className={styles.skillEditPartHeader}><strong>章节 {index+1}</strong><button type="button" disabled={editParts.length===1} onClick={()=>setEditParts(old=>old.filter(p=>p.key!==part.key))}>删除章节</button></div>
+     <label>章节标题<input aria-label={"技能章节"+(index+1)+"标题"} maxLength={60} value={part.title} onChange={e=>setEditParts(old=>old.map(p=>p.key===part.key?{...p,title:e.target.value}:p))}/></label>
+     <label>章节正文<textarea aria-label={"技能章节"+(index+1)+"正文"} rows={Math.max(4,Math.min(10,part.body.split("\n").length+2))} value={part.body} onChange={e=>setEditParts(old=>old.map(p=>p.key===part.key?{...p,body:e.target.value}:p))}/></label>
+    </div>)}
+    <button type="button" className={styles.addSkillPart} onClick={()=>setEditParts(old=>[...old,{key:crypto.randomUUID(),title:"",body:""}])}>＋ 添加章节</button>
+   </section>
+   <section className={styles.skillEditSection}><h3><span>03</span> 保存前检查</h3><p>共 {editParts.length} 个章节。保存后更新原技能，资源 ID 保持不变；引用与后台执行配置不会自动变更。</p></section>
+  </div>{editError&&<p className={styles.skillEditError} role="alert">{editError}</p>}
+  <footer className={styles.skillDialogFooter}><button type="button" onClick={()=>setEditSkillId(null)}>取消</button><button type="submit" className={styles.primary}>保存修改</button></footer>
+ </form></div>}
+ {removeSkillKey&&<div className={styles.groupOverlay}><section className={styles.groupDialog} role="alertdialog" aria-modal="true" aria-label="移出技能确认"><header><h2>移出我的技能？</h2></header><p>移出后此技能将不再出现在我的技能中。若有项目引用，系统将阻止删除。</p><footer><button type="button" onClick={()=>setRemoveSkillKey(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={removeSkill}>确认移出</button></footer></section></div>}
  <dialog ref={dialog} className={styles.introDialog} onClose={()=>setIntro(null)} aria-label="官方技能介绍">{selected&&<><header><h2>官方技能介绍</h2><button onClick={()=>setIntro(null)} aria-label="关闭">×</button></header><h3>{selected[0]}</h3><p>{selected[1]}</p><dl><dt>技能来源</dt><dd>硕米官方</dd><dt>适用范围</dt><dd>{selected[2]}</dd><dt>使用提醒</dt><dd>{selected[4]}</dd></dl></>}</dialog>
  </main>
 }
