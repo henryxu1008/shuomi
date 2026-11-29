@@ -134,6 +134,33 @@ function createLocalReviewDraft(kind:ApprovalKind,prompt:string,resources:string
   {heading:"结论与建议",content:"待取得真实数据后补充；此处不虚构经营业绩。"}];
 }
 
+/** Deterministic conversational UX rehearsal. No external AI, orders or analytics are executed. */
+function conversationDemoReply(input:string, history:PreviewMessage[]):string {
+ const recent=history.filter(item=>item.role==="user").slice(-5).map(item=>item.text).join(" ");
+ const context=(recent+" "+input).toLowerCase();
+ const topic=/pod|印花|卫衣|t恤|短袖|图片/.test(context)?"POD 商品":/店铺|shein|运营|经营|销量|订单|销售|曝光|点击/.test(context)?"SHEIN 店铺":/项目/.test(context)?"项目":"当前业务";
+ const prefix="【交互模拟 · 非真实业务结果】\n";
+ if(/^(你好|您好|嗨|hi|hello|在吗|你是谁|你能帮我做什么|介绍一下)/i.test(input.trim()))
+  return "你好！我是硕米智能引擎的 AI 助手。在这里你可以自由交流，也可以让我协助分析店铺、梳理商品问题、制定计划、发起任务、整理知识、生成报告。\n\n例如，你可以说「分析最近7天的店铺经营情况」。我们可以在这个会话中一步步继续。";
+ if(/第二家|另一家|那家|第二个|换一家|其他店/.test(input))
+  return prefix+"明白，我们把分析对象切换到另一家有权限的店铺。\n\n演示分析会包含：经营概览、曝光与点击变化、订单趋势、异常商品和建议动作。当前只演示切换对象与连续对话，不填入虚构经营数字。\n\n你可以继续问「哪几个商品值得优先优化？」";
+ if(/报告|总结|汇总|周报|月报/.test(input))
+  return prefix+"我根据当前对话整理了一份「"+topic+"经营分析报告」的演示结构：\n1. 分析范围与目标\n2. 核心经营指标\n3. 商品与订单表现\n4. 异常与原因分析\n5. 优先行动建议\n\n这是会话内预览。需要保存到「我的报告」时，可选择右侧「加入我的报告」，确认后会生成可管理的演示报告。";
+ if(/定时|每隔|每天|每周|每月|提醒|周期/.test(input))
+  return prefix+"可以安排定时检查「"+topic+"」。\n\n建议配置：执行内容、频率、执行时间、关联店铺以及异常后的处理方式。\n\n你可以选择右侧「执行定时任务」进入计划确认；不会在未授权或未接入调度器时假装后台已经执行。";
+ if(/任务|执行|处理|检查|优化|修复/.test(input))
+  return prefix+"我把你的需求理解为「"+input.trim().slice(0,90)+"」。\n\n建议执行流程：\n1. 确定目标和业务范围\n2. 选取相关商品或店铺\n3. 检查问题并整理处理清单\n4. 由你确认处理动作\n5. 在任务中心跟踪结果\n\n如需创建可追踪的任务，请切换右侧「发起任务」，系统会给你确认页。";
+ if(/知识库|知识|规范|规则|资料/.test(input))
+  return prefix+"可以把这段内容整理为知识条目。建议包括：适用平台、业务场景、操作规则、示例、来源与更新记录。\n\n要把条目保存并在以后引用，请选择右侧「加入我的知识库」继续审核和保存。";
+ if(/技能|流程模板|复用|自动化方法/.test(input))
+  return prefix+"这项流程可以沉淀为可复用技能。\n\n演示定义会包括输入参数、执行步骤、输出格式、异常处理和人工确认节点。选择右侧「保存为我的技能」后，可以预览并保存到技能库。";
+ if(/项目|里程碑|阶段计划/.test(input))
+  return prefix+"可以围绕「"+topic+"」组织持续工作：先确认项目目标，再分阶段拆分任务、引用知识与技能，最终汇总报告。\n\n你可以通过右侧「加入我的项目」选择已有项目或创建新项目，后续任务与报告会关联对应项目。";
+ if(/分析|怎么样|情况|趋势|数据|表现|利润|销量|曝光|点击|订单/.test(input))
+  return prefix+"我理解你想分析「"+topic+"」的表现。\n\n本次演示分析结构：\n• 经营概览：销售、订单、曝光、点击\n• 变化判断：与前一周期比较\n• 商品诊断：找出需要关注的商品\n• 行动建议：优先优化主图、标题及转化环节\n\n这里展示分析思路，不代表已读取店铺数据。你可以接着问「第二家店呢？」或「把分析生成报告」。";
+ return prefix+"收到你的想法：「"+input.trim().slice(0,140)+"」。\n\n我们可以继续在当前会话讨论。我会先围绕你的目标梳理关键步骤、可选方案和下一步操作。你可以继续补充要求，或告诉我「帮我分析」「发起任务」「生成报告」，看看不同的交互流程。";
+}
+
 export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin" }: Props) {
   const [projectEntry]=useState(()=>{const q=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const id=q.get("projectId");const template=projectTemplates.find(t=>t.name===q.get("projectTemplate"));const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===id&&p.status!=="已归档");return {mode:q.get("projectMode"),template,project}});
   const [linkedProjectId,setLinkedProjectId]=useState(projectEntry.project?.id||"");
@@ -271,12 +298,12 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       const sent = draft.trim();
       const nextId = Date.now();
       if(modeIndex===3||modeIndex===4||modeIndex===5){void requestOutcome(modeIndex,sent);return;}
-      setMessages(current => [...current,{id:nextId,role:"user",text:sent},{id:nextId+1,role:"assistant",text:"已收到补充信息，当前为页面交互演示。"}]);
+      setMessages(current => [...current,{id:nextId,role:"user",text:sent},{id:nextId+1,role:"assistant",text:conversationDemoReply(sent,current)}]);
       setDraft("");return;
     }
     if (modeIndex === 0) {
       const sent = draft.trim();
-      setMessages(current => [...current, { id: Date.now(), role: "user", text: sent }, { id: Date.now() + 1, role: "assistant", text: "收到，我会先根据你的描述梳理目标和关键信息，再继续给出建议。你可以补充细节，我会结合前面的对话继续处理。这是页面交互演示，不会提交到真实业务。" }]);
+      setMessages(current => [...current, { id: Date.now(), role: "user", text: sent }, { id: Date.now() + 1, role: "assistant", text: conversationDemoReply(sent,messages) }]);
       setChatActive(true);
       setDraft("");
       onAction("演示对话已继续");
