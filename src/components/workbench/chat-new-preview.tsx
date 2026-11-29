@@ -325,18 +325,24 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     if(confirm&&!(message.jobStatus==="ready"&&message.outcomeSections?.length)){onAction("尚未生成完整成果，无法确认保存");return;}
     const labels: Record<ApprovalKind, string> = { knowledge: "知识库", skill: "技能", report: "报告" };
     const label = labels[message.approval];
+    let savedResourceName="";
     if(confirm&&message.approval==="report"){
       const title=(message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("报告主题："))?.slice(5).trim());
       if(title){try{
         const saved=savePreviewReport(organizationId,memberId,title,(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n"),linkedProjectId||undefined);
         if(!saved){onAction("报告主题为空，未保存演示报告");return;}
+        savedResourceName=title;
       }catch{onAction("报告演示数据保存失败，请检查浏览器存储权限");return}}
     }
     if(confirm&&message.approval==="knowledge"){
       const name=message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("主题：")||line.startsWith("整理主题："))?.replace(/^(主题：|整理主题：)/,"").trim();
-      if(name){try{if(!savePersonalKnowledge(organizationId,memberId,name,(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n"))){onAction("同名知识条目已存在，请修改标题后再保存");return;}}catch{onAction("知识库演示记录保存失败");return}}
+      if(name){try{if(!savePersonalKnowledge(organizationId,memberId,name,(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n"))){onAction("同名知识条目已存在，请修改标题后再保存");return;}savedResourceName=name;}catch{onAction("知识库演示记录保存失败");return}}
     }
-    if(confirm&&message.approval==="skill"){const goal=(message.text.split("\n").find(line=>line.startsWith("技能目标："))?.slice(5).trim()||message.outcomeSections?.[0]?.content?.split("\n")[0]||"技能流程草案");if(goal)savePersonalPreviewSkill({name:skillEntry.mode==="edit"&&skillEntry.name?skillEntry.name:goal,description:(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n")||goal},organizationId,memberId);}
+    if(confirm&&message.approval==="skill"){const goal=(message.text.split("\n").find(line=>line.startsWith("技能目标："))?.slice(5).trim()||message.outcomeSections?.[0]?.content?.split("\n")[0]||"技能流程草案");if(goal){savedResourceName=skillEntry.mode==="edit"&&skillEntry.name?skillEntry.name:goal;savePersonalPreviewSkill({name:savedResourceName,description:(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n")||goal},organizationId,memberId);}}
+    if(confirm&&savedResourceName&&linkedProjectId){
+      const project=readPreviewProjects(organizationId,memberId).find(item=>item.id===linkedProjectId);
+      if(project)savePreviewProject({...project,resources:[...new Set([...project.resources,savedResourceName])],reports:message.approval==="report"?[...new Set([...project.reports,savedResourceName])]:project.reports,updated:Date.now()},organizationId,memberId);
+    }
     setMessages(current => current.map(item => item.id === message.id ? { ...item, approval: undefined } : item).concat({
       id: Date.now(),
       role: "assistant",
