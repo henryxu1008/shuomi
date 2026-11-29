@@ -27,7 +27,12 @@ export function PodManagementWorkspace({onClose,organizationId="SM-ENT-000001",m
  const [tab,setTab]=useState<Tab>(initialTab);
  const [assets,setAssets]=useState<Asset[]>(()=>readPodLibrary(organizationId,memberId));
  const [reviews,setReviews]=useState<Asset[]>([]);
- const [selectedPrint,setSelectedPrint]=useState<string|null>(null);
+ const [selectedPrint,setSelectedPrint]=useState<string|null>(()=>{
+  if(typeof window==="undefined"||initialTab!=="产品图审核")return null;
+  const query=new URLSearchParams(window.location.hash.split("?").slice(1).join("?")||window.location.search.slice(1));
+  const id=query.get("printId"),version=Number(query.get("version")||"1");
+  return id&&/^[A-Za-z0-9_-]+$/.test(id)&&Number.isSafeInteger(version)&&version>0?id+"@"+version:null;
+ });
  const [bindings,setBindings]=useState<ReturnType<typeof readPodPrintLineage>["bindings"]>([]);
  const [previewNote,setPreviewNote]=useState("");
  const [zoomProduct,setZoomProduct]=useState<{src:string;title:string}|null>(null);
