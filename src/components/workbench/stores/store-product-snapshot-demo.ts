@@ -15,6 +15,7 @@ export type StoreProductSnapshotRow={
  platformStatus:string;
  price?:string;
  stock?:number;
+ demoEditedAt?:string;
  origin:"merchant"|"shuomi"|"unknown";
  demoUploadTaskId?:string;
  demoReceiptId?:string;
@@ -86,6 +87,28 @@ export function buildAdminStoreSyncDemo(org:string,store:string,platformStoreId:
   if(!rows.some(r=>r.platformProductId===e.platformProductId))rows.push({platformProductId:e.platformProductId,name:e.product.name,sku:e.product.skus[0].id,imageUrl:e.product.images[0],platformStatus:task.demoSubmission.listingStatus==="已下架"?"模拟已下架":"模拟已上架",price:e.plan.price,stock:e.product.stock,origin:"shuomi",demoUploadTaskId:e.taskId,demoReceiptId:e.receiptId});
  }
  return rows.length?{organizationId:org,storeId:store,platformStoreId,syncedAt:base?.syncedAt??apparelDemoTime,rows,simulated:true}:base;
+}
+
+/** Editable local demonstration only: a simulated change is not an update to SHEIN. */
+export function saveSimulatedStorePriceStock(snapshot:StoreProductSnapshot,platformProductId:string,sku:string,price:string,stock:number):StoreProductSnapshot{
+ if(snapshot.simulated!==true)throw Error("真实平台价格与库存修改接口尚未接入");
+ if(!platformProductId||!sku)throw Error("缺少商品或SKU标识");
+ if(!Number.isSafeInteger(stock)||stock<0||stock>999999999)throw Error("库存须为0至999999999的整数");
+ const value=price.trim();
+ if(!/^(US\\$|CA\\$|£|€|¥)\\d+(?:\\.\\d{1,2})?$/.test(value))throw Error("请保留原售价币种，并输入有效的非负金额（最多两位小数）");
+ const source=readStoreProductSnapshot(snapshot.organizationId,snapshot.storeId,snapshot.platformStoreId)??snapshot;
+ if(source.simulated!==true)throw Error("不能修改真实平台快照");
+ const row=source.rows.find(r=>r.platformProductId===platformProductId&&r.sku===sku);
+ if(!row)throw Error("商品已变化或SKU不存在，请刷新并重新选择");
+ const prefix=(row.price??"").match(/^(US\\$|CA\\$|£|€|¥)/)?.[0];
+ if(!prefix)throw Error("原始售价币种未知，请先核对商品信息");
+ if(!value.startsWith(prefix))throw Error("售价币种必须与当前商品一致");
+ const amount=Number(value.slice(prefix.length));
+ if(!Number.isFinite(amount)||amount>999999999)throw Error("售价超出可用范围");
+ if(row.price===value&&row.stock===stock)return source;
+ const next:StoreProductSnapshot={...source,rows:source.rows.map(r=>r.platformProductId===platformProductId&&r.sku===sku?{...r,price:value,stock,demoEditedAt:new Date().toISOString()}:r)};
+ saveVerifiedStoreProductSnapshot(next);
+ return next;
 }
 
 /** Explicit local demo action; keep the last sync timestamp and all unrelated rows. */
