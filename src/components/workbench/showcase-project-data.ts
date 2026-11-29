@@ -97,11 +97,11 @@ export type DemoProjectTask={id:string;name:string;description:string;scope:stri
  * center owns execution state, and project screens only summarize those tasks.
  * Scheduled plans are not counted as completed one-off work.
  */
-export function projectTaskFingerprint(tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId">[]):string{
+export function projectTaskFingerprint(tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId"|"result"|"description">[]):string{
  return tasks.filter(task=>task.state!=="scheduled"&&task.sourceKind!=="goal"&&task.sourceKind!=="analysis")
-  .map(task=>[task.id,task.sourceKind??"",task.sourceId??"",task.state].join(":")).sort().join("|");
+  .map(task=>[task.id,task.sourceKind??"",task.sourceId??"",task.state,task.sourceKind?(task.result??task.description??""):""].join(":")).sort().join("|");
 }
-export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId">[]){
+export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId"|"result"|"description">[]){
  const executable=tasks.filter(task=>task.state!=="scheduled"&&task.sourceKind!=="goal"&&task.sourceKind!=="analysis");
  const total=executable.length;
  const completed=executable.filter(task=>task.state==="completed").length;
@@ -111,7 +111,7 @@ export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly P
   project.finalAcceptance.conclusion.trim());
  const readyForAcceptance=(!total||completed===total)&&!needsAttention;
  const status:ProjectStatus=project.status==="已归档"?"已归档":needsAttention?"待确认":
-  !readyForAcceptance?"进行中":acceptanceValid?"已完成":"待确认";
+  !total&&!acceptanceValid?(project.status==="已完成"?"待确认":project.status):!readyForAcceptance?"进行中":acceptanceValid?"已完成":"待确认";
  return {status,total,completed,needsAttention,progress:total?Math.round(completed/total*100):null,readyForAcceptance,acceptanceValid,fingerprint};
 }
 export const demoProjectTasks:DemoProjectTask[]=[
