@@ -13,7 +13,7 @@ export type BusinessSourceRecord={
  kind:BusinessSourceKind;id:string;storeId:string;name:string;subtitle:string;
  path:string;state:DemoProjectTask["state"];progress:number;summary:string;
 };
-export const businessSourceEvents=[showcaseUploadTasksEvent,"shuomi:demo-orders-updated","shuomi:cockpit-goals-updated","storage"] as const;
+export const businessSourceEvents=[showcaseUploadTasksEvent,"shuomi:demo-orders-updated","shuomi:store-product-snapshot-updated","shuomi:cockpit-goals-updated","storage","focus"] as const;
 const goalKey=(org:string,member:string)=>"shuomi:cockpit-demo-goals-v2:"+org+":"+member;
 function scopedStores(org:string,member:string){
  // Demonstration data is member-scoped. Do not include other team members' records
