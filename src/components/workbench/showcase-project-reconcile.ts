@@ -46,7 +46,7 @@ function addSpecificResources(project:PreviewProject,links:ProjectResourceLink[]
  for(const l of configured){
   const source=l.kind==="skill"?skills.find(x=>x.id===l.id):
    l.kind==="knowledge"?knowledge.find(x=>x.id===l.id):reports.find(x=>x.id===l.id);
-  if(source)putLink(links,{...l,label:l.kind==="report"?"title"in source?source.title:l.label:source.name,
+  if(source)putLink(links,{...l,label:l.kind==="report"&&"title"in source?source.title:"name"in source?source.name:l.label,
    status:"演示可引用",path:LINK_PATHS[l.kind],note:l.note});
  }
  if(project.id===GROWTH_PROJECT_ID){
