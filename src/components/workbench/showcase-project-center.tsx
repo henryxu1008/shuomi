@@ -3,7 +3,7 @@ import type {ReactNode} from "react";
 import {useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {Plus,Target,MessagesSquare,ListChecks,FileCheck2} from "lucide-react";
-import {PROJECT_ROOT,projectTemplates,projectChatUrl,readPreviewProjects,savePreviewProject,readPreviewProjectGroups,writePreviewProjectGroups,ensureProjectDemoWorkspace,summarizeProjectWorkflow,demoProjectTasks,type DemoProjectTask,type PreviewProject,type ProjectStatus} from "./showcase-project-data";
+import {PROJECT_ROOT,projectTemplates,projectChatUrl,readPreviewProjects,savePreviewProject,readPreviewProjectGroups,writePreviewProjectGroups,ensureProjectDemoWorkspace,upgradeLegacyDemoProjects,summarizeProjectWorkflow,demoProjectTasks,type DemoProjectTask,type PreviewProject,type ProjectStatus} from "./showcase-project-data";
 import s from "./showcase-project-center.module.css";
 import {readPersonalPreviewSkills,projectDemoSkills,savePersonalPreviewSkill} from "./showcase-skill-library";
 import {readKnowledgeState,projectDemoKnowledge,writeKnowledgeState} from "./showcase-knowledge-groups";
@@ -131,6 +131,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  useEffect(()=>{
  if(organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
  ensureProjectDemoWorkspace(organizationId,memberId);
+ upgradeLegacyDemoProjects(organizationId,memberId);
  const marker="shuomi-project-resource-fixtures-v1:"+organizationId+":"+memberId;
  if(sessionStorage.getItem(marker)!=="done"){
   const existingSkills=readPersonalPreviewSkills(organizationId,memberId);
@@ -242,7 +243,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
    </nav>
    <div className={s.projectTabContent}>
     {detailTab==="tasks"?<>
-     {detail.stages?.length?<><div className={s.projectTabHeading}><h3>项目规划阶段</h3><span>规划说明 · 执行结果以关联任务为准</span></div><div className={s.projectCompactList}>{detail.stages.map((stage,index)=><div key={stage.title} className={s.projectCompactRow}><div><strong>{String(index+1).padStart(2,"0")} · {stage.title}</strong><small>{stage.detail}</small></div><span className={s.projectTaskStatus}>{stage.state}</span></div>)}</div></>:null}
+     {detail.stages?.length?<><div className={s.projectTabHeading}><h3>项目规划步骤</h3><span>仅展示规划，不代表实际业务已执行</span></div><div className={s.projectCompactList}>{detail.stages.map((stage,index)=><div key={stage.title} className={s.projectCompactRow}><div><strong>{String(index+1).padStart(2,"0")} · {stage.title}</strong><small>{stage.detail}</small></div><span className={s.projectTaskStatus}>规划</span></div>)}</div></>:null}
      <div className={s.projectTabHeading}><h3>当前需要处理</h3><span>{actionableTasks.length?actionableTasks.length+" 项待处理":"暂无待确认或异常"}</span></div>
      {actionableTasks.length?<div className={s.projectCompactList}>{actionableTasks.map(t=><div key={t.id} className={s.projectCompactRow}><div><strong>{t.name}</strong><small>{t.description}</small></div><button type="button" className={s.primary} onClick={()=>{close();router.push(t.businessPath?t.businessPath+(t.businessPath.includes("?")?"&":"?")+"preview=1":taskDetailUrl(t))}}>{relatedTaskLabel(t)}</button></div>)}</div>:<p className={s.projectEmpty}>当前没有需要人工处理的事项。</p>}
      {monitoringTasks.length>0&&<p className={s.projectEmpty}>另有 {monitoringTasks.length} 项经营指标或目标持续监控，仍可查看和处理预警，但不计入项目执行完成率。</p>}
