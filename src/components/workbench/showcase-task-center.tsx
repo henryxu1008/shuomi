@@ -13,11 +13,11 @@ import {projectDemoReports} from "./showcase-report-center";
 
 type Mode="all"|"pending"|"running"|"completed"|"errors"|"scheduled";
 export type ShowcaseTask={id:string;name:string;description:string;scope:string;state:"pending"|"running"|"completed"|"errors"|"scheduled"|"revision";time:string;progress?:number;frequency?:string;paused?:boolean;history?:{time:string;event:string}[];conversation?:{role:"user"|"assistant";text:string}[];result?:string;planId?:string;projectId?:string;resourceIds?:string[]};
-const base:ShowcaseTask[]=demoProjectTasks.map(task=>({...task,history:task.history?[...task.history]:undefined}));
+const base:ShowcaseTask[]=[];
 const modes:Mode[]=["pending","running","completed","errors","scheduled"];
 const labels:Record<Mode,string>={all:"任务中心",pending:"待确认",running:"进行中",completed:"已完成",errors:"异常任务",scheduled:"定时任务"};
 const subtitles:Record<Mode,string>={all:"统一查看 AI 发起的任务、处理待确认事项，并追踪执行结果。",pending:"只显示需要人工决定或补充信息的事项，避免误执行。",running:"按当前执行阶段查看任务进度与预计完成时间。",completed:"查看执行结果、报告和同步记录；完成任务保持只读。",errors:"集中查看失败原因、权限问题及恢复建议。",scheduled:"按设定时间自动运行；统一管理频率、授权范围与执行结果。"};
-const key="shuomi-task-center-demo-v1";
+const key="shuomi-task-center-clean-v1";
 const scopedKey=(organizationId:string,memberId:string)=>key+":"+organizationId+":"+memberId;
 const mainScope=(organizationId:string,memberId:string)=>organizationId==="SM-ENT-000001"&&memberId==="admin";
 function stateLabel(t:ShowcaseTask){return t.state==="revision"?"待修改":t.state==="errors"?"异常":t.state==="scheduled"?(t.paused?"已暂停":"定时运行"):labels[t.state]}
