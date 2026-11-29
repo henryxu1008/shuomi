@@ -361,3 +361,34 @@ test("draft 查看 opens concrete outcome previews and keeps task plans in the c
  await expect(input).toBeVisible();
  expect(page.url()).toBe(url);
 });
+
+test("business examples fill complete prompts and create project resource drafts in the original conversation",async({page})=>{
+ await page.goto("/shuomi/#/workbench/ai/chat/new");
+ const right=page.getByRole("complementary",{name:"选择执行方式"});
+ const input=page.getByLabel("描述你的业务目标");
+ await right.getByRole("button",{name:"执行定时任务",exact:true}).click();
+ await right.getByRole("button",{name:/每天9点检查订单异常/}).click();
+ await expect(input).toHaveValue(/每天09:00/);
+ await page.getByRole("button",{name:"确认定时计划",exact:true}).click();
+ await expect(page.getByLabel("执行频率")).toHaveValue("daily");
+ await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"返回修改"}).click();
+ await right.getByRole("button",{name:"加入我的项目",exact:true}).click();
+ await right.getByRole("button",{name:/创建POD新品开发项目/}).click();
+ await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
+ await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"确认并继续"}).click();
+ const thread=page.getByLabel("聊天记录");
+ await expect(thread).toContainText("已创建本地演示项目");
+ await thread.getByRole("button",{name:"查看完整知识条目"}).click();
+ await page.getByRole("button",{name:"确认加入知识库"}).click();
+ await thread.getByRole("button",{name:"查看完整技能"}).click();
+ await page.getByRole("button",{name:"确认保存技能"}).click();
+ const links=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]")[0].links);
+ expect(links.map((l:{kind:string})=>l.kind)).toEqual(expect.arrayContaining(["knowledge","skill"]));
+ await right.getByRole("button",{name:"加入我的报告",exact:true}).click();
+ await right.getByRole("button",{name:/生成项目阶段复盘报告/}).click();
+ await page.getByRole("button",{name:"生成报告草案",exact:true}).click();
+ await thread.getByRole("button",{name:"查看完整报告"}).click();
+ await page.getByRole("button",{name:"确认加入报告"}).click();
+ const updated=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]")[0].links);
+ expect(updated.map((l:{kind:string})=>l.kind)).toEqual(expect.arrayContaining(["knowledge","skill","report"]));
+});
