@@ -9,6 +9,7 @@ vi.mock("./store-binding-demo",()=>({readDemoStoreBindings:()=>fixtures.stores})
 vi.mock("./listing/showcase-upload-tasks",()=>({readShowcaseUploadTasks:()=>fixtures.listings,showcaseUploadTasksEvent:"shuomi:listing-upload-tasks-updated"}));
 vi.mock("./stores/showcase-order-demo",()=>({readDemoOrders:()=>fixtures.orders}));
 import {readBusinessSourceRecords,projectBusinessSourceTask,withBusinessSourceState} from "./project-business-source";
+import {summarizeProjectWorkflow,type PreviewProject} from "./showcase-project-data";
 
 beforeEach(()=>{
  sessionStorage.clear();
@@ -69,6 +70,20 @@ describe("business source project task projection",()=>{
   const linked=projectBusinessSourceTask(source,"project-z");
   expect(linked.sourceKind).toBe("analysis");
   expect(withBusinessSourceState([linked],"org","admin")[0].state).not.toBe("completed");
+ });
+
+ it("does not let continuous operating monitoring block the completion of finite project tasks",()=>{
+  const project={status:"进行中"} as PreviewProject;
+  const summary=summarizeProjectWorkflow(project,[
+   {state:"completed"},
+   {state:"running",sourceKind:"analysis"},
+   {state:"pending",sourceKind:"goal"},
+   {state:"scheduled"}
+  ]);
+  expect(summary.total).toBe(1);
+  expect(summary.completed).toBe(1);
+  expect(summary.progress).toBe(100);
+  expect(summary.status).toBe("已完成");
  });
 
 });
