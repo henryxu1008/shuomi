@@ -65,11 +65,11 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
  const today=new Date(),from7=new Date(today);
  from7.setDate(from7.getDate()-6);
  const earliest=localDay(from7);
- const traffic=demoTraffic(org,stores,today);
+ const traffic=demoTraffic(org,stores.map(store=>({...store,createdAt:store.createdAt||today.toISOString()})),today);
  const risks=deriveLiveRisks(org,member,stores,allOrders,goals);
  const analytics=stores.map(store=>{
   const activity=summarizeTraffic(traffic.filter(row=>row.storeId===store.id&&row.day>=earliest));
-  const recentOrders=allOrders.filter(o=>o.storeId===store.id&&localDay(o.created)>=earliest);
+  const recentOrders=allOrders.filter(o=>o.storeId===store.id&&typeof o.created==="string"&&localDay(o.created)>=earliest);
   const amounts=recentOrders.map(o=>orderCnyCents(o.amount));
   const gmv=amounts.every((value):value is number=>value!==null)?formatDemoGmv(amounts.reduce((total,value)=>total+(value??0),0)):"金额待核对";
   const attention=risks.filter(r=>r.storeId===store.id);
