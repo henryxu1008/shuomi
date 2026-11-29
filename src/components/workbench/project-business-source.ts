@@ -4,9 +4,11 @@ import {readShowcaseUploadTasks,showcaseUploadTasksEvent} from "./listing/showca
 import {readDemoOrders} from "./stores/showcase-order-demo";
 import {readDemoStoreBindings} from "./store-binding-demo";
 import type {DemoGoal} from "./showcase-goal-form";
+import {demoTraffic,summarizeTraffic,localDay,orderCnyCents,formatDemoGmv} from "./cockpit/showcase-traffic-metrics";
+import {deriveLiveRisks} from "./cockpit/showcase-live-risks";
 import type {DemoProjectTask} from "./showcase-project-data";
 
-export type BusinessSourceKind="listing"|"order"|"goal";
+export type BusinessSourceKind="listing"|"order"|"goal"|"analysis";
 export type BusinessSourceRecord={
  kind:BusinessSourceKind;id:string;storeId:string;name:string;subtitle:string;
  path:string;state:DemoProjectTask["state"];progress:number;summary:string;
@@ -29,7 +31,8 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
    subtitle:task.status+" · "+task.productCount+" 款商品",path:(task.status==="待补全"?"/workbench/listing/missing":task.status==="待审核"?"/workbench/listing/review":"/workbench/listing")+"?taskId="+encodeURIComponent(task.id),
    state,progress,summary:"商品刊登记录状态："+task.status+"。"+(task.demoSubmission?"仅为演示提交，非外部平台正式成功。":"审核和提交仍在原刊登管理模块处理。")};
  });
- const orders=readDemoOrders(org,stores).filter(o=>allowed.has(o.storeId)).map(order=>{
+ const allOrders=readDemoOrders(org,stores).filter(o=>allowed.has(o.storeId));
+ const orders=allOrders.map(order=>{
   const state:DemoProjectTask["state"]=order.stage>=4?"completed":order.stage===0||order.stage===2||order.stage===3&&!order.trackingNumber?"pending":"running";
   const progress=order.stage>=4?100:Math.max(0,Math.min(90,order.stage*22));
   return {kind:"order" as const,id:order.id,storeId:order.storeId,name:order.id+" · "+order.name,
@@ -46,7 +49,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
   if(goal.period==="每周")day.setUTCDate(day.getUTCDate()-((day.getUTCDay()+6)%7));
   else day.setUTCDate(1);
   const from=day.toISOString().slice(0,10);
-  const matching=readDemoOrders(org,stores).filter(o=>goal.storeIds.includes(o.storeId)&&o.created.slice(0,10)>=from&&o.created.slice(0,10)<=now.toISOString().slice(0,10));
+  const matching=allOrders.filter(o=>goal.storeIds.includes(o.storeId)&&o.created.slice(0,10)>=from&&o.created.slice(0,10)<=now.toISOString().slice(0,10));
   let ratio:number|null=null;
   if(goal.metric==="订单量"&&Number(goal.value)>0)ratio=matching.length/Number(goal.value);
   if(goal.metric==="销售额"&&matching.length>0&&goal.currencyTargets){
@@ -60,10 +63,26 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
    summary:ratio===null?"经营目标已引用，但当前数据不足以可靠计算完成比例；请到运营驾驶舱核对。":
    "经营目标当前演示完成比例："+Math.round(ratio*100)+"%。达到目标不代表分析任务自动完成，需另行记录复盘结论。"};
  });
- return [...listings,...orders,...goalRows];
+ const today=new Date(),from7=new Date(today);
+ from7.setDate(from7.getDate()-6);
+ const earliest=localDay(from7);
+ const traffic=demoTraffic(org,stores,today);
+ const risks=deriveLiveRisks(org,member,stores,allOrders,goals);
+ const analytics=stores.map(store=>{
+  const activity=summarizeTraffic(traffic.filter(row=>row.storeId===store.id&&row.day>=earliest));
+  const recentOrders=allOrders.filter(o=>o.storeId===store.id&&localDay(o.created)>=earliest);
+  const amounts=recentOrders.map(o=>orderCnyCents(o.amount));
+  const gmv=amounts.every((value):value is number=>value!==null)?formatDemoGmv(amounts.reduce((total,value)=>total+(value??0),0)):"金额待核对";
+  const attention=risks.filter(r=>r.storeId===store.id);
+  return {kind:"analysis" as const,id:"store-analysis:"+store.id,storeId:store.id,name:store.name+" · 最近7天经营分析",
+   subtitle:"运营驾驶舱 · "+store.region,path:"/workbench/cockpit?storeId="+encodeURIComponent(store.id),
+   state:attention.length?"pending" as const:"running" as const,progress:0,
+   summary:"演示经营指标（近7天）：曝光 "+activity.impressions+"、点击 "+activity.clicks+"、订单 "+recentOrders.length+"、GMV "+gmv+"；经营预警 "+attention.length+" 项。数据为模拟展示，不代表实时平台统计；经营分析任务须经人工确认报告或复盘结果后才能完成。"};
+ });
+ return [...listings,...orders,...goalRows,...analytics];
 }
 export function projectBusinessSourceTask(record:BusinessSourceRecord,projectId:string){
- return {id:"project-source:"+record.kind+":"+record.id+":"+projectId,projectId,name:record.kind==="listing"?"刊登跟踪 · "+record.name:record.kind==="order"?"订单履约 · "+record.name:"经营目标跟踪 · "+record.name,
+ return {id:"project-source:"+record.kind+":"+record.id+":"+projectId,projectId,name:record.kind==="listing"?"刊登跟踪 · "+record.name:record.kind==="order"?"订单履约 · "+record.name:record.kind==="goal"?"经营目标跟踪 · "+record.name:"经营分析 · "+record.name,
  description:record.summary,scope:record.subtitle,state:record.state,progress:record.progress,time:"来源：原业务记录",
  sourceKind:record.kind,sourceId:record.id,sourceStoreId:record.storeId,businessPath:record.path,
  businessLabel:record.kind==="listing"?"刊登管理":record.kind==="order"?"店铺订单":"运营驾驶舱"};
