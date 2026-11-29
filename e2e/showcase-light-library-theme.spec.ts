@@ -432,7 +432,7 @@ test("archived project categories come from archived records and are hidden when
  await expect(root.getByText("广告复盘")).toBeVisible();
 });
 
-test("My Knowledge retains fixed search, group tools and table header in an empty workspace",async({page})=>{
+test("My Knowledge retains fixed controls and independently saved growth knowledge",async({page})=>{
  await page.goto("/shuomi/#/workbench/ai/knowledge/mine");
  const root=page.locator("[data-my-knowledge-groups]");
  await expect(root).toBeVisible();
@@ -444,8 +444,14 @@ test("My Knowledge retains fixed search, group tools and table header in an empt
  await expect(root.getByRole("button",{name:"管理分组"})).toBeVisible();
  await expect(root.getByRole("table")).toBeVisible();
  await expect(root.getByRole("columnheader")).toHaveCount(5);
- await expect(root.getByText("暂无知识库",{exact:true})).toBeVisible();
+ await expect(root.getByText("SHEIN 美国站经营数据分析与复盘规范",{exact:true})).toBeVisible();
  await expect(root.getByText("SHEIN 经营指标与利润核对规范（演示）")).toHaveCount(0);
+ const search=root.getByRole("textbox",{name:"搜索知识库名称"});
+ await search.fill("不存在的知识库-验收");
+ await root.getByRole("button",{name:"确定"}).click();
+ await expect(root.getByText("没有符合条件的知识库",{exact:true})).toBeVisible();
+ await search.fill("");await root.getByRole("button",{name:"确定"}).click();
+ await expect(root.getByText("SHEIN 美国站经营数据分析与复盘规范",{exact:true})).toBeVisible();
  await expect(root.getByRole("button",{name:"添加官方知识",exact:true})).toHaveCount(0);
 });
 
@@ -467,7 +473,8 @@ test("My Knowledge toolbar stays in one row and its table has no vertical scroll
  expect(Math.max(...positions.map(p=>center(p!)))-Math.min(...positions.map(p=>center(p!)))).toBeLessThan(6);
  const table=root.getByRole("table");
  const dimensions=await table.evaluate(el=>({height:el.getBoundingClientRect().height,rows:el.querySelectorAll("tbody tr").length}));
- expect(dimensions.rows).toBe(1);expect(dimensions.height).toBeGreaterThan(85);
+ await expect(root.getByText("SHEIN 美国站经营数据分析与复盘规范",{exact:true})).toBeVisible();
+ expect(dimensions.rows).toBe(2);expect(dimensions.height).toBeGreaterThan(85);
  const scroll=await root.locator('[class*="tableWrap"]').evaluate(el=>({height:el.clientHeight,scrollHeight:el.scrollHeight,overflowY:getComputedStyle(el).overflowY}));
  expect(scroll.scrollHeight-scroll.height).toBeLessThanOrEqual(2);
  expect(scroll.overflowY).not.toBe("scroll");
@@ -546,7 +553,7 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await expect(page.locator("[data-report-center]").getByText("美国站商品市场调研演示")).toBeVisible();
 });
 
-test("My Skills keeps filtering and group management visible in an empty workspace",async({page})=>{
+test("My Skills keeps filtering and group management visible with independent growth skill",async({page})=>{
  await page.goto("/shuomi/#/workbench/agents/skills/mine");
  const root=page.locator('[data-skill-showcase="true"]');
  const toolbar=root.getByRole("region",{name:"我的技能筛选"});
@@ -555,8 +562,13 @@ test("My Skills keeps filtering and group management visible in an empty workspa
  await expect(toolbar.getByRole("combobox",{name:"按技能分组筛选"})).toHaveCount(0);
  await expect(toolbar.getByRole("textbox",{name:"搜索技能名称"})).toBeVisible();
  await expect(root.getByRole("table")).toBeVisible();
- await expect(root.getByText("暂无已启用的技能",{exact:true})).toBeVisible();
+ await expect(root.getByText("SHEIN 店铺经营诊断与改善技能",{exact:true})).toBeVisible();
  await expect(root.getByText("SHEIN 店铺利润诊断流程（演示）")).toHaveCount(0);
+ const search=toolbar.getByRole("textbox",{name:"搜索技能名称"});
+ await search.fill("不存在的技能-验收");await toolbar.getByRole("button",{name:"确定"}).click();
+ await expect(root.getByText("没有符合条件的技能",{exact:true})).toBeVisible();
+ await search.fill("");await toolbar.getByRole("button",{name:"确定"}).click();
+ await expect(root.getByText("SHEIN 店铺经营诊断与改善技能",{exact:true})).toBeVisible();
  await toolbar.getByRole("button",{name:"管理分组"}).click();
  const dialog=page.getByRole("dialog",{name:"管理技能分组"});
  await expect(dialog).toBeVisible();
