@@ -13,6 +13,7 @@ import {readBusinessSourceRecords,projectBusinessSourceTask,businessSourceEvents
 import {ensureFirstGrowthProjectOutline,ensureFirstGrowthDiagnosisSkill,ensureFirstGrowthKnowledge,ensureFirstGrowthReferenceReport} from "./first-growth-project-demo";
 import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
+import {reconcileSixDemoProjects} from "./showcase-project-reconcile";
 const titles:Record<string,string>={home:"项目中心",active:"进行中项目",mine:"我的项目",recent:"最近访问",templates:"项目模板",archived:"已归档项目"};
 const descriptions:Record<string,string>={home:"从目标到成果，掌握项目进度；具体任务执行在任务中心完成。",active:"查看项目进度与关联资源，管理目标和阶段成果。",mine:"查看项目进度与关联资源，创建、配置及管理项目执行计划。",recent:"继续查看近期打开的项目与当前执行进度。",templates:"按业务需求选择官方模板，查看介绍后创建项目。",archived:"归档项目的资料与报告将继续保留，查看详情后可申请恢复。"};
 const fmt=(t:number)=>t>10000?new Date(t).toLocaleDateString("zh-CN"):"示例记录";
@@ -152,6 +153,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
   ensureFirstGrowthReferenceReport(organizationId,memberId);
   sessionStorage.setItem(growthSeed,"done");
  }
+ reconcileSixDemoProjects(organizationId,memberId);
  refresh();
 },[organizationId,memberId,pathname]);
  useEffect(()=>{refresh();setDetailId("");setTemplateName("");setConfirm(null);setFilter(new URLSearchParams(location.hash.split("?")[1]||"").get("status")||"全部");setGroupFilter("全部分组");setGroups(readPreviewProjectGroups());setGroupManager(false);setQuery("");setSearch("")},[pathname]);
