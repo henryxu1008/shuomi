@@ -590,12 +590,33 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await reportManager.getByRole("combobox",{name:"报告所属分组",exact:true}).selectOption("市场分析");
  await expect(reportManager).toHaveCount(0);
  await expect(reportRow.getByRole("cell",{name:"市场分析",exact:true})).toBeVisible();
- await reportRow.getByRole("button",{name:"更多",exact:true}).click();
- await reportManager.getByRole("button",{name:"收藏报告",exact:true}).click();
+ const title="美国站商品市场调研演示";
+ const addStar=reportRow.getByRole("button",{name:"收藏 "+title,exact:true});
+ const removeStar=reportRow.getByRole("button",{name:"取消收藏 "+title,exact:true});
+ await expect(addStar).toHaveAttribute("aria-pressed","false");
+ await addStar.click();
+ await expect(removeStar).toHaveAttribute("aria-pressed","true");
+ await expect(reports.getByRole("status")).toHaveCount(0);
  await expect(reportManager).toHaveCount(0);
  await page.goto("/shuomi/#/workbench/ai/reports/favorites");
- await expect(page.locator("[data-report-center]").getByText("美国站商品市场调研演示")).toBeVisible();
- await expect(page.locator("[data-report-center]").getByRole("row").filter({hasText:"美国站商品市场调研演示"}).getByRole("cell",{name:"市场分析",exact:true})).toBeVisible();
+ await expect(reportRow.getByRole("cell",{name:"市场分析",exact:true})).toBeVisible();
+ await expect(removeStar).toHaveAttribute("aria-pressed","true");
+ await page.reload();
+ await expect(removeStar).toHaveAttribute("aria-pressed","true");
+ await removeStar.click();
+ await expect(reportRow).toHaveCount(0);
+ await page.goto("/shuomi/#/workbench/ai/reports");
+ await expect(addStar).toHaveAttribute("aria-pressed","false");
+ await expect(reportRow.getByRole("cell",{name:"市场分析",exact:true})).toBeVisible();
+ await reportRow.getByRole("button",{name:"查看内容",exact:true}).click();
+ const reportDetail=page.getByRole("dialog",{name:"查看报告",exact:true});
+ await expect(reportDetail).toBeVisible();
+ await reportDetail.getByRole("button",{name:"收藏 "+title,exact:true}).click();
+ await expect(reportDetail.getByRole("button",{name:"取消收藏 "+title,exact:true})).toHaveAttribute("aria-pressed","true");
+ await reportDetail.getByRole("button",{name:"关闭报告",exact:true}).click();
+ await expect(removeStar).toHaveAttribute("aria-pressed","true");
+ await page.goto("/shuomi/#/workbench/ai/reports/favorites");
+ await expect(reportRow.getByRole("cell",{name:"市场分析",exact:true})).toBeVisible();
 });
 
 test("My Skills keeps filtering and group management visible with independent growth skill",async({page})=>{
