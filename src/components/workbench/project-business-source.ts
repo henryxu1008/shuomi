@@ -1,0 +1,74 @@
+"use client";
+
+import {readShowcaseUploadTasks,showcaseUploadTasksEvent} from "./listing/showcase-upload-tasks";
+import {readDemoOrders} from "./stores/showcase-order-demo";
+import {readDemoStoreBindings} from "./store-binding-demo";
+import type {DemoGoal} from "./showcase-goal-form";
+import type {DemoProjectTask} from "./showcase-project-data";
+
+export type BusinessSourceKind="listing"|"order"|"goal";
+export type BusinessSourceRecord={
+ kind:BusinessSourceKind;id:string;storeId:string;name:string;subtitle:string;
+ path:string;state:DemoProjectTask["state"];progress:number;summary:string;
+};
+export const businessSourceEvents=[showcaseUploadTasksEvent,"shuomi:demo-orders-updated","shuomi:cockpit-goals-updated","storage"] as const;
+const goalKey=(org:string,member:string)=>"shuomi:cockpit-demo-goals-v2:"+org+":"+member;
+function scopedStores(org:string,member:string){
+ // Demonstration data is member-scoped. Do not include other team members' records
+ // in a task picker, even if the current operator can view aggregate dashboards.
+ return readDemoStoreBindings(org).filter(store=>store.ownerMemberId===member&&!store.archived&&Boolean(store.platformStoreId));
+}
+export function readBusinessSourceRecords(org:string,member:string):BusinessSourceRecord[]{
+ if(typeof window==="undefined")return [];
+ const stores=scopedStores(org,member);
+ const allowed=new Set(stores.map(s=>s.id));
+ const listings=readShowcaseUploadTasks(org,member).filter(t=>allowed.has(t.storeId)).map(task=>{
+  const state:DemoProjectTask["state"]=task.status==="模拟已提交"&&task.demoSubmission?"completed":task.status==="待补全"?"revision":task.status==="待执行智能体"?"running":"pending";
+  const progress=state==="completed"?100:state==="revision"?20:state==="running"?40:task.status==="待平台提交"?85:70;
+  return {kind:"listing" as const,id:task.id,storeId:task.storeId,name:task.batchName+" · "+task.storeName,
+   subtitle:task.status+" · "+task.productCount+" 款商品",path:"/workbench/listing?taskId="+encodeURIComponent(task.id),
+   state,progress,summary:"商品刊登记录状态："+task.status+"。"+(task.demoSubmission?"仅为演示提交，非外部平台正式成功。":"审核和提交仍在原刊登管理模块处理。")};
+ });
+ const orders=readDemoOrders(org,stores).filter(o=>allowed.has(o.storeId)).map(order=>{
+  const state:DemoProjectTask["state"]=order.stage>=4?"completed":order.stage===0||order.stage===2||order.stage===3&&!order.trackingNumber?"pending":"running";
+  const progress=order.stage>=4?100:Math.max(0,Math.min(90,order.stage*22));
+  return {kind:"order" as const,id:order.id,storeId:order.storeId,name:order.id+" · "+order.name,
+   subtitle:["待处理","待采购 / 收货","待装箱 / 发货","物流运输中","已完成"][order.stage]||"履约待核对",
+   path:"/workbench/store-orders?orderId="+encodeURIComponent(order.id)+"&storeId="+encodeURIComponent(order.storeId),
+   state,progress,summary:"订单履约阶段："+(["待处理","待采购 / 收货","待装箱 / 发货","物流运输中","已完成"][order.stage]||"待核对")+
+   (order.trackingNumber?"；运单号已记录":"；暂无运单记录")+"。此处为店铺订单演示数据，未执行真实物流交接。"};
+ });
+ let goals:DemoGoal[]=[];
+ try{const parsed:unknown=JSON.parse(sessionStorage.getItem(goalKey(org,member))||"[]");if(Array.isArray(parsed))goals=parsed.filter((g):g is DemoGoal=>Boolean(g&&typeof g==="object"&&typeof g.name==="string"&&Array.isArray(g.storeIds)&&g.storeIds.every((id:unknown)=>typeof id==="string")))}catch{}
+ const goalRows=goals.filter(g=>!g.deleted&&g.storeIds.length>0&&g.storeIds.every(id=>allowed.has(id))).map((goal,index)=>{
+  const matching=readDemoOrders(org,stores).filter(o=>goal.storeIds.includes(o.storeId));
+  let ratio:number|null=null;
+  if(goal.metric==="订单量"&&Number(goal.value)>0)ratio=matching.length/Number(goal.value);
+  if(goal.metric==="销售额"&&Number(goal.value)>0&&goal.currencyTargets){
+   const entries=Object.entries(goal.currencyTargets);
+   if(entries.length===1){const [currency,target]=entries[0];const symbol:Record<string,string>={USD:"US$",CAD:"CA$",GBP:"£",EUR:"€",CNY:"¥"};const unit=symbol[currency];const amount=matching.map(o=>o.amount).filter(x=>unit&&x.startsWith(unit)).map(x=>Number(x.slice(unit.length).replace(/,/g,"")));if(unit&&amount.length===matching.length&&Number(target)>0)ratio=amount.reduce((a,b)=>a+b,0)/Number(target);}
+  }
+  const pct=ratio===null?0:Math.max(0,Math.min(100,Math.round(ratio*100)));
+  const name=goal.name;
+  return {kind:"goal" as const,id:goal.id||"goal-index:"+index,storeId:goal.storeIds[0],name,subtitle:goal.metric+" · "+goal.period+" · "+goal.store,
+   path:"/workbench/cockpit",state:goal.active===false?"pending" as const:"running" as const,progress:pct,
+   summary:ratio===null?"经营目标已引用，但当前数据不足以可靠计算完成比例；请到运营驾驶舱核对。":
+   "经营目标当前演示完成比例："+Math.round(ratio*100)+"%。达到目标不代表分析任务自动完成，需另行记录复盘结论。"};
+ });
+ return [...listings,...orders,...goalRows];
+}
+export function projectBusinessSourceTask(record:BusinessSourceRecord,projectId:string){
+ return {id:"project-source:"+record.kind+":"+record.id+":"+projectId,projectId,name:record.kind==="listing"?"刊登跟踪 · "+record.name:record.kind==="order"?"订单履约 · "+record.name:"经营目标跟踪 · "+record.name,
+ description:record.summary,scope:record.subtitle,state:record.state,progress:record.progress,time:"来源：原业务记录",
+ sourceKind:record.kind,sourceId:record.id,sourceStoreId:record.storeId,businessPath:record.path,
+ businessLabel:record.kind==="listing"?"刊登管理":record.kind==="order"?"店铺订单":"运营驾驶舱"};
+}
+export function withBusinessSourceState<T extends DemoProjectTask>(tasks:T[],org:string,member:string):T[]{
+ const records=readBusinessSourceRecords(org,member);
+ return tasks.map(task=>{
+  if(!task.sourceKind||!task.sourceId)return task;
+  const source=records.find(record=>record.kind===task.sourceKind&&record.id===task.sourceId&&(!task.sourceStoreId||task.sourceStoreId===record.storeId));
+  if(!source)return {...task,state:"errors" as const,progress:0,result:"关联业务记录无法读取；可能已删除、无权限或来源已失效。任务历史仍保留。",description:"需要在原业务模块重新选择有效记录。"};
+  return {...task,state:source.state,progress:source.progress,description:source.summary,result:source.summary,time:"来源：原业务记录",businessPath:source.path,businessLabel:task.businessLabel||source.kind};
+ });
+}
