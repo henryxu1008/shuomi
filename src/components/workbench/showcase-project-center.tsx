@@ -40,7 +40,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const monitoringTasks=linkedTasks.filter(t=>t.sourceKind==="goal"||t.sourceKind==="analysis");
  const summary=summarizeProjectWorkflow(detail??{status:"进行中"} as PreviewProject,linkedTasks);
  const derivedProgress=summary.progress;
- const derivedStatus=summary.status;
+ let derivedStatus=summary.status;
  const linkedReports=detail?readPreviewReports(organizationId,memberId).reports.filter(r=>r.projectId===detail.id):[];
  const resolvedResourceLinks=detail?.links?.map(link=>{
   if(link.kind==="skill"&&!readPersonalPreviewSkills(organizationId,memberId).some(x=>x.id===link.id))return {...link,status:"待配置" as const,note:"该技能目前不在我的技能中"};
@@ -54,7 +54,11 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
   return link;
  })??[];
 
- const acceptanceBlockers=[...executionTasks.filter(task=>task.state!=="completed").map(task=>"任务「"+task.name+"」尚未完成"),...resolvedResourceLinks.filter(link=>(link.kind==="store"||link.kind==="batch")&&link.status!=="演示可引用").map(link=>"业务资源「"+link.label+"」需重新确认")];
+ const acceptanceBlockers=[...executionTasks.filter(task=>task.state!=="completed").map(task=>"任务「"+task.name+"」尚未完成"),
+  ...resolvedResourceLinks.filter(link=>(link.kind==="store"||link.kind==="batch")&&link.status!=="演示可引用").map(link=>"业务资源「"+link.label+"」需重新确认"),
+  ...(detail?.finalAcceptance?.reportIds??[]).filter(id=>!readPreviewReports(organizationId,memberId).reports.some(row=>row.id===id)).map(id=>"验收引用报告已失效："+id)];
+ if(summary.acceptanceValid&&acceptanceBlockers.length>0)derivedStatus="待确认";
+ const finalAcceptanceValid=summary.acceptanceValid&&acceptanceBlockers.length===0;
   const availableProjectResources=resourcePicker==="store"?readDemoStoreBindings(organizationId).filter(store=>store.ownerMemberId===memberId&&!store.archived&&!!store.platformStoreId&&!store.connectionIssue&&demoStoreServiceActive(store)).map(store=>({kind:"store" as const,id:store.id,label:store.name+" · "+store.region,path:"/workbench/stores?storeId="+encodeURIComponent(store.id)})):resourcePicker==="batch"?readDemoCollectionBatches(organizationId,memberId).map(batch=>({kind:"batch" as const,id:batch.id,label:batch.name+" · "+batch.products.length+"款商品",path:"/workbench/data/mine"})):resourcePicker==="skill"?readPersonalPreviewSkills(organizationId,memberId).filter(x=>x.id).map(x=>({kind:"skill" as const,id:x.id!,label:x.name,path:"/workbench/agents/skills/mine"})):resourcePicker==="knowledge"?readKnowledgeState(organizationId,memberId).items.map(x=>({kind:"knowledge" as const,id:x.id,label:x.name,path:"/workbench/ai/knowledge/mine"})):resourcePicker==="report"?readPreviewReports(organizationId,memberId).reports.map(x=>({kind:"report" as const,id:x.id,label:x.title,path:"/workbench/ai/reports/all"})):[];
  const visibleProjectResources=availableProjectResources.filter(x=>x.label.toLocaleLowerCase().includes(resourceQuery.toLocaleLowerCase())&&(!detail?.links?.some(link=>link.kind===x.kind&&link.id===x.id)));
  const attachResource=(item:(typeof availableProjectResources)[number])=>{
@@ -163,10 +167,16 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
    const now=Date.now();const next:PreviewProject={...detail,status:"已完成",progress:100,updated:now,milestone:"最终成果验收通过",finalAcceptance:{confirmedAt:now,confirmedBy:memberId,conclusion,taskFingerprint:summary.fingerprint,reportIds:acceptanceReportIds.filter(id=>linkedReports.some(r=>r.id===id))}};
    if(save(next)){setAcceptanceNote("");setAcceptanceReportIds([]);setNotice("最终验收已记录，项目正式完成；原业务记录和报告保持不变")}
   };
-  const update=()=>{if(!detail||detail.status==="已归档"||!milestone.trim())return;if(status==="已完成"&&!summary.acceptanceValid){setDetailTab("results");setNotice("请先完成项目成果核对和最终验收，再将项目标记为已完成");return;}const resolved=summary.acceptanceValid?"已完成":executionTasks.length?derivedStatus:status==="已完成"?"待确认":status;const next={...detail,milestone:milestone.trim(),progress:executionTasks.length?(derivedProgress??0):resolved==="已完成"?100:Math.min(progress,99),status:resolved,updated:Date.now()};if(save(next))setNotice("项目进展已保存")};
+  const update=()=>{if(!detail||detail.status==="已归档"||!milestone.trim())return;if(status==="已完成"&&!finalAcceptanceValid){setDetailTab("results");setNotice("请先完成项目成果核对和最终验收，再将项目标记为已完成");return;}const resolved=finalAcceptanceValid?"已完成":executionTasks.length?derivedStatus:status==="已完成"?"待确认":status;const next={...detail,milestone:milestone.trim(),progress:executionTasks.length?(derivedProgress??0):resolved==="已完成"?100:Math.min(progress,99),status:resolved,updated:Date.now()};if(save(next))setNotice("项目进展已保存")};
  const archive=()=>{if(!detail)return;const now=Date.now();const next:PreviewProject=confirm==="restore"?{...detail,status:detail.previousStatus||"进行中",archivedAt:undefined,updated:now}:{...detail,status:"已归档",previousStatus:detail.status==="已归档"?detail.previousStatus:detail.status,archivedAt:now,updated:now};if(save(next)){setNotice(confirm==="restore"?"项目已恢复":"项目已归档，成果已保留");close()}};
  const chat=(mode:"create"|"reference",value="")=>{close();router.push(projectChatUrl(mode,value))};
- const projectStatus=(p:PreviewProject):ProjectStatus=>summarizeProjectWorkflow(p,readShowcaseTaskCenterTasks(organizationId,memberId).filter(t=>t.projectId===p.id)).status;
+ const projectStatus=(p:PreviewProject):ProjectStatus=>{
+  const summary=summarizeProjectWorkflow(p,readShowcaseTaskCenterTasks(organizationId,memberId).filter(t=>t.projectId===p.id));
+  if(!summary.acceptanceValid||p.status==="已归档")return summary.status;
+  const invalid=(p.links??[]).some(link=>link.kind==="store"?!readDemoStoreBindings(organizationId).some(store=>store.id===link.id&&!store.archived&&!!store.platformStoreId&&(memberId==="admin"||store.ownerMemberId===memberId)&&!store.connectionIssue&&demoStoreServiceActive(store)):link.kind==="batch"&&!readDemoCollectionBatches(organizationId,memberId).some(batch=>batch.id===link.id));
+  const missingReports=(p.finalAcceptance?.reportIds??[]).some(id=>!readPreviewReports(organizationId,memberId).reports.some(report=>report.id===id));
+  return invalid||missingReports?"待确认":summary.status;
+ };
  const view=records.filter(p=>tab==="archived"?p.status==="已归档":tab==="recent"?p.status!=="已归档"&&p.visited>0:tab==="active"?["进行中","待确认"].includes(projectStatus(p)):p.status!=="已归档").filter(p=>(filter==="全部"||(projectStatus(p)===filter||p.category===filter))&&[p.name,p.goal,p.scope,p.category,p.milestone].join(" ").includes(search)).sort((a,b)=>(tab==="recent"||filter==="最近访问")?b.visited-a.visited:b.updated-a.updated);
  const visible=tab==="home"?view.slice(0,4):view;
  const templates=projectTemplates.filter(p=>(filter==="全部"||p.category===filter)&&[p.name,p.description].join(" ").includes(search));
@@ -243,8 +253,8 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
      <div className={s.projectTabHeading}><h3>项目引用资源</h3><span>共 {resolvedResourceLinks.length} 项</span></div><div className={s.projectResourcePickerActions}>{detail.status!=="已归档"&&<><button type="button" onClick={()=>{setResourcePicker("store");setResourceQuery("")}}>选择已有店铺</button><button type="button" onClick={()=>{setResourcePicker("batch");setResourceQuery("")}}>选择商品批次</button><button type="button" onClick={()=>{setResourcePicker("skill");setResourceQuery("")}}>引用技能</button><button type="button" onClick={()=>{setResourcePicker("knowledge");setResourceQuery("")}}>引用知识</button><button type="button" onClick={()=>{setResourcePicker("report");setResourceQuery("")}}>引用已有报告</button></>}</div><p className={s.projectEmpty}>引用不改变资源归属；解除引用也不会删除原资源。</p>
      {resolvedResourceLinks.length?<div className={s.projectCompactList}>{resolvedResourceLinks.map(link=><div key={link.kind+":"+link.id} className={s.projectResourceRow}><div><strong>{link.label}</strong><small>{link.status}{link.note?" · "+link.note:""}</small></div><div>{["skill","knowledge","report"].includes(link.kind)?<button type="button" onClick={()=>previewResource(link.kind,link.id)}>查看</button>:null}{link.path?<button type="button" onClick={()=>{const path=link.path;if(!path)return;router.push(link.kind==="store"?"/workbench/stores?preview=1&storeId="+encodeURIComponent(link.id):path+(path.includes("?")?"&":"?")+"preview=1")}}>前往</button>:null}{detail.status!=="已归档"&&<button type="button" onClick={()=>setUnlinkTarget({kind:link.kind,id:link.id,label:link.label})}>解除引用</button>}</div></div>)}</div>:<p className={s.projectEmpty}>暂无关联资源</p>}
     </>:<>
-     <div className={s.projectTabHeading}><h3>最终成果验收</h3><span>{summary.acceptanceValid?"已确认完成":summary.readyForAcceptance?"待最终确认":"等待执行任务完成"}</span></div>
-       {summary.acceptanceValid&&detail.finalAcceptance?<div className={s.projectStageBlock}><strong>最终验收已通过</strong><p>确认人：{detail.finalAcceptance.confirmedBy} · {new Date(detail.finalAcceptance.confirmedAt).toLocaleString("zh-CN")}</p><p>{detail.finalAcceptance.conclusion}</p><small>报告引用 {detail.finalAcceptance.reportIds.length} 份；业务审核仍由原模块负责</small></div>:<>
+     <div className={s.projectTabHeading}><h3>最终成果验收</h3><span>{finalAcceptanceValid?"已确认完成":summary.readyForAcceptance?"待最终确认":"等待执行任务完成"}</span></div>
+       {finalAcceptanceValid&&detail.finalAcceptance?<div className={s.projectStageBlock}><strong>最终验收已通过</strong><p>确认人：{detail.finalAcceptance.confirmedBy} · {new Date(detail.finalAcceptance.confirmedAt).toLocaleString("zh-CN")}</p><p>{detail.finalAcceptance.conclusion}</p><small>报告引用 {detail.finalAcceptance.reportIds.length} 份；业务审核仍由原模块负责</small></div>:<>
         <p className={s.projectEmpty}>任务执行完成不代表项目目标已经验收。请核对实际任务结果、业务记录及可用成果后，再确认项目完成。报告可选，不能强制所有项目生成报告。</p>
         {acceptanceBlockers.length?<div className={s.projectStageBlock}><h4>待解决事项（{acceptanceBlockers.length}）</h4>{acceptanceBlockers.map((text,i)=><p key={i}>{text}</p>)}</div>:<p className={s.projectEmpty}>已满足任务完成条件，请填写最终成果结论并确认。</p>}
         {detail.status!=="已归档"&&<div className={s.projectStageBlock}>
