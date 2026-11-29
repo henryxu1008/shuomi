@@ -12,7 +12,7 @@ import {readPodPrintLineage} from "./pod-print-lineage";
 import {isShowcasePODScope,showcasePODReviewPrints,SHOWCASE_SDS_POD_BATCH_ID} from "./pod-showcase-print-demo";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {withBusinessSourceState,businessSourceEvents} from "./project-business-source";
-import {orderedProjectTasks,isFiniteExecutionTask,firstIncompleteTaskIndex} from "./project-execution-plan";
+import {orderedProjectTasks,isFiniteExecutionTask,firstIncompleteTaskIndex} from "./project-step-order";
 import {readPersonalPreviewSkills} from "./showcase-skill-library";
 import {readKnowledgeState} from "./showcase-knowledge-groups";
 import {readPreviewReports} from "./showcase-report-center";
