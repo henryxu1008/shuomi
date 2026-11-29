@@ -40,7 +40,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const plannedTasks=orderedProjectTasks(linkedTasks);
  const executionTasks=plannedTasks.filter(isFiniteExecutionTask);
  const currentStepIndex=firstIncompleteTaskIndex(executionTasks);
- const currentTask=currentStepIndex>=0?executionTasks[currentStepIndex]:undefined;
+ 
  const monitoringTasks=plannedTasks.filter(t=>t.sourceKind==="goal"||t.sourceKind==="analysis"||t.state==="scheduled");
  const summary=summarizeProjectWorkflow(detail??{status:"进行中"} as PreviewProject,linkedTasks);
  const derivedProgress=summary.progress;
@@ -239,15 +239,6 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
    <div className={s.projectOverviewSection}><small>项目目标</small><p>{detail.goal}</p></div>
    <div className={s.projectOverviewSection}><small>业务范围</small><p>{detail.scope||"暂未限定"}</p></div>
    <div className={s.projectOverviewSection}><small>当前阶段</small><strong>{detail.milestone||"待规划"}</strong></div>
-   {currentTask&&<div className={s.projectOverviewSection}><small>当前待处理</small><p>{currentTask.name}</p></div>}
-   {detail.status!=="已归档"&&!detail.started&&<div className={s.projectProgressEditor}>
-    <button type="button" className={s.projectEditToggle} aria-expanded={showProgressEditor} onClick={()=>setShowProgressEditor(v=>!v)}>{showProgressEditor?"收起编辑":"编辑项目进展"}</button>
-    {showProgressEditor&&<div className={s.projectEditFields}>
-     {executionTasks.length===0&&<label>项目状态<select aria-label="项目状态" value={status} onChange={e=>setStatus(e.target.value as Exclude<ProjectStatus,"已归档">)}><option value="进行中">进行中</option><option value="待确认">待确认</option><option value="已完成">已完成</option></select></label>}
-     <label>当前阶段<input aria-label="当前项目里程碑" value={milestone} maxLength={100} onChange={e=>setMilestone(e.target.value)} placeholder="填写当前阶段"/></label>
-     <button type="button" className={s.primary} onClick={()=>{update();setShowProgressEditor(false)}} disabled={!milestone.trim()}>保存进展</button>
-    </div>}
-   </div>}
   </aside>
   <section className={s.projectMain}>
    <nav className={s.projectDetailTabs} aria-label="项目详情内容">
