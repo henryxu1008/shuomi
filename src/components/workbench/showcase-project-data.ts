@@ -1,5 +1,5 @@
 export type ProjectStatus="进行中"|"待确认"|"已完成"|"已归档";
-export type PreviewProject={id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[]};
+export type PreviewProject={id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[];started?:boolean;duration?:string;expectedOutcomes?:string[]};
 export const PROJECT_ROOT="/workbench/ai/projects";
 const KEY="shuomi-preview-projects-clean-v1";
 const RETIRED_DEMO_IDS=new Set(["demo-project-supplier","demo-project-shein-sync"]);

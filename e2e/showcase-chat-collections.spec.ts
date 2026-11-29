@@ -157,7 +157,7 @@ test("conversation stays in original composer for all right-hand work modes",asy
  await page.getByLabel("描述你的业务目标").fill("管理本月商品上新");
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  await page.getByRole("textbox",{name:"项目名称"}).fill("会话内项目");
- await page.getByLabel("会话内确认任务").getByRole("button",{name:"确认并继续"}).click();
+ await page.getByLabel("会话内确认任务").getByRole("button",{name:"确认创建项目"}).click();
  await expect(thread).toContainText("会话内项目");
  expect(page.url()).toBe(original);
  for(const [name,action] of [["加入我的知识库","整理知识条目"],["保存为我的技能","生成技能草案"],["加入我的报告","生成报告草案"]]){
@@ -344,6 +344,7 @@ test("draft 查看 opens concrete outcome previews and keeps task plans in the c
   await composer.getByRole("button",{name:entry.action}).click();
   const confirmation=thread.getByRole("region",{name:"会话内确认任务"});
   await expect(confirmation).toBeVisible();
+  if(entry.kind==="项目"){await expect(confirmation).toContainText("项目执行计划");await expect(confirmation).toContainText("预期成果");await confirmation.getByRole("button",{name:"继续修改",exact:true}).click();continue;}
   await confirmation.getByRole("button",{name:"查看详情"}).click();
   const details=confirmation.getByRole("region",{name:"当前任务计划完整详情"});
   await expect(details).toContainText(entry.topic);
@@ -375,7 +376,7 @@ test("business examples fill complete prompts and create project resource drafts
  await right.getByRole("button",{name:"加入我的项目",exact:true}).click();
  await right.getByRole("button",{name:/创建POD新品开发项目/}).click();
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
- await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"确认并继续"}).click();
+ await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"确认创建项目"}).click();
  const thread=page.getByLabel("聊天记录");
  await expect(thread).toContainText("已创建本地演示项目");
  await thread.getByRole("button",{name:"查看完整知识条目"}).click();
@@ -414,4 +415,25 @@ test("chat actions remain fixed and recent saved conversations restore their mes
  await page.getByRole("button",{name:"继续会话",exact:true}).click();
  await expect(page.getByLabel("聊天记录")).toContainText("固定导航历史验收");
  await expect(nav.getByRole("button",{name:"最近",exact:true})).toBeVisible();
+});
+
+test("project proposal is clear and creation stays separate from starting",async({page})=>{
+ await page.goto("/shuomi/#/workbench/ai/chat/new");
+ const modes=page.getByRole("complementary",{name:"选择执行方式"});
+ await modes.getByRole("button",{name:"加入我的项目",exact:true}).click();
+ await modes.getByRole("button",{name:/创建无需店铺的创业项目/}).click();
+ await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
+ const proposal=page.getByRole("region",{name:"会话内确认任务"});
+ for(const text of ["项目目标","项目执行计划","关联资源","预期成果"])await expect(proposal).toContainText(text);
+ await expect(proposal.getByRole("button",{name:"选择店铺",exact:true})).toHaveCount(0);
+ await expect(proposal.getByRole("checkbox")).toHaveCount(0);
+ await proposal.getByRole("button",{name:"确认创建项目"}).click();
+ const thread=page.getByLabel("聊天记录");
+ await expect(thread).toContainText("待启动");
+ const project=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]")[0]);
+ expect((await project()).started).toBe(false);
+ await thread.getByRole("button",{name:"启动项目",exact:true}).click();
+ await expect(thread).toContainText("首阶段准备任务已进入任务中心待确认");
+ expect((await project()).started).toBe(true);
+ await expect(thread.getByRole("button",{name:"启动项目",exact:true})).toHaveCount(0);
 });
