@@ -100,6 +100,9 @@ test("generic project launches a linked task from its own detail, not a POD-only
  await page.locator('tr[data-project-id="demo-project-selected-sales"]').getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await detail.getByRole("button",{name:"执行任务"}).click();
+ await detail.getByRole("button",{name:"引用已有任务"}).click();
+ await expect(detail.getByRole("dialog",{name:"引用已有任务"})).toBeVisible();
+ await detail.getByRole("button",{name:"关闭任务选择"}).click();
  await detail.getByRole("button",{name:"新建关联任务"}).click();
  await expect(page).toHaveURL(/taskMode=task/);
  await expect(page).toHaveURL(/projectId=demo-project-selected-sales/);
