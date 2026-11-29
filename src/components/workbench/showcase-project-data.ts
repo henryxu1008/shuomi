@@ -17,7 +17,7 @@ export const demoProjectScenarios:PreviewProject[]=[
  R("store","demo-shein-store-one","一号店（SHEIN 美国站）","待选择","/workbench/stores","请在店铺中心确认当前账号确有此店铺及其真实平台 ID"),
  R("module","cockpit","运营驾驶舱","演示可引用","/workbench/cockpit"),
  R("module","task-center","任务中心","演示可引用","/workbench/ai/tasks"),
- R("report","report-center","我的报告","演示可引用","/workbench/ai/reports"),
+ R("module","report-center","我的报告","演示可引用","/workbench/ai/reports"),
  R("skill","demo-skill-profit","SHEIN 店铺利润诊断流程（演示）","演示可引用","/workbench/agents/skills/mine","已创建具体技能定义，但不代表真实自动计算"),
  R("knowledge","demo-knowledge-profit","SHEIN 经营指标与利润核对规范（演示）","演示可引用","/workbench/ai/knowledge/mine"),
  R("report","demo-report-growth","利润诊断准备报告（演示）","演示可引用","/workbench/ai/reports","可查看完整章节，未使用真实经营数据")
@@ -31,7 +31,7 @@ export const demoProjectScenarios:PreviewProject[]=[
  R("batch","pod-apparel-demo","POD 服装演示批次","待选择","/workbench/data/mine","具体批次 ID 需从当前账号我的数据中选取"),
  R("agent","pod.design.agent","POD刊登智能体","演示可引用","/workbench/agents/mine","当前演示默认已启用；执行需确认当前组织启用状态"),
  R("tool","pod-artwork","POD素材管理工具","演示可引用","/workbench/tools/mine"),
- R("module","listing","刊登管理","演示可引用","/workbench/supply/mine/procurement"),
+ R("module","listing","刊登管理","演示可引用","/workbench/listing"),
  R("skill","demo-skill-pod-review","POD 多变体图片审核流程（演示）","演示可引用","/workbench/agents/skills/mine","规则已创建，真实图片处理尚未执行"),
  R("knowledge","demo-knowledge-pod","POD 服装主图与变体审核规则（演示）","演示可引用","/workbench/ai/knowledge/mine"),
  R("report","demo-report-pod","POD 新品开发阶段质量检查报告（演示）","演示可引用","/workbench/ai/reports"),
@@ -48,7 +48,7 @@ export const demoProjectScenarios:PreviewProject[]=[
  R("product","SMYX-DEMO-002","宽松连帽卫衣 · SMYX-DEMO-002","演示可引用","/workbench/supply/selected"),
  R("batch","selected-collected","硕米优选采集批次","待选择","/workbench/data/mine","必须由当前账号在货盘选择具体 SKU 后创建，不能预设已生成"),
  R("agent","product.content.agent","商品优化智能体","演示可引用","/workbench/agents/mine","当前组织启用状态以智能体市场为准"),
- R("module","listing","刊登管理","演示可引用","/workbench/supply/mine/procurement"),
+ R("module","listing","刊登管理","演示可引用","/workbench/listing"),
  R("skill","demo-skill-selected-listing","优选选品与SHEIN刊登检查（演示）","演示可引用","/workbench/agents/skills/mine"),
  R("knowledge","demo-knowledge-selected","优选SKU采集与刊登规范（演示）","演示可引用","/workbench/ai/knowledge/mine"),
  R("report","demo-report-selected","优选SKU选品与刊登风险记录（演示）","演示可引用","/workbench/ai/reports"),
@@ -83,7 +83,7 @@ export const completedProjectScenario:PreviewProject={
  scope:"商品内容优化 · SHEIN 美国站",category:"商品优化",milestone:"阶段验收已完成",progress:100,status:"已完成",
  updated:Date.now()-18000000,visited:Date.now()-3600000,
  reports:[],resources:["商品优化流程","阶段审核结果"],
- links:[R("module","listing","刊登管理","演示可引用","/workbench/supply/mine/procurement"),
+ links:[R("module","listing","刊登管理","演示可引用","/workbench/listing"),
  R("skill","demo-skill-selected-listing","硕米优选选品与SHEIN刊登检查（演示）","演示可引用","/workbench/agents/skills/mine"),
  R("knowledge","demo-knowledge-selected","硕米优选货盘SKU采集与刊登规范（演示）","演示可引用","/workbench/ai/knowledge/mine")],
  stages:stages(
@@ -181,7 +181,7 @@ export function upgradeLegacyDemoProjects(org="SM-ENT-000001",member="admin"){
    link.kind==="store"&&["demo-shein-store-one","pod-target"].includes(link.id)||
    link.kind==="batch"&&["pod-apparel-demo","selected-collected"].includes(link.id)
   );
-  const fixedLinks=prior.map(link=>fixturePlaceholder(link)?{...link,status:"待选择" as const,note:"旧演示占位引用；请从当前账号实际店铺或批次选择，原数据不会被覆盖"}:link);
+  const fixedLinks=prior.map(link=>fixturePlaceholder(link)?{...link,status:"待选择" as const,note:"旧演示占位引用；请从当前账号实际店铺或批次选择，原数据不会被覆盖"}:link.kind==="report"&&link.id==="report-center"?{...link,kind:"module" as const}:link.kind==="module"&&link.id==="listing"?{...link,path:"/workbench/listing"}:link);
   const hasRealStore=fixedLinks.some(link=>link.kind==="store"&&link.status==="演示可引用");
   const hasRealBatch=fixedLinks.some(link=>link.kind==="batch"&&link.status==="演示可引用");
   const links=fixedLinks.filter(link=>!(fixturePlaceholder(link)&&((link.kind==="store"&&hasRealStore)||(link.kind==="batch"&&hasRealBatch))));
@@ -198,7 +198,8 @@ export function upgradeLegacyDemoProjects(org="SM-ENT-000001",member="admin"){
    conclusion:"旧版演示商品检查与内容优化任务已标记完成；此为模拟验收记录，不代表真实平台刊登或真实授权。",
    taskFingerprint:projectTaskFingerprint(demoProjectTasks.filter(t=>t.projectId===p.id)),reportIds:[]}:p.finalAcceptance;
   const status:ProjectStatus=p.status==="已归档"?"已归档":p.status==="已完成"&&!finalAcceptance?"待确认":p.status;
-  const upgraded={...p,links,resources:links.map(link=>link.label),stages:normalizeStages,status,finalAcceptance};
+  const linksChanged=JSON.stringify(links)!==JSON.stringify(prior);
+  const upgraded={...p,links,resources:linksChanged?links.map(link=>link.label):p.resources,stages:normalizeStages,status,finalAcceptance};
   if(JSON.stringify(upgraded)!==JSON.stringify(p))changed++;
   return upgraded;
  });
