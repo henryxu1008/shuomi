@@ -1286,3 +1286,66 @@
 .projectPlanColumns[data-compact="true"] .projectResourceLine small{font-size:12px!important;line-height:1.4!important}
 .projectPlanColumns[data-compact="true"] .projectResourceActions button{font-size:12px!important;padding:6px 8px!important}
 @media(max-width:520px){.projectPlanColumns[data-compact="true"] .projectResourceLine{grid-template-columns:minmax(0,1fr)!important}.projectPlanColumns[data-compact="true"] .projectResourceLine>div.projectResourceActions{grid-column:1!important;grid-row:2!important;justify-self:end!important}.projectPlanColumns[data-compact="true"] .projectResourceLine>button{grid-column:1!important;grid-row:2!important}}
+
+/* Project tasks: display-first rows, edit only on demand. This avoids the legacy textarea grid. */
+.projectPlan .projectPlanColumns[data-compact="true"] .projectPhases{
+ display:flex!important;flex-direction:column!important;gap:7px!important;
+}
+.projectPlan .projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard{
+ display:grid!important;grid-template-columns:30px minmax(0,1fr) auto!important;
+ grid-template-rows:auto!important;align-items:center!important;column-gap:10px!important;
+ row-gap:6px!important;padding:9px 11px!important;min-height:0!important;
+ border:1px solid var(--cn-border)!important;border-radius:8px!important;
+ background:var(--cn-inset)!important;
+}
+.projectPlan .projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard>b{
+ grid-column:1!important;grid-row:1!important;align-self:center!important;
+ width:28px;height:28px;
+}
+.projectPlan .projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard>div.projectStageDisplay,
+.projectPlan .projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard>div.projectStageEditor{
+ grid-column:2!important;grid-row:1!important;min-width:0!important;
+ display:flex!important;flex-direction:column!important;gap:4px!important;
+ padding:0!important;align-self:center!important;
+}
+.projectPlan .projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard .projectStageDisplay strong{
+ display:block!important;font-size:14px!important;line-height:1.45!important;
+ padding:0!important;white-space:normal!important;overflow-wrap:anywhere!important;
+}
+.projectPlan .projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard .projectStageDisplay span{
+ display:block!important;white-space:normal!important;overflow-wrap:anywhere!important;
+ font-size:13px!important;line-height:1.45!important;color:var(--cn-muted)!important;
+}
+.projectPlan .projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard>div.planningTaskActions{
+ grid-column:3!important;grid-row:1!important;display:flex!important;align-items:center!important;
+ justify-content:flex-end!important;gap:6px!important;align-self:center!important;
+ padding:0!important;white-space:nowrap!important;
+}
+.projectPlan .projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard>div.planningTaskActions button{
+ font-size:12px!important;min-height:29px!important;padding:4px 7px!important;
+}
+.projectPlan .projectPlanColumns[data-compact="true"] .projectStageEditor label{
+ display:flex;flex-direction:column;gap:4px;min-width:0;color:var(--cn-muted);font-size:12px;
+}
+.projectPlan .projectPlanColumns[data-compact="true"] .projectStageEditor input,
+.projectPlan .projectPlanColumns[data-compact="true"] .projectStageEditor textarea{
+ box-sizing:border-box!important;display:block!important;width:100%!important;min-width:0!important;
+ height:auto!important;min-height:36px!important;max-height:96px!important;
+ margin:0!important;padding:8px 10px!important;line-height:1.45!important;
+ font-size:14px!important;color:var(--cn-text)!important;border:1px solid var(--cn-border-strong)!important;
+ border-radius:6px!important;background:var(--cn-surface)!important;
+}
+.projectPlan .projectPlanColumns[data-compact="true"] .projectStageEditor textarea{
+ min-height:58px!important;resize:vertical!important;overflow-y:auto!important;
+}
+.projectPlan .projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard:has(.projectStageEditor){
+ align-items:start!important;
+}
+@media(max-width:600px){
+ .projectPlan .projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard{
+  grid-template-columns:28px minmax(0,1fr)!important;
+ }
+ .projectPlan .projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard>div.planningTaskActions{
+  grid-column:2!important;grid-row:2!important;justify-self:end!important;
+ }
+}
