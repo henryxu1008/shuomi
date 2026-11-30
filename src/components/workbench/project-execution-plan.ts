@@ -25,6 +25,6 @@ export function confirmPlannedProject(org:string,member:string,id:string):{ok:bo
   resourceIds:(project.links??[]).filter(x=>x.kind!=="store"&&(!stage.resourceIds||stage.resourceIds.includes(x.id))).map(x=>x.id)
  })).filter(task=>!prior.some(old=>old.id===task.id));
  if(inserted.length)saveShowcaseTaskCenterTasks(org,member,[...all,...inserted]);
- savePreviewProject({...project,started:true,status:"进行中",milestone:stages[0].title,updated:Date.now()},org,member);
- return {ok:true,message:"执行计划已确认，已按顺序建立 "+stages.length+" 个任务；业务操作仍由原业务模块负责"};
+ savePreviewProject({...project,started:true,status:"待确认",milestone:stages[0].title,updated:Date.now()},org,member);
+ return {ok:true,message:"项目计划已确认，已按顺序建立 "+stages.length+" 个待确认任务；尚未调用模型、技能或平台接口。业务操作由原业务模块负责"};
 }
