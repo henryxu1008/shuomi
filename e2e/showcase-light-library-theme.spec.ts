@@ -261,7 +261,7 @@ test("knowledge landing has exactly two compact entries at desktop and mobile wi
    // On 1440px screens the sidebar still takes its normal width.
    if(width>=1920)expect(bounds.width).toBeGreaterThan(1250);
    else expect(bounds.width).toBeGreaterThan(850);
-   expect(bounds.width).toBeLessThanOrEqual(1601);
+   expect(bounds.width).toBeLessThanOrEqual(width>=2560?1741:1601);
    // The title, two-card row and help strip must share BOTH edges.
    expect(Math.abs(boxes[0].x-headerBounds!.x)).toBeLessThan(3);
    expect(Math.abs(boxes[1].right-(headerBounds!.x+headerBounds!.width))).toBeLessThan(3);

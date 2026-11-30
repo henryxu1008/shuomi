@@ -126,7 +126,7 @@ for(const theme of ["dark","light"] as const){
   await expect(dialog).toBeVisible();
   const planner=dialog.getByLabel("任务规划方案",{exact:true});
   await expect(planner).toBeVisible();
-  for(const label of ["01 · 任务目标","02 · 执行步骤","03 · 执行资源","04 · 预期成果"]){
+  for(const label of ["01 · 任务目标","02 · 执行步骤","03 · 预期成果"]){
    await expect(planner.getByText(label,{exact:true})).toBeVisible();
   }
   const taskName=planner.getByRole("textbox",{name:"任务名称",exact:true});
@@ -135,7 +135,15 @@ for(const theme of ["dark","light"] as const){
   await expect(taskName).toHaveValue("检查商品资料");
   await expect(planner).toContainText("检查商品资料");
   await expect(planner.getByRole("textbox",{name:"执行步骤1",exact:true})).not.toHaveValue("");
-  await expect(planner.getByRole("button",{name:"重新识别",exact:true})).toBeEnabled();
+  // Resources are now shown per step; modification happens in a centered modal.
+  const editResource=planner.getByRole("button",{name:"修改资源",exact:true}).first();
+  await expect(editResource).toBeEnabled();
+  await editResource.click();
+  const resourceDialog=planner.getByRole("dialog",{name:"修改步骤引用资源"});
+  await expect(resourceDialog).toBeVisible();
+  await expect(resourceDialog.getByRole("button",{name:"确认保存资源"})).toBeEnabled();
+  await resourceDialog.getByRole("button",{name:"取消",exact:true}).click();
+  await expect(resourceDialog).not.toBeVisible();
   await expect(planner.getByRole("button",{name:"确认创建任务",exact:true})).toBeEnabled();
   await expect(page.getByRole("region",{name:"新建会话输入区"}).getByLabel("任务规划方案",{exact:true})).toBeVisible();
   const rect=await dialog.boundingBox();
