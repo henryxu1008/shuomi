@@ -182,9 +182,10 @@ test("seven work modes persist reviewable records without pretending to run an A
  await input.fill("SHEIN 商品适配规范\n资料原文：商品变体需要核对颜色、尺码和图片匹配，规则以运营人员审核的原始资料为准。");
  await page.getByRole("button",{name:"整理知识条目",exact:true}).click();
  await expect(thread).toContainText("已生成可审核的知识条目交互预览");
- await page.getByRole("button",{name:"查看完整知识条目"}).click();
+ await page.getByRole("button",{name:"查看并修改"}).click();
  const knowledge=page.getByRole("dialog",{name:"SHEIN 商品适配规范",exact:true});
  await expect(knowledge).toContainText("商品变体需要核对颜色");
+ await knowledge.getByRole("textbox",{name:"知识正文1"}).fill("商品变体需核对颜色、尺码和图片匹配；以经审核资料为准。");
  await knowledge.getByRole("button",{name:"确认加入知识库"}).click();
  await page.goto("/shuomi/#/workbench/ai/knowledge/mine");
  await expect(page.getByText("SHEIN 商品适配规范",{exact:true}).first()).toBeVisible();
@@ -318,7 +319,7 @@ test("draft 查看 opens concrete outcome previews and keeps task plans in the c
  const thread=composer.getByLabel("聊天记录");
  const input=composer.getByLabel("描述你的业务目标");
  for(const entry of [
-  {mode:"加入我的知识库",action:"整理知识条目",detail:"查看完整知识条目",topic:"售后规则知识"},
+  {mode:"加入我的知识库",action:"整理知识条目",detail:"查看并修改",topic:"售后规则知识"},
   {mode:"保存为我的技能",action:"生成技能草案",detail:"查看完整技能",topic:"图片审核标准"},
   {mode:"加入我的报告",action:"生成报告草案",detail:"查看完整报告",topic:"新品利润分析"},
  ]){
@@ -332,7 +333,11 @@ test("draft 查看 opens concrete outcome previews and keeps task plans in the c
   await expect(preview).toBeVisible();
   await expect(preview).toContainText(entry.topic);
   await expect(preview).toContainText("待确认草案");
-  await expect(preview.getByRole("button",{name:"继续修改",exact:true})).toBeVisible();
+  await expect(preview.getByRole("button",{name:"继续修改",exact:true})).toHaveCount(0);
+   if(entry.mode==="加入我的知识库"){
+    await expect(preview.getByRole("textbox",{name:"知识名称"})).toBeVisible();
+    await expect(preview.getByText("资料来源与核验")).toBeVisible();
+   }
   expect(page.url()).toBe(url);
   await preview.getByRole("button",{name:"关闭成果预览",exact:true}).click();
   await expect(preview).toHaveCount(0);
@@ -363,7 +368,7 @@ test("draft 查看 opens concrete outcome previews and keeps task plans in the c
  await input.fill("普通对话不需要草案详情");
  await composer.getByRole("button",{name:"发送消息"}).click();
  await expect(thread).toContainText("普通对话不需要草案详情");
- await expect(thread.getByRole("button",{name:"查看完整知识条目"})).toHaveCount(1);
+ await expect(thread.getByRole("button",{name:"查看并修改"})).toHaveCount(1);
  await expect(input).toBeVisible();
  expect(page.url()).toBe(url);
 });
