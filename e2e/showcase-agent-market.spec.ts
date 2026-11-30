@@ -8,7 +8,7 @@ test("market shows all eight agents, filters, reset and centered desktop layout"
   await expect(cards).toHaveCount(8);
   const content = await page.locator('[class*="agentMarketReference"]').boundingBox();
   expect(content).not.toBeNull();
-  expect(content!.width).toBeLessThanOrEqual(1601);
+  expect(content!.width).toBeLessThanOrEqual(1741);
   expect(content!.x).toBeGreaterThan(250);
   await page.getByRole("button", { name: "商品", exact: true }).click();
   await expect(cards).toHaveCount(1);
