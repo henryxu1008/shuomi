@@ -377,31 +377,49 @@ test("business examples fill complete prompts and create project resource drafts
  await right.getByRole("button",{name:"发起项目",exact:true}).click();
  await right.getByRole("button",{name:/亚马逊T恤商品优化项目/}).click();
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
- // The rebuilt workspace already has matching POD resources. Explicitly choose none to exercise the missing-resource draft path.
+ // Review resource creation before the project exists. The Amazon example needs two skills, not a knowledge base.
  const proposal=page.getByRole("region",{name:"会话内确认任务"});
- for(const label of ["知识库","技能库"]){
-  const line=proposal.locator('[class*="projectResourceLine"]').filter({has:page.getByText(label,{exact:true})});
-  await line.getByRole("button",{name:/更换|选择已有/}).click();
-  await page.getByRole("button",{name:"清空",exact:true}).click();
+ const resourceSection=proposal.getByLabel("关联资源");
+ const skillLine=resourceSection.locator('[class*="projectResourceLine"]').filter({has:page.getByText("技能库",{exact:true})});
+ await expect(skillLine).toBeVisible();
+ await expect(resourceSection.getByText("知识库",{exact:true})).toHaveCount(0);
+ await expect(resourceSection.getByRole("button",{name:"选择店铺",exact:true})).toHaveCount(0);
+ await skillLine.getByRole("button",{name:/^(更换|选已有)$/}).click();
+ await page.getByRole("button",{name:"清空",exact:true}).click();
+ await page.getByRole("button",{name:"确认引用",exact:true}).click();
+ const names=["亚马逊高质量标题技能","亚马逊高转化轮播图技能"];
+ for(const name of names){
+  await skillLine.getByRole("button",{name:/^(更换|选已有)$/}).click();
+  const existing=page.getByRole("checkbox",{name,exact:true});
+  if(await existing.count()&&await existing.isEnabled()){
+   if(!await existing.isChecked())await existing.check();
+   await page.getByRole("button",{name:"确认引用",exact:true}).click();
+   continue;
+  }
   await page.getByRole("button",{name:"确认引用",exact:true}).click();
+  await skillLine.getByRole("button",{name:"AI创建",exact:true}).click();
+  const draft=proposal.getByLabel("AI创建资源草案");
+  await expect(draft.getByLabel("资源名称")).toHaveValue(name);
+  await expect(draft.getByLabel("草案内容")).not.toHaveValue("");
+  await draft.getByRole("button",{name:"确认保存并引用",exact:true}).click();
+  await expect(draft).toHaveCount(0);
  }
- await expect(proposal.getByRole("button",{name:"取消 AI 资源准备"})).toBeVisible();
+ await expect(skillLine).toContainText("亚马逊高质量标题技能");
+ await expect(skillLine).toContainText("亚马逊高转化轮播图技能");
+ await expect(skillLine.getByRole("button",{name:"AI创建",exact:true})).toHaveCount(0);
  await proposal.getByRole("button",{name:"确认创建项目"}).click();
  const thread=page.getByLabel("聊天记录");
  await expect(thread).toContainText("已创建本地演示项目");
- await thread.getByRole("button",{name:"查看完整知识条目"}).click();
- await page.getByRole("button",{name:"确认加入知识库"}).click();
- await thread.getByRole("button",{name:"查看完整技能"}).click();
- await page.getByRole("button",{name:"确认保存技能"}).click();
  const links=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]")[0].links);
- expect(links.map((l:{kind:string})=>l.kind)).toEqual(expect.arrayContaining(["knowledge","skill"]));
+ expect(links.filter((l:{kind:string})=>l.kind==="skill").map((l:{label:string})=>l.label)).toEqual(expect.arrayContaining(names));
+ expect(links.every((l:{id:string})=>Boolean(l.id))).toBe(true);
  await right.getByRole("button",{name:"加入我的报告",exact:true}).click();
  await right.getByRole("button",{name:/美国热门印花元素报告/}).click();
  await page.getByRole("button",{name:"生成报告草案",exact:true}).click();
  await thread.getByRole("button",{name:"查看完整报告"}).click();
  await page.getByRole("button",{name:"确认加入报告"}).click();
  const updated=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]")[0].links);
- expect(updated.map((l:{kind:string})=>l.kind)).toEqual(expect.arrayContaining(["knowledge","skill","report"]));
+ expect(updated.map((l:{kind:string})=>l.kind)).toEqual(expect.arrayContaining(["skill","report"]));
 });
 
 test("chat actions remain fixed and recent saved conversations restore their messages",async({page})=>{
@@ -434,10 +452,21 @@ test("project proposal is clear and creation stays separate from starting",async
  await modes.getByRole("button",{name:/美国市场杯子选品项目/}).click();
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  const proposal=page.getByRole("region",{name:"会话内确认任务"});
- for(const text of ["项目目标","任务分解与执行计划","关联资源","预期成果"])await expect(proposal).toContainText(text);
+ for(const text of ["项目目标","项目任务计划","关联资源","预期成果"])await expect(proposal).toContainText(text);
  await expect(proposal.getByLabel("项目执行计划")).toBeVisible();
  await expect(proposal.getByRole("button",{name:"选择店铺",exact:true})).toHaveCount(0);
  await expect(proposal.getByRole("checkbox")).toHaveCount(0);
+ const knowledgeLine=proposal.getByLabel("关联资源").locator('[class*="projectResourceLine"]').filter({has:page.getByText("知识库",{exact:true})});
+ await expect(knowledgeLine).toBeVisible();
+ if(await knowledgeLine.getByRole("button",{name:"AI创建",exact:true}).count()){
+  await knowledgeLine.getByRole("button",{name:"AI创建",exact:true}).click();
+  const draft=proposal.getByLabel("AI创建资源草案");
+  await expect(draft.getByLabel("资源名称")).toHaveValue("美国市场杯子品牌");
+  await expect(draft.getByLabel("草案内容")).not.toHaveValue("");
+  await draft.getByRole("button",{name:"确认保存并引用",exact:true}).click();
+  await expect(draft).toHaveCount(0);
+ }
+ await expect(knowledgeLine).toContainText("已匹配");
  await proposal.getByRole("textbox",{name:"任务1名称",exact:true}).fill("核对美国杯子品牌资料");
  await proposal.getByRole("button",{name:"确认创建项目"}).click();
  const thread=page.getByLabel("聊天记录");
@@ -445,6 +474,7 @@ test("project proposal is clear and creation stays separate from starting",async
  const project=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]")[0]);
  expect((await project()).started).toBe(false);
  expect((await project()).stages[0].title).toBe("核对美国杯子品牌资料");
+ expect((await project()).links).toEqual(expect.arrayContaining([expect.objectContaining({kind:"knowledge",label:"美国市场杯子品牌",id:expect.any(String)})]));
  await thread.getByRole("button",{name:"启动项目",exact:true}).click();
  await expect(thread).toContainText("执行计划已确认，已按顺序建立");
  expect((await project()).started).toBe(true);
