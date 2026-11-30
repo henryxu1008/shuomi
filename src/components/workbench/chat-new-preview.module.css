@@ -1188,3 +1188,35 @@
  .thread>.inlineConfirmation:has(.conversationPlanSummary[data-density]),
  .inlineConfirmation:has(.conversationPlanSummary[data-density]){width:100%!important;max-width:100%!important}
 }
+
+/* Approved conversational plan card: restrained hierarchy, compact timeline and adaptive width. */
+.thread>.inlineConfirmation:has(.conversationPlanSummary[data-density="compact"]),
+.inlineConfirmation:has(.conversationPlanSummary[data-density="compact"]){
+ width:min(100%,610px)!important;max-width:610px!important
+}
+.thread>.inlineConfirmation:has(.conversationPlanSummary[data-density="spacious"]),
+.inlineConfirmation:has(.conversationPlanSummary[data-density="spacious"]){
+ width:min(100%,680px)!important;max-width:680px!important
+}
+.inlineConfirmation:has(.conversationPlanSummary){padding:14px 16px!important;border-radius:12px}
+.inlineConfirmation:has(.conversationPlanSummary):has(> .taskPlanClose){padding-top:38px!important}
+.conversationPlanSummary{gap:9px}
+.conversationPlanTop{padding:0 0 8px;border-bottom:1px solid var(--cn-border)}
+.conversationPlanTop strong{font-size:16px;letter-spacing:.15px}
+.conversationPlanTop span{padding:3px 8px;border:1px solid var(--cn-border-strong);border-radius:999px;background:var(--cn-inset);font-size:12px}
+.conversationPlanGoal{display:flex!important;align-items:flex-start;gap:10px;margin:0;padding:9px 10px!important;border:1px solid var(--cn-border);border-radius:8px;background:var(--cn-inset);line-height:1.55!important;max-height:none!important}
+.conversationPlanGoalMark{display:inline-grid;place-items:center;flex:none;width:23px;height:23px;border-radius:6px;background:color-mix(in srgb,var(--cn-primary) 17%,var(--cn-raised));color:var(--cn-link);font-size:18px;line-height:1}
+.conversationPlanGoalText{display:block;min-width:0;overflow-wrap:anywhere;white-space:normal;font-size:14px}
+.conversationPlanSummary ol{gap:5px;display:grid;border:0;background:transparent;overflow:visible}
+.conversationPlanSummary ol li{display:grid;grid-template-columns:26px minmax(0,1fr);min-height:36px;padding:6px 9px;border:1px solid var(--cn-border);border-radius:7px;background:var(--cn-inset);gap:10px}
+.conversationPlanSummary ol li+li{border-top:1px solid var(--cn-border)}
+.conversationPlanSummary ol li b{width:25px;height:25px;font-size:12px;border-radius:6px}
+.conversationPlanSummary ol li span{font-size:14px;line-height:1.5}
+.conversationPlanNeeds{margin-top:1px;padding:4px 8px;background:color-mix(in srgb,var(--cn-primary) 12%,var(--cn-raised));border-color:var(--cn-border);font-size:13px}
+.conversationPlanButtons{margin-top:1px;padding-top:9px}
+.conversationPlanButtons button{min-height:36px}
+@media(max-width:650px){
+ .thread>.inlineConfirmation:has(.conversationPlanSummary[data-density]),
+ .inlineConfirmation:has(.conversationPlanSummary[data-density]){width:100%!important;max-width:100%!important}
+ .conversationPlanGoal{padding:8px!important}
+}
