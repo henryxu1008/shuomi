@@ -37,6 +37,19 @@ describe("AI project plan confirmation",()=>{
   expect(again.ok).toBe(false);
   expect(store.tasks).toHaveLength(3);
  });
+ it("preserves individually selected shop and knowledge on each planned task without running it",()=>{
+  const project=store.projects[0] as {stages:Array<Record<string,unknown>>;links:Array<Record<string,unknown>>};
+  project.links.push({kind:"store",id:"SIM-ADMIN-02"},{kind:"skill",id:"skill-1"},{kind:"report",id:"report-1"});
+  project.stages[0].resourceIds=["SIM-ADMIN-02","known-1"];
+  project.stages[1].resourceIds=["SIM-ADMIN-01","skill-1"];
+  project.stages[2].resourceIds=["report-1"];
+  expect(store.tasks).toHaveLength(0);
+  const result=confirmPlannedProject("org","admin","p1");
+  expect(result.ok).toBe(true);
+  expect(store.tasks.map(t=>t.storeIds)).toEqual([["SIM-ADMIN-02"],["SIM-ADMIN-01"],[]]);
+  expect(store.tasks.map(t=>t.resourceIds)).toEqual([["known-1"],["skill-1"],["report-1"]]);
+  expect(store.tasks.every(t=>t.state==="pending")).toBe(true);
+ });
  it("requires an AI plan with explicit steps and refuses archived projects",()=>{
   store.projects[0].stages=[];
   expect(confirmPlannedProject("org","admin","p1").ok).toBe(false);
