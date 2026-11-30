@@ -129,7 +129,10 @@ for(const theme of ["dark","light"] as const){
   for(const label of ["01 · 任务目标","02 · 执行步骤","03 · 执行资源","04 · 预期成果"]){
    await expect(planner.getByText(label,{exact:true})).toBeVisible();
   }
-  await expect(planner.getByRole("textbox",{name:"任务名称",exact:true})).toHaveValue("检查商品资料");
+  const taskName=planner.getByRole("textbox",{name:"任务名称",exact:true});
+  await expect(taskName).toHaveAttribute("placeholder","检查商品资料");
+  await taskName.fill("检查商品资料");
+  await expect(taskName).toHaveValue("检查商品资料");
   await expect(planner).toContainText("检查商品资料");
   await expect(planner.getByRole("textbox",{name:"执行步骤1",exact:true})).not.toHaveValue("");
   await expect(planner.getByRole("button",{name:"重新识别",exact:true})).toBeEnabled();
