@@ -851,7 +851,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
             </div>;
           })()}
           <div className={styles.planningOutcome}><strong>03 · 预期成果</strong><span>步骤结果与审核记录</span></div>
-          <footer className={styles.projectPlanFooter}><button type="button" onClick={()=>{setConfirmation(false);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button><button type="button" className={styles.primary} disabled={!taskDraftSteps.every(x=>x.trim())} onClick={confirmAction}>确认创建任务</button></footer>
+          <footer className={styles.projectPlanFooter}><button type="button" className={styles.primary} disabled={!taskDraftSteps.every(x=>x.trim())} onClick={confirmAction}>确认创建任务</button></footer>
         </div>}
         {modeIndex!==2&&modeIndex!==6&&<>
         <div className={styles.confirmSummary}>{modeIndex === 1 && <><span>执行安排</span><strong>{scheduleDescription}</strong></>}<span>执行方式</span><strong>{mode.title}</strong><span>工作内容</span><p>{draft}</p><span>关联店铺</span><p>{selectedStores.length ? selectedStores.join("、") : "未关联店铺"}</p><span>引用资源</span><p>{selectedResources.length ? selectedResourceNames.join("、") : "由硕米自动匹配"}</p></div>
