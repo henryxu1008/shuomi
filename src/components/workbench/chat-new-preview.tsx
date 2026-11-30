@@ -293,6 +293,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [guideFor,setGuideFor]=useState<number|null>(null);
   const [expandedDraftId,setExpandedDraftId]=useState<number|null>(null);
   const [knowledgeDraftSections,setKnowledgeDraftSections]=useState<OutcomeSection[]|null>(null);
+  const [knowledgeDraftTitle,setKnowledgeDraftTitle]=useState("");
   const [knowledgeDraftError,setKnowledgeDraftError]=useState("");
   const [artifactDraft,setArtifactDraft]=useState<ResourceDefinition|null>(null);
   const [confirmDetailsOpen,setConfirmDetailsOpen]=useState(false);
@@ -700,11 +701,13 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       }return;
     }
     setArtifactDraft(null);
-    const chapters=(message.outcomeSections||[]).map(section=>({...section}));
-    if(!chapters.some(section=>/来源|核验|参考资料/.test(section.heading))){
-      chapters.push({heading:"资料来源与核验",content:"当前为 AI 生成的待审核知识草案；尚无经核验的来源，不应作为已确认事实引用。"});
-    }
-    setKnowledgeDraftSections(chapters);
+    const title=message.artifactTitle||message.outcomeSections?.[0]?.heading||message.request?.split("\n")[0]||"未命名知识";
+    setKnowledgeDraftTitle(title);
+    const raw=message.outcomeSections||[];
+    const content=raw.filter((row,i)=>!(i===0&&row.heading===title));
+    const def=decodeResourceSections("knowledge",title,content);
+    setKnowledgeDraftSections(def.fields.map(field=>({heading:field.label,content:field.value})));
+
   };
   const updateKnowledgeDraft=(index:number,field:"heading"|"content",value:string)=>{
     setKnowledgeDraftSections(rows=>rows?.map((row,i)=>i===index?{...row,[field]:value}:row)??null);
@@ -712,15 +715,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   };
   const saveKnowledgeDraft=(item:PreviewMessage,confirm:boolean)=>{
     const sections=knowledgeDraftSections;
-    if(!sections?.length||sections.some(row=>!row.heading.trim()||!row.content.trim())){
-      setKnowledgeDraftError("请补齐知识名称、章节标题和正文");
-      return;
-    }
-    if(!sections.some(row=>/来源|核验|参考资料/.test(row.heading))){
-      setKnowledgeDraftError("请保留资料来源与核验章节");
-      return;
-    }
-    const updated={...item,outcomeSections:sections.map(row=>({heading:row.heading.trim().slice(0,100),content:row.content.trim()}))};
+    if(!sections)return;
+    const def=decodeResourceSections("knowledge",knowledgeDraftTitle,sections);
+    const errors=validateResourceDefinition(def);
+    if(errors.length){setKnowledgeDraftError(errors.join("；"));return;}
+    const updated={...item,artifactTitle:knowledgeDraftTitle.trim(),outcomeSections:def.fields.map(field=>({heading:field.label,content:field.value.trim()}))};
     setMessages(rows=>rows.map(row=>row.id===item.id?updated:row));
     setKnowledgeDraftError("");
     if(confirm){handleApproval(updated,true);setExpandedDraftId(null);setKnowledgeDraftSections(null);}
@@ -752,7 +751,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       }catch{onAction("报告演示数据保存失败，请检查浏览器存储权限");return}}
     }
     if(confirm&&message.approval==="knowledge"){
-      const name=message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("主题：")||line.startsWith("整理主题："))?.replace(/^(主题：|整理主题：)/,"").trim();
+      const name=message.artifactTitle||message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("主题：")||line.startsWith("整理主题："))?.replace(/^(主题：|整理主题：)/,"").trim();
       if(name){try{if(!savePersonalKnowledge(organizationId,memberId,name,(message.outcomeSections||[]).map(section=>"【"+section.heading.replace(/[【】]/g,"")+"】\n"+section.content).join("\n\n"))){onAction("同名知识条目已存在，请修改标题后再保存");return;}savedResourceName=name;savedResourceId=readKnowledgeState(organizationId,memberId).items.find(k=>k.name===name.trim().slice(0,80)&&k.origin==="我的")?.id||"";}catch{onAction("知识库演示记录保存失败");return}}
     }
     if(confirm&&message.approval==="skill"){const goal=message.artifactTitle||(/亚马逊.*轮播图/.test(message.request||"")?"亚马逊高转化轮播图技能":/亚马逊.*标题/.test(message.request||"")?"亚马逊高质量标题技能":(message.request||"").split("\n")[0].replace(/^(?:帮我创建一个|帮我创建|创建)/,"").trim().slice(0,80)||(message.text.split("\n").find(line=>line.startsWith("技能目标："))?.slice(5).trim()||message.outcomeSections?.[0]?.heading||"技能流程草案"));if(goal){savedResourceName=skillEntry.mode==="edit"&&skillEntry.name?skillEntry.name:goal;savedResourceId=readPersonalPreviewSkills(organizationId,memberId).find(s=>s.name===savedResourceName)?.id||crypto.randomUUID();if(!savePersonalPreviewSkill({id:savedResourceId,name:savedResourceName,description:(message.outcomeSections||[]).map(section=>"【"+section.heading.replace(/[【】]/g,"")+"】\n"+section.content).join("\n\n")||goal},organizationId,memberId)){onAction("技能保存失败，请检查浏览器存储权限");return;}}}
@@ -1024,12 +1023,12 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       </aside>
 
 
-    {expandedDraftId!==null&&(()=>{const item=messages.find(message=>message.id===expandedDraftId&&message.approval);if(!item||item.jobStatus!=="ready"||!item.outcomeSections?.length)return null;const kind=item.approval!;const editing=kind==="knowledge"?knowledgeDraftSections:artifactDraft?.kind===kind?artifactDraft.fields.map(f=>({heading:f.label,content:f.value})):null;const previewTitle=kind==="knowledge"?editing?.[0]?.heading:artifactDraft?.kind===kind?artifactDraft.title:item.artifactTitle||item.outcomeSections[0]?.heading;return <div className={styles.outcomeBackdrop} onMouseDown={event=>{if(event.target===event.currentTarget)setExpandedDraftId(null)}}><section className={styles.outcomeDialog} role="dialog" aria-modal="true" aria-labelledby="outcome-preview-title">
+    {expandedDraftId!==null&&(()=>{const item=messages.find(message=>message.id===expandedDraftId&&message.approval);if(!item||item.jobStatus!=="ready"||!item.outcomeSections?.length)return null;const kind=item.approval!;const editing=kind==="knowledge"?knowledgeDraftSections:artifactDraft?.kind===kind?artifactDraft.fields.map(f=>({heading:f.label,content:f.value})):null;const previewTitle=kind==="knowledge"?knowledgeDraftTitle:artifactDraft?.kind===kind?artifactDraft.title:item.artifactTitle||item.outcomeSections[0]?.heading;return <div className={styles.outcomeBackdrop} onMouseDown={event=>{if(event.target===event.currentTarget)setExpandedDraftId(null)}}><section className={styles.outcomeDialog} role="dialog" aria-modal="true" aria-labelledby="outcome-preview-title">
     <header><div><small>{kind==="knowledge"?"知识条目":kind==="skill"?"技能定义":"调研报告"} · 待确认草案</small><h2 id="outcome-preview-title">{previewTitle||"未命名草案"}</h2><p>{kind==="knowledge"?"按照现有知识库章节格式编辑；来源未核验的内容不得当作事实。":kind==="skill"?"按技能的目标、输入、执行、输出及验收边界编辑；保存定义不代表执行能力已接入。":"按报告章节编辑并保留资料来源；没有真实数据时不能生成事实性结论。"}</p></div><button type="button" aria-label="关闭成果预览" onClick={()=>setExpandedDraftId(null)}>×</button></header>
     <div className={styles.outcomeBody}>
     {editing?<>
-      {kind!=="knowledge"&&artifactDraft&&<section className={styles.knowledgeDraftSection}><label>{kind==="skill"?"技能名称":"报告名称"}<input aria-label={kind==="skill"?"技能名称":"报告名称"} value={artifactDraft.title} onChange={e=>{setArtifactDraft({...artifactDraft,title:e.target.value});setKnowledgeDraftError("")}}/></label></section>}
-      {kind==="knowledge"?editing.map((section,index)=><section key={index} className={styles.knowledgeDraftSection}><label>{index===0?"知识名称":"章节标题"}<input aria-label={index===0?"知识名称":"章节标题"+index} value={section.heading} onChange={event=>updateKnowledgeDraft(index,"heading",event.target.value)}/></label><label>{index===0?"知识概述":"正文内容"}<textarea aria-label={"知识正文"+index} rows={index===0?2:4} value={section.content} onChange={event=>updateKnowledgeDraft(index,"content",event.target.value)}/></label></section>):artifactDraft?.fields.map((field,index)=><section key={field.key} className={styles.knowledgeDraftSection}><label>{field.label}<textarea aria-label={kind==="skill"?"技能"+field.label:field.label} rows={index===2?5:3} placeholder={resourceFields[artifactDraft.kind].find(meta=>meta.key===field.key)?.hint} value={field.value} onChange={event=>{setArtifactDraft(old=>old?{...old,fields:old.fields.map(f=>f.key===field.key?{...f,value:event.target.value}:f)}:null);setKnowledgeDraftError("")}}/></label></section>)}
+      {kind==="knowledge"&&<section className={styles.knowledgeDraftSection}><label>知识名称<input aria-label="知识名称" value={knowledgeDraftTitle} onChange={e=>{setKnowledgeDraftTitle(e.target.value);setKnowledgeDraftError("")}}/></label></section>}{kind!=="knowledge"&&artifactDraft&&<section className={styles.knowledgeDraftSection}><label>{kind==="skill"?"技能名称":"报告名称"}<input aria-label={kind==="skill"?"技能名称":"报告名称"} value={artifactDraft.title} onChange={e=>{setArtifactDraft({...artifactDraft,title:e.target.value});setKnowledgeDraftError("")}}/></label></section>}
+      {kind==="knowledge"?editing.map((section,index)=><section key={index} className={styles.knowledgeDraftSection}><label>{section.heading}<textarea aria-label={"知识正文"+index} rows={index===1?5:3} value={section.content} onChange={event=>updateKnowledgeDraft(index,"content",event.target.value)} placeholder={index===2?"注明来源链接、来源时间和核验状态":index===3?"注明版本、更新日期和失效条件":"填写知识内容"}/></label></section>):artifactDraft?.fields.map((field,index)=><section key={field.key} className={styles.knowledgeDraftSection}><label>{field.label}<textarea aria-label={kind==="skill"?"技能"+field.label:field.label} rows={index===2?5:3} placeholder={resourceFields[artifactDraft.kind].find(meta=>meta.key===field.key)?.hint} value={field.value} onChange={event=>{setArtifactDraft(old=>old?{...old,fields:old.fields.map(f=>f.key===field.key?{...f,value:event.target.value}:f)}:null);setKnowledgeDraftError("")}}/></label></section>)}
       <p className={styles.knowledgeDraftNotice}>{kind==="knowledge"?"来源与适用范围需要人工核实；正式知识库应保留资料版本。":kind==="skill"?"输入、执行能力和验收标准均须有真实接口支撑；本页仅保存技能定义。":"资料来源、统计范围和待核实事项必须明确；正式报告需可追溯的数据与计算。"} </p>
     </>:previewSections(item).map(section=><section key={section.heading}><h3>{section.heading}</h3><p>{section.content}</p></section>)}</div>
     <footer>{knowledgeDraftError&&<span className={styles.knowledgeDraftError} role="alert">{knowledgeDraftError}</span>}<button type="button" onClick={()=>setExpandedDraftId(null)}>关闭</button><button type="button" onClick={()=>kind==="knowledge"?saveKnowledgeDraft(item,false):saveArtifactDraft(item,false)}>保存修改</button><button className={styles.primary} type="button" onClick={()=>kind==="knowledge"?saveKnowledgeDraft(item,true):saveArtifactDraft(item,true)}>{kind==="knowledge"?"确认加入知识库":kind==="skill"?"确认保存技能":"确认加入报告"}</button></footer></section></div>})()}
