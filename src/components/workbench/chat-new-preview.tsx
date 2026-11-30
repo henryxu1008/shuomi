@@ -483,7 +483,6 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
    projectSuggestedNames.some(item=>item.kind===kind)||projectLinks.some(link=>link.kind===kind)
    ||kind==="report"&&/已有报告|参考报告|历史报告/.test(draft));
   const openProjectResource=(kind:"knowledge"|"skill"|"report")=>{
-   setProjectResourceExcluded(old=>[...new Set([...old,kind])]);
    setPendingResources(matchingNames);
    setResourceTab(kind==="knowledge"?"我的知识库":kind==="skill"?"我的技能":"我的报告");
    setResourceSearch("");setDrawer("resources");
@@ -793,7 +792,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           {resourceTab==="我的数据"&&<nav className={styles.resourceTabs} aria-label="数据资源分类">{["全部","采集批次","自有商品库","数据集"].map(category=><button type="button" key={category} className={dataCategory===category?styles.tabSelected:""} onClick={()=>setDataCategory(category)}>{category}</button>)}</nav>}
           {resourceTab==="我的数据"&&datasetNotice&&<p role="status">{datasetNotice}</p>}
           <div className={styles.resourceList}>{visibleResources.map((item, index) => {const token=chatResourceToken(item);return <label key={token}><input type="checkbox" aria-label={item.name} disabled={!item.available} checked={selectedPending.includes(token)} onChange={()=>toggle(selectedPending,token,setPendingResources)}/><span><strong>{item.name}</strong><small>{item.category||item.tab} · {item.version|| (item.capability==="invoke"?"待授权调用":"可引用")} · {item.description.slice(0,100)}</small></span><b data-tone={index}>{item.available?"可引用":"已归档"}</b></label>})}{!visibleResources.length&&<p>当前分类暂无匹配资源，请在原业务模块添加或启用。</p>}</div>
-          <footer className={styles.drawerFooter}><span>已选择 {pendingResources.length} 项</span><button onClick={() => setPendingResources([])}>清空</button><button className={styles.primary} onClick={() => { setSelectedResources(selectedPending); setDrawer(null); }}>确认引用</button></footer>
+          <footer className={styles.drawerFooter}><span>已选择 {pendingResources.length} 项</span><button onClick={() => setPendingResources([])}>清空</button><button className={styles.primary} onClick={() => { setSelectedResources(selectedPending); if(modeIndex===2){const names=new Set(selectedPending.map(value=>chatResourceName(resourceCatalog,value)));setProjectResourceExcluded([...new Set(projectSuggestedNames.filter(item=>!names.has(item.name)).map(item=>item.kind))]);} setDrawer(null); }}>确认引用</button></footer>
         </> : <>
           <div className={styles.storeFilters}><select aria-label="平台" value={storePlatform} onChange={event => setStorePlatform(event.target.value)}><option value="">全部平台</option><option>SHEIN</option><option>Amazon</option><option>TikTok Shop</option></select><select aria-label="站点" value={storeSite} onChange={event => setStoreSite(event.target.value)}><option value="">全部站点</option><option>美国站</option><option>加拿大站</option><option>英国站</option></select><select aria-label="店铺类型" value={storeType} onChange={event => setStoreType(event.target.value)}><option value="">全部类型</option><option>自营店</option><option>半托管</option><option>全托管</option></select></div>
           <div className={styles.drawerSearch}><input value={storeSearch} onChange={event => setStoreSearch(event.target.value)} placeholder="搜索店铺名称"/><span>{visibleStores.length} 家</span></div>
