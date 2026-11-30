@@ -18,10 +18,10 @@ describe("project tasks follow a single confirmed sequence",()=>{
  it("does not make a project wait for a future task while current step runs",()=>{
   const project={status:"进行中"} as PreviewProject;
   const tasks=[
-   {id:"first",state:"completed" as const},
-   {id:"second",state:"running" as const},
-   {id:"third",state:"pending" as const},
-   {id:"monitor",state:"running" as const,sourceKind:"analysis" as const}
+   {id:"first",description:"First completed step",state:"completed" as const},
+   {id:"second",description:"Current running step",state:"running" as const},
+   {id:"third",description:"Future pending step",state:"pending" as const},
+   {id:"monitor",description:"Background analysis",state:"running" as const,sourceKind:"analysis" as const}
   ];
   const result=summarizeProjectWorkflow(project,tasks);
   expect(result.status).toBe("进行中");
