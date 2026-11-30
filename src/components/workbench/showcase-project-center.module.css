@@ -328,3 +328,9 @@
 .projectWorkspaceChips{margin-left:0}
 .projectWorkspaceChips span{font-size:12px;padding:5px 8px}
 .projectWorkspaceTaskActions button{font-size:13px!important;min-height:34px!important;padding:7px 12px!important}
+
+.projectWorkspaceResource .projectResourceKind{display:inline-block;margin:0 7px 3px 0;padding:3px 7px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--title);font-size:12px;font-weight:600;white-space:nowrap}
+.projectWorkspaceResource button{font-size:12px!important;white-space:nowrap}
+.projectResultDetail{padding:16px 20px;display:grid;gap:12px;max-height:65vh;overflow-y:auto}
+.projectResultDetail p{margin:0;color:var(--text);font-size:14px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap}
+.projectResultDetail strong{color:var(--title)}
