@@ -18,7 +18,7 @@ test("task and project creation produce visible local drafts",async({page})=>{
  const project=page.getByRole("region",{name:"会话内确认任务"});
  await project.getByRole("button",{name:"查看／调整计划",exact:true}).click();
   await project.getByRole("textbox",{name:"项目名称"}).fill("演示增长项目");
- await expect(project.getByRole("heading",{name:"项目方案",exact:true})).toBeVisible();
+ await expect(project.getByLabel("项目执行计划")).toBeVisible();
  await project.getByRole("button",{name:"确认创建项目",exact:true}).click();
  await expect(page.getByText(/已创建本地演示项目：演示增长项目/)).toBeVisible();
  await expect(page.getByText("待启动",{exact:true})).toBeVisible();

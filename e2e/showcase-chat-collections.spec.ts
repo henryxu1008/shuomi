@@ -116,9 +116,10 @@ test("new chat keeps task and schedule demo inside one conversation and orders t
  await page.getByLabel("描述你的业务目标").fill("每周检查待审核商品");
  await page.getByRole("button",{name:"确认定时计划"}).click();
  const schedule=page.getByLabel("会话内确认任务");
+ await schedule.getByRole("button",{name:"查看／调整计划",exact:true}).click();
  await expect(schedule.getByLabel("定时安排")).toBeVisible();
  await expect(page.getByRole("dialog",{name:/确认执行定时任务/})).toHaveCount(0);
- await schedule.getByRole("button",{name:"确认并继续"}).click();
+ await schedule.getByRole("button",{name:"确认创建定时任务"}).click();
  await expect(thread).toContainText("已保存定时计划到任务中心");
 });
 
@@ -149,8 +150,9 @@ test("conversation stays in original composer for all right-hand work modes",asy
  await right.getByRole("button",{name:"执行定时任务",exact:true}).click();
  await page.getByLabel("描述你的业务目标").fill("每天检查订单");
  await page.getByRole("button",{name:"确认定时计划",exact:true}).click();
+ await page.getByLabel("会话内确认任务").getByRole("button",{name:"查看／调整计划",exact:true}).click();
  await expect(page.getByLabel("会话内确认任务").getByLabel("定时安排")).toBeVisible();
- await page.getByLabel("会话内确认任务").getByRole("button",{name:"确认并继续"}).click();
+ await page.getByLabel("会话内确认任务").getByRole("button",{name:"确认创建定时任务"}).click();
  await expect(thread).toContainText("已保存定时计划到任务中心");
  expect(page.url()).toBe(original);
  await right.getByRole("button",{name:"发起项目",exact:true}).click();
@@ -208,7 +210,7 @@ test("seven work modes persist reviewable records without pretending to run an A
  await modes.getByRole("button",{name:"执行定时任务",exact:true}).click();
  await input.fill("每周核对待审核的商品");
  await page.getByRole("button",{name:"确认定时计划",exact:true}).click();
- await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"确认并继续"}).click();
+ await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"确认创建定时任务"}).click();
  await expect(thread).toContainText("已保存定时计划到任务中心");
  await page.goto("/shuomi/#/workbench/ai/tasks/scheduled");
  await expect(page.getByText("每周核对待审核的商品",{exact:true}).first()).toBeVisible();
@@ -345,15 +347,15 @@ test("draft 查看 opens concrete outcome previews and keeps task plans in the c
   await composer.getByRole("button",{name:entry.action}).click();
   const confirmation=thread.getByRole("region",{name:"会话内确认任务"});
   await expect(confirmation).toBeVisible();
-  if(entry.kind==="项目"){await confirmation.getByRole("button",{name:"查看／调整计划",exact:true}).click();await expect(confirmation.getByLabel("项目执行计划")).toBeVisible();await expect(confirmation).toContainText("预期成果");await confirmation.getByRole("button",{name:"继续修改",exact:true}).click();continue;}
+  if(entry.kind==="项目"){await confirmation.getByRole("button",{name:"查看／调整计划",exact:true}).click();await expect(confirmation.getByLabel("项目执行计划")).toBeVisible();await expect(confirmation).toContainText("执行准备");await confirmation.getByRole("button",{name:"关闭项目规划",exact:true}).click();continue;}
   if(entry.kind==="任务"){await confirmation.getByRole("button",{name:"查看／调整计划",exact:true}).click();await expect(confirmation).toContainText("任务目标");await expect(confirmation.getByRole("textbox",{name:"执行步骤1",exact:true})).toBeVisible();await confirmation.getByRole("button",{name:"关闭任务规划",exact:true}).click();await expect(confirmation).toHaveCount(0);continue;}
-  await confirmation.getByRole("button",{name:"查看详情"}).click();
-  const details=confirmation.getByRole("region",{name:"当前任务计划完整详情"});
-  await expect(details).toContainText(entry.topic);
-  await expect(details).toContainText("确认后如何处理");
+  await confirmation.getByRole("button",{name:"查看／调整计划",exact:true}).click();
+  await expect(confirmation.getByLabel("定时安排")).toBeVisible();
+  await expect(confirmation).toContainText(entry.topic);
+  await expect(confirmation).toContainText("执行准备");
   await expect(input).toBeVisible();
   expect(page.url()).toBe(url);
-  await confirmation.getByRole("button",{name:"返回修改"}).click();
+  await confirmation.getByRole("button",{name:"关闭定时规划"}).click();
   await expect(confirmation).toHaveCount(0);
  }
  await modes.getByRole("button",{name:"创建会话",exact:true}).click();
@@ -373,8 +375,9 @@ test("business examples fill complete prompts and create project resource drafts
  await right.getByRole("button",{name:/每周跟踪美国杯子价格/}).click();
  await expect(input).toHaveValue(/每周一09:00/);
  await page.getByRole("button",{name:"确认定时计划",exact:true}).click();
+ await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"查看／调整计划",exact:true}).click();
  await expect(page.getByLabel("执行频率")).toHaveValue("weekly");
- await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"返回修改"}).click();
+ await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"关闭定时规划"}).click();
  await right.getByRole("button",{name:"发起项目",exact:true}).click();
  await right.getByRole("button",{name:/亚马逊T恤商品优化项目/}).click();
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
@@ -382,33 +385,21 @@ test("business examples fill complete prompts and create project resource drafts
  const proposal=page.getByRole("region",{name:"会话内确认任务"});
  await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).click();
   const resourceSection=proposal.getByLabel("关联资源");
- const skillLine=resourceSection.locator('[class*="projectResourceLine"]').filter({has:page.getByText("技能库",{exact:true})});
- await expect(skillLine).toBeVisible();
- await expect(resourceSection.getByText("知识库",{exact:true})).toHaveCount(0);
- await expect(resourceSection.getByRole("button",{name:"选择店铺",exact:true})).toHaveCount(0);
- await skillLine.getByRole("button",{name:/^(更换|选已有)$/}).click();
- await page.getByRole("button",{name:"清空",exact:true}).click();
- await page.getByRole("button",{name:"确认引用",exact:true}).click();
  const names=["亚马逊高质量标题技能","亚马逊高转化轮播图技能"];
+ await expect(resourceSection.getByText(/^知识库 ·/)).toHaveCount(0);
+ await expect(resourceSection.getByRole("button",{name:"选择店铺",exact:true})).toHaveCount(0);
  for(const name of names){
-  await skillLine.getByRole("button",{name:/^(更换|选已有)$/}).click();
-  const existing=page.getByRole("checkbox",{name,exact:true});
-  if(await existing.count()&&await existing.isEnabled()){
-   if(!await existing.isChecked())await existing.check();
-   await page.getByRole("button",{name:"确认引用",exact:true}).click();
-   continue;
+  const line=resourceSection.locator('[class*="projectResourceLine"]').filter({hasText:name});
+  if(await line.count()){
+   await line.getByRole("button",{name:"AI 创建",exact:true}).click();
+   const draft=proposal.getByLabel("AI创建资源草案");
+   await expect(draft.getByLabel("资源名称")).toHaveValue(name);
+   await expect(draft.getByLabel("草案内容")).not.toHaveValue("");
+   await draft.getByRole("button",{name:"确认保存并引用",exact:true}).click();
+   await expect(line).toHaveCount(0);
   }
-  await page.getByRole("button",{name:"确认引用",exact:true}).click();
-  await skillLine.getByRole("button",{name:"AI创建",exact:true}).click();
-  const draft=proposal.getByLabel("AI创建资源草案");
-  await expect(draft.getByLabel("资源名称")).toHaveValue(name);
-  await expect(draft.getByLabel("草案内容")).not.toHaveValue("");
-  await draft.getByRole("button",{name:"确认保存并引用",exact:true}).click();
-  await expect(draft).toHaveCount(0);
  }
- await expect(skillLine).toContainText("亚马逊高质量标题技能");
- await expect(skillLine).toContainText("亚马逊高转化轮播图技能");
- await expect(skillLine.getByRole("button",{name:"AI创建",exact:true})).toHaveCount(0);
+ await expect(resourceSection).toContainText("执行准备已匹配");
  await proposal.getByRole("button",{name:"确认创建项目"}).click();
  const thread=page.getByLabel("聊天记录");
  await expect(thread).toContainText("已创建本地演示项目");
@@ -455,21 +446,21 @@ test("project proposal is clear and creation stays separate from starting",async
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  const proposal=page.getByRole("region",{name:"会话内确认任务"});
  await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).click();
-  for(const text of ["项目目标","项目任务计划","关联资源","预期成果"])await expect(proposal).toContainText(text);
+  for(const text of ["项目目标","项目任务计划","执行准备"])await expect(proposal).toContainText(text);
  await expect(proposal.getByLabel("项目执行计划")).toBeVisible();
  await expect(proposal.getByRole("button",{name:"选择店铺",exact:true})).toHaveCount(0);
  await expect(proposal.getByRole("checkbox")).toHaveCount(0);
- const knowledgeLine=proposal.getByLabel("关联资源").locator('[class*="projectResourceLine"]').filter({has:page.getByText("知识库",{exact:true})});
+ const knowledgeLine=proposal.getByLabel("关联资源").locator('[class*="projectResourceLine"]').filter({hasText:"知识库 · 美国市场杯子品牌"});
  await expect(knowledgeLine).toBeVisible();
- if(await knowledgeLine.getByRole("button",{name:"AI创建",exact:true}).count()){
-  await knowledgeLine.getByRole("button",{name:"AI创建",exact:true}).click();
+ if(await knowledgeLine.getByRole("button",{name:"AI 创建",exact:true}).count()){
+  await knowledgeLine.getByRole("button",{name:"AI 创建",exact:true}).click();
   const draft=proposal.getByLabel("AI创建资源草案");
   await expect(draft.getByLabel("资源名称")).toHaveValue("美国市场杯子品牌");
   await expect(draft.getByLabel("草案内容")).not.toHaveValue("");
   await draft.getByRole("button",{name:"确认保存并引用",exact:true}).click();
   await expect(draft).toHaveCount(0);
  }
- await expect(knowledgeLine).toContainText("已匹配");
+ await expect(proposal.getByLabel("关联资源")).toContainText("执行准备已匹配");
  await proposal.getByRole("textbox",{name:"任务1名称",exact:true}).fill("核对美国杯子品牌资料");
  await proposal.getByRole("button",{name:"确认创建项目"}).click();
  const thread=page.getByLabel("聊天记录");
@@ -536,7 +527,7 @@ test("wide history preview restores the actual work mode and pending project pro
  await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).click();
   await proposal.getByRole("textbox",{name:"项目名称"}).fill("恢复项目方案");
  await proposal.getByRole("textbox",{name:"任务1名称",exact:true}).fill("恢复后的品牌核对任务");
- await expect(proposal).toContainText("预期成果");
+ await expect(proposal).toContainText("执行准备");
  await nav.getByRole("button",{name:"最近",exact:true}).click();
  await page.getByRole("button",{name:"更多操作：历史功能恢复验收"}).click();
  await page.getByRole("menuitem",{name:"加入收藏会话"}).click();
