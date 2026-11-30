@@ -112,6 +112,21 @@ function previewSections(message:PreviewMessage):{heading:string;content:string}
 function createLocalReviewDraft(kind:ApprovalKind,prompt:string,resources:string[],stores:string[]):OutcomeSection[]|null{
  const title=prompt.split("\n")[0].replace(/^(?:主题|技能目标|报告主题|整理主题)[:：]\s*/,"").trim().slice(0,80)||"未命名内容";
  const original=prompt.match(/(?:资料原文|规则原文|原始资料)[:：]([\s\S]*)/)?.[1]?.trim();
+ if(kind==="knowledge"&&/亚马逊平台运营规则/.test(prompt))return [
+ {heading:title,content:"亚马逊美国站卖家运营规则·待核实知识草案"},
+ {heading:"一、商品刊登",content:"检查类目、品牌、产品身份信息、标题、变体关系与必填属性；实际字段取决于商品类目。"},
+ {heading:"二、商品图片",content:"核查主图背景、展示比例、附图内容及对应类目要求；不可直接把演示规则视为官方现行政策。"},
+ {heading:"三、价格与库存",content:"检查定价、促销、可售库存及履约方式；不要发布未经确认的库存和价格。"},
+ {heading:"四、履约与合规",content:"按订单履约模式核对发货承诺、商品合规与账号风险。"},
+ {heading:"资料来源与审核",content:"演示知识初稿，尚未自动检索核实亚马逊官方政策。正式使用前需补充 Seller Central 对应规则链接、更新时间及适用类目。"}
+ ];
+ if(kind==="knowledge"&&/美国市场.*杯子.*品牌/.test(prompt))return [
+ {heading:title,content:"美国杯子品牌研究·可编辑知识草案"},
+ {heading:"品牌研究清单",content:"待调查品牌样例：Stanley、YETI、Hydro Flask、Owala。上述为常见品牌研究对象，并非销量排名或实时热门榜。"},
+ {heading:"产品分类",content:"保温杯、随行杯、咖啡杯、水杯。记录材质、容量、保温形式与目标用途。"},
+ {heading:"品牌对比维度",content:"品牌名称｜主要品类｜容量｜可验证售价｜目标消费者｜差异化卖点｜资料来源。"},
+ {heading:"验证与维护",content:"尚未联网抓取各品牌最新售价或销量；保存后可补充官方品牌产品页、在售价格、采集日期与竞品图。"}
+ ];
  if(kind==="knowledge"){
   const pod=/pod|印花|主图|详情图|图片|卫衣|短袖/i.test(prompt);
   const store=/店铺|shein|经营|销售|订单/i.test(prompt);
@@ -137,7 +152,36 @@ function createLocalReviewDraft(kind:ApprovalKind,prompt:string,resources:string
   {heading:"原始资料及引用",content:original?"本次用户提供：\n"+original.slice(0,5000):"根据用户描述生成演示规范；未引用或验证外部平台政策。"+(resources.length?"\n已选资源："+resources.join("、"):"")},
   {heading:"使用与维护",content:"保存后可在我的知识库查看、引用和更新；正式业务使用前应核对平台规则版本。"}];
  }
+ if(kind==="skill"&&/亚马逊.*轮播图/.test(prompt))return [
+ {heading:"技能目标",content:"将已有商品的真实卖点整理成可审核的亚马逊商品图方案。"},
+ {heading:"输入与引用",content:"需要商品名称、产品图片、实际尺寸、核心卖点和目标类目。引用资源："+(resources.join("、")||"未指定")+"。"},
+ {heading:"执行步骤",content:"1. 核对商品图片与真实属性。\\n2. 策划主图（商品主体展示）。\\n3. 策划功能/使用场景/尺寸/细节等附图。\\n4. 为每张附图编写英文制作说明。\\n5. 检查类目图片规则并提交审核。"},
+ {heading:"示例输出",content:"主图：白底展示商品。附图2：核心优势。附图3：真实使用场景。附图4：尺寸标注。附图5：材质或细节。附图6：包装与配件（如确有）。以上是策划方案，不是已经生成的图片。"},
+ {heading:"验收标准",content:"每张图的产品型号、卖点与原始资料一致；不保证实际转化率。"}
+ ];
+ if(kind==="skill"&&/亚马逊.*标题/.test(prompt))return [
+ {heading:"技能目标",content:"结合商品真实属性生成亚马逊美国站英文商品标题。"},
+ {heading:"输入参数",content:"品牌（如有）、品类、材质、颜色、规格、目标人群、主要卖点和原始标题。"},
+ {heading:"执行步骤",content:"1. 从原始商品资料提取已验证属性。\\n2. 选择与品类相关的关键词。\\n3. 以自然英文组织标题并去除重复。\\n4. 核对类目字符与合规要求。\\n5. 输出原标题、优化标题、修改理由和待核实字段。"},
+ {heading:"验收标准",content:"不虚构材质、认证或功能；保留原始标题供比对；由商家确认后再用于刊登。"}
+ ];
  if(kind==="skill")return previewSections({id:0,role:"assistant",text:"技能目标："+title+"\n关联资源："+(resources.join("、")||"未关联"),approval:"skill"});
+ if(kind==="report"&&/美国热门印花元素/.test(prompt))return [
+ {heading:title,content:"美国POD印花选题研究·交互演示报告；不含未经证实的热度排名"},
+ {heading:"一、研究范围",content:"目标市场：美国。商品类型：印花T恤和卫衣。细分主题：宠物、节日、兴趣爱好、个性化文字。"},
+ {heading:"二、选题候选",content:"宠物：猫狗与宠物主人情感表达；节日：季节性礼物和节庆主题；爱好：露营、园艺、运动；文字：姓名、日期、个性化短句。以上仅为创意方向，不代表已验证热门销量。"},
+ {heading:"三、素材筛选",content:"按目标人群、设计差异化、印花工艺、文字版权及商标风险整理候选元素，排除未经许可的品牌标识与版权图案。"},
+ {heading:"四、需要验证的数据",content:"趋势证据、搜索量、在售竞品、上架时间、价格及来源链接目前待采集。"},
+ {heading:"五、下一步",content:"选择2—3个主题制作印花草稿，先过印花审核，再考虑产品图与上架。"}
+ ];
+ if(kind==="report"&&/家具热销价格区间/.test(prompt))return [
+ {heading:title,content:"美国家具选品价格研究·交互演示报告；未接入真实销量或售价"},
+ {heading:"一、研究品类",content:"沙发、餐桌、书桌、收纳家具。统一货币为美元，记录容量/尺寸、材质与配送条件。"},
+ {heading:"二、价格采集表",content:"品类｜商品名称｜品牌｜售价USD｜配送费｜规格｜销售渠道｜来源链接｜采集日期。待采集真实在售样本后填入数据。"},
+ {heading:"三、区间统计方法",content:"每个品类按可核对样本计算最低价、四分位区间、中位数和最高价，并单独标记促销价和运费。"},
+ {heading:"四、热销判定",content:"仅凭在售标价不能认定热销；必须结合可信销量、榜单或销售排名证据。未取得证据前只展示在售价格范围。"},
+ {heading:"五、选品建议",content:"优先比较同规格商品的到手价、运输成本和售后风险，再筛选有利润空间的候选品。"}
+ ];
  return [{heading:title,content:"完整交互演示报告 · 业务数值均为示意，不代表已执行统计"},
   {heading:"一、目标与分析范围",content:"需求："+prompt.slice(0,3000)+"\n关联店铺："+(stores.join("、")||"演示店铺范围")+"\n引用资源："+(resources.join("、")||"当前会话")},
   {heading:"二、关键指标看板",content:"演示指标：曝光量、点击量、点击率、订单数、销售额、商品数量。\n交互演示中展示指标结构及其关系，正式数据由有权限的店铺数据源提供。"},
