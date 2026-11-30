@@ -579,9 +579,12 @@ test("listing overview and all four stage headers match Goal Management at six d
      return {top:Math.round(b.top-m.top),width:Math.round(b.width),height:Math.round(b.height),font:h.fontSize,line:h.lineHeight,accent:h.borderLeftColor,padding:s.padding,background:s.backgroundColor};
     });
     if(!ref){ref=v;continue}
-    const {height:actual,...comparable}=v;
-    const {height:minimum,...expected}=ref;
+    const {height:actual,width:actualWidth,...comparable}=v;
+    const {height:minimum,width:referenceWidth,...expected}=ref;
+    // getBoundingClientRect can round differently by one pixel across grid tracks.
+    // Keep all typography, theme, padding and top-position checks exact.
     expect(comparable,theme+" "+width+" "+route).toEqual(expected);
+    expect(Math.abs(actualWidth-referenceWidth),theme+" "+width+" "+route+" title width").toBeLessThan(2);
     expect(actual,route).toBeGreaterThanOrEqual(minimum-2);
     expect(actual,route).toBeLessThanOrEqual(minimum+24);
    }
