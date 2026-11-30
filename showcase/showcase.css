@@ -675,12 +675,12 @@ html.light main.showcase-content[data-route="/workbench/data/api"] [class*="_api
 /* Store matrix inherits the same canvas as all Vuexy pages. */
 .showcase-content[data-route="/workbench/overview/stores"]{background:transparent}
 
-/* Unified 2K desktop canvas: match the approved 1600px Chat content reference.
+/* Unified 2K desktop canvas: match the approved 1740px business content reference.
    Keep the sidebar/topbar full-size; only the shared business canvas is centered.
    Gutters are decorative, never interactive, and never painted behind cards. */
 @media (min-width:2560px) {
  .showcase-shell > .showcase-main {
-  --shuomi-business-width:1600px;
+  --shuomi-business-width:1740px;
   --shuomi-canvas-padding:24px;
   --shuomi-canvas-width:calc(var(--shuomi-business-width) + 2 * var(--shuomi-canvas-padding));
   --shuomi-gutter-grid:rgba(129,145,205,.055);

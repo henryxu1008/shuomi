@@ -273,7 +273,7 @@ test("listing four subpages share aligned Vuexy typography, cards and controls",
     const headingFont=await root.locator("h1").first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
     expect(headingFont,route+" title must be readable").toBeGreaterThanOrEqual(26);
     const contentWidth=await root.evaluate(el=>el.getBoundingClientRect().width);
-    expect(contentWidth).toBeLessThanOrEqual(1601);
+    expect(contentWidth).toBeLessThanOrEqual(1741);
     if(route==="waiting"){
       const cards=root.locator('section[class*="configuration"] > article');
       await expect(cards).toHaveCount(4);
@@ -452,12 +452,12 @@ test("2560px business canvas stays centered across modules and themes",async({pa
     const box=el.getBoundingClientRect(),parent=el.parentElement!.getBoundingClientRect();
     const style=getComputedStyle(el.parentElement!,"::before");
     return {width:Math.round(box.width),balanced:Math.abs((box.left-parent.left)-(parent.right-box.right))<2,animation:style.animationName,pointer:style.pointerEvents};
-   }),{message:theme+" "+route}).toEqual({width:1648,balanced:true,animation:"shuomi-gutter-breathe",pointer:"none"});
+   }),{message:theme+" "+route}).toEqual({width:1788,balanced:true,animation:"shuomi-gutter-breathe",pointer:"none"});
    const root=main.locator(":scope > :is(div,main,section,article)").first();
    await expect(root).toBeVisible();
    const dimensions=await root.evaluate(el=>({width:el.getBoundingClientRect().width,scroll:document.documentElement.scrollWidth,viewport:innerWidth}));
    expect(dimensions.width,route).toBeLessThanOrEqual(1601);
-   expect(dimensions.width,route).toBeGreaterThanOrEqual(1599);
+   expect(dimensions.width,route).toBeGreaterThanOrEqual(1739);
    expect(dimensions.scroll,route).toBeLessThanOrEqual(dimensions.viewport+1);
   }
  }
