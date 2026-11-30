@@ -270,7 +270,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  </>}
  {detailPreview&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setDetailSkill(null)}}><section className={`${styles.groupDialog} ${styles.skillDetailDialog}`} role="dialog" aria-modal="true" aria-label="完整技能定义">
   <header className={styles.skillDialogHeader}><div><small>我的技能 / 查看内容</small><h2>{detailPreview.name}</h2></div><button type="button" aria-label="关闭技能详情" onClick={()=>setDetailSkill(null)}>×</button></header>
-  <div className={styles.skillMeta}><span>来源：我的</span><span>所属分组：{groupState.assignments["personal:"+detailPreview.name]||"未分组"}</span><span>状态：已启用（演示配置）</span></div>
+  <div className={styles.skillMeta}><span>来源：我的</span><span>所属分组：{groupState.assignments["personal:"+detailPreview.name]||"未分组"}</span><span>状态：定义已保存 · 执行待验证</span></div>
   <div className={`${styles.skillDetailBody} ${styles.skillWorkflowReader}`}>{skillGoalSection&&<section className={styles.skillGoalSummary} aria-label="技能目标"><small>技能目标</small><p>{skillGoalSection.body}</p></section>}
    <div className={styles.skillWorkflowIntro}><strong>执行规范</strong><span>按照输入、处理、输出及验收顺序阅读</span></div>
    {skillProcessSections.map((part,index)=><section className={styles.skillSection} data-section-role={resourceSectionRole("skill",part.title)} key={part.key}><div className={styles.skillWorkflowHeading}><span>{String(index+1).padStart(2,"0")}</span><h3>{cleanResourceHeading(part.title)}</h3></div><div className={styles.skillSectionContent}>{part.body.split(/\n/).map((line,i)=><p key={i}>{line}</p>)}</div></section>)}
