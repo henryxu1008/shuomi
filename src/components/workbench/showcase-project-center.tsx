@@ -28,7 +28,10 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const [resourcePicker,setResourcePicker]=useState<"store"|"batch"|"skill"|"knowledge"|"report"|null>(null); const [resourceQuery,setResourceQuery]=useState(""); const [unlinkTarget,setUnlinkTarget]=useState<{kind:string;id:string;label:string}|null>(null);
  const [taskRevision,setTaskRevision]=useState(0);
  const [taskPicker,setTaskPicker]=useState(false);const [taskPickerQuery,setTaskPickerQuery]=useState("");const [businessPicker,setBusinessPicker]=useState<BusinessSourceKind|null>(null);const [businessQuery,setBusinessQuery]=useState("");const [taskUnlink,setTaskUnlink]=useState<{id:string;name:string}|null>(null);
- const [detailTab,setDetailTab]=useState<"tasks"|"resources"|"results">("resources");
+ const [detailTab,setDetailTab]=useState<"tasks"|"resources"|"results">("tasks");
+ const [editingStep,setEditingStep]=useState<number|null>(null);
+ const [stepTitle,setStepTitle]=useState("");const [stepDetail,setStepDetail]=useState("");const [stepResources,setStepResources]=useState<string[]>([]);
+ const [editingTaskId,setEditingTaskId]=useState<string|null>(null);
  const [showProgressEditor,setShowProgressEditor]=useState(false);
   const [acceptanceNote,setAcceptanceNote]=useState("");const [acceptanceReportIds,setAcceptanceReportIds]=useState<string[]>([]);
  const [detailId,setDetailId]=useState("");const [templateName,setTemplateName]=useState("");const [confirm,setConfirm]=useState<"archive"|"restore"|null>(null);const [milestone,setMilestone]=useState("");const [progress,setProgress]=useState(0);const [status,setStatus]=useState<Exclude<ProjectStatus,"已归档">>("进行中");const [report,setReport]=useState("");const [notice,setNotice]=useState("");
@@ -118,6 +121,13 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const taskDetailUrl=(task:DemoProjectTask)=>"/workbench/ai/tasks?preview=1&projectId="+encodeURIComponent(task.projectId??detail?.id??"")+"&taskId="+encodeURIComponent(task.id);
  const taskLabel=(state:DemoProjectTask["state"])=>({pending:"待确认",running:"进行中",completed:"已完成",errors:"异常阻断",scheduled:"定时计划",revision:"待修改"}[state]);
  const goProjectTasks=(id:string)=>{close();router.push("/workbench/ai/tasks?preview=1&projectId="+encodeURIComponent(id))};
+ const startStepEditing=(index:number)=>{if(!detail||detail.started)return;const stage=detail.stages?.[index];if(!stage)return;setEditingStep(index);setStepTitle(stage.title);setStepDetail(stage.detail);setStepResources(stage.resourceIds??(detail.links??[]).filter(link=>link.kind!=="store").map(link=>link.id));};
+ const saveStepEditing=()=>{if(!detail||detail.started||editingStep===null||!stepTitle.trim())return;const next=[...(detail.stages??[])];const stage=next[editingStep];if(!stage)return;next[editingStep]={...stage,title:stepTitle.trim(),detail:stepDetail.trim(),resourceIds:stepResources};if(save({...detail,stages:next,updated:Date.now()})){setEditingStep(null);setNotice("任务规划及引用资源已保存，项目尚未执行")}};
+ const moveStep=(index:number,offset:number)=>{if(!detail||detail.started)return;const next=[...(detail.stages??[])];const target=index+offset;if(target<0||target>=next.length)return;[next[index],next[target]]=[next[target],next[index]];save({...detail,stages:next,updated:Date.now()})};
+ const updateExistingTask=(task:DemoProjectTask)=>{if(!detail||detail.status==="已归档"||task.state==="completed"||task.state==="running")return;setEditingTaskId(task.id);setStepTitle(task.name);setStepDetail(task.description??"");setStepResources(task.resourceIds??[])};
+ const saveExistingTask=()=>{if(!detail||!editingTaskId||!stepTitle.trim())return;const rows=readShowcaseTaskCenterTasks(organizationId,memberId);const target=rows.find(t=>t.id===editingTaskId&&t.projectId===detail.id);if(!target||target.state==="completed"||target.state==="running")return;saveShowcaseTaskCenterTasks(organizationId,memberId,rows.map(t=>t.id===target.id?{...t,name:stepTitle.trim(),description:stepDetail.trim(),resourceIds:stepResources}:t));setEditingTaskId(null);setTaskRevision(n=>n+1);setNotice("未执行任务已更新，已完成及执行中任务保持不变")};
+ const startAutomaticExecution=()=>{if(!detail)return;if(!detail.started){const outcome=confirmPlannedProject(organizationId,memberId,detail.id);if(!outcome.ok){setNotice(outcome.message);return}refresh()}setNotice("已准备自动执行计划。请在硕米Chat启动AI执行；需要人工确认的业务操作仍由原模块处理。");close();router.push("/workbench/ai/chat/new?preview=1&projectMode=execute&projectId="+encodeURIComponent(detail.id))};
+ const startManualExecution=()=>{if(!detail)return;if(!detail.started){const outcome=confirmPlannedProject(organizationId,memberId,detail.id);setNotice(outcome.message);if(!outcome.ok)return;refresh()}setNotice("已建立执行任务，可逐项点击「执行」开始")};
  const startConfirmedPlan=()=>{if(!detail)return;const outcome=confirmPlannedProject(organizationId,memberId,detail.id);setNotice(outcome.message);if(outcome.ok)refresh()};
  const openPlannedTask=(task:DemoProjectTask)=>{close();router.push(task.businessPath?task.businessPath+(task.businessPath.includes("?")?"&":"?")+"preview=1":taskDetailUrl(task))};
  const previewResource=(kind:string,id:string)=>{
@@ -169,7 +179,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const go=(suffix="",state="")=>{setDetailId("");setTemplateName("");const target=PROJECT_ROOT+(suffix?"/"+suffix:"");if(onSectionSelect)onSectionSelect(target);else router.push(target+"?preview=1"+(state?"&status="+encodeURIComponent(state):""));if(state||suffix===tab)setFilter(state||"全部")};
  const save=(p:PreviewProject)=>{try{savePreviewProject(p,organizationId,memberId);refresh();return true}catch{setNotice("无法保存本地演示记录，请检查浏览器存储权限。");return false}};
  const open=(p:PreviewProject)=>{setDetailTab("tasks");setShowProgressEditor(false);save({...p,visited:Date.now()});setDetailId(p.id);setMilestone(p.milestone);setProgress(p.progress);setStatus(p.status==="已归档"?p.previousStatus||"进行中":p.status);setReport("");setConfirm(null)};
- const close=()=>{setShowProgressEditor(false);setAcceptanceNote("");setAcceptanceReportIds([]);setDetailId("");setTemplateName("");setConfirm(null);setTaskPicker(false);setTaskPickerQuery("");setTaskUnlink(null);setBusinessPicker(null);setBusinessQuery("");setResourcePicker(null);setUnlinkTarget(null);setResourcePreview(null)};
+ const close=()=>{setEditingStep(null);setEditingTaskId(null);setShowProgressEditor(false);setAcceptanceNote("");setAcceptanceReportIds([]);setDetailId("");setTemplateName("");setConfirm(null);setTaskPicker(false);setTaskPickerQuery("");setTaskUnlink(null);setBusinessPicker(null);setBusinessQuery("");setResourcePicker(null);setUnlinkTarget(null);setResourcePreview(null)};
  const confirmFinalAcceptance=()=>{
    if(!detail||detail.status==="已归档")return;
    if(!summary.readyForAcceptance||acceptanceBlockers.length){setNotice("仍存在未完成任务或失效业务资源，无法完成最终验收");return;}
