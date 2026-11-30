@@ -685,8 +685,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         const taskLinks=resolveSelectedLinks([...new Set([...selectedResources,...inferredTokens])]);
         const item:ShowcaseTask={id:crypto.randomUUID(),demoScenario:/亚马逊高质量标题技能|英文优化标题/.test(request)?"amazon-title":/亚马逊高转化轮播图技能|逐张图片制作方案/.test(request)?"amazon-gallery":undefined,createdAt:new Date().toISOString(),name:(taskTitle.trim()||request.slice(0,60)),description:"通过硕米Chat规划的任务，待用户确认执行。目标："+request+"；执行步骤："+taskDraftSteps.map((step,i)=>(i+1)+"."+step+"（"+taskStepResourceInfo(step)+"；引用："+taskStepChoices(step,i).map(token=>findChatResource(resourceCatalog,token)?.name??token).join("、")+"）").join(" → ")+"；资源核对："+matchedTaskNeeds.map(row=>row.name+"："+(row.storeReady||row.matched?"已匹配":"需补充")).join("、"),scope:selectedStores.join("、")||"通用业务",storeIds:taskLinks.filter(l=>l.kind==="store").map(l=>l.id),resourceIds:taskLinks.filter(l=>l.kind!=="store").map(l=>l.id),state:"pending",time:"刚刚创建",projectId:taskProjectChoice||undefined};
         saveShowcaseTaskCenterTasks(organizationId,memberId,[item,...rows]);
-        setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已保存任务草案至任务中心「待确认」。当前仅为本地演示数据，尚未实际执行。可前往任务中心查看并确认。"}]);
-        setChatActive(true);setConfirmation(false);setTaskTitle("");setTaskSteps([]);setTaskStepOverrides({});setTaskOptimization(null);setProjectResourceDraft(null);setDraft("");onAction("任务草案已加入任务中心待确认（演示）");return;
+        setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"任务已创建，已保存到「任务中心 · 待确认」"+(matchedTaskNeeds.some(row=>!row.matched&&!row.storeReady)?"；部分必需资源待补齐。":"；资源已匹配，可在任务中心确认后启动。")+"（当前为本地演示记录，不代表实际执行成功）。"}]);
+        setChatActive(true);setConfirmation(false);setTaskTitle("");setTaskSteps([]);setTaskStepOverrides({});setTaskOptimization(null);setProjectResourceDraft(null);setDraft("");onAction("任务已创建，已加入任务中心 · 待确认（演示）");return;
       }catch{onAction("演示任务保存失败，请检查浏览器存储权限");return;}
     }
     if(modeIndex===1){
@@ -763,9 +763,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           {modeIndex===6&&<p className={styles.conversationPlanNeeds}>{matchedTaskNeeds.some(row=>!row.matched&&!row.storeReady)?matchedTaskNeeds.filter(row=>!row.matched&&!row.storeReady).length+" 项资源待补充":"执行准备已匹配"}</p>}
           {modeIndex===2&&missingProjectKinds.length>0&&<p className={styles.conversationPlanNeeds}>{missingProjectKinds.length} 项推荐资源待核对</p>}
           <div className={styles.conversationPlanButtons}>
-             {modeIndex===6&&<button type="button" onClick={()=>{setConfirmation(false);setPlanDetailExpanded(false);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button>}
              <button type="button" onClick={()=>setPlanDetailExpanded(true)}>查看／调整计划</button>
-             <button type="button" className={styles.primary} onClick={confirmAction}>{modeIndex===2?(existingProjectId?"确认保存项目计划":"确认创建项目"):matchedTaskNeeds.some(row=>!row.matched&&!row.storeReady)?"保存任务草案":"确认创建任务"}</button>
+             <button type="button" className={styles.primary} onClick={confirmAction}>{modeIndex===2?(existingProjectId?"确认保存项目计划":"确认创建项目"):"确认创建任务"}</button>
           </div>
         </div>}
         {modeIndex===2&&planDetailExpanded&&<div className={styles.projectPlan}>
@@ -836,7 +835,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
             {projectResourceDraftNotice&&<p className={styles.taskResourceHint} role="status">{projectResourceDraftNotice}</p>}
             {projectResourceDraft&&<div className={styles.projectAiDraft} aria-label="AI创建资源草案"><div className={styles.projectPlanHeading}><strong>创建{projectResourceDraft.kind==="skill"?"技能":"知识库"}</strong><button type="button" onClick={()=>setProjectResourceDraft(null)}>关闭</button></div><label>名称<input value={projectResourceDraft.name} onChange={e=>setProjectResourceDraft(v=>v?{...v,name:e.target.value}:v)}/></label><label>内容<textarea rows={5} value={projectResourceDraft.content} onChange={e=>setProjectResourceDraft(v=>v?{...v,content:e.target.value}:v)}/></label><div className={styles.projectAiDraftFooter}><button type="button" onClick={()=>setProjectResourceDraft(null)}>取消</button><button type="button" className={styles.primary} onClick={saveAiProjectDraft}>确认保存并引用</button></div></div>}
           </section>
-          <footer className={styles.projectPlanFooter}><button type="button" onClick={()=>{setConfirmation(false);setProjectResourceDraft(null);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button><button type="button" className={styles.primary} disabled={!taskDraftSteps.every(x=>x.trim())} onClick={confirmAction}>{matchedTaskNeeds.some(row=>!row.matched&&!row.storeReady)?"保存任务草案":"确认创建任务"}</button></footer>
+          <footer className={styles.projectPlanFooter}><button type="button" className={styles.primary} disabled={!taskDraftSteps.every(x=>x.trim())} onClick={confirmAction}>确认创建任务</button></footer>
         </div>}
         {modeIndex!==2&&modeIndex!==6&&<>
         <div className={styles.confirmSummary}>{modeIndex === 1 && <><span>执行安排</span><strong>{scheduleDescription}</strong></>}<span>执行方式</span><strong>{mode.title}</strong><span>工作内容</span><p>{draft}</p><span>关联店铺</span><p>{selectedStores.length ? selectedStores.join("、") : "未关联店铺"}</p><span>引用资源</span><p>{selectedResources.length ? selectedResourceNames.join("、") : "由硕米自动匹配"}</p></div>
