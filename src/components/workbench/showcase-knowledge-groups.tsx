@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {useRouter} from "next/navigation";
 import styles from "./showcase-knowledge-groups.module.css";
+import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition} from "./resource-definition-schema";
 import {readPreviewProjects} from "./showcase-project-data";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {ensureFirstGrowthKnowledge} from "./first-growth-project-demo";
@@ -154,7 +155,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
    <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 管理</small><h2>知识管理</h2></div><button type="button" aria-label="关闭更多操作" onClick={()=>setMore(null)}>×</button></header>
    <div className={styles.manageSubject}><small>当前知识库</small><strong>{state.items.find(x=>x.id===more)?.name}</strong></div>
    <section className={styles.manageSection}><h3>常用操作</h3>
-    {state.items.find(x=>x.id===more)?.origin==="我的"&&<button type="button" onClick={()=>{const item=state.items.find(x=>x.id===more);if(!item)return;setEditor(item.id);setEditName(item.name);setEditSections(parseEditableKnowledge(item.description));setEditGroup(item.group);setEditError("");setMore(null)}}>编辑知识内容</button>}
+    {state.items.find(x=>x.id===more)?.origin==="我的"&&<button type="button" onClick={()=>{const item=state.items.find(x=>x.id===more);if(!item)return;setEditor(item.id);setEditName(item.name);setEditSections(decodeResourceText("knowledge",item.name,item.description).fields.map(field=>({key:field.key,title:field.label,body:field.value})));setEditGroup(item.group);setEditError("");setMore(null)}}>编辑知识内容</button>}
     <label className={styles.editField}>移动到分组<select aria-label="移动到分组" value={moveTarget} onChange={e=>setMoveTarget(e.target.value)}><option value="">未分组</option>{state.groups.map(g=><option key={g} value={g}>{g}</option>)}</select></label>
     <button type="button" className={styles.primary} disabled={state.items.find(x=>x.id===more)?.group===moveTarget} onClick={()=>{
      if(moveTarget!==""&&!state.groups.includes(moveTarget)){setNotice("分组已不存在，请重新选择");return;}
@@ -170,27 +171,24 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
    e.preventDefault();const name=editName.trim();
    const sections=editSections.map(part=>({...part,title:part.title.trim(),body:part.body.trim()}));
    if(!name){setEditError("请输入知识名称");return;}
-   if(sections.some(part=>!part.title||!part.body)){setEditError("每个章节都需要填写标题和正文；不需要的章节可以删除");return;}
+   const normalized=decodeResourceText("knowledge",name,sections.map(part=>"【"+part.title+"】\n"+part.body).join("\n\n"));
+   const errors=validateResourceDefinition(normalized);
+   if(errors.length){setEditError(errors.join("；"));return;}
    const duplicate=state.items.some(item=>item.id!==editItem.id&&item.origin==="我的"&&item.name===name);
    if(duplicate){setEditError("已有同名知识，请使用不同名称");return;}
-   const description=sections.map(part=>"【"+part.title+"】\n"+part.body).join("\n\n");
+   const description=encodeResourceDefinition(normalized);
    updateItem(editItem,{name,group:editGroup,description},"已保存知识内容");
    setEditor(null);
   }}>
-   <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 编辑内容</small><h2>编辑知识库</h2><p className={styles.editorIntro}>修改知识的名称、分组和各章节内容。保存后更新原知识，现有引用 ID 不变。</p></div><button type="button" aria-label="关闭知识编辑" onClick={()=>setEditor(null)}>×</button></header>
+   <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 编辑内容</small><h2>编辑知识条目</h2><p className={styles.editorIntro}>修改知识的名称、分组和各章节内容。保存后更新原知识，现有引用 ID 不变。</p></div><button type="button" aria-label="关闭知识编辑" onClick={()=>setEditor(null)}>×</button></header>
    <div className={styles.editorBody}>
     <section className={styles.editorSection}><div className={styles.editorHeading}><span className={styles.editorStep}>01</span><div><h3>基本信息</h3><small>先确认这份知识的名称与分类</small></div></div>
      <div className={styles.editorFields}><label className={styles.editField}>知识库名称<input aria-label="知识库名称" maxLength={80} value={editName} onChange={e=>setEditName(e.target.value)} placeholder="输入明确、易于查找的名称" required/></label><label className={styles.editField}>所属分组<select aria-label="编辑知识所属分组" value={editGroup} onChange={e=>setEditGroup(e.target.value)}><option value="">未分组</option>{state.groups.map(group=><option key={group} value={group}>{group}</option>)}</select></label></div>
     </section>
-    <section className={styles.editorSection}><div className={styles.editorHeading}><span className={styles.editorStep}>02</span><div><h3>知识正文</h3><small>按章节修改，适用范围、数据口径、规则和异常处理都可直接编辑</small></div></div>
-     <div className={styles.editorChapters}>{editSections.map((part,index)=><article key={part.key} className={styles.editorChapter}>
-      <div className={styles.editorChapterHead}><strong>章节 {index+1}</strong><button type="button" disabled={editSections.length===1} onClick={()=>setEditSections(old=>old.filter(x=>x.key!==part.key))}>删除章节</button></div>
-      <label className={styles.editField}>章节标题<input aria-label={"第"+(index+1)+"章节标题"} maxLength={60} value={part.title} onChange={e=>setEditSections(old=>old.map(x=>x.key===part.key?{...x,title:e.target.value}:x))} placeholder="例如：数据来源与统计口径"/></label>
-      <label className={styles.editField}>章节正文<textarea aria-label={"第"+(index+1)+"章节正文"} value={part.body} onChange={e=>setEditSections(old=>old.map(x=>x.key===part.key?{...x,body:e.target.value}:x))} rows={Math.max(4,Math.min(9,part.body.split("\n").length+2))} placeholder="填写具体知识、适用条件、操作规范或注意事项"/></label>
-     </article>)}</div>
-     <button type="button" className={styles.addChapter} onClick={()=>setEditSections(old=>[...old,{key:crypto.randomUUID(),title:"",body:""}])}>＋ 添加章节</button>
+    <section className={styles.editorSection}><div className={styles.editorHeading}><span className={styles.editorStep}>02</span><div><h3>知识内容与出处</h3><small>适用范围、正文、来源核验、版本独立维护；这是知识条目，不是技能执行流程。</small></div></div>
+     <div className={styles.editorChapters}>{editSections.map((part,index)=><article key={part.key} className={styles.editorChapter}><label className={styles.editField}>{part.title}<textarea aria-label={"第"+(index+1)+"章节正文"} value={part.body} onChange={e=>setEditSections(old=>old.map(x=>x.key===part.key?{...x,body:e.target.value}:x))} rows={Math.max(4,Math.min(9,part.body.split("\n").length+2))} placeholder={part.key==="source"?"填写资料原文、链接和核验状态。未经核实可标记待核验。":part.key==="version"?"填写版本、最近更新和失效条件":"填写具体内容"}/></label></article>)}</div>
     </section>
-    <section className={styles.editorSection}><div className={styles.editorHeading}><span className={styles.editorStep}>03</span><div><h3>保存前检查</h3><small>知识会独立保存在「我的知识库」，不会自动执行任务，也不强制关联项目</small></div></div><p className={styles.editorSummary}>共 {editSections.length} 个章节 · 来源：{editItem.origin} · 最近更新：{editItem.updated?new Date(editItem.updated).toLocaleDateString("zh-CN"):"—"}</p></section>
+    <section className={styles.editorSection}><div className={styles.editorHeading}><span className={styles.editorStep}>03</span><div><h3>保存前检查</h3><small>知识会独立保存在「我的知识库」，不会自动执行任务，也不强制关联项目</small></div></div><p className={styles.editorSummary}>知识结构：适用范围 / 正文 / 来源核验 / 版本 · 来源：{editItem.origin} · 最近更新：{editItem.updated?new Date(editItem.updated).toLocaleDateString("zh-CN"):"—"}</p></section>
    </div>
    {editError&&<p className={styles.editorError} role="alert">{editError}</p>}
    <footer className={styles.dialogFooter}><button type="button" onClick={()=>setEditor(null)}>取消</button><button className={styles.primary} type="submit" disabled={!editName.trim()||!editSections.length}>保存修改</button></footer>
