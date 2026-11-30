@@ -655,7 +655,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           <section className={`${styles.projectPlanBlock} ${styles.projectGoalBlock}`}>
             <div className={styles.projectPlanHeading}><strong>项目目标</strong>{availableProjects.length>0&&<button type="button" className={styles.projectTextButton} onClick={()=>{setShowExistingProject(v=>!v);if(existingProjectId)setExistingProjectId("")}}>{existingProjectId?"创建新项目":"加入已有项目"}</button>}</div>
             {(showExistingProject||existingProjectId)&&<label className={styles.projectNameField}>选择已有项目<select aria-label="选择已有项目" value={existingProjectId} onChange={e=>setExistingProjectId(e.target.value)}><option value="">创建新项目</option>{availableProjects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-            {!existingProjectId?<><div className={styles.projectGoalFields}><label className={styles.projectNameField}>项目名称<input aria-label="项目名称" value={projectName} onChange={e=>setProjectName(e.target.value)} placeholder={draft.split(/[，。；\n]/)[0].slice(0,32)}/></label><div className={styles.projectPeriod}><span>项目周期</span><strong>{projectPlan.duration}</strong></div></div><p>{projectPlan.goal}</p></>:<p>{availableProjects.find(p=>p.id===existingProjectId)?.goal} · 原项目资源与成果保持不变。</p>}
+            {!existingProjectId?<><div className={styles.projectGoalFields}><label className={styles.projectNameField}>项目名称<input aria-label="项目名称" value={projectName} onChange={e=>setProjectName(e.target.value)} placeholder={draft.split(/[，。；\n]/)[0].slice(0,32)}/></label><div className={styles.projectPeriod}><span>项目周期</span><strong>{projectPlan.duration}</strong></div></div><p className={styles.projectGoalSummary}>目标：{projectPlan.goal}</p></>:<p>{availableProjects.find(p=>p.id===existingProjectId)?.goal} · 原项目资源与成果保持不变。</p>}
           </section>
           {!existingProjectId&&<>
           <div className={styles.projectPlanColumns}>
@@ -673,14 +673,21 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
              <span data-state={validSelectedStores.length?"ready":"waiting"}>{validSelectedStores.length?"已关联":"待选择"}</span>
              <button type="button" onClick={()=>{setPendingStores(selectedStores);setDrawer("stores")}}>{validSelectedStores.length?"更换":"选择店铺"}</button>
             </div>}
-            {visibleProjectKinds.map(kind=>{const links=projectLinks.filter(l=>l.kind===kind),label=kind==="knowledge"?"知识库":kind==="skill"?"技能库":"参考报告";return <div className={styles.projectResourceLine} key={kind}>
-             <div><strong>{label}</strong><small>{links.map(l=>l.label).join("、")||(kind==="report"?"暂无参考报告，可后续引用":prepareProjectResources?"可由 AI 协助准备草案":"暂不引用")}</small></div>
-             <span data-state={links.length?"ready":"waiting"}>{links.length?"已匹配":kind==="report"?"可选":prepareProjectResources?"待准备":"可选"}</span>
-             <button type="button" onClick={()=>openProjectResource(kind)}>{links.length?"更换":"选择已有"}</button>
+            {visibleProjectKinds.map(kind=>{const links=projectLinks.filter(l=>l.kind===kind),label=kind==="knowledge"?"知识库":kind==="skill"?"技能库":"参考报告",missing=projectSuggestedNames.filter(item=>item.kind===kind&&!links.some(link=>link.label===item.name));return <div className={styles.projectResourceLine} key={kind}>
+             <div><strong>{label}</strong><small>{links.map(l=>l.label).join("、")||("AI建议："+(missing.map(item=>item.name).join("、")||"按需添加"))}</small>{missing.length>0&&links.length>0&&<small>还需：{missing.map(item=>item.name).join("、")}</small>}</div>
+             <span data-state={links.length?"ready":"waiting"}>{links.length?"已匹配":kind==="report"?"可选":"待补充"}</span>
+             <div className={styles.projectResourceActions}><button type="button" onClick={()=>openProjectResource(kind)}>{links.length?"更换":"选已有"}</button>{kind!=="report"&&missing.length>0&&<button type="button" className={styles.projectAiCreateButton} onClick={()=>openAiProjectDraft(kind,missing[0].name)}>AI创建</button>}</div>
             </div>})}
             </div>
             {!projectNeedsStore&&!validSelectedStores.length&&!visibleProjectKinds.length&&<p className={styles.projectResourceHint}>本项目无需预先引用资源，可直接创建。</p>}
-            {missingProjectKinds.length>0&&<button className={styles.projectTextButton} type="button" onClick={()=>setPrepareProjectResources(v=>!v)}>{prepareProjectResources?"取消 AI 资源准备":"AI 协助准备缺失资源"}</button>}
+            {missingProjectKinds.length>0&&<p className={styles.projectResourceHint}>AI识别出 {missingProjectKinds.length} 项建议资源；可通过「AI创建」生成草案，审核后保存。本项目也允许暂不引用。</p>}
+             {projectResourceDraftNotice&&<p className={styles.projectResourceHint} role="status">{projectResourceDraftNotice}</p>}
+             {projectResourceDraft&&<div className={styles.projectAiDraft} aria-label="AI创建资源草案">
+               <div className={styles.projectPlanHeading}><strong>{projectResourceDraft.kind==="knowledge"?"AI创建知识库":"AI创建技能"}</strong><button type="button" onClick={()=>setProjectResourceDraft(null)}>关闭</button></div>
+               <label>资源名称<input value={projectResourceDraft.name} onChange={e=>setProjectResourceDraft(d=>d?{...d,name:e.target.value}:d)}/></label>
+               <label>草案内容<textarea rows={7} value={projectResourceDraft.content} onChange={e=>setProjectResourceDraft(d=>d?{...d,content:e.target.value}:d)}/></label>
+               <div className={styles.projectAiDraftFooter}><button type="button" onClick={()=>setProjectResourceDraft(null)}>取消</button><button type="button" className={styles.primary} onClick={saveAiProjectDraft}>确认保存并引用</button></div>
+             </div>}
             {invalidResourceNames.length>0&&<p className={styles.projectResourceHint}>未找到的资源不会被引用：{invalidResourceNames.join("、")}</p>}
            </section>
           </div>
