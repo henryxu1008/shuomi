@@ -183,8 +183,9 @@ test("seven work modes persist reviewable records without pretending to run an A
  await page.getByRole("button",{name:"整理知识条目",exact:true}).click();
  await expect(thread).toContainText("已生成可审核的知识条目交互预览");
  await page.getByRole("button",{name:"查看并修改"}).click();
- const knowledge=page.getByRole("dialog",{name:"SHEIN 商品适配规范",exact:true});
- await expect(knowledge).toContainText("商品变体需要核对颜色");
+ const knowledge=page.getByRole("dialog",{name:"编辑知识条目",exact:true});
+ await expect(knowledge.getByRole("textbox",{name:"知识名称"})).toHaveValue("SHEIN 商品适配规范");
+ await expect(knowledge.getByRole("textbox",{name:"知识正文1"})).toHaveValue(/商品变体需要核对颜色/);
  await knowledge.getByRole("textbox",{name:"知识正文1"}).fill("商品变体需核对颜色、尺码和图片匹配；以经审核资料为准。");
  await knowledge.getByRole("button",{name:"确认加入知识库"}).click();
  await page.goto("/shuomi/#/workbench/ai/knowledge/mine");
@@ -196,9 +197,9 @@ test("seven work modes persist reviewable records without pretending to run an A
  await page.getByRole("button",{name:"生成技能草案",exact:true}).click();
  await expect(thread).toContainText("已生成可审核的技能流程交互预览");
  await thread.getByRole("button",{name:"查看并修改"}).last().click();
- await expect(page.getByRole("dialog",{name:"商品图片规格审核",exact:true})).toContainText("技能定义");
- await expect(page.getByRole("dialog",{name:"商品图片规格审核",exact:true}).getByRole("textbox",{name:"技能输入参数与资源"})).toBeVisible();
- await expect(page.getByRole("dialog",{name:"商品图片规格审核",exact:true}).getByRole("textbox",{name:"技能输出结构"})).toBeVisible();
+ await expect(page.getByRole("dialog",{name:"编辑技能定义",exact:true}).getByRole("textbox",{name:"技能名称"})).toHaveValue("商品图片规格审核");
+ await expect(page.getByRole("dialog",{name:"编辑技能定义",exact:true}).getByRole("textbox",{name:"技能输入参数与资源"})).toBeVisible();
+ await expect(page.getByRole("dialog",{name:"编辑技能定义",exact:true}).getByRole("textbox",{name:"技能输出结构"})).toBeVisible();
  await page.getByRole("button",{name:"确认保存技能"}).click();
  await expect(thread).toContainText("保存技能不会自动运行");
 
@@ -207,9 +208,10 @@ test("seven work modes persist reviewable records without pretending to run an A
  await page.getByRole("button",{name:"生成报告草案",exact:true}).click();
  await expect(thread).toContainText("已生成可审核的报告内容交互预览");
  await thread.getByRole("button",{name:"查看并修改"}).last().click();
- await expect(page.getByRole("dialog",{name:"美国站经营表现分析",exact:true})).toContainText("业务数值均为示意，不代表已执行统计");
- await expect(page.getByRole("dialog",{name:"美国站经营表现分析",exact:true}).getByRole("textbox",{name:"数据来源与核验"})).toBeVisible();
- await expect(page.getByRole("dialog",{name:"美国站经营表现分析",exact:true}).getByRole("textbox",{name:"结论与建议"})).toBeVisible();
+ await expect(page.getByRole("dialog",{name:"编辑报告正文",exact:true}).getByRole("textbox",{name:"报告名称"})).toHaveValue("美国站经营表现分析");
+ await expect.poll(async()=> (await page.getByRole("dialog",{name:"编辑报告正文",exact:true}).locator("textarea").evaluateAll(nodes=>nodes.map(node=>(node as HTMLTextAreaElement).value))).join("\n")).toContain("业务数值均为示意，不代表已执行统计");
+ await expect(page.getByRole("dialog",{name:"编辑报告正文",exact:true}).getByRole("textbox",{name:"数据来源与核验"})).toBeVisible();
+ await expect(page.getByRole("dialog",{name:"编辑报告正文",exact:true}).getByRole("textbox",{name:"结论与建议"})).toBeVisible();
  await page.getByRole("button",{name:"确认加入报告"}).click();
  await expect(page.getByRole("dialog").filter({has:page.getByRole("button",{name:"确认加入报告"})})).toHaveCount(0);
  await expect(thread).toContainText("已在本次演示中确认加入报告");
@@ -354,9 +356,10 @@ test("draft 查看 opens concrete outcome previews and keeps task plans in the c
   await expect(thread).toContainText(entry.topic);
   const view=thread.getByRole("button",{name:entry.detail}).last();
   await view.click();
-  const preview=page.getByRole("dialog",{name:entry.topic,exact:true});
+  const isKnowledge=entry.mode==="加入我的知识库",isSkill=entry.mode==="保存为我的技能";
+  const preview=page.getByRole("dialog",{name:isKnowledge?"编辑知识条目":isSkill?"编辑技能定义":"编辑报告正文",exact:true});
   await expect(preview).toBeVisible();
-  await expect(preview).toContainText(entry.topic);
+  await expect(preview.getByRole("textbox",{name:isKnowledge?"知识名称":isSkill?"技能名称":"报告名称"})).toHaveValue(entry.topic);
   await expect(preview).toContainText("待确认草案");
   await expect(preview.getByRole("button",{name:"继续修改",exact:true})).toHaveCount(0);
    if(entry.mode==="加入我的知识库"){
