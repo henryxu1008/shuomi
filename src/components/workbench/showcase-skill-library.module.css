@@ -389,3 +389,26 @@
 @media(max-width:1060px){
  .shell[data-skill-flow="home"] > .skillIntroGrid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Keep home title, destination cards and workflow on exactly the same inline
+   edges at all breakpoints. Reset module-specific offsets from other layouts. */
+.shell[data-skill-flow="home"] > :is(.hero,.skillIntroGrid,.skillIntroFlow){
+ position:relative;
+ inset-inline:0;
+ margin-inline:0!important;
+ padding-inline-start:0;
+ width:100%!important;
+ max-width:100%!important;
+ min-width:0!important;
+ align-self:stretch!important;
+ justify-self:stretch!important;
+ box-sizing:border-box;
+}
+.shell[data-skill-flow="home"] > .hero{
+ padding-inline:24px;
+}
+@media(max-width:700px){.shell[data-skill-flow="home"] > .hero{padding-inline:18px}}
+.shell[data-skill-flow="home"] > .skillIntroFlow{
+ padding-inline:21px;
+}
+@media(max-width:720px){.shell[data-skill-flow="home"] > .skillIntroFlow{padding-inline:15px}}
