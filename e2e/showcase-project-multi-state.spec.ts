@@ -67,7 +67,7 @@ test("project final acceptance is source-aware, and completed sample has simulat
  await expect(detail.getByRole("button",{name:"确认项目完成",exact:true})).toBeDisabled();
  await detail.getByRole("button",{name:"关闭项目详情"}).click();
  await page.locator('tr[data-project-id="suite26-project-finished"]').getByRole("button",{name:"查看详情"}).click();
- await detail.getByRole("button",{name:"项目成果",exact:true}).click();
+ await expect(detail.getByRole("heading",{name:"项目成果"})).toBeVisible();
  await expect(detail.getByText("完成记录",{exact:true})).toBeVisible();
  await expect(detail.getByText(/已完成人工演示资料核对和阶段复盘/)).toBeVisible();
  await expect(detail.getByText("项目完成验收",{exact:true})).toHaveCount(0);
@@ -91,7 +91,7 @@ test("confirmed project shows one ordered execution list and does not allow mid-
  await expect(rows.nth(1).getByRole("button",{name:"执行"})).toBeDisabled();
  for(const label of ["当前需要处理","新建关联任务","引用已有任务","关联业务记录","解除关联"])
   await expect(detail.getByText(label,{exact:true})).toHaveCount(0);
- await detail.getByRole("button",{name:"计划资源",exact:true}).click();
+ await expect(detail.getByRole("heading",{name:"项目资源（按需）"})).toBeVisible();
  await expect(detail.getByRole("button",{name:"解除引用"})).toHaveCount(0);
  await expect(detail.getByRole("button",{name:"选择已有店铺"})).toHaveCount(0);
 });
@@ -113,7 +113,7 @@ test("POD sequence shows completed step, actionable review, and queued downstrea
  await expect(rows).toHaveCount(3);
  await expect(rows.nth(0)).toHaveAttribute("data-step","done");
  await expect(rows.nth(1)).toHaveAttribute("data-step","current");
- await expect(rows.nth(1).getByRole("button",{name:"去处理"})).toBeVisible();
+ await expect(rows.nth(1).getByRole("button",{name:"执行"})).toBeVisible();
  await expect(rows.nth(2)).toHaveAttribute("data-step","future");
- await expect(rows.nth(2).getByRole("button")).toHaveCount(0);
+ await expect(rows.nth(2).getByRole("button",{name:"执行"})).toBeDisabled();
 });
