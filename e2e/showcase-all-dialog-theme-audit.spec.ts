@@ -126,7 +126,7 @@ for(const theme of ["dark","light"] as const){
   await expect(dialog).toBeVisible();
   const planner=dialog.getByLabel("任务规划方案",{exact:true});
   await expect(planner).toBeVisible();
-  for(const label of ["01 · 任务目标","02 · 执行步骤","03 · 预期成果"]){
+  for(const label of ["01 · 任务目标","02 · AI 执行计划","03 · 执行准备"]){
    await expect(planner.getByText(label,{exact:true})).toBeVisible();
   }
   const taskName=planner.getByRole("textbox",{name:"任务名称",exact:true});
@@ -135,16 +135,13 @@ for(const theme of ["dark","light"] as const){
   await expect(taskName).toHaveValue("检查商品资料");
   await expect(planner).toContainText("检查商品资料");
   await expect(planner.getByRole("textbox",{name:"执行步骤1",exact:true})).not.toHaveValue("");
-  // Resources are now shown per step; modification happens in a centered modal.
-  const editResource=planner.getByRole("button",{name:"修改资源",exact:true}).first();
-  await expect(editResource).toBeEnabled();
-  await editResource.click();
-  const resourceDialog=planner.getByRole("dialog",{name:"修改步骤引用资源"});
-  await expect(resourceDialog).toBeVisible();
-  await expect(resourceDialog.getByRole("button",{name:"确认保存资源"})).toBeEnabled();
-  await resourceDialog.getByRole("button",{name:"取消",exact:true}).click();
-  await expect(resourceDialog).not.toBeVisible();
-  await expect(planner.getByRole("button",{name:"确认创建任务",exact:true})).toBeEnabled();
+  // Current planning shows missing inputs rather than the removed resource modal.
+  if(await planner.getByText(/项待处理/).count()){
+   await expect(planner.getByRole("button",{name:"选择已有"}).first()).toBeEnabled();
+  }else{
+   await expect(planner.getByText("✓ 已匹配所需资源")).toBeVisible();
+  }
+  await expect(planner.getByRole("button",{name:/^(保存任务草案|确认创建任务)$/})).toBeEnabled();
   await expect(page.getByRole("region",{name:"新建会话输入区"}).getByLabel("任务规划方案",{exact:true})).toBeVisible();
   const rect=await dialog.boundingBox();
   const viewport=page.viewportSize()!;

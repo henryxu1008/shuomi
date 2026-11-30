@@ -106,7 +106,7 @@ test("new chat keeps task and schedule demo inside one conversation and orders t
  await expect(inline).toBeVisible();
  await expect(page.getByRole("dialog",{name:/确认发起任务/})).toHaveCount(0);
  await expect(inline).toContainText("核对待审核商品并整理处理方案");
- await inline.getByRole("button",{name:"确认创建任务",exact:true}).click();
+ await inline.getByRole("button",{name:/^(保存任务草案|确认创建任务)$/}).click();
  await expect(inline).toHaveCount(0);
  const thread=page.getByLabel("聊天记录");
  await expect(thread).toContainText("核对待审核商品并整理处理方案");
@@ -140,7 +140,7 @@ test("conversation stays in original composer for all right-hand work modes",asy
  await page.getByLabel("描述你的业务目标").fill("检查本周刊登异常");
  await page.getByRole("button",{name:"确认任务草案",exact:true}).click();
  await expect(page.getByLabel("会话内确认任务")).toBeVisible();
- await page.getByLabel("会话内确认任务").getByRole("button",{name:"确认创建任务",exact:true}).click();
+ await page.getByLabel("会话内确认任务").getByRole("button",{name:/^(保存任务草案|确认创建任务)$/}).click();
  const thread=page.getByLabel("聊天记录");
  await expect(thread).toContainText("每周汇总商品适配与上传进展");
  await expect(thread).toContainText("检查本周刊登异常");
@@ -259,7 +259,7 @@ test("chat keeps the original input docked at the bottom before and after send",
  await composer.getByRole("button",{name:"确认任务草案"}).click();
  await expect(messages.getByLabel("会话内确认任务")).toBeVisible();
  await expect(input).toBeVisible();
- await messages.getByLabel("会话内确认任务").getByRole("button",{name:"确认创建任务",exact:true}).click();
+ await messages.getByLabel("会话内确认任务").getByRole("button",{name:/^(保存任务草案|确认创建任务)$/}).click();
  await expect(messages).toContainText("检查今日异常");
  expect(page.url()).toBe(initialURL);
  await expect(input).toBeVisible();
