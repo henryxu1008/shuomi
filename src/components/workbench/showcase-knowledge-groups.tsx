@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";
 import {useRouter} from "next/navigation";
 import styles from "./showcase-knowledge-groups.module.css";
-import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition} from "./resource-definition-schema";
+import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,type ResourceDefinition} from "./resource-definition-schema";
 import {readPreviewProjects} from "./showcase-project-data";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {ensureFirstGrowthKnowledge} from "./first-growth-project-demo";
@@ -15,7 +15,7 @@ function parseEditableKnowledge(content:string):EditSection[]{
   return {key:String(i),title:match?.[1]??"知识正文",body:match?part.slice(match[0].length).trim():part.trim()};
  });
 }
-export type KnowledgeItem={id:string;name:string;origin:"官方"|"我的";group:string;description:string;updated?:number};
+export type KnowledgeItem={id:string;name:string;origin:"官方"|"我的";group:string;description:string;definition?:ResourceDefinition;updated?:number};
 type KnowledgeState={groups:string[];items:KnowledgeItem[]};
 const prefix="shuomi-showcase-knowledge-groups-clean-v1";
 export const projectDemoKnowledge:KnowledgeItem[]=[
@@ -67,12 +67,12 @@ export function enableKnowledge(org:string,member:string,name:string,description
  writeKnowledgeState(org,member,{...value,items:[...value.items,{id:"official:"+name,name,description,origin:"官方",group:"",updated:Date.now()}]});
  return true;
 }
-export function savePersonalKnowledge(org:string,member:string,name:string,description:string){
+export function savePersonalKnowledge(org:string,member:string,name:string,description:string,definition?:ResourceDefinition){
  const value=readKnowledgeState(org,member);
  const cleaned=name.trim().slice(0,80);
  if(!cleaned)return false;
  if(value.items.some(x=>x.origin==="我的"&&x.name===cleaned))return false;
- writeKnowledgeState(org,member,{...value,items:[...value.items,{id:"personal:"+crypto.randomUUID(),name:cleaned,description,origin:"我的",group:"",updated:Date.now()}]});
+ writeKnowledgeState(org,member,{...value,items:[...value.items,{id:"personal:"+crypto.randomUUID(),name:cleaned,description,definition:definition??decodeResourceText("knowledge",cleaned,description),origin:"我的",group:"",updated:Date.now()}]});
  return true;
 }
 export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organizationId:string;memberId:string;onBrowse:()=>void}){
@@ -155,7 +155,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
    <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 管理</small><h2>知识管理</h2></div><button type="button" aria-label="关闭更多操作" onClick={()=>setMore(null)}>×</button></header>
    <div className={styles.manageSubject}><small>当前知识库</small><strong>{state.items.find(x=>x.id===more)?.name}</strong></div>
    <section className={styles.manageSection}><h3>常用操作</h3>
-    {state.items.find(x=>x.id===more)?.origin==="我的"&&<button type="button" onClick={()=>{const item=state.items.find(x=>x.id===more);if(!item)return;setEditor(item.id);setEditName(item.name);setEditSections(decodeResourceText("knowledge",item.name,item.description).fields.map(field=>({key:field.key,title:field.label,body:field.value})));setEditGroup(item.group);setEditError("");setMore(null)}}>编辑知识内容</button>}
+    {state.items.find(x=>x.id===more)?.origin==="我的"&&<button type="button" onClick={()=>{const item=state.items.find(x=>x.id===more);if(!item)return;setEditor(item.id);setEditName(item.name);setEditSections((item.definition?.kind==="knowledge"?item.definition:decodeResourceText("knowledge",item.name,item.description)).fields.map(field=>({key:field.key,title:field.label,body:field.value})));setEditGroup(item.group);setEditError("");setMore(null)}}>编辑知识内容</button>}
     <label className={styles.editField}>移动到分组<select aria-label="移动到分组" value={moveTarget} onChange={e=>setMoveTarget(e.target.value)}><option value="">未分组</option>{state.groups.map(g=><option key={g} value={g}>{g}</option>)}</select></label>
     <button type="button" className={styles.primary} disabled={state.items.find(x=>x.id===more)?.group===moveTarget} onClick={()=>{
      if(moveTarget!==""&&!state.groups.includes(moveTarget)){setNotice("分组已不存在，请重新选择");return;}
@@ -177,7 +177,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
    const duplicate=state.items.some(item=>item.id!==editItem.id&&item.origin==="我的"&&item.name===name);
    if(duplicate){setEditError("已有同名知识，请使用不同名称");return;}
    const description=encodeResourceDefinition(normalized);
-   updateItem(editItem,{name,group:editGroup,description},"已保存知识内容");
+   updateItem(editItem,{name,group:editGroup,description,definition:normalized},"已保存知识内容");
    setEditor(null);
   }}>
    <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 编辑内容</small><h2>编辑知识条目</h2><p className={styles.editorIntro}>修改知识的名称、分组和各章节内容。保存后更新原知识，现有引用 ID 不变。</p></div><button type="button" aria-label="关闭知识编辑" onClick={()=>setEditor(null)}>×</button></header>
