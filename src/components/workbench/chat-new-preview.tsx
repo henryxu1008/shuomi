@@ -706,7 +706,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const raw=message.outcomeSections||[];
     const content=raw.filter((row,i)=>!(i===0&&row.heading===title));
     const def=decodeResourceSections("knowledge",title,content);
-    setKnowledgeDraftSections(def.fields.map(field=>({heading:field.label,content:field.value})));
+    setKnowledgeDraftSections(def.fields.map(field=>({heading:field.label,content:field.key==="source"&&!field.value.trim()?"来源待核验：本内容是 AI 生成草案，未提供原始资料或官方链接。":field.value})));
 
   };
   const updateKnowledgeDraft=(index:number,field:"heading"|"content",value:string)=>{
