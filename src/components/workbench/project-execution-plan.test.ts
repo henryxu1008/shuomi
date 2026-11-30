@@ -50,6 +50,13 @@ describe("AI project plan confirmation",()=>{
   expect(store.tasks.map(t=>t.resourceIds)).toEqual([["known-1"],["skill-1"],["report-1"]]);
   expect(store.tasks.every(t=>t.state==="pending")).toBe(true);
  });
+ it.each([["美国站杯子选品研究","cups-project"],["杯子品牌调研","cups-project"],["亚马逊美国站T恤商品优化","amazon-project"],["普通店铺复盘",undefined]] as const)("preserves the typed demo scenario for %s", (goal,scenario)=>{
+  store.projects[0].goal=goal;
+  expect(confirmPlannedProject("org","admin","p1").ok).toBe(true);
+  expect(store.tasks).toHaveLength(3);
+  expect(store.tasks.map(t=>t.demoScenario)).toEqual([scenario,scenario,scenario]);
+  expect(store.tasks.every(t=>t.state==="pending")).toBe(true);
+ });
  it("requires an AI plan with explicit steps and refuses archived projects",()=>{
   store.projects[0].stages=[];
   expect(confirmPlannedProject("org","admin","p1").ok).toBe(false);
