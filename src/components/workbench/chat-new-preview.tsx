@@ -400,7 +400,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const message=draft.trim();
     if(message&&lastPlanningPrompt.current!==String(modeIndex)+":"+message){
       const id=Date.now();
-      setMessages(current=>[...current,{id,role:"user",text:message},{id:id+1,role:"assistant",text:modeIndex===6?"已整理任务步骤，并核对所需资源。请确认计划，或继续在下方补充要求。":"已整理项目任务计划。请确认方案，或继续在下方补充要求。"}]);
+      setMessages(current=>[...current,{id,role:"user",text:message},{id:id+1,role:"assistant",text:modeIndex===6?"已整理任务步骤，并核对所需资源。请确认计划，或继续在下方补充要求。":modeIndex===1?"已整理定时任务计划。请核对执行频率、时间与资源后确认。":"已整理项目任务计划。请确认方案，或继续在下方补充要求。"}]);
       lastPlanningPrompt.current=String(modeIndex)+":"+message;
     }
     setPlanningGoal(message);
@@ -420,7 +420,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       // Work modes remain available in the same right-hand panel. Operations that
       // need confirmation must continue in this composer, even after prior turns.
       if(modeIndex===2||modeIndex===6){showConversationalPlan();return;}
-      if(modeIndex===1){setConfirmDetailsOpen(false);setConfirmation(true);return;}
+      if(modeIndex===1){showConversationalPlan();return;}
       const sent = draft.trim();
       const nextId = Date.now();
       if(modeIndex===3||modeIndex===4||modeIndex===5){void requestOutcome(modeIndex,sent);return;}
@@ -441,7 +441,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       void requestOutcome(modeIndex,sent);
       return;
     }
-    if(modeIndex===2||modeIndex===6){showConversationalPlan();return;}
+    if(modeIndex===1||modeIndex===2||modeIndex===6){showConversationalPlan();return;}
     setConfirmation(true);
   };
   const availableProjects=readPreviewProjects(organizationId,memberId).filter(project=>project.status!=="已归档");
@@ -701,7 +701,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         const task:ShowcaseTask={id:crypto.randomUUID(),demoScenario:/杯子竞品清单|杯子价格/.test(request)?"cups-price":/印花素材|印花趋势/.test(request)?"print-trends":undefined,createdAt:new Date().toISOString(),name:request.slice(0,60),description:"由当前会话保存的周期执行计划（本地演示，未创建后台调度作业）",scope:storeLabel,storeIds:resolveSelectedLinks().filter(l=>l.kind==="store").map(l=>l.id),resourceIds:resolveSelectedLinks().filter(l=>l.kind!=="store").map(l=>l.id),state:"scheduled",time:"未实际调度",frequency:scheduleDescription,paused:true,projectId:linkedProjectId||undefined,history:[{time:"创建时",event:"计划已保存；等待正式调度接入与权限校验"}]};
         saveShowcaseTaskCenterTasks(organizationId,memberId,[task,...rows]);
         setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已保存定时计划到任务中心「定时任务」："+task.name+"。执行安排："+scheduleDescription+"。计划暂处于暂停状态，尚未接入自动调度；可在任务中心查看并管理。"}]);
-        setChatActive(true);setConfirmation(false);setDraft("");onAction("定时计划已保存至任务中心（本地演示）");return;
+        setChatActive(true);setConfirmation(false);setPlanningGoal("");setDraft("");onAction("定时计划已保存至任务中心（本地演示）");return;
       }catch{onAction("定时任务保存失败，请检查浏览器存储权限");return;}
     }
     if(modeIndex===2){
@@ -752,31 +752,26 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         <div className={styles.thread} ref={threadRef} aria-label="聊天记录" aria-live="polite">{!chatActive && !confirmation && <p className={styles.threadEmpty}>在下方输入需求，消息和处理结果会持续显示在这里。</p>}{messages.map(item => <article key={item.id} className={item.role === "user" ? styles.userTurn : styles.assistantTurn}><span>{item.role === "user" ? "我" : "硕米 AI · 交互演示"}</span><p>{item.text}</p>{item.createdProjectId&&(()=>{const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===item.createdProjectId);return project?<div className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>{project.name}</strong><span>{project.started?"已启动":"待启动"}</span></div><p>当前阶段：{project.milestone} · 进度 {project.progress}%</p><div className={styles.projectProgress}><i style={{width:project.progress+"%"}}/></div><p>下一步：{project.stages?.[0]?.detail||"确认首阶段任务"}</p><footer className={styles.projectPlanFooter}><a href={"#/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(project.id)}>查看项目</a>{!project.started&&project.status!=="已归档"&&<button type="button" className={styles.primary} onClick={()=>startProject(project.id)}>启动项目</button>}</footer></div>:null})()}{item.approval && <div className={styles.approvalActions}><span>{item.jobStatus==="ready"?"草案已就绪，请打开预览审核":item.jobStatus==="running"?"服务端正在生成，可关闭页面后回来查看":item.jobStatus==="blocked"?"需要补充资料原文":item.jobStatus==="failed"?"生成失败，需要重试":"生成请求待处理"}</span><div>{item.jobStatus==="ready"?<><button className={styles.approveButton} onClick={()=>setExpandedDraftId(item.id)}>查看完整{item.approval==="skill"?"技能":item.approval==="report"?"报告":"知识条目"}</button><button onClick={()=>handleApproval(item,false)}>继续修改</button></>:item.jobStatus==="blocked"?item.approval==="knowledge"?<button onClick={()=>{const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");setModeIndex(3);setDraft((original?.text||"整理商品适配规则")+"\n资料原文：");document.getElementById("chat-new-prompt")?.focus()}}>补充资料原文</button>:<span>生成服务未接入</span>:item.jobStatus==="failed"?<button onClick={()=>resumeGeneration(item)}>重试生成</button>:<button type="button" disabled>生成中</button>}</div></div>}</article>)}
         {confirmation && <section className={styles.inlineConfirmation} aria-label="会话内确认任务">
         {modeIndex===6&&<button type="button" className={styles.taskPlanClose} aria-label="关闭任务规划" title="关闭任务规划" onClick={()=>{setConfirmation(false);setPlanDetailExpanded(false);setProjectResourceDraft(null);document.getElementById("chat-new-prompt")?.focus()}}>×</button>}
-        {modeIndex!==6&&<header><div><h2 id="chat-confirm-title">{modeIndex===2?"项目方案":`确认${mode.title}`}</h2><p>{modeIndex===2?"已根据你的目标整理计划，请审核后确认。":"请核对当前内容和关联范围，再继续下一步。"}</p></div><button aria-label="关闭" onClick={() => setConfirmation(false)}>×</button></header>}
-        {modeIndex === 1 && <section className={styles.scheduleFields} aria-label="定时安排">
-          <label><span>执行频率</span><select value={scheduleFrequency} onChange={event => setScheduleFrequency(event.target.value)}><option value="daily">每天</option><option value="weekly">每周</option><option value="monthly">每月</option></select></label>
-          {scheduleFrequency === "weekly" && <label><span>执行星期</span><select value={scheduleWeekday} onChange={event => setScheduleWeekday(event.target.value)}>{weekdayNames.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label>}
-          {scheduleFrequency === "monthly" && <label><span>每月几号</span><select value={scheduleMonthday} onChange={event => setScheduleMonthday(event.target.value)}>{Array.from({ length: 28 }, (_, index) => String(index + 1)).map(day => <option key={day} value={day}>{day} 日</option>)}</select></label>}
-          <label><span>执行时间</span><input type="time" value={scheduleTime} onChange={event => setScheduleTime(event.target.value)} /></label>
-          <p>确认后保存可在任务中心查看的暂停计划；未接入调度器前不会实际触发执行。</p>
-        </section>}
-        {(modeIndex===2||modeIndex===6)&&!planDetailExpanded&&<div className={styles.conversationPlanSummary} data-density={(modeIndex===2?(projectName.trim()||projectPlan.goal||planningText):(taskTitle.trim()||planningText)).length>75?"spacious":"compact"} aria-label={modeIndex===2?"项目规划摘要":"任务规划摘要"}>
-          <div className={styles.conversationPlanTop}><strong>{modeIndex===2?"项目计划已整理":"任务计划已整理"}</strong><span>{modeIndex===2?editableProjectSteps.length:taskDraftSteps.length} 个{modeIndex===2?"任务":"步骤"}</span></div>
-          <p className={styles.conversationPlanGoal}><span className={styles.conversationPlanGoalMark} aria-hidden="true">◎</span><span className={styles.conversationPlanGoalText}>{modeIndex===2?(projectName.trim()||projectPlan.goal||planningText):(taskTitle.trim()||planningText)}</span></p>
-          <ol>{(modeIndex===2?editableProjectSteps.map(x=>x.title):taskDraftSteps).slice(0,3).map((step,i)=><li key={i}><b>{String(i+1).padStart(2,"0")}</b><span>{step}</span></li>)}</ol>
-          {(modeIndex===2?editableProjectSteps.length:taskDraftSteps.length)>3&&<small>另外还有 {(modeIndex===2?editableProjectSteps.length:taskDraftSteps.length)-3} 个步骤，可在完整规划中查看</small>}
+        {modeIndex!==6&&modeIndex!==1&&modeIndex!==2&&<header><div><h2 id="chat-confirm-title">{modeIndex===2?"项目方案":`确认${mode.title}`}</h2><p>{modeIndex===2?"已根据你的目标整理计划，请审核后确认。":"请核对当前内容和关联范围，再继续下一步。"}</p></div><button aria-label="关闭" onClick={() => setConfirmation(false)}>×</button></header>}
+        {(modeIndex===1||modeIndex===2||modeIndex===6)&&!planDetailExpanded&&<div className={styles.conversationPlanSummary} data-density={(modeIndex===2?(projectName.trim()||projectPlan.goal||planningText):modeIndex===1?planningText:(taskTitle.trim()||planningText)).length>75?"spacious":"compact"} aria-label={modeIndex===2?"项目规划摘要":modeIndex===1?"定时任务规划摘要":"任务规划摘要"}>
+          <div className={styles.conversationPlanTop}><strong>{modeIndex===2?"项目计划已整理":modeIndex===1?"定时计划已整理":"任务计划已整理"}</strong><span>{modeIndex===1?scheduleDescription:(modeIndex===2?editableProjectSteps.length:taskDraftSteps.length)+" 个"+(modeIndex===2?"任务":"步骤")}</span></div>
+          <p className={styles.conversationPlanGoal}><span className={styles.conversationPlanGoalMark} aria-hidden="true">◎</span><span className={styles.conversationPlanGoalText}>{modeIndex===2?(projectName.trim()||projectPlan.goal||planningText):modeIndex===1?planningText:(taskTitle.trim()||planningText)}</span></p>
+          {modeIndex!==1&&<ol>{(modeIndex===2?editableProjectSteps.map(x=>x.title):taskDraftSteps).slice(0,3).map((step,i)=><li key={i}><b>{String(i+1).padStart(2,"0")}</b><span>{step}</span></li>)}</ol>}
+          {modeIndex!==1&&(modeIndex===2?editableProjectSteps.length:taskDraftSteps.length)>3&&<small>另外还有 {(modeIndex===2?editableProjectSteps.length:taskDraftSteps.length)-3} 个步骤，可在完整规划中查看</small>}
           {modeIndex===6&&<p className={styles.conversationPlanNeeds}>{matchedTaskNeeds.some(row=>!row.matched&&!row.storeReady)?matchedTaskNeeds.filter(row=>!row.matched&&!row.storeReady).length+" 项资源待补充":"执行准备已匹配"}</p>}
-          {modeIndex===2&&missingProjectKinds.length>0&&<p className={styles.conversationPlanNeeds}>{missingProjectKinds.length} 项推荐资源待核对</p>}
+          {modeIndex===2&&(projectNeedsStore&&!validSelectedStores.length||missingProjectKinds.length>0)&&<p className={styles.conversationPlanNeeds}>{(projectNeedsStore&&!validSelectedStores.length?1:0)+missingProjectKinds.length} 项资源待核对</p>}
+          {modeIndex===1&&<p className={styles.conversationPlanNeeds}>执行方式 · 循环计划（创建后暂停）</p>}
           <div className={styles.conversationPlanButtons}>
              <button type="button" onClick={()=>setPlanDetailExpanded(true)}>查看／调整计划</button>
-             <button type="button" className={styles.primary} onClick={confirmAction}>{modeIndex===2?(existingProjectId?"确认保存项目计划":"确认创建项目"):"确认创建任务"}</button>
+             <button type="button" className={styles.primary} onClick={confirmAction}>{modeIndex===2?(existingProjectId?"确认保存项目计划":"确认创建项目"):modeIndex===1?"确认创建定时任务":"确认创建任务"}</button>
           </div>
         </div>}
+        {modeIndex===1&&planDetailExpanded&&<div className={styles.schedulePlanDetails}><div className={styles.projectPlanHeading}><strong>执行安排</strong><button type="button" className={styles.projectTextButton} onClick={()=>setPlanDetailExpanded(false)}>返回摘要</button></div><p className={styles.conversationPlanGoal}><span className={styles.conversationPlanGoalText}>{planningText}</span></p><div className={styles.scheduleFields}><label><span>频率</span><select value={scheduleFrequency} onChange={event=>setScheduleFrequency(event.target.value)}><option value="daily">每天</option><option value="weekly">每周</option><option value="monthly">每月</option></select></label>{scheduleFrequency==="weekly"&&<label><span>星期</span><select value={scheduleWeekday} onChange={event=>setScheduleWeekday(event.target.value)}>{weekdayNames.map((day,index)=><option key={day} value={index}>{day}</option>)}</select></label>}{scheduleFrequency==="monthly"&&<label><span>日期</span><select value={scheduleMonthday} onChange={event=>setScheduleMonthday(event.target.value)}>{Array.from({length:28},(_,i)=>String(i+1)).map(day=><option key={day} value={day}>{day}日</option>)}</select></label>}<label><span>时间</span><input type="time" value={scheduleTime} onChange={event=>setScheduleTime(event.target.value)}/></label></div><div className={styles.conversationPlanButtons}><button type="button" className={styles.primary} onClick={confirmAction}>确认创建定时任务</button></div></div>}
         {modeIndex===2&&planDetailExpanded&&<div className={styles.projectPlan}>
           <section className={`${styles.projectPlanBlock} ${styles.projectGoalBlock}`}>
             <div className={styles.projectPlanHeading}><strong>项目目标</strong><button type="button" className={styles.projectTextButton} onClick={()=>setPlanDetailExpanded(false)}>返回摘要</button>{availableProjects.length>0&&projectEntry.mode!=="plan"&&<button type="button" className={styles.projectTextButton} onClick={()=>{if(projectEntry.mode==="plan")return;setShowExistingProject(v=>!v);if(existingProjectId)setExistingProjectId("")}}>{existingProjectId?"创建新项目":"加入已有项目"}</button>}</div>
             {(showExistingProject||existingProjectId)&&<label className={styles.projectNameField}>选择已有项目<select aria-label="选择已有项目" value={existingProjectId} onChange={e=>setExistingProjectId(e.target.value)}><option value="">创建新项目</option>{availableProjects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-            {!existingProjectId?<><div className={styles.projectGoalFields}><label className={styles.projectNameField}>项目名称<input aria-label="项目名称" value={projectName} onChange={e=>setProjectName(e.target.value)} placeholder={draft.split(/[，。；\n]/)[0].slice(0,32)}/></label><div className={styles.projectPeriod}><span>项目周期</span><strong>{projectPlan.duration}</strong></div></div><p className={styles.projectGoalSummary}>目标：{projectPlan.goal}</p></>:<p>{availableProjects.find(p=>p.id===existingProjectId)?.goal} · 原项目资源与成果保持不变。</p>}
+            {!existingProjectId?<><div className={styles.projectGoalFields}><label className={styles.projectNameField}>项目名称<input aria-label="项目名称" value={projectName} onChange={e=>setProjectName(e.target.value)} placeholder={planningText.split(/[，。；\n]/)[0].slice(0,32)}/></label><div className={styles.projectPeriod}><span>项目周期</span><strong>{projectPlan.duration}</strong></div></div><p className={styles.projectGoalSummary}>目标：{projectPlan.goal}</p></>:<p>{availableProjects.find(p=>p.id===existingProjectId)?.goal} · 原项目资源与成果保持不变。</p>}
           </section>
           {(!existingProjectId||projectEntry.mode==="plan")&&<>
           <div className={styles.projectPlanColumns}>
@@ -817,7 +812,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
            <p className={styles.projectOutcomeHint}>已有报告只作为参考；新生成的报告独立保存到「我的报告」，项目按需引用。</p>
           </section>
           </>}
-          <footer className={styles.projectPlanFooter}><span className={styles.projectFooterNote}>{existingProjectId?(projectEntry.mode==="plan"?"修改原项目的未启动计划；保留项目编号及历史成果":"现有项目的资料与任务不变"):"资源均为按需引用，确认后保存项目计划"}</span><button type="button" onClick={()=>{setConfirmation(false);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button><button className={styles.primary} type="button" onClick={confirmAction}>{existingProjectId?(projectEntry.mode==="plan"?"保存AI规划":"确认加入项目"):"确认创建项目"}</button></footer>
+          <footer className={styles.projectPlanFooter}><button className={styles.primary} type="button" onClick={confirmAction}>{existingProjectId?(projectEntry.mode==="plan"?"保存AI规划":"确认加入项目"):"确认创建项目"}</button></footer>
         </div>}
         {modeIndex===6&&planDetailExpanded&&<div className={styles.planningTaskWorkspace} aria-label="任务规划方案">
           <section className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>01 · 任务目标</strong><button type="button" className={styles.projectTextButton} onClick={()=>setPlanDetailExpanded(false)}>返回摘要</button></div>
@@ -842,7 +837,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           </section>
           <footer className={styles.projectPlanFooter}><button type="button" className={styles.primary} disabled={!taskDraftSteps.every(x=>x.trim())} onClick={confirmAction}>确认创建任务</button></footer>
         </div>}
-        {modeIndex!==2&&modeIndex!==6&&<>
+        {modeIndex!==1&&modeIndex!==2&&modeIndex!==6&&<>
         <div className={styles.confirmSummary}>{modeIndex === 1 && <><span>执行安排</span><strong>{scheduleDescription}</strong></>}<span>执行方式</span><strong>{mode.title}</strong><span>工作内容</span><p>{draft}</p><span>关联店铺</span><p>{selectedStores.length ? selectedStores.join("、") : "未关联店铺"}</p><span>引用资源</span><p>{selectedResources.length ? selectedResourceNames.join("、") : "由硕米自动匹配"}</p></div>
         <footer className={styles.drawerFooter}><button onClick={() => setConfirmation(false)}>返回修改</button><button type="button" aria-expanded={confirmDetailsOpen} onClick={()=>setConfirmDetailsOpen(value=>!value)}>{confirmDetailsOpen?"收起详情":"查看详情"}</button><button className={styles.primary} onClick={confirmAction}>确认并继续</button></footer>
         {confirmDetailsOpen&&<section className={styles.draftDetails} aria-label="当前任务计划完整详情">
