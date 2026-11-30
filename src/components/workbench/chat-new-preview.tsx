@@ -763,6 +763,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           {modeIndex===6&&<p className={styles.conversationPlanNeeds}>{matchedTaskNeeds.some(row=>!row.matched&&!row.storeReady)?matchedTaskNeeds.filter(row=>!row.matched&&!row.storeReady).length+" 项资源待补充":"执行准备已匹配"}</p>}
           {modeIndex===2&&missingProjectKinds.length>0&&<p className={styles.conversationPlanNeeds}>{missingProjectKinds.length} 项推荐资源待核对</p>}
           <div className={styles.conversationPlanButtons}>
+             {modeIndex===6&&<button type="button" onClick={()=>{setConfirmation(false);setPlanDetailExpanded(false);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button>}
              <button type="button" onClick={()=>setPlanDetailExpanded(true)}>查看／调整计划</button>
              <button type="button" className={styles.primary} onClick={confirmAction}>{modeIndex===2?(existingProjectId?"确认保存项目计划":"确认创建项目"):matchedTaskNeeds.some(row=>!row.matched&&!row.storeReady)?"保存任务草案":"确认创建任务"}</button>
           </div>
