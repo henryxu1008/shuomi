@@ -144,3 +144,26 @@
 .knowledgeReader .knowledgeSection p{line-height:1.8;font-size:13px}
 .knowledgeReaderNotice{margin:0;font-size:12px;line-height:1.65;color:var(--kg-muted)}
 @media(max-width:650px){.knowledgeReaderFacts{grid-template-columns:1fr}}
+
+
+/* 2026-12: Unified content-reader refinements; preserve original data and actions. */
+.root{--kg-surface:var(--card,#142237);--kg-raised:var(--secondary,#1c3047);--kg-line:var(--border,#30465c);--kg-text:var(--foreground,#edf5ff);--kg-muted:var(--muted-foreground,#b5c8da)}
+:global(.light) .root{--kg-surface:var(--card,#fff);--kg-raised:var(--secondary,#f1f5fa);--kg-line:var(--border,#d8e4ee);--kg-text:var(--foreground,#172b45);--kg-muted:var(--muted-foreground,#5f7184)}
+.root :is(button,input,select,textarea){border-radius:9px}
+.toolbar,.tableWrap{border-radius:12px}
+.detailDialog{width:min(1120px,calc(100vw - 36px));max-height:92dvh;border-radius:16px}
+.editorDialog{width:min(1120px,calc(100vw - 36px));max-height:92dvh;border-radius:16px}
+.detailDialog .dialogHeader,.editorDialog .dialogHeader{padding:22px 30px}
+.detailDialog .dialogHeader h2,.editorDialog .dialogHeader h2{font-size:23px;line-height:1.4;font-weight:730;letter-spacing:-.015em}
+.dialogEyebrow{font-size:13px}
+.detailDialog .detailMeta{font-size:13px;padding:12px 30px}
+.detailDialog .detailContent{padding:20px 30px}
+.knowledgeReaderFacts{gap:20px;padding-bottom:18px}
+.knowledgeReaderFacts small{font-size:13px}
+.knowledgeReaderFacts p{font-size:14px;line-height:1.8}
+.knowledgeReader .knowledgeSection{padding:16px 0}
+.knowledgeReader .knowledgeSection h4{font-size:16px;line-height:1.55}
+.knowledgeReader .knowledgeSection p{font-size:15px;line-height:1.9}
+.knowledgeReaderNotice{font-size:13px;line-height:1.7}
+.detailDialog .dialogFooter,.editorDialog .dialogFooter{padding:16px 30px}
+@media(max-width:700px){.detailDialog,.editorDialog{width:calc(100vw - 16px);max-height:94dvh}.detailDialog .dialogHeader,.editorDialog .dialogHeader,.detailDialog .detailContent,.detailDialog .dialogFooter{padding-left:18px;padding-right:18px}.knowledgeReaderFacts{grid-template-columns:1fr}}
