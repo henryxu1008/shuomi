@@ -84,29 +84,60 @@ describe("business source project task projection",()=>{
   expect(summary.total).toBe(1);
   expect(summary.completed).toBe(1);
   expect(summary.progress).toBe(100);
-  expect(summary.status).toBe("待确认");
+  expect(summary.status).toBe("已完成");
   expect(summary.readyForAcceptance).toBe(true);
+  expect(summary.acceptanceValid).toBe(true);
  });
 
- it("requires explicit acceptance and invalidates acceptance if a task is returned or added",()=>{
+ it("completes finite tasks without another project approval, and reopens when work is returned or added",()=>{
   const tasks=[{id:"task-1",state:"completed" as const,description:"任务一已完成"}];
   const project={id:"p1",status:"进行中"} as PreviewProject;
   const before=summarizeProjectWorkflow(project,tasks);
   expect(before.progress).toBe(100);
-  expect(before.status).toBe("待确认");
-  expect(before.acceptanceValid).toBe(false);
-  const signed={...project,status:"已完成" as const,finalAcceptance:{confirmedAt:Date.now(),confirmedBy:"admin",conclusion:"已核对业务结果并完成项目验收",taskFingerprint:projectTaskFingerprint(tasks),reportIds:[]}};
+  expect(before.status).toBe("已完成");
+  expect(before.acceptanceValid).toBe(true);
+  const signed={...project,status:"已完成" as const,finalAcceptance:{confirmedAt:Date.now(),confirmedBy:"admin",conclusion:"历史项目验收记录",taskFingerprint:projectTaskFingerprint(tasks),reportIds:[]}};
   expect(summarizeProjectWorkflow(signed,tasks).status).toBe("已完成");
-  expect(summarizeProjectWorkflow(signed,[{id:"task-1",state:"revision",description:"任务一退回修改"}]).status).toBe("待确认");
-  expect(summarizeProjectWorkflow(signed,[...tasks,{id:"task-2",state:"completed",description:"新增任务二已完成"}]).status).toBe("待确认");
+  for(const state of ["pending","revision","errors"] as const){
+   const reopened=summarizeProjectWorkflow(signed,[{id:"task-1",state,description:"任务需要处理"}]);
+   expect(reopened.status).toBe("待确认");
+   expect(reopened.progress).toBe(0);
+   expect(reopened.acceptanceValid).toBe(false);
+  }
+  const running=summarizeProjectWorkflow(signed,[...tasks,{id:"task-2",state:"running",description:"新增任务执行中"}]);
+  expect(running.status).toBe("进行中");
+  expect(running.progress).toBe(50);
+  expect(running.acceptanceValid).toBe(false);
+  expect(summarizeProjectWorkflow(signed,[...tasks,{id:"task-2",state:"completed",description:"新增任务二已完成"}]).status).toBe("已完成");
+  expect(summarizeProjectWorkflow({...signed,status:"已归档"},tasks).status).toBe("已归档");
  });
- it("does not require a report when a resource-only project has sufficient acceptance evidence",()=>{
+ it("does not infer completion from an empty execution plan or continuous monitoring alone",()=>{
   const p={status:"进行中"} as PreviewProject;
-  const before=summarizeProjectWorkflow(p,[]);
-  expect(before.readyForAcceptance).toBe(true);
-  expect(before.status).toBe("进行中");
-  const accepted={...p,finalAcceptance:{confirmedAt:Date.now(),confirmedBy:"admin",conclusion:"调研材料和知识条目均已确认完成",taskFingerprint:projectTaskFingerprint([]),reportIds:[]}};
-  expect(summarizeProjectWorkflow(accepted,[]).status).toBe("已完成");
+  for(const tasks of [[],[{id:"goal",state:"running" as const,sourceKind:"goal" as const,description:"持续监控"}]]){
+   const before=summarizeProjectWorkflow(p,tasks);
+   expect(before.readyForAcceptance).toBe(false);
+   expect(before.acceptanceValid).toBe(false);
+   expect(before.status).toBe("进行中");
+   expect(before.progress).toBeNull();
+  }
+  expect(summarizeProjectWorkflow({...p,status:"已完成"},[]).status).toBe("待确认");
  });
-
+ it("does not complete a project until the linked business records actually finish",()=>{
+  fixtures.listings=[{id:"listing-a",storeId:"store-a",status:"待审核",productCount:2,batchName:"真实批次",storeName:"A店"}];
+  fixtures.orders=[{id:"order-a",storeId:"store-a",name:"T恤",stage:3,trackingNumber:"DEMO-TRK"}];
+  const p={status:"进行中"} as PreviewProject;
+  const tasks=readBusinessSourceRecords("org","admin").filter(s=>s.kind==="listing"||s.kind==="order").map(s=>projectBusinessSourceTask(s,"p1"));
+  const summary=()=>summarizeProjectWorkflow(p,withBusinessSourceState(tasks,"org","admin"));
+  expect(summary().status).toBe("待确认");
+  fixtures.listings[0].status="模拟已提交";
+  fixtures.listings[0].demoSubmission={result:"模拟提交成功"};
+  expect(summary().status).toBe("进行中");
+  expect(summary().progress).toBe(50);
+  fixtures.orders[0].stage=4;
+  expect(summary().status).toBe("已完成");
+  expect(summary().progress).toBe(100);
+  fixtures.listings=[];
+  expect(summary().status).toBe("待确认");
+  expect(summary().progress).toBe(50);
+ });
 });
