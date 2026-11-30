@@ -477,3 +477,23 @@
 .skillWorkflowReader .skillSection[data-section-role="source"] .skillSectionContent{padding-left:45px}
 .skillWorkflowReader .skillCaution{font-size:13px;line-height:1.8}
 @media(max-width:650px){.skillWorkflowReader .skillSectionContent,.skillWorkflowReader .skillSection[data-section-role="source"] .skillSectionContent{padding-left:0}}
+
+
+/* Restore the Nov 29 layered skill definition, preserving structured workflow. */
+.skillWorkflowReader{gap:12px;padding-top:22px;padding-bottom:25px}
+.skillWorkflowReader .skillGoalSummary{margin:0 0 7px;background:var(--s-panel);border:1px solid var(--s-line);border-radius:12px;box-shadow:0 3px 12px rgb(0 0 0 / 5%)}
+.skillWorkflowReader .skillWorkflowIntro{border:0;padding:11px 2px 5px}
+.skillWorkflowReader .skillSection,
+.skillWorkflowReader .skillSection[data-section-role="source"]{
+  display:grid;gap:11px;margin:0;padding:18px 21px;border:1px solid var(--s-line);
+  border-radius:12px;background:var(--s-panel);box-shadow:0 3px 12px rgb(0 0 0 / 5%)
+}
+.skillWorkflowReader .skillSection[data-section-role="source"]{background:color-mix(in srgb,var(--s-panel) 75%,var(--s-bg))}
+.skillWorkflowReader .skillWorkflowHeading{margin:0;gap:11px}
+.skillWorkflowReader .skillWorkflowHeading span{background:var(--s-bg);border:1px solid var(--s-line)}
+.skillWorkflowReader .skillSectionContent,.skillWorkflowReader .skillSection[data-section-role="source"] .skillSectionContent{padding:0 0 0 45px;background:transparent;border:0;gap:5px}
+.skillWorkflowReader .skillSectionContent p{font-size:15px;line-height:1.85}
+.skillWorkflowReader .skillCaution{margin:3px 0 0;padding:13px 16px;border:1px solid var(--s-line);border-radius:10px;background:var(--s-panel)}
+.skillEditDialog .skillEditPart{background:var(--s-panel);padding:17px 20px;border:1px solid var(--s-line);border-radius:11px}
+.skillEditDialog .skillEditPart textarea{background:var(--s-bg);max-height:none;overflow:hidden;resize:none}
+@media(max-width:650px){.skillWorkflowReader .skillSectionContent,.skillWorkflowReader .skillSection[data-section-role="source"] .skillSectionContent{padding-left:0}}
