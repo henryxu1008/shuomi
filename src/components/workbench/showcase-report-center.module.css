@@ -224,3 +224,25 @@
 .reportReaderDialog .reportChapterText{margin-left:48px}
 .reportReaderDialog .reportChapter[data-section-role="source"] .reportChapterText p{color:var(--muted);font-size:14px}
 @media(max-width:780px){.reportReaderDialog .reportChapterText{margin-left:0}.reportReaderDialog .reportExecutive{padding:18px}}
+
+
+/* Restore Nov 29 report chapter cards; retain the no-cover reading layout. */
+.reportReaderDialog .reportReaderContent{background:var(--bg);padding:23px 27px}
+.reportReaderDialog .reportPaper{background:transparent;box-shadow:none;border:0;width:min(100%,970px);padding:0 4px 28px}
+.reportReaderDialog .reportExecutive{padding:22px 25px;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-bottom:21px;box-shadow:0 3px 12px rgb(0 0 0 / 5%)}
+.reportReaderDialog .reportBodyHeading{margin:10px 0 16px;padding:0 3px 12px;border-bottom:1px solid var(--line)}
+.reportReaderDialog .reportChapters{display:grid;gap:15px}
+.reportReaderDialog .reportChapter,
+.reportReaderDialog .reportChapter[data-section-role="source"]{
+  display:block;padding:21px 24px;border:1px solid var(--line);border-radius:12px;
+  background:var(--panel);box-shadow:0 3px 12px rgb(0 0 0 / 5%)
+}
+.reportReaderDialog .reportChapterTitle{display:flex;align-items:center;gap:13px;margin-bottom:12px}
+.reportReaderDialog .reportChapterTitle>span{background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.reportReaderDialog .reportChapterTitle h3{font-size:18px;font-weight:720}
+.reportReaderDialog .reportChapterText{margin:0 0 0 47px}
+.reportReaderDialog .reportChapterText p{font-size:15px;line-height:1.9}
+.reportReaderDialog .reportChapter[data-section-role="source"]{background:color-mix(in srgb,var(--panel) 78%,var(--bg))}
+.reportReaderAside a{border-radius:8px}
+.reportReaderAside a:focus-visible,.reportReaderAside a:hover{background:var(--bg);color:var(--text)}
+@media(max-width:780px){.reportReaderDialog .reportReaderContent{padding:11px}.reportReaderDialog .reportChapter{padding:16px}.reportReaderDialog .reportChapterText{margin-left:0}}
