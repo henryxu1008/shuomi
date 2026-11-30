@@ -3,6 +3,7 @@ import type {ReactNode} from "react";
 import {useEffect,useState} from "react";
 import {useRouter} from "next/navigation";
 import styles from "./showcase-report-center.module.css";
+import {cleanResourceHeading,resourceSectionRole} from "./resource-reader-format";
 import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,type ResourceDefinition} from "./resource-definition-schema";
 import {WorkbenchDateRange} from "./workbench-date-picker";
 import {readPreviewProjects} from "./showcase-project-data";
@@ -230,11 +231,11 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
  const chosen=store.reports.find(r=>r.id===detail);
  const chosenSections=chosen?parseReportSections(chosen.summary):[];
  const reportPart=(text:string,match:RegExp)=>match.test(text.replace(/[【】]/g,""));
- const reportConclusion=chosenSections.find(section=>reportPart(section.heading,/结论|建议|阶段发现|研究发现|诊断观察|发现/));
+ const reportSummarySection=chosenSections.find(section=>reportPart(section.heading,/摘要|执行摘要|内容概览|核心结论与阅读重点/));
  const reportSources=chosenSections.filter(section=>reportPart(section.heading,/来源|证据|口径|数据|样本|待补|风险|限制|局限|待确认/));
  const reportHasProvenance=chosenSections.some(section=>reportPart(section.heading,/来源|数据口径|数据来源|待补证据|样本/));
- const reportOverview=reportConclusion?.body.split(/\n/).map(line=>line.trim()).filter(Boolean).slice(0,3)||[];
- const reportReaderSections=chosenSections.map((section,index)=>({...section,index}));
+ const reportOverview=reportSummarySection?.body.split(/\n\s*\n/).map(line=>line.trim()).filter(Boolean)||[];
+ const reportReaderSections=chosenSections.filter(section=>section!==reportSummarySection).map((section,index)=>({...section,index}));
 
  return <main className={styles.page} data-report-center={kind}>
   <header className={styles.hero}><div><span>AI工作台 / 我的报告</span><h1>我的报告</h1><p>管理、收藏与复用 AI 生成的报告成果。</p></div><button type="button" className={styles.primary} onClick={()=>router.push("/workbench/ai/chat/new?preview=1&reportMode=create")}>生成调研报告</button></header>
@@ -273,14 +274,14 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
    <header className={styles.reportDetailHeader}><div className={styles.detailHeaderTitle}><small>我的报告 / 正式阅读视图</small><div className={styles.detailTitleRow}><button type="button" className={styles.starButton} data-favorite={chosen.favorite} aria-label={chosen.favorite?"取消收藏 "+chosen.title:"收藏 "+chosen.title} aria-pressed={chosen.favorite} title={chosen.favorite?"取消收藏":"收藏报告"} onClick={()=>toggleFavorite(chosen.id)}>{chosen.favorite?"★":"☆"}</button><h2>{chosen.title}</h2></div></div><button type="button" aria-label="关闭报告" onClick={()=>setDetail(null)}>×</button></header>
    <div className={styles.reportMeta}><span>{chosen.type}</span><span>生成于 {format(chosen.createdAt)}</span><span>来源：{chosen.source==="demo"?"模拟演示":chosen.projectId?"项目任务":"硕米 Chat"}</span><span>{chosen.group||"未分组"}</span></div>
    <div className={styles.reportReaderLayout}>
-    <aside className={styles.reportReaderAside}><strong>报告目录</strong><nav aria-label="报告章节目录">{reportReaderSections.map((section,i)=><a key={i} href={"#report-section-"+i}>{String(i+1).padStart(2,"0")} <span>{section.heading.replace(/^【|】$/g,"")}</span></a>)}</nav><small>共 {chosenSections.length} 节 · 连续阅读</small></aside>
+    <aside className={styles.reportReaderAside}><strong>报告目录</strong><nav aria-label="报告章节目录">{reportReaderSections.map((section,i)=><a key={i} href={"#report-section-"+i}>{String(i+1).padStart(2,"0")} <span>{cleanResourceHeading(section.heading)}</span></a>)}</nav><small>共 {reportReaderSections.length} 节 · 连续阅读</small></aside>
     <div className={`${styles.reportDetailBody} ${styles.reportReaderContent}`}>
      <div className={styles.reportPaper}>
       
       {(chosen.source==="demo"||!reportHasProvenance)&&<div className={styles.reportWarning}><strong>{chosen.source==="demo"?"演示样本 · 请勿作为正式经营依据":"数据来源待核验"}</strong><p>{chosen.source==="demo"?"本报告含模拟业务数据，不能代表真实店铺、成交或市场调查结果。":"当前正文未能识别完整的数据来源章节。正式对外使用前，应补充可追溯资料、统计口径和核验记录。"}</p></div>}
-      <section className={styles.reportExecutive} aria-label="报告摘要"><div className={styles.reportSectionEyebrow}>EXECUTIVE SUMMARY / 摘要</div><h3>核心结论与阅读重点</h3>{reportOverview.length?reportOverview.map((line,i)=><p key={i}>{line}</p>):<p>当前报告没有独立的结论章节。请依据下方完整正文核对研究方法、已有证据与待确认事项；不自动生成未经验证的结论。</p>}</section>
-      <div className={styles.reportBodyHeading}><strong>报告正文</strong><span>{chosenSections.length} 个章节</span></div>
-      <div className={styles.reportChapters}>{reportReaderSections.map(section=><section key={section.index} id={"report-section-"+section.index} className={styles.reportChapter}><div className={styles.reportChapterTitle}><span>{String(section.index+1).padStart(2,"0")}</span><h3>{section.heading.replace(/^【|】$/g,"")}</h3></div><div className={styles.reportChapterText}>{section.body.split(/\n\s*\n/).filter(Boolean).map((paragraph,index)=><p key={index}>{paragraph}</p>)}</div></section>)}</div>
+      {reportOverview.length>0&&<section className={styles.reportExecutive} aria-label="报告摘要"><div className={styles.reportSectionEyebrow}>摘要</div>{reportOverview.map((line,i)=><p key={i}>{line}</p>)}</section>}
+      <div className={styles.reportBodyHeading}><strong>报告正文</strong><span>{reportReaderSections.length} 个章节</span></div>
+      <div className={styles.reportChapters}>{reportReaderSections.map(section=><section key={section.index} id={"report-section-"+section.index} data-section-role={resourceSectionRole("report",section.heading)} className={styles.reportChapter}><div className={styles.reportChapterTitle}><span>{String(section.index+1).padStart(2,"0")}</span><h3>{cleanResourceHeading(section.heading)}</h3></div><div className={styles.reportChapterText}>{section.body.split(/\n\s*\n/).filter(Boolean).map((paragraph,index)=><p key={index}>{paragraph}</p>)}</div></section>)}</div>
       <div className={styles.reportEvidenceFooter}><strong>来源与说明</strong><p>{reportHasProvenance?"来源、数据口径及局限性以正文对应章节记载为准，引用前请核验原始资料。":"暂无可核验的正式来源信息；不得将本文直接作为已证实的事实或市场数据。"}</p>{reportSources.length>0&&<small>可重点核对：{reportSources.map(x=>x.heading.replace(/^【|】$/g,"")).slice(0,4).join(" · ")}</small>}</div>
       {chosen.projectId?<p className={styles.reportSource}>关联项目：<button type="button" onClick={()=>router.push("/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(chosen.projectId!))}>查看来源项目</button></p>:null}
       {chosen.documentPath?<p className={styles.reportSource}><a target="_blank" rel="noopener noreferrer" href={"https://github.com/zhonghaizhong/shuomi/blob/main/public"+chosen.documentPath}>查看完整报告文档（GitHub 存储）</a></p>:null}
