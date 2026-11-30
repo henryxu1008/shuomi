@@ -291,6 +291,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [feedback,onAction]=useState("");
   const [guideFor,setGuideFor]=useState<number|null>(null);
   const [expandedDraftId,setExpandedDraftId]=useState<number|null>(null);
+  const [knowledgeDraftSections,setKnowledgeDraftSections]=useState<OutcomeSection[]|null>(null);
+  const [knowledgeDraftError,setKnowledgeDraftError]=useState("");
   const [confirmDetailsOpen,setConfirmDetailsOpen]=useState(false);
   const [prepareProjectResources,setPrepareProjectResources]=useState(resumed?.prepareProjectResources??false);
   const [projectResourceExcluded,setProjectResourceExcluded]=useState<string[]>(resumed?.projectResourceExcluded||[]);
@@ -365,7 +367,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     if(!outcomeApi||modes[index].examples.some(([, ,prompt])=>prompt===request)){
       const sections=createLocalReviewDraft(kind,request,selectedResourceNames,selectedStores);
       setMessages(current=>current.map(m=>m.id===id?{...m,jobStatus:sections?"ready":"blocked",outcomeSections:sections||undefined,text:sections
-        ?"已生成可审核的"+(kind==="knowledge"?"知识条目":kind==="skill"?"技能流程":"报告内容")+"交互预览。你可以打开查看、继续修改或确认保存（演示数据）。"
+        ?"已生成可审核的"+(kind==="knowledge"?"知识条目":kind==="skill"?"技能流程":"报告内容")+"交互预览。你可以查看草案，审核修改后确认保存（演示数据）。"
          : "本次预览生成失败，可以修改描述后重新试一次。"}:m));
       return;
     }
@@ -678,6 +680,35 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     if(original)void requestOutcome(index,original.text);
   };
   const startNewConversation = () => { onAction(""); setChatActive(false); setConversationId(crypto.randomUUID());setMessages([]);setGuideFor(null);setExpandedDraftId(null);setConfirmDetailsOpen(false); setDraft(""); setConfirmation(false); setModeIndex(0); setSelectedResources([]); setSelectedStores([]); setFiles([]); setLinkedProjectId("");setExistingProjectId("");setProjectName("");setProjectSteps(null);setTaskTitle("");setScheduledName("");setScheduleReview(null);setSummaryNameEditing(false);setTaskSteps([]);setProjectResourceExcluded([]);setShowExistingProject(false);setPrepareProjectResources(false);setProjectResourceDraft(null);setProjectResourceDraftNotice(""); };
+  const openOutcomePreview=(message:PreviewMessage)=>{
+    setExpandedDraftId(message.id);
+    setKnowledgeDraftError("");
+    if(message.approval!=="knowledge"){setKnowledgeDraftSections(null);return;}
+    const chapters=(message.outcomeSections||[]).map(section=>({...section}));
+    if(!chapters.some(section=>/来源|核验|参考资料/.test(section.heading))){
+      chapters.push({heading:"资料来源与核验",content:"当前为 AI 生成的待审核知识草案；尚无经核验的来源，不应作为已确认事实引用。"});
+    }
+    setKnowledgeDraftSections(chapters);
+  };
+  const updateKnowledgeDraft=(index:number,field:"heading"|"content",value:string)=>{
+    setKnowledgeDraftSections(rows=>rows?.map((row,i)=>i===index?{...row,[field]:value}:row)??null);
+    setKnowledgeDraftError("");
+  };
+  const saveKnowledgeDraft=(item:PreviewMessage,confirm:boolean)=>{
+    const sections=knowledgeDraftSections;
+    if(!sections?.length||sections.some(row=>!row.heading.trim()||!row.content.trim())){
+      setKnowledgeDraftError("请补齐知识名称、章节标题和正文");
+      return;
+    }
+    if(!sections.some(row=>/来源|核验|参考资料/.test(row.heading))){
+      setKnowledgeDraftError("请保留资料来源与核验章节");
+      return;
+    }
+    const updated={...item,outcomeSections:sections.map(row=>({heading:row.heading.trim().slice(0,100),content:row.content.trim()}))};
+    setMessages(rows=>rows.map(row=>row.id===item.id?updated:row));
+    setKnowledgeDraftError("");
+    if(confirm){handleApproval(updated,true);setExpandedDraftId(null);setKnowledgeDraftSections(null);}
+  };
   const handleApproval = (message: PreviewMessage, confirm: boolean) => {
     if (!message.approval) return;
     if(confirm&&!(message.jobStatus==="ready"&&message.outcomeSections?.length)){onAction("尚未生成完整成果，无法确认保存");return;}
@@ -695,7 +726,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     }
     if(confirm&&message.approval==="knowledge"){
       const name=message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("主题：")||line.startsWith("整理主题："))?.replace(/^(主题：|整理主题：)/,"").trim();
-      if(name){try{if(!savePersonalKnowledge(organizationId,memberId,name,(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n"))){onAction("同名知识条目已存在，请修改标题后再保存");return;}savedResourceName=name;savedResourceId=readKnowledgeState(organizationId,memberId).items.find(k=>k.name===name.trim().slice(0,80)&&k.origin==="我的")?.id||"";}catch{onAction("知识库演示记录保存失败");return}}
+      if(name){try{if(!savePersonalKnowledge(organizationId,memberId,name,(message.outcomeSections||[]).map(section=>"【"+section.heading.replace(/[【】]/g,"")+"】\n"+section.content).join("\n\n"))){onAction("同名知识条目已存在，请修改标题后再保存");return;}savedResourceName=name;savedResourceId=readKnowledgeState(organizationId,memberId).items.find(k=>k.name===name.trim().slice(0,80)&&k.origin==="我的")?.id||"";}catch{onAction("知识库演示记录保存失败");return}}
     }
     if(confirm&&message.approval==="skill"){const goal=/亚马逊.*轮播图/.test(message.request||"")?"亚马逊高转化轮播图技能":/亚马逊.*标题/.test(message.request||"")?"亚马逊高质量标题技能":(message.request||"").split("\n")[0].replace(/^(?:帮我创建一个|帮我创建|创建)/,"").trim().slice(0,80)||(message.text.split("\n").find(line=>line.startsWith("技能目标："))?.slice(5).trim()||message.outcomeSections?.[0]?.heading||"技能流程草案");if(goal){savedResourceName=skillEntry.mode==="edit"&&skillEntry.name?skillEntry.name:goal;savedResourceId=readPersonalPreviewSkills(organizationId,memberId).find(s=>s.name===savedResourceName)?.id||crypto.randomUUID();savePersonalPreviewSkill({id:savedResourceId,name:savedResourceName,description:(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n")||goal},organizationId,memberId);}}
     if(confirm&&savedResourceName&&savedResourceId&&projectId){
@@ -795,7 +826,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   return <><div ref={workspaceRef} className={styles.workspace} data-chat-active={chatActive} data-chat-expanded={expanded} style={{"--chat-reclaimed-height":`${reclaimedHeight}px`} as CSSProperties}>
       <section className={styles.composer} aria-label={chatActive ? "会话消息与输入区" : "新建会话输入区"} data-conversation-composer="stable">
         <header className={styles.composerIntro}><div><h2>有什么想交给硕米？</h2><p>{chatActive ? "当前会话的消息和处理结果在这里继续显示，不切换页面。" : "直接描述问题或工作目标，硕米协助整理并回复。"}</p></div><ShowcaseChatNavigation active="new" onNew={startNewConversation} expanded={expanded} onToggleExpanded={toggleExpanded}/></header>
-        <div className={styles.thread} ref={threadRef} aria-label="聊天记录" aria-live="polite">{!chatActive && !confirmation && <p className={styles.threadEmpty}>在下方输入需求，消息和处理结果会持续显示在这里。</p>}{messages.map(item => <article key={item.id} className={item.role === "user" ? styles.userTurn : styles.assistantTurn}><span>{item.role === "user" ? "我" : "硕米 AI · 交互演示"}</span><p>{item.text}</p>{item.createdProjectId&&(()=>{const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===item.createdProjectId);return project?<div className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>{project.name}</strong><span>{project.started?"已启动":"待启动"}</span></div><p>当前阶段：{project.milestone} · 进度 {project.progress}%</p><div className={styles.projectProgress}><i style={{width:project.progress+"%"}}/></div><p>下一步：{project.stages?.[0]?.detail||"确认首阶段任务"}</p><footer className={styles.projectPlanFooter}><a href={"#/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(project.id)}>查看项目</a>{!project.started&&project.status!=="已归档"&&<button type="button" className={styles.primary} onClick={()=>startProject(project.id)}>启动项目</button>}</footer></div>:null})()}{item.approval && <div className={styles.approvalActions}><span>{item.jobStatus==="ready"?"草案已就绪，请打开预览审核":item.jobStatus==="running"?"服务端正在生成，可关闭页面后回来查看":item.jobStatus==="blocked"?"需要补充资料原文":item.jobStatus==="failed"?"生成失败，需要重试":"生成请求待处理"}</span><div>{item.jobStatus==="ready"?<><button className={styles.approveButton} onClick={()=>setExpandedDraftId(item.id)}>查看完整{item.approval==="skill"?"技能":item.approval==="report"?"报告":"知识条目"}</button><button onClick={()=>handleApproval(item,false)}>继续修改</button></>:item.jobStatus==="blocked"?item.approval==="knowledge"?<button onClick={()=>{const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");setModeIndex(3);setDraft((original?.text||"整理商品适配规则")+"\n资料原文：");document.getElementById("chat-new-prompt")?.focus()}}>补充资料原文</button>:<span>生成服务未接入</span>:item.jobStatus==="failed"?<button onClick={()=>resumeGeneration(item)}>重试生成</button>:<button type="button" disabled>生成中</button>}</div></div>}</article>)}
+        <div className={styles.thread} ref={threadRef} aria-label="聊天记录" aria-live="polite">{!chatActive && !confirmation && <p className={styles.threadEmpty}>在下方输入需求，消息和处理结果会持续显示在这里。</p>}{messages.map(item => <article key={item.id} className={item.role === "user" ? styles.userTurn : styles.assistantTurn}><span>{item.role === "user" ? "我" : "硕米 AI · 交互演示"}</span><p>{item.text}</p>{item.createdProjectId&&(()=>{const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===item.createdProjectId);return project?<div className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>{project.name}</strong><span>{project.started?"已启动":"待启动"}</span></div><p>当前阶段：{project.milestone} · 进度 {project.progress}%</p><div className={styles.projectProgress}><i style={{width:project.progress+"%"}}/></div><p>下一步：{project.stages?.[0]?.detail||"确认首阶段任务"}</p><footer className={styles.projectPlanFooter}><a href={"#/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(project.id)}>查看项目</a>{!project.started&&project.status!=="已归档"&&<button type="button" className={styles.primary} onClick={()=>startProject(project.id)}>启动项目</button>}</footer></div>:null})()}{item.approval && <div className={styles.approvalActions}><span>{item.jobStatus==="ready"?"草案已就绪，请打开预览审核":item.jobStatus==="running"?"服务端正在生成，可关闭页面后回来查看":item.jobStatus==="blocked"?"需要补充资料原文":item.jobStatus==="failed"?"生成失败，需要重试":"生成请求待处理"}</span><div>{item.jobStatus==="ready"?<><button className={styles.approveButton} onClick={()=>openOutcomePreview(item)}>{item.approval==="knowledge"?"查看并修改":item.approval==="skill"?"查看完整技能":"查看完整报告"}</button></>:item.jobStatus==="blocked"?item.approval==="knowledge"?<button onClick={()=>{const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");setModeIndex(3);setDraft((original?.text||"整理商品适配规则")+"\n资料原文：");document.getElementById("chat-new-prompt")?.focus()}}>补充资料原文</button>:<span>生成服务未接入</span>:item.jobStatus==="failed"?<button onClick={()=>resumeGeneration(item)}>重试生成</button>:<button type="button" disabled>生成中</button>}</div></div>}</article>)}
         {confirmation && <section className={styles.inlineConfirmation} aria-label="会话内确认任务">
         {(modeIndex===1||modeIndex===2||modeIndex===6)&&<button type="button" className={styles.taskPlanClose} aria-label={modeIndex===1?"关闭定时规划":modeIndex===2?"关闭项目规划":"关闭任务规划"} title="关闭规划" onClick={()=>{setConfirmation(false);setPlanDetailExpanded(false);setProjectResourceDraft(null);document.getElementById("chat-new-prompt")?.focus()}}>×</button>}
         {modeIndex!==6&&modeIndex!==1&&modeIndex!==2&&<header><div><h2 id="chat-confirm-title">{modeIndex===2?"项目方案":`确认${mode.title}`}</h2><p>{modeIndex===2?"已根据你的目标整理计划，请审核后确认。":"请核对当前内容和关联范围，再继续下一步。"}</p></div><button aria-label="关闭" onClick={() => setConfirmation(false)}>×</button></header>}
@@ -966,7 +997,9 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       </aside>
 
 
-    {expandedDraftId!==null&&(()=>{const item=messages.find(message=>message.id===expandedDraftId&&message.approval);if(!item||item.jobStatus!=="ready"||!item.outcomeSections?.length)return null;const kind=item.approval!;const title=kind==="report"?draftField(item.text,"报告主题"):kind==="skill"?draftField(item.text,"技能目标"):draftField(item.text,"主题");return <div className={styles.outcomeBackdrop} onMouseDown={event=>{if(event.target===event.currentTarget)setExpandedDraftId(null)}}><section className={styles.outcomeDialog} role="dialog" aria-modal="true" aria-labelledby="outcome-preview-title"><header><div><small>{kind==="report"?"报告预览":kind==="skill"?"技能定义":"知识条目"} · 待确认草案</small><h2 id="outcome-preview-title">{item.outcomeSections?.[0]?.heading||title||"未命名成果"}</h2><p>内容来自成果生成服务返回的具体章节。请审核后再保存，生成完成不等于业务执行完成。</p></div><button type="button" aria-label="关闭成果预览" onClick={()=>setExpandedDraftId(null)}>×</button></header><div className={styles.outcomeBody}>{previewSections(item).map(section=><section key={section.heading}><h3>{section.heading}</h3><p>{section.content}</p></section>)}</div><footer><button type="button" onClick={()=>{setExpandedDraftId(null);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button><button className={styles.primary} type="button" onClick={()=>{setExpandedDraftId(null);handleApproval(item,true)}}>{kind==="report"?"确认加入报告":kind==="skill"?"确认保存技能":"确认加入知识库"}</button></footer></section></div>})()}
+    {expandedDraftId!==null&&(()=>{const item=messages.find(message=>message.id===expandedDraftId&&message.approval);if(!item||item.jobStatus!=="ready"||!item.outcomeSections?.length)return null;const kind=item.approval!;const title=kind==="report"?draftField(item.text,"报告主题"):kind==="skill"?draftField(item.text,"技能目标"):draftField(item.text,"主题");return <div className={styles.outcomeBackdrop} onMouseDown={event=>{if(event.target===event.currentTarget)setExpandedDraftId(null)}}><section className={styles.outcomeDialog} role="dialog" aria-modal="true" aria-labelledby="outcome-preview-title"><header><div><small>{kind==="report"?"报告预览":kind==="skill"?"技能定义":"知识条目"} · 待确认草案</small><h2 id="outcome-preview-title">{knowledgeDraftSections&&kind==="knowledge"?knowledgeDraftSections[0]?.heading:item.outcomeSections?.[0]?.heading||title||"未命名成果"}</h2><p>{kind==="knowledge"?"按照知识条目章节整理。演示知识库可保存编辑结果；内容未经来源核验，不代表已进入正式知识检索索引。":"请审核成果内容后保存，生成完成不等于业务执行完成。"}</p></div><button type="button" aria-label="关闭成果预览" onClick={()=>setExpandedDraftId(null)}>×</button></header>
+    <div className={styles.outcomeBody}>{kind==="knowledge"&&knowledgeDraftSections?<>{knowledgeDraftSections.map((section,index)=><section key={index} className={styles.knowledgeDraftSection}><label>{index===0?"知识名称":"章节标题"}<input aria-label={index===0?"知识名称":"章节标题"+index} value={section.heading} onChange={event=>updateKnowledgeDraft(index,"heading",event.target.value)}/></label><label>{index===0?"知识概述":"正文内容"}<textarea aria-label={"知识正文"+index} rows={index===0?2:4} value={section.content} onChange={event=>updateKnowledgeDraft(index,"content",event.target.value)}/></label></section>)}<p className={styles.knowledgeDraftNotice}>来源与适用范围需要人工核实。正式使用时，应通过知识库资料版本与检索引用链路管理。</p></>:previewSections(item).map(section=><section key={section.heading}><h3>{section.heading}</h3><p>{section.content}</p></section>)}</div>
+    <footer>{knowledgeDraftError&&<span className={styles.knowledgeDraftError} role="alert">{knowledgeDraftError}</span>}<button type="button" onClick={()=>setExpandedDraftId(null)}>关闭</button>{kind==="knowledge"?<><button type="button" onClick={()=>saveKnowledgeDraft(item,false)}>保存修改</button><button className={styles.primary} type="button" onClick={()=>saveKnowledgeDraft(item,true)}>确认加入知识库</button></>:<button className={styles.primary} type="button" onClick={()=>{setExpandedDraftId(null);handleApproval(item,true)}}>{kind==="report"?"确认加入报告":"确认保存技能"}</button>}</footer></section></div>})()}
 
     {modeGuide&&guideFor!==null&&<div className={styles.guideBackdrop} onMouseDown={event=>{if(event.target===event.currentTarget)setGuideFor(null)}}>
       <section className={styles.guideDialog} role="dialog" aria-modal="true" aria-label={modes[guideFor].title+"功能介绍"}>
