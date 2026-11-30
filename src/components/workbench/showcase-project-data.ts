@@ -10,7 +10,7 @@ const KEY="shuomi-preview-projects-clean-v1";
 const RETIRED_DEMO_IDS=new Set(["demo-project-supplier","demo-project-shein-sync"]);
 const LEGACY_PREVIEW_PROJECT_NAMES=new Set(["美国站夏季女装开发","二号店商品内容优化","OPC跨境创业计划","一号店经营提升","硕米优选供应商培育项目","硕米优选供应商入驻演示","SHEIN 刊登异常恢复演示"]);
 export type ProjectResourceLink={kind:"store"|"batch"|"product"|"agent"|"tool"|"module"|"data"|"report"|"skill"|"knowledge";id:string;label:string;status:"演示可引用"|"待选择"|"待配置";path?:string;note?:string};
-export type ProjectStage={title:string;state:"已完成"|"进行中"|"待确认"|"异常"|"待开始";detail:string};
+export type ProjectStage={title:string;state:"已完成"|"进行中"|"待确认"|"异常"|"待开始";detail:string;resourceIds?:string[]};
 const R=(kind:ProjectResourceLink["kind"],id:string,label:string,status:ProjectResourceLink["status"],path?:string,note?:string):ProjectResourceLink=>({kind,id,label,status,path,note});
 const stages=(...parts:ProjectStage[]):ProjectStage[]=>parts;
 export const demoProjectScenarios:PreviewProject[]=[
