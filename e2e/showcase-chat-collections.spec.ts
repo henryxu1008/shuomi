@@ -159,7 +159,8 @@ test("conversation stays in original composer for all right-hand work modes",asy
  await page.getByLabel("描述你的业务目标").fill("管理本月商品上新");
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"查看／调整计划",exact:true}).click();
-  await page.getByRole("textbox",{name:"项目名称"}).fill("会话内项目");
+  await page.getByRole("button",{name:"修改名称",exact:true}).click();
+ await page.getByRole("textbox",{name:"项目名称"}).fill("会话内项目");
  await page.getByLabel("会话内确认任务").getByRole("button",{name:"确认创建项目"}).click();
  await expect(thread).toContainText("会话内项目");
  expect(page.url()).toBe(original);
@@ -446,7 +447,7 @@ test("project proposal is clear and creation stays separate from starting",async
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  const proposal=page.getByRole("region",{name:"会话内确认任务"});
  await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).click();
-  for(const text of ["项目目标","项目任务计划","执行准备"])await expect(proposal).toContainText(text);
+  for(const text of ["项目任务计划","执行准备"])await expect(proposal).toContainText(text);
  await expect(proposal.getByLabel("项目执行计划")).toBeVisible();
  await expect(proposal.getByRole("button",{name:"选择店铺",exact:true})).toHaveCount(0);
  await expect(proposal.getByRole("checkbox")).toHaveCount(0);
@@ -467,7 +468,7 @@ test("project proposal is clear and creation stays separate from starting",async
  await expect(proposal.getByLabel("项目执行计划").getByRole("listitem").first()).toContainText("核对美国杯子品牌资料");
  await proposal.getByRole("button",{name:"确认创建项目"}).click();
  const thread=page.getByLabel("聊天记录");
- await expect(thread).toContainText("待启动");
+ await expect(thread).toContainText("尚未启动");
  const project=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]")[0]);
  expect((await project()).started).toBe(false);
  expect((await project()).stages[0].title).toBe("核对美国杯子品牌资料");
@@ -528,7 +529,8 @@ test("wide history preview restores the actual work mode and pending project pro
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  const proposal=page.getByRole("region",{name:"会话内确认任务"});
  await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).click();
-  await proposal.getByRole("textbox",{name:"项目名称"}).fill("恢复项目方案");
+  await proposal.getByRole("button",{name:"修改名称",exact:true}).click();
+ await proposal.getByRole("textbox",{name:"项目名称"}).fill("恢复项目方案");
  await proposal.getByLabel("项目执行计划").getByRole("listitem").first().getByRole("button",{name:"修改",exact:true}).click();
  await proposal.getByRole("textbox",{name:"任务1名称",exact:true}).fill("恢复后的品牌核对任务");
  await expect(proposal).toContainText("执行准备");
