@@ -4,7 +4,7 @@ import {useState,useEffect,useRef} from "react";
 import {useRouter} from "next/navigation";
 import {BookOpen, LibraryBig, Users, Info, Layers3, MessageSquare, Zap} from "lucide-react";
 import styles from "./showcase-skill-library.module.css";
-import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition} from "./resource-definition-schema";
+import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,type ResourceDefinition} from "./resource-definition-schema";
 import {ensureFirstGrowthDiagnosisSkill} from "./first-growth-project-demo";
 import {readPreviewProjects} from "./showcase-project-data";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
@@ -27,7 +27,7 @@ export const officialSkills=[
 ] as const;
 const enabledKey="shuomi-preview-enabled-skills-clean-v1";
 const personalKey="shuomi-preview-personal-skills-clean-v1";
-export type PersonalPreviewSkill={name:string;description:string;id?:string;projectIds?:string[];demo?:boolean};
+export type PersonalPreviewSkill={name:string;description:string;definition?:ResourceDefinition;id?:string;projectIds?:string[];demo?:boolean};
 export const projectDemoSkills:PersonalPreviewSkill[]=[
  {id:"demo-skill-profit",name:"SHEIN 店铺利润诊断流程（演示）",projectIds:["demo-project-shein-growth"],demo:true,description:`【目标】建立店铺经营成本核对与利润诊断步骤，属于方法草案，并不自动读取真实店铺数据。
 【输入】店铺ID、日期范围、站点币种、销售明细、退款、采购成本、物流费用、平台佣金及其他已确认的费用字段。
@@ -106,7 +106,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const openSkillEditor=(name:string)=>{
   const skill=personal.find(item=>item.name===name);if(!skill)return;
   setEditSkillId(skill.id||skill.name);setEditSkillName(skill.name);
-  setEditParts(decodeResourceText("skill",skill.name,skill.description).fields.map(field=>({key:field.key,title:field.label,body:field.value})));setEditError("");setMoreSkill(null);setDetailSkill(null);
+  setEditParts((skill.definition?.kind==="skill"?skill.definition:decodeResourceText("skill",skill.name,skill.description)).fields.map(field=>({key:field.key,title:field.label,body:field.value})));setEditError("");setMoreSkill(null);setDetailSkill(null);
  };
  const saveSkillEdit=()=>{
   if(!editingSkill)return;const name=editSkillName.trim();
@@ -115,7 +115,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
   const errors=validateResourceDefinition(normalized);
   if(errors.length){setEditError(errors.join("；"));return}
   if(personal.some(item=>item!==editingSkill&&item.name===name)){setEditError("技能名称重复，请修改后保存");return}
-  const next={...editingSkill,name,description:encodeResourceDefinition(normalized)};
+  const next={...editingSkill,name,description:encodeResourceDefinition(normalized),definition:normalized};
   try{
    const changed=personal.map(item=>item===editingSkill?next:item);
    sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify(changed));
