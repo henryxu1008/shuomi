@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import styles from "./chat-new-preview.module.css";
+import {chatResourceTabs,readChatResourceCatalog,loadChatDeliveredDatasets,chatResourceToken,findChatResource,chatResourceName,normalizeChatResources,chatResourceLinks} from "./chat-resource-catalog";
 import {buildProjectPlan} from "./showcase-project-plan";
 import {confirmPlannedProject} from "./project-execution-plan";
 import {ShowcaseChatNavigation} from "./showcase-chat-navigation";
@@ -43,17 +44,6 @@ const modeGuides:Partial<Record<number,ModeGuide>>={
  5:{heading:"报告是什么？生成后去哪查看？",summary:"报告用于整理分析结论和阶段成果，可查看、收藏及关联项目；需要明确分析范围与数据来源。",
   steps:["描述报告主题、时间和数据范围","核对草案后确认保存","在我的报告中查看、收藏或关联项目继续复盘"],
   outcome:"得到演示报告草案；未接入真实数据时不会假称已完成实际经营分析。",destination:"我的报告",url:"/workbench/ai/reports"}
-};
-
-const resourceGroups: Record<string, string[]> = {
-  我的知识库: [],
-  我的技能: [],
-  我的项目: [],
-  我的智能体: ["商品优化智能体", "POD刊登智能体"],
-  我的工具: ["商品采集插件", "自有商品快速上传", "POD素材管理工具"],
-  生态服务: [],
-  我的数据: [],
-  我的报告: [],
 };
 
 
@@ -201,6 +191,12 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [drawer, setDrawer] = useState<"resources" | "stores" | null>(null);
   const [resourceTab, setResourceTab] = useState("我的知识库");
   const [resourceSearch, setResourceSearch] = useState("");
+  const [dataCategory,setDataCategory]=useState("全部");
+  const [deliveredDatasets,setDeliveredDatasets]=useState<Awaited<ReturnType<typeof loadChatDeliveredDatasets>>>([]);
+  const [datasetNotice,setDatasetNotice]=useState("");
+  const [,refreshResources]=useState(0);
+  useEffect(()=>{const events=["focus","storage","shuomi-skills-changed","shuomi-knowledge-changed","shuomi-projects-changed","shuomi-reports-changed","shuomi:demo-agent-state-updated","shuomi:agent-preview-templates-changed","shuomi:showcase-tools-changed","shuomi:ecology-catalog-changed","shuomi:demo-batches-updated","shuomi:own-products-updated","shuomi:optimized-datasets-changed"];const update=()=>refreshResources(v=>v+1);events.forEach(event=>window.addEventListener(event,update));return()=>events.forEach(event=>window.removeEventListener(event,update));},[]);
+  useEffect(()=>{const controller=new AbortController();setDeliveredDatasets([]);setDatasetNotice("正在读取已交付数据集…");void loadChatDeliveredDatasets(organizationId,memberId,controller.signal).then(rows=>{if(!controller.signal.aborted){setDeliveredDatasets(rows);setDatasetNotice("")}}).catch(()=>{if(!controller.signal.aborted)setDatasetNotice("正式数据集服务暂不可读；本地已保存资源仍可引用。")});return()=>controller.abort();},[organizationId,memberId]);
   const [storeSearch, setStoreSearch] = useState("");
   const [storePlatform, setStorePlatform] = useState("");
   const [storeSite, setStoreSite] = useState("");
@@ -293,14 +289,14 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     setMessages(current=>[...current,input,placeholder]);
     setChatActive(true);setDraft("");
     if(!outcomeApi||modes[index].examples.some(([, ,prompt])=>prompt===request)){
-      const sections=createLocalReviewDraft(kind,request,selectedResources,selectedStores);
+      const sections=createLocalReviewDraft(kind,request,selectedResourceNames,selectedStores);
       setMessages(current=>current.map(m=>m.id===id?{...m,jobStatus:sections?"ready":"blocked",outcomeSections:sections||undefined,text:sections
         ?"已生成可审核的"+(kind==="knowledge"?"知识条目":kind==="skill"?"技能流程":"报告内容")+"交互预览。你可以打开查看、继续修改或确认保存（演示数据）。"
          : "本次预览生成失败，可以修改描述后重新试一次。"}:m));
       return;
     }
     try{
-      const response=await fetch(outcomeApi,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,prompt:request,organizationId,memberId,stores:selectedStores,resources:selectedResources})});
+      const response=await fetch(outcomeApi,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,prompt:request,organizationId,memberId,stores:selectedStores,resources:selectedResourceNames})});
       if(!response.ok)throw new Error("HTTP "+response.status);
       const data=await response.json() as {jobId?:string};
       if(!data.jobId)throw new Error("未返回任务编号");
@@ -347,12 +343,12 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       const sent = draft.trim();
       const nextId = Date.now();
       if(modeIndex===3||modeIndex===4||modeIndex===5){void requestOutcome(modeIndex,sent);return;}
-      setMessages(current => [...current,{id:nextId,role:"user",text:sent},{id:nextId+1,role:"assistant",text:conversationDemoReply(sent,current)}]);
+      setMessages(current => [...current,{id:nextId,role:"user",text:sent},{id:nextId+1,role:"assistant",text:conversationDemoReply(sent,current)+resourceContext()}]);
       setDraft("");return;
     }
     if (modeIndex === 0) {
       const sent = draft.trim();
-      setMessages(current => [...current, { id: Date.now(), role: "user", text: sent }, { id: Date.now() + 1, role: "assistant", text: conversationDemoReply(sent,messages) }]);
+      setMessages(current => [...current, { id: Date.now(), role: "user", text: sent }, { id: Date.now() + 1, role: "assistant", text: conversationDemoReply(sent,messages)+resourceContext() }]);
       setChatActive(true);
       setDraft("");
       onAction("演示对话已继续");
@@ -367,13 +363,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     setConfirmation(true);
   };
   const availableProjects=readPreviewProjects(organizationId,memberId).filter(project=>project.status!=="已归档");
-  const visibleResources = (
-    resourceTab==="我的项目" ? readPreviewProjects(organizationId,memberId).map(p=>p.name) :
-    resourceTab==="我的技能" ? [...readEnabledPreviewSkills(organizationId,memberId),...readPersonalPreviewSkills(organizationId,memberId).map(skill=>skill.name)] :
-    resourceTab==="我的知识库" ? readKnowledgeState(organizationId,memberId).items.map(item=>item.name) :
-    resourceTab==="我的报告" ? readPreviewReports(organizationId,memberId).reports.map(report=>report.title) :
-    resourceGroups[resourceTab]??[]
-  ).filter((item,index,items)=>items.indexOf(item)===index&&item.toLowerCase().includes(resourceSearch.toLowerCase()));
+  const resourceCatalog=readChatResourceCatalog(organizationId,memberId,deliveredDatasets);
+  const selectedResourceNames=selectedResources.map(item=>chatResourceName(resourceCatalog,item));
+  const visibleResources=resourceCatalog.filter(item=>item.tab===resourceTab&&(resourceTab!=="我的数据"||dataCategory==="全部"||item.category===dataCategory)&&[item.name,item.description,item.category,item.version,item.id].join(" ").toLowerCase().includes(resourceSearch.toLowerCase()));
+  const selectedPending=normalizeChatResources(resourceCatalog,pendingResources);
+  const resourceContext=()=>{const picked=selectedResources.map(value=>findChatResource(resourceCatalog,value)).filter((r):r is NonNullable<typeof r>=>Boolean(r?.available));return picked.length?"\n\n【本次已引用资源 · 展示版】\n"+picked.map(r=>r.tab+" · "+r.name+(r.version?" · "+r.version:"")+"："+r.description.slice(0,240)).join("\n")+"\n工具、智能体和生态服务尚未自动执行，需通过任务确认及正式能力服务调用。":"";};
   const stores=readDemoStoreBindings(organizationId).filter(store=>store.ownerMemberId===memberId&&!store.archived&&store.platformStoreId&&store.platformIdStatus!=="获取失败"&&!store.connectionIssue&&demoStoreServiceActive(store)).map(store=>[store.name,store.platform,store.region,store.type]);
   const visibleStores = stores.filter(row =>
     row.join(" ").toLowerCase().includes(storeSearch.toLowerCase()) &&
@@ -391,19 +385,13 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const personalSkillRows=readPersonalPreviewSkills(organizationId,memberId);
   const personalKnowledgeRows=readKnowledgeState(organizationId,memberId).items;
   const personalReportRows=readPreviewReports(organizationId,memberId).reports;
-  const catalogNames=[...readEnabledPreviewSkills(organizationId,memberId),
-    ...personalSkillRows.map(item=>item.name),...personalKnowledgeRows.map(item=>item.name),
-    ...personalReportRows.map(item=>item.title)];
-  const invalidResourceNames=selectedResources.filter(name=>!catalogNames.includes(name)&&
-    !readPreviewProjects(organizationId,memberId).some(project=>project.name===name)&&
-    !(resourceGroups["我的智能体"]??[]).includes(name)&&
-    !(resourceGroups["我的工具"]??[]).includes(name));
+  const invalidResourceNames=selectedResources.filter(value=>!findChatResource(resourceCatalog,value)?.available).map(value=>chatResourceName(resourceCatalog,value));
   const projectTopic=/POD|印花/i.test(draft)?/POD|印花|定制|图片/i:/(SHEIN|经营|店铺|运营)/i.test(draft)?/SHEIN|经营|店铺/i:null;
   const suggestedResources=modeIndex===2 && projectTopic
     ? [...personalSkillRows.map(item=>({name:item.name,kind:"skill"})),
        ...personalKnowledgeRows.map(item=>({name:item.name,kind:"knowledge"})),
        ...personalReportRows.map(item=>({name:item.title,kind:"report"}))]
-       .filter(item=>projectTopic.test(item.name)&&!selectedResources.includes(item.name)&&!projectResourceExcluded.includes(item.kind)).filter((item,index,all)=>all.findIndex(x=>x.kind===item.kind)===index)
+       .filter(item=>projectTopic.test(item.name)&&!selectedResourceNames.includes(item.name)&&!projectResourceExcluded.includes(item.kind)).filter((item,index,all)=>all.findIndex(x=>x.kind===item.kind)===index)
     : [];
   const resolveSelectedLinks=(resourceNames=selectedResources,storeNames=validSelectedStores):ProjectResourceLink[]=>{
    const links:ProjectResourceLink[]=[];
@@ -411,18 +399,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const store=validStoreRecords.find(row=>row.name===name);
     if(store)links.push({kind:"store",id:store.id,label:store.name,status:"演示可引用",path:"/workbench/stores"});
    }
-   for(const name of resourceNames){
-    const skill=personalSkillRows.find(row=>row.name===name&&row.id);
-    const knowledge=personalKnowledgeRows.find(row=>row.name===name);
-    const report=personalReportRows.find(row=>row.title===name);
-    if(skill)links.push({kind:"skill",id:skill.id!,label:name,status:"演示可引用",path:"/workbench/agents/skills/mine"});
-    else if(knowledge)links.push({kind:"knowledge",id:knowledge.id,label:name,status:"演示可引用",path:"/workbench/ai/knowledge/mine"});
-    else if(report)links.push({kind:"report",id:report.id,label:name,status:"演示可引用",path:"/workbench/ai/reports/all"});
-   }
-   return links.filter((link,i,all)=>all.findIndex(row=>row.kind===link.kind&&row.id===link.id)===i);
+   links.push(...chatResourceLinks(resourceCatalog,resourceNames));
+   return links.filter((link,i,all)=>all.findIndex(row=>row.kind===link.kind&&row.id===link.id&&row.resourceType===link.resourceType)===i);
   };
   const projectResourceNeed=projectNeedsStore||/POD|印花|商品优化|刊登/.test(draft);
-  const matchingNames=[...new Set([...selectedResources,...suggestedResources.map(r=>r.name)])];
+  const matchingNames=normalizeChatResources(resourceCatalog,[...selectedResources,...suggestedResources.map(r=>r.name)]);
   const projectLinks=resolveSelectedLinks(matchingNames);
   const projectPlan=buildProjectPlan(draft);
   const visibleProjectKinds=(["knowledge","skill","report"] as const).filter(kind=>projectResourceNeed||projectLinks.some(link=>link.kind===kind)||kind==="report"&&/已有报告|参考报告|历史报告/.test(draft));
@@ -488,7 +469,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const confirmAction = () => {
     const request = draft.trim();
     const storeLabel = selectedStores.length ? selectedStores.join("、") : "通用业务";
-    const resourceLabel = selectedResources.length ? selectedResources.join("、") : "由硕米自动匹配";
+    const resourceLabel = selectedResources.length ? selectedResourceNames.join("、") : "由硕米自动匹配";
     if(modeIndex===6){
       if(linkedProjectId&&readPreviewProjects(organizationId,memberId).some(p=>p.id===linkedProjectId&&p.started)){onAction("此项目已确认执行计划，不能临时添加任务。请先在项目规划阶段确定完整步骤。");setConfirmation(false);return;}
       try{
@@ -605,7 +586,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           <footer className={styles.projectPlanFooter}><span className={styles.projectFooterNote}>{existingProjectId?"现有项目的资料与任务不变":"资源均为按需引用，确认后保存项目计划"}</span><button type="button" onClick={()=>{setConfirmation(false);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button><button className={styles.primary} type="button" onClick={confirmAction}>{existingProjectId?(projectEntry.mode==="plan"?"保存AI规划":"确认加入项目"):"确认创建项目"}</button></footer>
         </div>}
         {modeIndex!==2&&<>
-        <div className={styles.confirmSummary}>{modeIndex === 1 && <><span>执行安排</span><strong>{scheduleDescription}</strong></>}<span>执行方式</span><strong>{mode.title}</strong><span>工作内容</span><p>{draft}</p><span>关联店铺</span><p>{selectedStores.length ? selectedStores.join("、") : "未关联店铺"}</p><span>引用资源</span><p>{selectedResources.length ? selectedResources.join("、") : "由硕米自动匹配"}</p></div>
+        <div className={styles.confirmSummary}>{modeIndex === 1 && <><span>执行安排</span><strong>{scheduleDescription}</strong></>}<span>执行方式</span><strong>{mode.title}</strong><span>工作内容</span><p>{draft}</p><span>关联店铺</span><p>{selectedStores.length ? selectedStores.join("、") : "未关联店铺"}</p><span>引用资源</span><p>{selectedResources.length ? selectedResourceNames.join("、") : "由硕米自动匹配"}</p></div>
         <footer className={styles.drawerFooter}><button onClick={() => setConfirmation(false)}>返回修改</button><button type="button" aria-expanded={confirmDetailsOpen} onClick={()=>setConfirmDetailsOpen(value=>!value)}>{confirmDetailsOpen?"收起详情":"查看详情"}</button><button className={styles.primary} onClick={confirmAction}>确认并继续</button></footer>
         {confirmDetailsOpen&&<section className={styles.draftDetails} aria-label="当前任务计划完整详情">
           <header><strong>{mode.title} · 草案详情</strong><small>核对信息及执行边界</small></header>
@@ -613,7 +594,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
            {modeIndex===2&&<div><dt>项目</dt><dd>{existingProjectId?availableProjects.find(project=>project.id===existingProjectId)?.name||"待重新选择":projectName||"待填写"}</dd></div>}
            {modeIndex===1&&<div><dt>执行频率</dt><dd>{scheduleDescription}</dd></div>}
            <div><dt>业务范围</dt><dd>{selectedStores.length?selectedStores.join("、"):"尚未指定店铺"}</dd></div>
-           <div><dt>关联资源</dt><dd>{selectedResources.length?selectedResources.join("、"):"未手动关联，需执行时确认可用资源"}</dd></div>
+           <div><dt>关联资源</dt><dd>{selectedResources.length?selectedResourceNames.join("、"):"未手动关联，需执行时确认可用资源"}</dd></div>
            <div><dt>当前状态</dt><dd>等待确认 · 本地交互演示</dd></div></dl>
           <div className={styles.draftDetailsUsage}><strong>确认后如何处理</strong>
            <span>{modeIndex===2?"仅保存演示项目与关联资料；不会自动启动后台持续执行。需在任务中心发起和确认具体任务。":modeIndex===1?"保存到任务中心「定时任务」，默认暂停；尚未建立后台调度或真实执行。":"保存到任务中心待确认；具体执行仍需在任务中心审核，不会自动修改业务。"}</span></div>
@@ -626,7 +607,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         <textarea id="chat-new-prompt" maxLength={2000} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submit(); } }} placeholder={modeIndex===0?"向硕米提问，或描述你想完成的任务…":mode.placeholder} />
         {(selectedResources.length > 0 || selectedStores.length > 0 || files.length > 0) && <div className={styles.selectedTags}>
           {selectedStores.map(item => <span key={`store-${item}`}>店铺 · {item}<button aria-label={`移除${item}`} onClick={() => setSelectedStores(selectedStores.filter(value => value !== item))}>×</button></span>)}
-          {selectedResources.map(item => <span key={`resource-${item}`}>资源 · {item}<button aria-label={`移除${item}`} onClick={() => setSelectedResources(selectedResources.filter(value => value !== item))}>×</button></span>)}
+          {selectedResources.map(item => <span key={`resource-${item}`}>资源 · {chatResourceName(resourceCatalog,item)}{!findChatResource(resourceCatalog,item)?.available?"（不可用）":""}<button aria-label={`移除${chatResourceName(resourceCatalog,item)}`} onClick={() => setSelectedResources(selectedResources.filter(value => value !== item))}>×</button></span>)}
           {files.map(item => <span key={`file-${item}`}>资料 · {item}<button aria-label={`移除${item}`} onClick={() => setFiles(files.filter(value => value !== item))}>×</button></span>)}
         </div>}
         <input ref={fileInput} className={styles.srOnly} type="file" multiple onChange={event => {
@@ -637,7 +618,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         <footer className={styles.composerFooter}>
           <div className={styles.composerTools}>
             <button className={styles.iconButton} aria-label="上传资料" title="上传资料" onClick={() => fileInput.current?.click()}>＋</button>
-            <button onClick={() => { setPendingResources(selectedResources); setDrawer("resources"); }}>资源与能力</button>
+            <button onClick={() => { setPendingResources(normalizeChatResources(resourceCatalog,selectedResources)); setDrawer("resources"); }}>资源与能力</button>
             <button onClick={() => { setPendingStores(selectedStores); setDrawer("stores"); }}>关联店铺{selectedStores.length ? ` · ${selectedStores.length}` : ""}</button>
           </div>
           <div className={styles.sendGroup}><button className={styles.primary} onClick={submit}>{modeIndex===0?"发送消息":mode.action}</button></div>
@@ -675,10 +656,12 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       <section className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="chat-drawer-title">
         <header><div><h2 id="chat-drawer-title">{drawer === "resources" ? "选择资源与能力" : "关联店铺"}</h2><p>{drawer === "resources" ? "按需添加到当前会话；未选择时由硕米自动匹配。" : "选择业务范围，硕米将只使用所选店铺的数据。"}</p></div><button aria-label="关闭" onClick={() => setDrawer(null)}>×</button></header>
         {drawer === "resources" ? <>
-          <nav className={styles.resourceTabs}>{Object.keys(resourceGroups).map(tab => <button key={tab} className={resourceTab === tab ? styles.tabSelected : ""} onClick={() => { setResourceTab(tab); setResourceSearch(""); }}>{tab}</button>)}</nav>
+          <nav className={styles.resourceTabs}>{chatResourceTabs.map(tab => <button key={tab} className={resourceTab === tab ? styles.tabSelected : ""} onClick={() => { setResourceTab(tab); setResourceSearch("");setDataCategory("全部"); }}>{tab}</button>)}</nav>
           <div className={styles.drawerSearch}><input value={resourceSearch} onChange={event => setResourceSearch(event.target.value)} placeholder="搜索资源名称或关键词"/><span>{visibleResources.length} 项</span></div>
-          <div className={styles.resourceList}>{visibleResources.map((item, index) => <label key={item}><input type="checkbox" checked={pendingResources.includes(item)} onChange={() => toggle(pendingResources, item, setPendingResources)}/><span><strong>{item}</strong><small>{resourceTab} · 可在当前会话中引用</small></span><b data-tone={index}>可用</b></label>)}</div>
-          <footer className={styles.drawerFooter}><span>已选择 {pendingResources.length} 项</span><button onClick={() => setPendingResources([])}>清空</button><button className={styles.primary} onClick={() => { setSelectedResources(pendingResources); setDrawer(null); }}>确认引用</button></footer>
+          {resourceTab==="我的数据"&&<nav className={styles.resourceTabs} aria-label="数据资源分类">{["全部","采集批次","自有商品库","数据集"].map(category=><button type="button" key={category} className={dataCategory===category?styles.tabSelected:""} onClick={()=>setDataCategory(category)}>{category}</button>)}</nav>}
+          {resourceTab==="我的数据"&&datasetNotice&&<p role="status">{datasetNotice}</p>}
+          <div className={styles.resourceList}>{visibleResources.map((item, index) => {const token=chatResourceToken(item);return <label key={token}><input type="checkbox" aria-label={item.name} disabled={!item.available} checked={selectedPending.includes(token)} onChange={()=>toggle(selectedPending,token,setPendingResources)}/><span><strong>{item.name}</strong><small>{item.category||item.tab} · {item.version|| (item.capability==="invoke"?"待授权调用":"可引用")} · {item.description.slice(0,100)}</small></span><b data-tone={index}>{item.available?"可引用":"已归档"}</b></label>})}{!visibleResources.length&&<p>当前分类暂无匹配资源，请在原业务模块添加或启用。</p>}</div>
+          <footer className={styles.drawerFooter}><span>已选择 {pendingResources.length} 项</span><button onClick={() => setPendingResources([])}>清空</button><button className={styles.primary} onClick={() => { setSelectedResources(selectedPending); setDrawer(null); }}>确认引用</button></footer>
         </> : <>
           <div className={styles.storeFilters}><select aria-label="平台" value={storePlatform} onChange={event => setStorePlatform(event.target.value)}><option value="">全部平台</option><option>SHEIN</option><option>Amazon</option><option>TikTok Shop</option></select><select aria-label="站点" value={storeSite} onChange={event => setStoreSite(event.target.value)}><option value="">全部站点</option><option>美国站</option><option>加拿大站</option><option>英国站</option></select><select aria-label="店铺类型" value={storeType} onChange={event => setStoreType(event.target.value)}><option value="">全部类型</option><option>自营店</option><option>半托管</option><option>全托管</option></select></div>
           <div className={styles.drawerSearch}><input value={storeSearch} onChange={event => setStoreSearch(event.target.value)} placeholder="搜索店铺名称"/><span>{visibleStores.length} 家</span></div>

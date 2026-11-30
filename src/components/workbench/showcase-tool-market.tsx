@@ -6,27 +6,8 @@ import {PodManagementWorkspace} from "./showcase-pod-management-dialog";
 import {ShowcaseOwnProductListingDialog} from "./showcase-own-product-listing-dialog";
 import {addDemoCollectionBatch} from "./showcase-collection-batches";
 
-type Tool = { name: string; description: string; category: string; tags: [string,string]; status: "ready" | "development"; color: string };
-const tools: Tool[] = [
-  {name:"商品采集插件",description:"采集支持平台的标题、图片和规格，整理数据用于后续商品适配。",category:"采集",tags:["商品采集","我的数据"],status:"ready",color:"#62a9ff"},
-  {name:"POD素材管理工具",description:"管理贴图图案与审核流程，按订单检索素材并辅助打印。",category:"图片",tags:["自有素材","官方灵感市场"],status:"ready",color:"#4fd1bd"},
-  {name:"自有商品刊登工具",description:"导入并管理自有商品资料，检查必填信息后进行适配。",category:"其他",tags:["自有商品","快速刊登"],status:"ready",color:"#ad8aff"},
-  {name:"指纹浏览器",description:"规划隔离店铺登录环境，方便区分不同账号的使用。",category:"环境",tags:["环境隔离","多账号"],status:"development",color:"#4dc7dc"},
-  {name:"图片处理工具",description:"规划提供批量裁剪与去背景，减少重复处理图片的工作。",category:"图片",tags:["图片处理","批量优化"],status:"development",color:"#f4bf64"},
-  {name:"数据导入工具",description:"规划以表格批量导入资料，按字段规则检查映射内容。",category:"数据",tags:["表格导入","字段映射"],status:"development",color:"#62a9ff"},
-  {name:"自动化工具",description:"规划按规则执行重复步骤，方便统一管理流程与任务。",category:"流程",tags:["流程自动化","定时执行"],status:"development",color:"#4fd1bd"},
-  {name:"批量刊登工具",description:"规划批量整理并发布商品，辅助选择目标店铺进行刊登。",category:"其他",tags:["批量刊登","多店铺"],status:"development",color:"#ad8aff"},
-  {name:"订单处理工具",description:"规划集中查看订单状态，辅助识别待处理与异常订单。",category:"其他",tags:["订单汇总","异常处理"],status:"development",color:"#f38eb3"},
-  {name:"库存同步工具",description:"规划汇总多渠道库存变化，辅助识别数量差异与异常。",category:"数据",tags:["库存同步","异常提醒"],status:"development",color:"#4dc7dc"},
-];
+import {tools,readShowcaseEnabledTools,saveShowcaseEnabledTools,type Tool} from "./showcase-tool-resource-state";
 type Dialog = {type:"intro"|"download"|"disable"|"launch";name:string};
-const activationStorage="shuomi:showcase-tools-demo";
-function restoreEnabled():string[] {
-  if(typeof window==="undefined")return ["POD素材管理工具"];
-  try { const raw=sessionStorage.getItem(activationStorage);return raw?JSON.parse(raw) as string[]:["POD素材管理工具"]; }
-  catch {return ["POD素材管理工具"];}
-}
-
 type AcquisitionRecord = {
   id: string; mode: "local" | "online"; url: string;
   title: string; price: string; sku: string; createdAt: string;
@@ -361,11 +342,11 @@ function ToolModal({info,onClose,onConfirm,organizationId,memberId}:{info:Dialog
 
 export function ShowcaseToolMarket({pathname,navigate,organizationId,memberId}:{pathname:string;navigate:(route:string)=>void;organizationId:string;memberId:string}) {
   const [category,setCategory]=useState("全部"),[search,setSearch]=useState(""),[applied,setApplied]=useState(""),[dialog,setDialog]=useState<Dialog|null>(null);
-  const [enabled,setEnabled]=useState<string[]>(restoreEnabled);
+  const [enabled,setEnabled]=useState<string[]>(()=>readShowcaseEnabledTools(organizationId,memberId));
   const [notice,setNotice]=useState("");
   useEffect(()=>{if(!pathname.endsWith("/mine"))return;const params=new URLSearchParams(window.location.hash.split("?").slice(1).join("?")||window.location.search.slice(1));if(params.get("tool")==="pod")setDialog({type:"launch",name:"POD素材管理工具"});},[pathname]);
   const goto=(x:string)=>navigate("/workbench/tools"+x+"?preview=1");
-  const persist=(names:string[])=>{setEnabled(names);try{sessionStorage.setItem(activationStorage,JSON.stringify(names));}catch{}};
+  const persist=(names:string[])=>{setEnabled(names);try{saveShowcaseEnabledTools(organizationId,memberId,names);}catch{}};
   const enable=(name:string)=>{persist([...enabled.filter(x=>x!==name),name]);setNotice(name+"：仅在此浏览器的演示列表中启用。");};
   const visible=useMemo(()=>tools.filter(x=>(category==="全部"||x.category===category)&&[x.name,x.description,...x.tags].join(" ").toLowerCase().includes(applied.trim().toLowerCase())),[category,applied]);
   const myTools=tools.filter(x=>enabled.includes(x.name));

@@ -36,6 +36,10 @@ type JoinDraft={company:string;contact:string;category:string;region:string;desc
 type JoinStatus="待审核"|"待补充资料"|"审核通过"|"已签署"|"服务待审核"|"已入驻";
 type JoinRecord=JoinDraft&{id:string;status:JoinStatus;subjectType?:string;subjectVerified?:boolean;documents?:string[];reviewNote?:string;agreementAt?:string;offer?:{name:string;price:string;duration:string;description:string}};
 const joinActions:Record<JoinStatus,string>={"待审核":"查看申请进度","待补充资料":"补充申请资料","审核通过":"签署合作协议","已签署":"配置服务","服务待审核":"查看审核进度","已入驻":"管理我的服务"};
+
+function marketplaceServices(joinRecord:JoinRecord|null):Service[]{return joinRecord?.status==="已入驻"&&joinRecord.offer?[...services,{id:joinRecord.id,name:joinRecord.offer.name,category:joinRecord.category==="店铺服务"?"店铺服务":"企业服务",description:joinRecord.offer.description,points:[joinRecord.company,"交付周期："+joinRecord.offer.duration,"服务价格："+joinRecord.offer.price],color:"#4fd1bd",providerNote:joinRecord.region,Icon:Building2}]:services}
+/** Public, approved marketplace offers only; no private request/contact records are exposed. */
+export function readShowcaseEcologyCatalog(){return marketplaceServices(readDemo<JoinRecord|null>(ECO_JOIN_KEY,null)).map(({id,name,category,description})=>({id,name,category,description}));}
 type DialogState =
   | { kind: "service"; service: Service }
   | { kind: "request"; service: Service }
@@ -86,11 +90,11 @@ export function ShowcaseEcologyServices({ pathname, navigate }: {
   const [documents,setDocuments]=useState<string[]>([]);
   const [agreement,setAgreement]=useState(false);
   const [offer,setOffer]=useState({name:"",price:"",duration:"",description:""});
-  const marketServices=useMemo<Service[]>(()=>joinRecord?.status==="已入驻"&&joinRecord.offer?[...services,{id:joinRecord.id,name:joinRecord.offer.name,category:joinRecord.category==="店铺服务"?"店铺服务":"企业服务",description:joinRecord.offer.description,points:[joinRecord.company,"交付周期："+joinRecord.offer.duration,"服务价格："+joinRecord.offer.price],color:"#4fd1bd",providerNote:joinRecord.region,Icon:Building2}]:services,[joinRecord]);
+  const marketServices=useMemo(()=>marketplaceServices(joinRecord),[joinRecord]);
   const [showExamples,setShowExamples]=useState(true);
   const allRecords=useMemo(()=>[...extraRecords,...(showExamples?records:[])],[extraRecords,showExamples]);
   const saveRecords=(next:ServiceRecord[])=>{setExtraRecords(next);try{localStorage.setItem(ECO_DEMO_KEY,JSON.stringify(next))}catch{}};
-  const saveJoin=(next:JoinRecord)=>{setJoinRecord(next);try{localStorage.setItem(ECO_JOIN_KEY,JSON.stringify(next))}catch{}};
+  const saveJoin=(next:JoinRecord)=>{setJoinRecord(next);try{localStorage.setItem(ECO_JOIN_KEY,JSON.stringify(next));window.dispatchEvent(new Event("shuomi:ecology-catalog-changed"))}catch{}};
   const createRequest=()=>{
     if(!dialog||dialog.kind!=="request"||!requestDraft.region.trim()||!requestDraft.details.trim()||!requestDraft.contactName.trim()||!requestDraft.contactWay.trim())return;
     const now=new Date();const record:ServiceRecord={id:"DEMO-"+now.getTime(),service:dialog.service.name,status:"待确认",progress:stageLabel("待确认"),updated:now.toLocaleString("sv-SE").slice(0,16),action:"查看进度",next:"需求已保存，等待演示确认。",detail:requestDraft.details,contact:requestDraft.contactName+" · "+requestDraft.contactWay,region:requestDraft.region};
