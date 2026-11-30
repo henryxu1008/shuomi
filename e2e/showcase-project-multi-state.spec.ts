@@ -48,10 +48,10 @@ test("POD project displays its actual batch, connected skill and original review
  await openProjects(page);
  await page.locator('tr[data-project-id="suite26-project-pod"]').getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
- await detail.getByRole("button",{name:"计划资源",exact:true}).click();
+ await expect(detail.getByRole("heading",{name:"项目资源（按需）"})).toBeVisible();
  await expect(detail.getByText("SDS POD · 2款公开目录商品（演示）",{exact:true}).first()).toBeVisible();
  await expect(detail.getByText("POD 印花与SKU关联检查技能（重建演示）").first()).toBeVisible();
- await detail.getByRole("button",{name:"执行步骤",exact:true}).click();
+ await expect(detail.getByRole("heading",{name:"任务分解与执行"})).toBeVisible();
  await expect(detail.getByText("POD 印花审核（3张）").first()).toBeVisible();
  await expect(detail.getByText("POD 商品图逐SKU审核与刊登准备").first()).toBeVisible();
 });
@@ -60,9 +60,9 @@ test("project final acceptance is source-aware, and completed sample has simulat
  await openProjects(page);
  await page.locator('tr[data-project-id="suite26-project-growth"]').getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
- await detail.getByRole("button",{name:"项目成果",exact:true}).click();
- await detail.getByText("项目完成确认（按需）",{exact:true}).click();
- await expect(detail.getByText("尚需处理",{exact:true})).toBeVisible();
+ await expect(detail.getByRole("heading",{name:"项目成果"})).toBeVisible();
+ await detail.getByText("项目完成验收",{exact:true}).click();
+ await expect(detail.getByText(/尚未完成|需重新确认/).first()).toBeVisible();
  await detail.getByRole("textbox",{name:"最终验收结论"}).fill("验收测试：未完成业务任务不能提前结案");
  await expect(detail.getByRole("button",{name:"确认项目完成",exact:true})).toBeDisabled();
  await detail.getByRole("button",{name:"关闭项目详情"}).click();
@@ -70,7 +70,7 @@ test("project final acceptance is source-aware, and completed sample has simulat
  await detail.getByRole("button",{name:"项目成果",exact:true}).click();
  await expect(detail.getByText("完成记录",{exact:true})).toBeVisible();
  await expect(detail.getByText(/已完成人工演示资料核对和阶段复盘/)).toBeVisible();
- await expect(detail.getByText("项目完成确认（按需）",{exact:true})).toHaveCount(0);
+ await expect(detail.getByText("项目完成验收",{exact:true})).toHaveCount(0);
  await expect(detail.getByText("加拿大站商品资料核对阶段验收（模拟）").first()).toBeVisible();
 });
 
@@ -78,17 +78,17 @@ test("confirmed project shows one ordered execution list and does not allow mid-
  await openProjects(page);
  await page.locator('tr[data-project-id="suite26-project-listing"]').getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
- await expect(detail.getByRole("button",{name:"执行步骤",exact:true})).toHaveAttribute("aria-pressed","true");
- const steps=detail.getByRole("list",{name:"按顺序执行的项目任务"});
+ await expect(detail.getByRole("heading",{name:"任务分解与执行"})).toBeVisible();
+ const steps=detail.locator("section[aria-label=\"任务分解与执行\"]");
  await expect(steps).toBeVisible();
  const rows=detail.locator('[data-task-id]');
  await expect(rows).toHaveCount(2);
  await expect(rows.nth(0).getByText("英国站商品价格库存异常核对")).toBeVisible();
  await expect(rows.nth(0)).toHaveAttribute("data-step","current");
- await expect(rows.nth(0).getByRole("button",{name:"去处理"})).toBeVisible();
+ await expect(rows.nth(0).getByRole("button",{name:"执行"})).toBeVisible();
  await expect(rows.nth(1).getByText("商品字段与刊登规则退回补全")).toBeVisible();
  await expect(rows.nth(1)).toHaveAttribute("data-step","future");
- await expect(rows.nth(1).getByRole("button")).toHaveCount(0);
+ await expect(rows.nth(1).getByRole("button",{name:"执行"})).toBeDisabled();
  for(const label of ["当前需要处理","新建关联任务","引用已有任务","关联业务记录","解除关联"])
   await expect(detail.getByText(label,{exact:true})).toHaveCount(0);
  await detail.getByRole("button",{name:"计划资源",exact:true}).click();
