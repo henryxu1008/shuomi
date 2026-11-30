@@ -348,7 +348,7 @@ test("draft 查看 opens concrete outcome previews and keeps task plans in the c
   await expect(preview.getByRole("button",{name:"继续修改",exact:true})).toHaveCount(0);
    if(entry.mode==="加入我的知识库"){
     await expect(preview.getByRole("textbox",{name:"知识名称"})).toBeVisible();
-    await expect(preview.getByRole("textbox",{name:"章节标题1"})).toHaveValue("资料来源与核验");
+    await expect(preview.getByRole("textbox",{name:"知识正文2"})).toContainText("来源待核验");
    }
   expect(page.url()).toBe(url);
   await preview.getByRole("button",{name:"关闭成果预览",exact:true}).click();
