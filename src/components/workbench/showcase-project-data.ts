@@ -1,10 +1,10 @@
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
-export type ProjectStatus="进行中"|"待确认"|"已完成"|"已归档";
+export type ProjectStatus="进行中"|"待确认"|"已暂停"|"已停止"|"已完成"|"已归档";
 export type ProjectFinalAcceptance={
  confirmedAt:number;confirmedBy:string;conclusion:string;
  taskFingerprint:string;reportIds:string[];
 };
-export type PreviewProject={finalAcceptance?:ProjectFinalAcceptance;id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[];started?:boolean;duration?:string;expectedOutcomes?:string[]};
+export type PreviewProject={lifecycle?:"active"|"paused"|"stopped";finalAcceptance?:ProjectFinalAcceptance;id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[];started?:boolean;duration?:string;expectedOutcomes?:string[]};
 export const PROJECT_ROOT="/workbench/ai/projects";
 const KEY="shuomi-preview-projects-clean-v1";
 const RETIRED_DEMO_IDS=new Set(["demo-project-supplier","demo-project-shein-sync"]);
@@ -113,7 +113,7 @@ export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly P
  const readyForAcceptance=total>0&&completed===total&&!needsAttention;
  // Task and business-module completion are the acceptance facts; a second manual project gate is unnecessary.
  const acceptanceValid=readyForAcceptance||Boolean(project.finalAcceptance&&project.finalAcceptance.taskFingerprint===fingerprint&&project.finalAcceptance.conclusion.trim());
- const status:ProjectStatus=project.status==="已归档"?"已归档":currentNeedsConfirmation?"待确认":
+ const status:ProjectStatus=project.status==="已归档"?"已归档":project.lifecycle==="stopped"?"已停止":project.lifecycle==="paused"?"已暂停":currentNeedsConfirmation?"待确认":
   !total&&!acceptanceValid?(project.status==="已完成"?"待确认":project.status):!readyForAcceptance?"进行中":acceptanceValid?"已完成":"待确认";
  return {status,total,completed,needsAttention,progress:total?Math.round(completed/total*100):null,readyForAcceptance,acceptanceValid,fingerprint};
 }
