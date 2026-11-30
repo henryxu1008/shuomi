@@ -198,9 +198,9 @@ function conversationDemoReply(input:string, history:PreviewMessage[]):string {
  const topic=/pod|印花|卫衣|t恤|短袖|图片/.test(context)?"POD 商品":/店铺|shein|运营|经营|销量|订单|销售|曝光|点击/.test(context)?"SHEIN 店铺":/项目/.test(context)?"项目":"当前业务";
  const prefix="【交互模拟 · 非真实业务结果】\n";
  if(/(英文卖点|英文商品卖点|英文商品介绍)/.test(input)&&/(T恤|短袖|纯棉)/i.test(input))
-  return prefix+"已根据你提供的纯棉、圆领、黑白两色信息生成一版英文卖点：\\n\\n\"A versatile cotton crew-neck T-shirt designed for effortless everyday styling. Available in classic black and white, it pairs easily with jeans, shorts, or layered outfits. A simple wardrobe essential for casual days.\"\\n\\n已使用信息：棉质、圆领、黑白色。尚未确认成分百分比、版型和洗护说明，正式刊登时请核对商品标签。你可以继续让我改成更简短或更偏美式口语的版本。";
+  return prefix+"已根据你提供的纯棉、圆领、黑白两色信息生成一版英文卖点：\n\n\"A versatile cotton crew-neck T-shirt designed for effortless everyday styling. Available in classic black and white, it pairs easily with jeans, shorts, or layered outfits. A simple wardrobe essential for casual days.\"\n\n已使用信息：棉质、圆领、黑白色。尚未确认成分百分比、版型和洗护说明，正式刊登时请核对商品标签。你可以继续让我改成更简短或更偏美式口语的版本。";
  if(/(点击.*(没|少).*订单|有曝光和点击.*订单|点击.*不出单)/.test(input))
-  return prefix+"建议先按这个顺序排查：\\n1. 看数据：确认点击量和订单量对应的是同一店铺、同一周期；样本过小时先积累数据。\\n2. 看价格：与相近面料、规格的竞品对比到手价（含运费）。\\n3. 看主图：标题承诺与主图、颜色是否一致，是否清晰展示款式。\\n4. 看详情：尺码表、材质、配送时间、退换规则是否清楚。\\n5. 看商品状态：是否缺货、不可配送或变体异常。\\n\\n这里是排查方法，不是已经读取你的店铺数据；可进一步指定店铺和商品做核对。";
+  return prefix+"建议先按这个顺序排查：\n1. 看数据：确认点击量和订单量对应的是同一店铺、同一周期；样本过小时先积累数据。\n2. 看价格：与相近面料、规格的竞品对比到手价（含运费）。\n3. 看主图：标题承诺与主图、颜色是否一致，是否清晰展示款式。\n4. 看详情：尺码表、材质、配送时间、退换规则是否清楚。\n5. 看商品状态：是否缺货、不可配送或变体异常。\n\n这里是排查方法，不是已经读取你的店铺数据；可进一步指定店铺和商品做核对。";
  if(/^(你好|您好|嗨|hi|hello|在吗|你是谁|你能帮我做什么|介绍一下)/i.test(input.trim()))
   return "你好！我是硕米智能引擎的 AI 助手。在这里你可以自由交流，也可以让我协助分析店铺、梳理商品问题、制定计划、发起任务、整理知识、生成报告。\n\n例如，你可以说「分析最近7天的店铺经营情况」。我们可以在这个会话中一步步继续。";
  if(/第二家|另一家|那家|第二个|换一家|其他店/.test(input))
