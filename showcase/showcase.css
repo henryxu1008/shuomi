@@ -859,3 +859,72 @@ main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,arti
   min-height:var(--shuomi-page-title-height,130px)!important;
  }
 }
+
+/* Single page-title design contract. Match Goal Management in every module.
+   Use the shell for the top inset, not each module's own padding. Scope to
+   actual page headings; nested content headings and dialog titles are excluded. */
+main.showcase-content {
+ --shuomi-title-font:26px;
+ --shuomi-title-line:34px;
+ --shuomi-title-copy-font:14px;
+ --shuomi-title-copy-line:22px;
+ --shuomi-title-crumb-font:14px;
+ --shuomi-title-crumb-line:20px;
+ --shuomi-title-surface:#2f3349;
+ --shuomi-title-border:#44485e;
+ --shuomi-title-color:#f2f0fb;
+ --shuomi-title-copy:#c7c4df;
+ --shuomi-title-crumb:#b7b1d6;
+ --shuomi-title-accent:#00cfe8;
+}
+.light main.showcase-content {
+ --shuomi-title-surface:#fff;
+ --shuomi-title-border:#ddd9e9;
+ --shuomi-title-color:#444050;
+ --shuomi-title-copy:#6f6b7d;
+ --shuomi-title-crumb:#6f6b7d;
+ --shuomi-title-accent:#00a8bd;
+}
+@media(min-width:2560px){
+ main.showcase-content{--shuomi-title-font:30px;--shuomi-title-line:40px;--shuomi-title-copy-font:15px;--shuomi-title-copy-line:24px}
+}
+@media(max-width:1279px){
+ main.showcase-content{--shuomi-title-font:23px;--shuomi-title-line:30px;--shuomi-title-copy-font:13px;--shuomi-title-copy-line:20px;--shuomi-title-crumb-font:13px;--shuomi-title-crumb-line:19px}
+}
+main.showcase-content:not([data-route="/workbench"]):has(> :is(div,main,section,article) > header:has(h1):not([hidden])) {
+ padding-top:var(--shuomi-page-title-offset)!important;
+}
+main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article):has(> header:has(h1)) {
+ padding-top:0!important;
+ align-content:start;
+}
+main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1) {
+ margin:0!important;
+ min-height:var(--shuomi-page-title-height)!important;
+ padding:var(--shuomi-page-title-padding-block) var(--shuomi-page-title-padding-inline)!important;
+ border:1px solid var(--shuomi-title-border)!important;
+ background:var(--shuomi-title-surface)!important;
+ box-shadow:none!important;
+ color:var(--shuomi-title-color)!important;
+ text-align:left;
+}
+main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1) h1 {
+ font-size:var(--shuomi-title-font)!important;
+ line-height:var(--shuomi-title-line)!important;
+ font-weight:700!important;letter-spacing:-.02em!important;
+ margin:0 0 5px!important;padding:0 0 0 12px!important;
+ border-left:3px solid var(--shuomi-title-accent)!important;
+ color:var(--shuomi-title-color)!important;
+ white-space:normal!important;
+}
+main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1) :is(p:not(:first-child),div:has(>h1)>p) {
+ font-size:var(--shuomi-title-copy-font)!important;line-height:var(--shuomi-title-copy-line)!important;
+ font-weight:400!important;letter-spacing:0!important;margin:0!important;color:var(--shuomi-title-copy)!important;
+}
+main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1) > :is(p,small,span):first-child,
+main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1) > div:has(>h1) > :is(div,small,span,p):first-child {
+ font-size:var(--shuomi-title-crumb-font)!important;line-height:var(--shuomi-title-crumb-line)!important;
+ font-weight:400!important;letter-spacing:0!important;margin:0 0 6px!important;color:var(--shuomi-title-crumb)!important;
+}
+main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1) > div:has(>h1) {min-width:0}
+main.showcase-content > :is(div,main,section,article) > [data-section] {margin-block:0!important}

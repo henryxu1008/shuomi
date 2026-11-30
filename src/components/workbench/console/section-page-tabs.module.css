@@ -9,3 +9,6 @@
 :global(.light) .tabs{background:#fff;border-color:#e5e1ed;color:#444050}
 :global(.light) .tabs :is(a,button){border-color:#e5e1ed}
 @media(max-width:700px){.tabs :is(a,button){min-width:112px;padding-inline:12px}}
+
+/* Parent page grids own the section gap; no duplicate space below the tabs. */
+:global(.showcase-content) .shell{margin-block:0}

@@ -333,3 +333,15 @@
 .stageTabs button{min-height:46px;font-size:14px;line-height:1.4}
 .entry button,.branches button{box-sizing:border-box;min-height:40px;padding:0 16px;border-radius:6px;font-size:14px;font-weight:600;line-height:1.4}
 @media(max-width:620px){.header{min-height:126px;padding:18px}.header h1{font-size:24px}}
+
+/* Listing overview content follows shared page/card spacing at every width. */
+.page{max-width:var(--shuomi-business-width,1600px);gap:var(--shuomi-page-gap,16px)}
+.entrances,.steps,.branches{gap:var(--shuomi-page-gap,16px)}
+.entry,.steps article,.branches article,.quickStart{padding:var(--shuomi-card-padding,20px);border-radius:6px}
+.entry h2,.sectionTitle h2,.continueTitle{font-size:19px;line-height:1.45}
+.entry p,.branches p,.steps p,.quickStart p{font-size:14px;line-height:1.6}
+.entry button,.branches button{min-height:var(--shuomi-control-height,40px)}
+.entry button{margin-top:auto}
+.entry header{flex-wrap:wrap}
+@media(max-width:1280px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.steps{grid-template-columns:minmax(0,1fr)}}

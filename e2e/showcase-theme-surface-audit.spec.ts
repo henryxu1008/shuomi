@@ -56,6 +56,25 @@ test("all navigable showcase pages keep readable dark/light panels, nested cards
     };
     const panelElements=[...main.querySelectorAll('header,article,section,aside,[class*="card" i],[class*="panel" i],[class*="dialog" i]')]
       .filter(el=>shown(el)&&/header|card|panel|dialog|filter|metric|summary|surface/i.test(String((el as HTMLElement).className)) && !el.closest('[role="status"]'));
+    // Page title geometry and type must inherit the shared reference tokens.
+    // The cockpit has a separate branded hero; ordinary headers are checked.
+    const title=main.querySelector(':scope > :is(div,main,section,article) > header:has(h1)');
+    if(title&&shown(title)&&main.getAttribute("data-route")!=="/workbench"){
+     const hs=getComputedStyle(title),ms=getComputedStyle(main),heading=title.querySelector("h1")!;
+     const ts=getComputedStyle(heading),r=title.getBoundingClientRect(),m=main.getBoundingClientRect();
+     const token=(name:string)=>parseFloat(ms.getPropertyValue(name));
+     const check=(name:string,actual:number,wanted:number)=>{if(Number.isFinite(wanted)&&Math.abs(actual-wanted)>2)issues.push("page title "+name+": "+actual+" expected "+wanted)};
+     check("top inset",r.top-m.top,token("--shuomi-page-title-offset"));
+     check("left edge",r.left-m.left,parseFloat(ms.paddingLeft));
+     check("width",r.width,m.width-parseFloat(ms.paddingLeft)-parseFloat(ms.paddingRight));
+     check("horizontal padding",parseFloat(hs.paddingLeft),token("--shuomi-page-title-padding-inline"));
+     check("vertical padding",parseFloat(hs.paddingTop),token("--shuomi-page-title-padding-block"));
+     check("font size",parseFloat(ts.fontSize),token("--shuomi-title-font"));
+     check("line height",parseFloat(ts.lineHeight),token("--shuomi-title-line"));
+     check("accent width",parseFloat(ts.borderLeftWidth),3);
+     if(r.height+1<token("--shuomi-page-title-height"))issues.push("page title shorter than reference");
+     if(hs.borderRadius!=="6px")issues.push("page title radius "+hs.borderRadius);
+    }
     let checked=0;
     for(const el of panelElements.slice(0,45)){
      const s=getComputedStyle(el),c=rgb(s.backgroundColor);

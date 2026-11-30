@@ -561,3 +561,30 @@ test("shared business canvas responds to six desktop viewports without excessive
   }
  }
 });
+
+test("listing overview and all four stage headers match Goal Management at six desktop sizes",async({page})=>{
+ test.setTimeout(120000);
+ for(const [width,height] of [[1280,720],[1366,768],[1440,900],[1600,900],[1920,1080],[2560,1440]]){
+  await page.setViewportSize({width,height});
+  for(const theme of ["dark","light"]){
+   let ref:{top:number;width:number;height:number;font:string;line:string;accent:string;padding:string;background:string}|undefined;
+   for(const route of ["/overview/goals","/listing","/listing/waiting","/listing/missing","/listing/review","/listing/uploaded"]){
+    await page.goto(entry+route);
+    const toggle=page.getByRole("button",{name:theme==="light"?"切换浅色主题":"切换深色主题"});
+    if(await toggle.isVisible())await toggle.click();
+    const title=page.locator('main.showcase-content > :is(div,main,section,article) > header:has(h1)');
+    await expect(title).toBeVisible();
+    const v=await title.evaluate(el=>{
+     const b=el.getBoundingClientRect(),m=el.closest("main.showcase-content")!.getBoundingClientRect(),s=getComputedStyle(el),h=getComputedStyle(el.querySelector("h1")!);
+     return {top:Math.round(b.top-m.top),width:Math.round(b.width),height:Math.round(b.height),font:h.fontSize,line:h.lineHeight,accent:h.borderLeftColor,padding:s.padding,background:s.backgroundColor};
+    });
+    if(!ref){ref=v;continue}
+    const {height:actual,...comparable}=v;
+    const {height:minimum,...expected}=ref;
+    expect(comparable,theme+" "+width+" "+route).toEqual(expected);
+    expect(actual,route).toBeGreaterThanOrEqual(minimum-2);
+    expect(actual,route).toBeLessThanOrEqual(minimum+24);
+   }
+  }
+ }
+});
