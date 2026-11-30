@@ -244,6 +244,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [taskSteps,setTaskSteps]=useState<string[]>(resumed?.taskSteps??[]);
   const [scheduledSteps,setScheduledSteps]=useState<string[]|null>(null);
   const [projectEditingStep,setProjectEditingStep]=useState<number|null>(null);
+  const [projectNameEditing,setProjectNameEditing]=useState(false);
+  const [projectPlanCheck,setProjectPlanCheck]=useState<{fingerprint:string;issues:string[];suggestion:string|null}|null>(null);
   const [projectSteps,setProjectSteps]=useState<{title:string;detail:string;period:string}[]|null>(()=>projectEntry.mode==="plan"&&projectEntry.project?(projectEntry.project.stages??[]).map(stage=>({title:stage.title,detail:stage.detail,period:"按顺序"})):resumed?.projectSteps??null);
   const [taskProjectChoice,setTaskProjectChoice]=useState(projectEntry.project?.id||"");
   const [taskStepOverrides,setTaskStepOverrides]=useState<Record<number,string[]>>({});
@@ -588,6 +590,22 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const projectLinks=resolveSelectedLinks(matchingNames);
   const projectPlan=buildProjectPlan(planningText);
   const editableProjectSteps=projectSteps??projectPlan.stages;
+  const projectCheckFingerprint=JSON.stringify({goal:planningText,name:projectName,stages:editableProjectSteps,resources:selectedResources,stores:selectedStores});
+  const checkProjectPlan=()=>{
+    const issues:string[]=[];
+    const names=editableProjectSteps.map(stage=>stage.title.trim());
+    if(!editableProjectSteps.length)issues.push("请至少保留一项任务");
+    if(names.some(name=>!name)||editableProjectSteps.some(stage=>!stage.detail.trim()))issues.push("有任务缺少名称或执行内容");
+    if(new Set(names.filter(Boolean)).size<names.filter(Boolean).length)issues.push("存在重复任务，建议合并");
+    if(projectNeedsStore&&!validSelectedStores.length)issues.push("涉及店铺的任务尚未关联真实店铺");
+    if(missingProjectKinds.length)issues.push(missingProjectKinds.length+" 项执行资源尚未匹配");
+    const needsReview=/审核|确认|交付|提交/.test(planningText);
+    const hasReview=editableProjectSteps.some(stage=>/审核|确认|复核|交付/.test(stage.title+" "+stage.detail));
+    const suggestion=needsReview&&!hasReview?"核对执行成果并提交人工确认":null;
+    if(suggestion)issues.push("目标要求审核或确认，建议补充最终确认任务");
+    if(!projectName.trim()&&!planningText.trim())issues.push("项目目标不能为空");
+    setProjectPlanCheck({fingerprint:projectCheckFingerprint,issues,suggestion});
+  };
   const visibleProjectKinds=(["knowledge","skill","report"] as const).filter(kind=>
    projectSuggestedNames.some(item=>item.kind===kind)||projectLinks.some(link=>link.kind===kind)
    ||kind==="report"&&/已有报告|参考报告|历史报告/.test(planningText));
@@ -772,10 +790,23 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         </div>}
         {modeIndex===1&&planDetailExpanded&&<div className={styles.schedulePlanDetails}><div className={styles.projectPlanHeading}><strong>执行安排</strong><button type="button" className={styles.projectTextButton} onClick={()=>setPlanDetailExpanded(false)}>返回摘要</button></div><p className={styles.conversationPlanGoal}><span className={styles.conversationPlanGoalText}>{planningText}</span></p><section className={styles.scheduleFields} aria-label="定时安排"><label><span>执行频率</span><select value={scheduleFrequency} onChange={event=>setScheduleFrequency(event.target.value)}><option value="daily">每天</option><option value="weekly">每周</option><option value="monthly">每月</option></select></label>{scheduleFrequency==="weekly"&&<label><span>星期</span><select value={scheduleWeekday} onChange={event=>setScheduleWeekday(event.target.value)}>{weekdayNames.map((day,index)=><option key={day} value={index}>{day}</option>)}</select></label>}{scheduleFrequency==="monthly"&&<label><span>日期</span><select value={scheduleMonthday} onChange={event=>setScheduleMonthday(event.target.value)}>{Array.from({length:28},(_,i)=>String(i+1)).map(day=><option key={day} value={day}>{day}日</option>)}</select></label>}<label><span>时间</span><input type="time" value={scheduleTime} onChange={event=>setScheduleTime(event.target.value)}/></label></section><section className={styles.scheduleStepsSection}><div className={styles.projectPlanHeading}><strong>执行步骤</strong><button type="button" className={styles.projectTextButton} onClick={()=>setScheduledSteps([...schedulePlannedSteps,"新执行步骤"])}>+ 添加</button></div><ol className={styles.taskSimpleSteps}>{schedulePlannedSteps.map((step,i)=><li key={i}><b>{String(i+1).padStart(2,"0")}</b><input aria-label={"定时任务步骤"+(i+1)} value={step} onChange={event=>setScheduledSteps(schedulePlannedSteps.map((value,j)=>i===j?event.target.value:value))}/><button type="button" aria-label={"删除定时步骤"+(i+1)} disabled={schedulePlannedSteps.length<=1} onClick={()=>setScheduledSteps(schedulePlannedSteps.filter((_,j)=>j!==i))}>×</button></li>)}</ol></section><div className={styles.scheduleMissingResources}><strong>执行准备</strong>{matchedTaskNeeds.filter(row=>!row.matched&&!row.storeReady).map(row=><div className={styles.taskPreparationRow} key={row.kind+row.name}><div><strong>{resourceKindLabel(row.kind)} · {row.name}</strong></div><div className={styles.taskPreparationActions}><button type="button" onClick={()=>{if(row.kind==="store"){setPendingStores(selectedStores);setDrawer("stores")}else{setResourceTab(row.kind==="data"?"我的数据":row.kind==="skill"?"我的技能":row.kind==="knowledge"?"我的知识库":"我的报告");setPendingResources(normalizeChatResources(resourceCatalog,selectedResources));setDrawer("resources")}}}>选择已有</button>{(row.kind==="skill"||row.kind==="knowledge")&&<button type="button" onClick={()=>{if(row.kind==="skill"||row.kind==="knowledge")openAiProjectDraft(row.kind,row.name)}}>AI 创建</button>}</div></div>)}{matchedTaskNeeds.every(row=>row.matched||row.storeReady)&&<p className={styles.taskPreparationReady}>✓ 所需资源已匹配</p>}{projectResourceDraft&&<div className={styles.projectAiDraft}><label>名称<input value={projectResourceDraft.name} onChange={event=>setProjectResourceDraft(v=>v?{...v,name:event.target.value}:v)}/></label><label>内容<textarea value={projectResourceDraft.content} rows={4} onChange={event=>setProjectResourceDraft(v=>v?{...v,content:event.target.value}:v)}/></label><div className={styles.projectAiDraftFooter}><button type="button" onClick={()=>setProjectResourceDraft(null)}>取消</button><button type="button" className={styles.primary} onClick={saveAiProjectDraft}>保存并关联</button></div></div>}</div><div className={styles.conversationPlanButtons}><button type="button" className={styles.primary} onClick={confirmAction}>确认创建定时任务</button></div></div>}
         {modeIndex===2&&planDetailExpanded&&<div className={styles.projectPlan}>
-          <section className={`${styles.projectPlanBlock} ${styles.projectGoalBlock}`}>
-            <div className={styles.projectPlanHeading}><strong>项目目标</strong><div className={styles.projectGoalActions}><span className={styles.projectPeriodBadge}>{projectPlan.duration}</span><button type="button" className={styles.projectTextButton} onClick={()=>setPlanDetailExpanded(false)}>返回摘要</button></div></div>
-            
-            {!existingProjectId?<><div className={styles.projectGoalFields}><label className={styles.projectNameField}>项目名称<input aria-label="项目名称" value={projectName} onChange={e=>setProjectName(e.target.value)} placeholder={planningText.split(/[，。；\n]/)[0].slice(0,32)}/></label></div><p className={styles.projectGoalSummary}>{projectPlan.goal}</p></>:<p>{availableProjects.find(p=>p.id===existingProjectId)?.goal} · 原项目资源与成果保持不变。</p>}
+          <section className={styles.projectGoalCompact}>
+            <div className={styles.projectGoalCompactTop}>
+              <div className={styles.projectGoalCompactTitle}><strong>{projectName.trim()||"新建项目"}</strong><button type="button" onClick={()=>setProjectNameEditing(value=>!value)}>{projectNameEditing?"完成":"修改名称"}</button></div>
+              <button type="button" className={styles.projectTextButton} onClick={()=>setPlanDetailExpanded(false)}>返回摘要</button>
+            </div>
+            {projectNameEditing&&<input className={styles.projectGoalCompactInput} aria-label="项目名称" value={projectName} onChange={event=>{setProjectName(event.target.value);setProjectPlanCheck(null)}} placeholder={planningText.split(/[，。；\n]/)[0].slice(0,32)||"输入项目名称"}/>}
+            <p>{projectPlan.goal}</p>
+            <div className={styles.projectGoalCompactActions}>
+              <span>{projectPlan.duration}</span>
+              <button type="button" onClick={checkProjectPlan}>AI 检查方案</button>
+            </div>
+            {projectPlanCheck&&projectPlanCheck.fingerprint===projectCheckFingerprint&&<div className={styles.projectPlanCheckResults} role="status">
+              <strong>{projectPlanCheck.issues.length?"检查发现 "+projectPlanCheck.issues.length+" 项待核对":"当前规划检查通过"}</strong>
+              {projectPlanCheck.issues.length>0&&<ul>{projectPlanCheck.issues.map((issue,index)=><li key={index}>{issue}</li>)}</ul>}
+              {projectPlanCheck.suggestion&&<button type="button" onClick={()=>{setProjectSteps(rows=>[...(rows??projectPlan.stages),{title:projectPlanCheck.suggestion!,detail:"根据实际执行结果提交用户确认，不直接修改平台数据",period:"按顺序"}]);setProjectPlanCheck(null)}}>确认添加建议任务</button>}
+              <button type="button" onClick={()=>setProjectPlanCheck(null)}>关闭</button>
+            </div>}
           </section>
           {(!existingProjectId||projectEntry.mode==="plan")&&<>
           <div className={styles.projectPlanColumns} data-compact="true">
