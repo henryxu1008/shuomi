@@ -1090,9 +1090,9 @@
 @media (max-width: 720px) { .aiWorkbenchPreview .aiCards { grid-template-columns: 1fr; } }
 
 .chatLandingPreview { --body-text-size: 15px; --label-text-size: 14px; --section-title-size: 20px; --card-title-size: 18px; width: 100%; box-sizing: border-box; margin-inline: auto; padding-top: 20px; container-type: inline-size; }
-.chatLandingPreview .header { padding: 18px 24px; border-color: #44485e; border-radius: 6px; background: #2f3349; }
-.chatLandingPreview .header h1 { margin: 6px 0 8px; padding-left: 12px; border-left-color: #00cfe8; font-size: 26px; }
-.chatLandingPreview .header p { color: #acabc1; font-size: 15px; }
+.chatLandingPreview .header { min-height:130px; padding:20px 24px; border-color:#44485e; border-radius:6px; background:#2f3349; }
+.chatLandingPreview .header h1 { margin:4px 0 5px; padding-left:12px; border-left:3px solid #00cfe8; font-size:26px; line-height:34px; }
+.chatLandingPreview .header p { color:#acabc1; font-size:14px; }
 .chatLandingPreview .breadcrumb { color: #acabc1; font-size: 13px; }
 .chatLandingPreview .primary { border-color: #7367f0; background: #7367f0; }
 .chatLandingPreview .primary:hover { border-color: #8b80ff; background: #8175f5; }
