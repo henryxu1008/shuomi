@@ -52,7 +52,7 @@ type ApprovalKind = "knowledge" | "skill" | "report";
 type OutcomeSection={heading:string;content:string};
 type OutcomeJobStatus="waiting"|"running"|"ready"|"blocked"|"failed";
 type PreviewMessage = { id: number; role: "user" | "assistant"; text: string; approval?: ApprovalKind; jobId?:string; jobStatus?:OutcomeJobStatus; outcomeSections?:OutcomeSection[]; projectId?:string; request?:string; createdProjectId?:string };
-type SavedChat=Omit<import("./showcase-chat-history").ChatSnapshot,"messages"> & {messages:PreviewMessage[]};
+type SavedChat=Omit<import("./showcase-chat-history").ChatSnapshot,"messages"> & {messages:PreviewMessage[];planningGoal?:string};
 const outcomeApi=(process.env.NEXT_PUBLIC_SHUOMI_OUTCOME_API||(typeof window!=="undefined"?document.querySelector<HTMLMetaElement>('meta[name="shuomi-outcome-api"]')?.content:"")||"").replace(/\/$/,"");
 const chatStorageKey=activeChatKey;
 function readChatState(key:string):SavedChat|null{if(typeof window==="undefined")return null;try{const raw=localStorage.getItem(key);if(!raw)return null;const value=JSON.parse(raw) as import("./showcase-chat-history").ChatSnapshot;if(!value||!Array.isArray(value.messages))return null;return {...value,messages:value.messages.filter((m):m is PreviewMessage=>{if(!m||typeof m!=="object")return false;const item=m as Partial<PreviewMessage>;return typeof item.id==="number"&&(item.role==="user"||item.role==="assistant")&&typeof item.text==="string"}),chatActive:Boolean(value.chatActive)}}catch{return null}}
@@ -238,6 +238,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [modeIndex, setModeIndex] = useState(taskEntry==="task"?6:taskEntry==="scheduled"?1:reportEntry==="create"?5:knowledgeEntry==="create"?3:(projectEntry.mode==="create"||projectEntry.mode==="plan")?2:skillEntry.mode==="create"||skillEntry.mode==="edit"?4:typeof resumed?.modeIndex==="number"&&Number.isInteger(resumed.modeIndex)&&resumed.modeIndex>=0&&resumed.modeIndex<modes.length?resumed.modeIndex:0);
   const [draft, setDraft] = useState(skillEntry.mode==="edit"&&readPersonalPreviewSkills(organizationId,memberId).some(s=>s.name===skillEntry.name)?"编辑技能："+skillEntry.name:projectEntry.template?projectEntry.template.description:projectEntry.project?(projectEntry.mode==="plan"?"请根据项目目标重新规划任务顺序与所需资源："+projectEntry.project.goal:"继续推进："+projectEntry.project.name):resumed?.draft||"");
 
+  const [planningGoal,setPlanningGoal]=useState(resumed?.planningGoal||(resumed?.confirmation?resumed?.draft:"")||"");
+  const planningText=planningGoal||draft;
   const [taskTitle,setTaskTitle]=useState(resumed?.taskTitle??"");
   const [taskSteps,setTaskSteps]=useState<string[]>(resumed?.taskSteps??[]);
   const [projectSteps,setProjectSteps]=useState<{title:string;detail:string;period:string}[]|null>(()=>projectEntry.mode==="plan"&&projectEntry.project?(projectEntry.project.stages??[]).map(stage=>({title:stage.title,detail:stage.detail,period:"按顺序"})):resumed?.projectSteps??null);
@@ -247,7 +249,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [taskExpandedResources,setTaskExpandedResources]=useState<number|null>(null);
   const [taskResourceDraftTokens,setTaskResourceDraftTokens]=useState<string[]>([]);
   const [taskOptimization,setTaskOptimization]=useState<{fingerprint:string;issues:string[];proposed:string[]}|null>(null);
-  const taskDraftSteps=taskSteps.length?taskSteps:(/亚马逊.*标题|优化5款.*标题/i.test(draft)?["选择已有采集批次和5款商品","引用标题技能生成英文优化草案","核对原标题与优化标题并提交审核"]:/亚马逊.*轮播图|逐张图片制作方案/i.test(draft)?["选择已有商品及原始图片","引用轮播图技能规划主图和附图","检查图片方案并提交确认"]:/POD|印花|产品图/i.test(draft)?["核对产品及SKU","生成或核查图片","提交原业务模块审核"]:["读取所选业务资料","整理具体处理结果","核对成果并提交审核"]);
+  const taskDraftSteps=taskSteps.length?taskSteps:(/亚马逊.*标题|优化5款.*标题/i.test(planningText)?["选择已有采集批次和5款商品","引用标题技能生成英文优化草案","核对原标题与优化标题并提交审核"]:/亚马逊.*轮播图|逐张图片制作方案/i.test(planningText)?["选择已有商品及原始图片","引用轮播图技能规划主图和附图","检查图片方案并提交确认"]:/POD|印花|产品图/i.test(planningText)?["核对产品及SKU","生成或核查图片","提交原业务模块审核"]:["读取所选业务资料","整理具体处理结果","核对成果并提交审核"]);
   const [drawer, setDrawer] = useState<"resources" | "stores" | null>(null);
   const [resourceTab, setResourceTab] = useState("我的数据");
   const [resourceSearch, setResourceSearch] = useState("");
@@ -270,7 +272,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [pendingResources, setPendingResources] = useState<string[]>([]);
   const [pendingStores, setPendingStores] = useState<string[]>([]);
   const [files, setFiles] = useState<string[]>([]);
-  const [confirmation, setConfirmation] = useState(Boolean(resumed?.confirmation&&resumed?.draft));
+  const [confirmation, setConfirmation] = useState(Boolean(resumed?.confirmation&&(resumed?.planningGoal||resumed?.draft)));
   const [planDetailExpanded,setPlanDetailExpanded]=useState(false);
   const lastPlanningPrompt=useRef("");
   const [chatActive, setChatActive] = useState(()=>Boolean(readChatState(chatStorageKey(organizationId,memberId))?.chatActive));
@@ -308,11 +310,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const modeGuide=guideFor===null?null:modeGuides[guideFor];
   const jobMessages=messages.filter(message=>message.jobId&&message.jobStatus!=="ready"&&message.jobStatus!=="failed"&&message.jobStatus!=="blocked");
   useEffect(()=>{try{
-    const snapshot={id:conversationId,messages:messages.slice(-100),chatActive,projectId:linkedProjectId||undefined,stores:selectedStores,resources:selectedResources,modeIndex,draft,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday};
+    const snapshot={id:conversationId,messages:messages.slice(-100),chatActive,projectId:linkedProjectId||undefined,stores:selectedStores,resources:selectedResources,modeIndex,draft,planningGoal,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday};
     localStorage.setItem(storageKey,JSON.stringify(snapshot));
     const first=messages.find(m=>m.role==="user");
     if(first)recordChatHistory(organizationId,memberId,conversationId,snapshot,first.text.split("\n")[0].slice(0,60),messages.filter(m=>m.role==="user").at(-1)?.text.slice(0,160)||first.text.slice(0,160));
-  }catch{/* Browser storage may be disabled. */}},[storageKey,conversationId,messages,chatActive,linkedProjectId,selectedStores,selectedResources,organizationId,memberId,modeIndex,draft,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday]);
+  }catch{/* Browser storage may be disabled. */}},[storageKey,conversationId,messages,chatActive,linkedProjectId,selectedStores,selectedResources,organizationId,memberId,modeIndex,draft,planningGoal,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday]);
   // Initialize the first demo only through the explicit Chat action, never on route entry.
   // This preserves task/report/knowledge entry modes and the cleared workspace.
   // A configured service owns the work, and is polled by job id. Closing the dialog
@@ -401,6 +403,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       setMessages(current=>[...current,{id,role:"user",text:message},{id:id+1,role:"assistant",text:modeIndex===6?"已整理任务步骤，并核对所需资源。请确认计划，或继续在下方补充要求。":"已整理项目任务计划。请确认方案，或继续在下方补充要求。"}]);
       lastPlanningPrompt.current=String(modeIndex)+":"+message;
     }
+    setPlanningGoal(message);
+    setDraft("");
     setChatActive(true);
     setPlanDetailExpanded(false);
     setConfirmDetailsOpen(false);
@@ -455,7 +459,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   );
   // Advisory resource check: never prevents creating a project with zero resources.
   // Recognize only explicit business-data requests; an unrelated project needs no store.
-  const projectNeedsStore=!/不关联店铺|无需店铺|不绑定店铺/.test(draft)&&/((店铺|店内|店铺经营|店铺订单|店铺商品|店铺利润|店铺数据).{0,18}(分析|诊断|改善|优化|监测|复盘|提升|报告|经营|数据))|((分析|诊断|改善|优化|监测|复盘|提升).{0,18}(店铺|店铺数据|店铺经营))/.test(draft);
+  const projectNeedsStore=!/不关联店铺|无需店铺|不绑定店铺/.test(planningText)&&/((店铺|店内|店铺经营|店铺订单|店铺商品|店铺利润|店铺数据).{0,18}(分析|诊断|改善|优化|监测|复盘|提升|报告|经营|数据))|((分析|诊断|改善|优化|监测|复盘|提升).{0,18}(店铺|店铺数据|店铺经营))/.test(planningText);
   const validStoreRecords=readDemoStoreBindings(organizationId).filter(store=>
     store.ownerMemberId===memberId&&!store.archived&&Boolean(store.platformStoreId)&&
     store.platformIdStatus!=="获取失败"&&!store.connectionIssue&&demoStoreServiceActive(store));
@@ -465,11 +469,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const personalReportRows=readPreviewReports(organizationId,memberId).reports;
   const invalidResourceNames=selectedResources.filter(value=>!findChatResource(resourceCatalog,value)?.available).map(value=>chatResourceName(resourceCatalog,value));
   // Deterministic local recommendations based on the project goal. No external AI calls.
-  const projectIsCups=/杯子.*(?:选品|品牌|市场)|(?:选品|品牌).*杯子/.test(draft);
-  const projectIsAmazon=/亚马逊.*(?:标题|轮播图|商品优化|T恤)|(?:标题|轮播图).*亚马逊/i.test(draft);
-  const projectIsPod=/POD|印花|定制商品/i.test(draft);
-  const projectWantsSkill=projectIsAmazon||projectIsPod||/商品优化|店铺经营|经营诊断|经营提升/.test(draft);
-  const projectWantsKnowledge=projectIsCups||projectIsPod||/平台规则|运营规范|经营诊断/.test(draft);
+  const projectIsCups=/杯子.*(?:选品|品牌|市场)|(?:选品|品牌).*杯子/.test(planningText);
+  const projectIsAmazon=/亚马逊.*(?:标题|轮播图|商品优化|T恤)|(?:标题|轮播图).*亚马逊/i.test(planningText);
+  const projectIsPod=/POD|印花|定制商品/i.test(planningText);
+  const projectWantsSkill=projectIsAmazon||projectIsPod||/商品优化|店铺经营|经营诊断|经营提升/.test(planningText);
+  const projectWantsKnowledge=projectIsCups||projectIsPod||/平台规则|运营规范|经营诊断/.test(planningText);
   const projectSuggestedNames:{kind:"knowledge"|"skill";name:string}[]=[
    ...(projectIsCups?[{kind:"knowledge" as const,name:"美国市场杯子品牌"}]:[]),
    ...(projectIsAmazon?[{kind:"skill" as const,name:"亚马逊高质量标题技能"},{kind:"skill" as const,name:"亚马逊高转化轮播图技能"}]:[]),
@@ -489,7 +493,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   }):[];
   // Demo-only deterministic identification; actual execution must verify resource capabilities and permissions.
   const taskNeeds=(()=>{
-    const goal=[draft,...taskDraftSteps].join(" ");
+    const goal=[planningText,...taskDraftSteps].join(" ");
     const wantsStore=/店铺|上架|刊登|订单|库存|经营|履约|SHEIN/i.test(goal);
     const wantsImage=/轮播图|主图|详情图|图片生成|印花|POD/i.test(goal);
     const wantsTitle=/标题|文案|关键词/i.test(goal);
@@ -544,22 +548,22 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     if(new Set(steps.filter(Boolean)).size<steps.filter(Boolean).length)issues.push("有重复执行步骤，建议合并后再创建任务。");
     const firstSelection=steps.findIndex(x=>/选择|读取|采集|批次|商品数据/.test(x));
     const firstGeneration=steps.findIndex(x=>/生成|优化|重构|分析/.test(x));
-    if(firstGeneration>=0&&firstSelection<0&&/商品|批次|采集|SKU/.test(draft)){
+    if(firstGeneration>=0&&firstSelection<0&&/商品|批次|采集|SKU/.test(planningText)){
       issues.push("缺少商品输入步骤，建议先选择已有商品或批次。");
       proposed.unshift("选择已有商品或授权数据");
     }else if(firstGeneration>=0&&firstSelection>firstGeneration){
       issues.push("商品输入步骤晚于内容生成步骤，建议将其提前。");
       const [selection]=proposed.splice(firstSelection,1);proposed.unshift(selection);
     }
-    if(/审核|提交审核|人工确认/.test(draft)&&!steps.some(x=>/审核|确认|复核/.test(x))){
+    if(/审核|提交审核|人工确认/.test(planningText)&&!steps.some(x=>/审核|确认|复核/.test(x))){
       issues.push("目标要求人工审核，但尚未安排审核步骤。");
       proposed.push("核对结果并提交人工审核");
     }
     matchedTaskNeeds.forEach(item=>{if(!item.matched&&!item.storeReady)issues.push("缺少"+item.name+"："+(item.creatable?"可选择已有资源，或审核 AI 创建草案":"必须选择已有且有权限的业务资源"))});
-    const fingerprint=JSON.stringify({steps,draft,resources:selectedResources,stores:selectedStores,overrides:taskStepOverrides});
+    const fingerprint=JSON.stringify({steps,planningText,resources:selectedResources,stores:selectedStores,overrides:taskStepOverrides});
     setTaskOptimization({fingerprint,issues,proposed});
   };
-  const currentTaskFingerprint=JSON.stringify({steps:taskDraftSteps.map(x=>x.trim()),draft,resources:selectedResources,stores:selectedStores,overrides:taskStepOverrides});
+  const currentTaskFingerprint=JSON.stringify({steps:taskDraftSteps.map(x=>x.trim()),planningText,resources:selectedResources,stores:selectedStores,overrides:taskStepOverrides});
   const taskStepResourceInfo=(step:string)=>{
     if(/选择|读取|批次|商品|SKU|采集/.test(step))return "输入 · 我的数据中的商品或批次";
     if(/审核|确认|核对/.test(step))return "审核 · 检查实际生成结果并由用户确认";
@@ -579,11 +583,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   };
   const matchingNames=normalizeChatResources(resourceCatalog,[...selectedResources,...suggestedResources.map(r=>r.name)]);
   const projectLinks=resolveSelectedLinks(matchingNames);
-  const projectPlan=buildProjectPlan(draft);
+  const projectPlan=buildProjectPlan(planningText);
   const editableProjectSteps=projectSteps??projectPlan.stages;
   const visibleProjectKinds=(["knowledge","skill","report"] as const).filter(kind=>
    projectSuggestedNames.some(item=>item.kind===kind)||projectLinks.some(link=>link.kind===kind)
-   ||kind==="report"&&/已有报告|参考报告|历史报告/.test(draft));
+   ||kind==="report"&&/已有报告|参考报告|历史报告/.test(planningText));
   const openProjectResource=(kind:"knowledge"|"skill"|"report")=>{
    setPendingResources(matchingNames);
    setResourceTab(kind==="knowledge"?"我的知识库":kind==="skill"?"我的技能":"我的报告");
@@ -593,7 +597,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const openAiProjectDraft=(kind:"knowledge"|"skill"|"report",name?:string)=>{
    if(kind==="report")return;
    const suggested=name||projectSuggestedNames.find(row=>row.kind===kind)?.name||(kind==="knowledge"?"项目业务知识":"项目执行技能");
-   const sections=createLocalReviewDraft(kind,suggested+"\n"+draft,selectedResourceNames,validSelectedStores)||[];
+   const sections=createLocalReviewDraft(kind,suggested+"\n"+planningText,selectedResourceNames,validSelectedStores)||[];
    setProjectResourceDraft({kind,name:suggested,content:sections.map(section=>section.heading+"\n"+section.content).join("\n\n")});
    setProjectResourceDraftNotice("已生成可编辑的演示草案，审核确认后保存到对应资源库并引用。");
   };
@@ -674,7 +678,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     }catch{onAction("启动项目失败，请检查项目与浏览器存储。")}
   };
   const confirmAction = () => {
-    const request = draft.trim();
+    const request = planningText.trim();
     const storeLabel = selectedStores.length ? selectedStores.join("、") : "通用业务";
     const resourceLabel = selectedResources.length ? selectedResourceNames.join("、") : "由硕米自动匹配";
     if(modeIndex===6){
@@ -686,7 +690,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         const item:ShowcaseTask={id:crypto.randomUUID(),demoScenario:/亚马逊高质量标题技能|英文优化标题/.test(request)?"amazon-title":/亚马逊高转化轮播图技能|逐张图片制作方案/.test(request)?"amazon-gallery":undefined,createdAt:new Date().toISOString(),name:(taskTitle.trim()||request.slice(0,60)),description:"通过硕米Chat规划的任务，待用户确认执行。目标："+request+"；执行步骤："+taskDraftSteps.map((step,i)=>(i+1)+"."+step+"（"+taskStepResourceInfo(step)+"；引用："+taskStepChoices(step,i).map(token=>findChatResource(resourceCatalog,token)?.name??token).join("、")+"）").join(" → ")+"；资源核对："+matchedTaskNeeds.map(row=>row.name+"："+(row.storeReady||row.matched?"已匹配":"需补充")).join("、"),scope:selectedStores.join("、")||"通用业务",storeIds:taskLinks.filter(l=>l.kind==="store").map(l=>l.id),resourceIds:taskLinks.filter(l=>l.kind!=="store").map(l=>l.id),state:"pending",time:"刚刚创建",projectId:taskProjectChoice||undefined};
         saveShowcaseTaskCenterTasks(organizationId,memberId,[item,...rows]);
         setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"任务已创建，已保存到「任务中心 · 待确认」"+(matchedTaskNeeds.some(row=>!row.matched&&!row.storeReady)?"；部分必需资源待补齐。":"；资源已匹配，可在任务中心确认后启动。")+"（当前为本地演示记录，不代表实际执行成功）。"}]);
-        setChatActive(true);setConfirmation(false);setTaskTitle("");setTaskSteps([]);setTaskStepOverrides({});setTaskOptimization(null);setProjectResourceDraft(null);setDraft("");onAction("任务已创建，已加入任务中心 · 待确认（演示）");return;
+        setChatActive(true);setConfirmation(false);setTaskTitle("");setTaskSteps([]);setTaskStepOverrides({});setTaskOptimization(null);setProjectResourceDraft(null);setPlanningGoal("");setDraft("");onAction("任务已创建，已加入任务中心 · 待确认（演示）");return;
       }catch{onAction("演示任务保存失败，请检查浏览器存储权限");return;}
     }
     if(modeIndex===1){
@@ -758,7 +762,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         </section>}
         {(modeIndex===2||modeIndex===6)&&!planDetailExpanded&&<div className={styles.conversationPlanSummary} aria-label={modeIndex===2?"项目规划摘要":"任务规划摘要"}>
           <div className={styles.conversationPlanTop}><strong>{modeIndex===2?"项目计划已整理":"任务计划已整理"}</strong><span>{modeIndex===2?editableProjectSteps.length:taskDraftSteps.length} 个{modeIndex===2?"任务":"步骤"}</span></div>
-          <p className={styles.conversationPlanGoal}>{modeIndex===2?(projectName.trim()||projectPlan.goal||draft):(taskTitle.trim()||draft.split(/[，。；\n]/)[0])}</p>
+          <p className={styles.conversationPlanGoal}>{modeIndex===2?(projectName.trim()||projectPlan.goal||planningText):(taskTitle.trim()||planningText)}</p>
           <ol>{(modeIndex===2?editableProjectSteps.map(x=>x.title):taskDraftSteps).slice(0,3).map((step,i)=><li key={i}><b>{String(i+1).padStart(2,"0")}</b><span>{step}</span></li>)}</ol>
           {(modeIndex===2?editableProjectSteps.length:taskDraftSteps.length)>3&&<small>另外还有 {(modeIndex===2?editableProjectSteps.length:taskDraftSteps.length)-3} 个步骤，可在完整规划中查看</small>}
           {modeIndex===6&&<p className={styles.conversationPlanNeeds}>{matchedTaskNeeds.some(row=>!row.matched&&!row.storeReady)?matchedTaskNeeds.filter(row=>!row.matched&&!row.storeReady).length+" 项资源待补充":"执行准备已匹配"}</p>}
@@ -817,8 +821,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         </div>}
         {modeIndex===6&&planDetailExpanded&&<div className={styles.planningTaskWorkspace} aria-label="任务规划方案">
           <section className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>01 · 任务目标</strong><button type="button" className={styles.projectTextButton} onClick={()=>setPlanDetailExpanded(false)}>返回摘要</button></div>
-            <label className={styles.taskNameInline}><span>任务名称</span><input aria-label="任务名称" value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder={draft.slice(0,40)||"输入任务名称"}/></label>
-            <p className={styles.taskGoalNote} title={draft}>{draft}</p>
+            <label className={styles.taskNameInline}><span>任务名称</span><input aria-label="任务名称" value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder={planningText.slice(0,40)||"输入任务名称"}/></label>
+            <p className={styles.taskGoalNote}>{planningText}</p>
           </section>
           <section className={styles.projectPlanBlock}>
             <div className={styles.projectPlanHeading}><strong>02 · AI 执行计划</strong><div className={styles.taskPlannerActions}><button type="button" className={styles.projectTextButton} onClick={reviewTaskPlan}>AI 检查优化</button><button type="button" className={styles.projectTextButton} onClick={()=>{setTaskSteps([...taskDraftSteps,"新执行步骤"]);setTaskOptimization(null)}}>+ 添加</button></div></div>
