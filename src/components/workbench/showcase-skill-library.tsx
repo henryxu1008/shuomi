@@ -63,8 +63,8 @@ export function readPersonalPreviewSkills(organizationId="SM-ENT-000001",memberI
  }catch{}
  return [];
 }
-export function savePersonalPreviewSkill(skill:PersonalPreviewSkill,organizationId="SM-ENT-000001",memberId="admin"){
- try{sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify([...readPersonalPreviewSkills(organizationId,memberId).filter(x=>x.name!==skill.name&&(!skill.id||x.id!==skill.id)),skill]));window.dispatchEvent(new CustomEvent("shuomi-skills-changed",{detail:{organizationId,memberId}}))}catch{}
+export function savePersonalPreviewSkill(skill:PersonalPreviewSkill,organizationId="SM-ENT-000001",memberId="admin"):boolean{
+ try{sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify([...readPersonalPreviewSkills(organizationId,memberId).filter(x=>x.name!==skill.name&&(!skill.id||x.id!==skill.id)),skill]));window.dispatchEvent(new CustomEvent("shuomi-skills-changed",{detail:{organizationId,memberId}}));return true}catch{return false}
 }
 const groupKey=(organizationId:string,memberId:string)=>"shuomi-preview-skill-groups-clean-v1:"+encodeURIComponent(organizationId)+":"+encodeURIComponent(memberId);
 type SkillGroups={groups:string[];assignments:Record<string,string>};
