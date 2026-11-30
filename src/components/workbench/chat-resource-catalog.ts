@@ -4,7 +4,7 @@ import {dataRequest} from "@/lib/api/data-services";
 import {customSummarySchema} from "@/lib/contracts/data-services";
 import {readPersonalPreviewSkills,readEnabledPreviewSkills,officialSkills} from "./showcase-skill-library";
 import {readKnowledgeState} from "./showcase-knowledge-groups";
-import {readPreviewProjects,type ProjectResourceLink} from "./showcase-project-data";
+import type {ProjectResourceLink} from "./showcase-project-data";
 import {readPreviewReports} from "./showcase-report-center";
 import {readShowcaseEnabledAgents,showcaseAgentId} from "./showcase-agent-demo-state";
 import {readAgentPreviewTemplates} from "./showcase-agent-template-store";
@@ -16,7 +16,7 @@ import {readReusableOptimizedDatasets} from "./showcase-optimized-datasets";
 import {readArchivedOptimizedVersions} from "./showcase-dataset-version-actions";
 import {canSeeCustomDelivery,customDeliveryDemo} from "./showcase-custom-delivery-demo";
 
-export const chatResourceTabs=["我的知识库","我的技能","我的项目","我的智能体","我的工具","生态服务","我的数据","我的报告"] as const;
+export const chatResourceTabs=["我的数据","我的知识库","我的技能","我的报告","我的智能体","我的工具","生态服务"] as const;
 export type ChatResourceTab=typeof chatResourceTabs[number];
 export type ChatResource={type:string;id:string;name:string;tab:ChatResourceTab;description:string;kind:ProjectResourceLink["kind"];path:string;version?:string;category?:string;available:boolean;capability:"read"|"invoke"|"project";};
 type CustomSummary=z.infer<typeof customSummarySchema>;
@@ -29,7 +29,6 @@ export function readChatResourceCatalog(org:string,member:string,delivered:Custo
  for(const x of readKnowledgeState(org,member).items)add("knowledge",x.id,x.name,"我的知识库","knowledge","/workbench/ai/knowledge/mine",x.description);
  for(const x of readPersonalPreviewSkills(org,member))add("personal-skill",x.id||"personal:"+x.name,x.name,"我的技能","skill","/workbench/agents/skills/mine",x.description,"invoke");
  for(const name of readEnabledPreviewSkills(org,member))add("official-skill","official:"+name,name,"我的技能","skill","/workbench/agents/skills/mine",officialSkills.find(s=>s[0]===name)?.[1]||"已启用官方技能","invoke");
- for(const p of readPreviewProjects(org,member))add("project",p.id,p.name,"我的项目","module","/workbench/ai/projects/mine?projectId="+encodeURIComponent(p.id),p.status+" · "+p.goal,"project",{available:p.status!=="已归档"});
  for(const name of readShowcaseEnabledAgents(org)){
   const id=showcaseAgentId(name);add("agent",id,name,"我的智能体","agent","/workbench/agents/mine","已启用智能体","invoke");
   for(const t of readAgentPreviewTemplates(org,member,name))add("agent-template",id+":"+t.id,name+" · "+t.name,"我的智能体","agent","/workbench/agents/mine","智能体模板 · "+t.createdAt,"invoke",{version:t.id});
