@@ -26,7 +26,8 @@ export function inspectExecutionRequest(
    findings.push({kind:"resource",id,label:"引用资源",status:"missing",detail:"资源已删除、归档或当前组织不可见，请重新关联"});
   }else{
    const isCallable=row.capability==="invoke";
-   findings.push({kind:"resource",id,label:row.name,status:"ready",detail:isCallable?"已找到能力定义；尚需验证真实服务调用权限":"可作为参考资料读取，不表示已调用执行能力",path:row.path});
+   const kindLabel=({knowledge:"知识库",skill:"技能",report:"报告",agent:"智能体",tool:"工具",module:"生态服务",batch:"商品批次",product:"商品",data:"我的数据",store:"店铺"} as Record<string,string>)[row.kind]||"资源";
+   findings.push({kind:"resource",id,label:kindLabel+" · "+row.name,status:"ready",detail:isCallable?"已找到能力定义；尚需验证真实服务调用权限":"可作为参考资料读取，不表示已调用执行能力",path:row.path});
   }
  }
  for(const id of [...new Set(task.storeIds??[])]){
