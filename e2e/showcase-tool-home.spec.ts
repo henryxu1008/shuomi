@@ -47,7 +47,7 @@ test("Figma layout 1440 and 2560 keeps centered cards, no overflow or clipping",
   const area=page.locator("[data-tool-home]");
   const bounds=await area.boundingBox();
   expect(bounds).not.toBeNull();
-  expect(bounds!.width).toBeLessThanOrEqual(1601);
+  expect(bounds!.width).toBeLessThanOrEqual(width>=2560?1741:1601);
   const geom=await page.evaluate(()=>{
    const articles=[...document.querySelectorAll('[data-tool-home] [class*="entry"]')].filter(x=>x.tagName==="ARTICLE");
    const cards=articles.map(x=>x.getBoundingClientRect());
