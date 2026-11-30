@@ -966,3 +966,12 @@ main.showcase-content[data-route="/workbench/listing"] > :is(div,main,section,ar
 main.showcase-content[data-route^="/workbench/listing/"] > :is(div,main,section,article):has(> header h1) {
  grid-template-columns:minmax(0,1fr);
 }
+
+/* Goal and listing routes share one inner width at the constrained desktop
+   breakpoint, even when native document scrollbars differ between routes.
+   Keep the outer canvas cap and fixed-dialog viewport entirely unchanged. */
+@media(min-width:1920px) and (max-width:2559px){
+ .showcase-shell:not([data-sidebar-collapsed]) > .showcase-main > main.showcase-content:is([data-route="/workbench/overview/goals"],[data-route="/workbench/listing"],[data-route^="/workbench/listing/"]) > :is(div,main,section,article):has(> header h1){
+  max-inline-size:min(var(--shuomi-business-width),calc(100vw - var(--console-sidebar-width,288px) - 2 * var(--shuomi-canvas-padding) - 17px));
+ }
+}
