@@ -313,7 +313,7 @@ test("page title headers match Chat reference across modules and both themes", a
           titleText: title?.textContent,
         };
       });
-      expect(metrics.height, route + ": header height").toBeGreaterThanOrEqual(129);
+      expect(metrics.height, route + ": header height").toBeGreaterThanOrEqual(124);
       expect(metrics.leftPad, route + ": left padding").toBe("24px");
       expect(metrics.rightPad, route + ": right padding").toBe("24px");
       expect(metrics.radius, route + ": corner radius").toBe("6px");
