@@ -346,7 +346,7 @@ test("draft 查看 opens concrete outcome previews and keeps task plans in the c
   const confirmation=thread.getByRole("region",{name:"会话内确认任务"});
   await expect(confirmation).toBeVisible();
   if(entry.kind==="项目"){await confirmation.getByRole("button",{name:"查看／调整计划",exact:true}).click();await expect(confirmation.getByLabel("项目执行计划")).toBeVisible();await expect(confirmation).toContainText("预期成果");await confirmation.getByRole("button",{name:"继续修改",exact:true}).click();continue;}
-  if(entry.kind==="任务"){await confirmation.getByRole("button",{name:"查看／调整计划",exact:true}).click();await expect(confirmation).toContainText("任务目标");await expect(confirmation.getByRole("textbox",{name:"执行步骤1",exact:true})).toBeVisible();await confirmation.getByRole("button",{name:"继续修改",exact:true}).click();await expect(confirmation).toHaveCount(0);continue;}
+  if(entry.kind==="任务"){await confirmation.getByRole("button",{name:"查看／调整计划",exact:true}).click();await expect(confirmation).toContainText("任务目标");await expect(confirmation.getByRole("textbox",{name:"执行步骤1",exact:true})).toBeVisible();await confirmation.getByRole("button",{name:"关闭任务规划",exact:true}).click();await expect(confirmation).toHaveCount(0);continue;}
   await confirmation.getByRole("button",{name:"查看详情"}).click();
   const details=confirmation.getByRole("region",{name:"当前任务计划完整详情"});
   await expect(details).toContainText(entry.topic);

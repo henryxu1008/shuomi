@@ -1124,3 +1124,8 @@
   .inlineConfirmation:has(.projectPlan),
   .inlineConfirmation:has(.planningTaskWorkspace){width:100%!important;max-width:100%!important}
 }
+
+/* Compact task planning can be dismissed without restoring the redundant text action. */
+.inlineConfirmation:has(> .taskPlanClose){position:relative;padding-top:38px!important}
+.taskPlanClose{position:absolute;top:8px;right:10px;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--cn-border);border-radius:6px;background:var(--cn-inset);color:var(--cn-text);font-size:20px;line-height:1;cursor:pointer;z-index:1}
+.taskPlanClose:focus-visible{outline:2px solid var(--cn-primary);outline-offset:2px}

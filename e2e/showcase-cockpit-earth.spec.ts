@@ -616,7 +616,7 @@ test("chat keeps work modes available after sending, without overlapping the com
       const confirmation=page.getByRole("region",{name:"会话内确认任务"});
       await expect(confirmation).toBeVisible();
       await expect(confirmation).toContainText("核对商品资料");
-      await confirmation.getByRole("button",{name:"继续修改",exact:true}).click();
+      await confirmation.getByRole("button",{name:"关闭任务规划",exact:true}).click();
       await expect(confirmation).not.toBeVisible();
       await expect(panel).toBeVisible();
       await page.screenshot({path:"test-results/chat-persistent-work-modes-"+size.width+"-"+theme+".png",fullPage:false});
@@ -698,7 +698,7 @@ test("task center modes retain readable light/dark surfaces and functional task 
   await page.getByRole("button",{name:"确认任务草案",exact:true}).click();
   const dialog=page.getByRole("region",{name:"会话内确认任务"});
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("button",{name:"继续修改",exact:true}).click();
+  await dialog.getByRole("button",{name:"关闭任务规划",exact:true}).click();
   await expect(dialog).not.toBeVisible();
   await page.goto("/shuomi/#/workbench/ai/tasks/running");
  }
