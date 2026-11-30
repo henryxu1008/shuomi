@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {decodeResourceText,decodeResourceSections,encodeResourceDefinition,resourceFields,validateResourceDefinition,prepareGeneratedArtifact} from "./resource-definition-schema";
+import {decodeResourceText,decodeResourceSections,encodeResourceDefinition,resourceFields,validateResourceDefinition,resourceReadiness,prepareGeneratedArtifact} from "./resource-definition-schema";
 
 describe("distinct resource definitions",()=>{
  it("uses different fixed fields for knowledge, skill and report",()=>{
@@ -38,4 +38,37 @@ it("completes generated report drafts with explicit missing evidence and preserv
  expect(draft.fields.find(f=>f.key==="limits")?.value).toContain("尚待核实");
  expect(draft.fields.find(f=>f.key==="analysis")?.value).toContain("缺少可核验");
  expect(decodeResourceSections("report",draft.title,draft.fields.map(f=>({heading:f.label,content:f.value})))).toEqual(draft);
+});
+
+describe("resource integrity and readiness",()=>{
+ it("maps each mixed heading to one canonical field without duplicating text",()=>{
+  const draft=decodeResourceSections("report","美国市场研究",[
+   {heading:"数据来源与分析",content:"原始样本 A，仅供演示"},
+   {heading:"结论与建议",content:"仍需核对"}
+  ]);
+  const matches=draft.fields.filter(field=>field.value.includes("原始样本 A"));
+  expect(matches).toHaveLength(1);
+  expect(matches[0]?.key).toBe("source");
+ });
+ it("maps canonical labels without creating an unmatched duplicate",()=>{
+  const draft=decodeResourceSections("skill","标题优化",[
+   {heading:"技能目标",content:"整理标题"},
+   {heading:"输入参数与资源",content:"商品属性"},
+   {heading:"执行步骤",content:"先核验再生成"},
+   {heading:"输出结构",content:"标题草稿"},
+   {heading:"验收规则",content:"人工确认"},
+   {heading:"执行边界与异常",content:"缺少数据停止"}
+  ]);
+  expect(draft.fields.find(f=>f.key==="steps")?.value).toBe("先核验再生成");
+  expect(draft.fields.find(f=>f.key==="steps")?.value).not.toContain("输入参数与资源");
+ });
+ it("distinguishes completed field values from verified execution and evidence",()=>{
+  const report=prepareGeneratedArtifact("report","市场调研",[]);
+  expect(validateResourceDefinition(report)).toEqual([]);
+  expect(resourceReadiness(report).status).toBe("needs-review");
+  const skill=prepareGeneratedArtifact("skill","图片技能",[]);
+  expect(resourceReadiness(skill).status).toBe("needs-review");
+  const knowledge=decodeResourceSections("knowledge","规则",[{heading:"知识正文",content:"示例规则"},{heading:"来源与核验",content:"来源待核验"}]);
+  expect(resourceReadiness(knowledge).status).toBe("needs-review");
+ });
 });
