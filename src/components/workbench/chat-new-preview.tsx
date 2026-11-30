@@ -243,6 +243,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [taskTitle,setTaskTitle]=useState(resumed?.taskTitle??"");
   const [taskSteps,setTaskSteps]=useState<string[]>(resumed?.taskSteps??[]);
   const [scheduledSteps,setScheduledSteps]=useState<string[]|null>(null);
+  const [projectEditingStep,setProjectEditingStep]=useState<number|null>(null);
   const [projectSteps,setProjectSteps]=useState<{title:string;detail:string;period:string}[]|null>(()=>projectEntry.mode==="plan"&&projectEntry.project?(projectEntry.project.stages??[]).map(stage=>({title:stage.title,detail:stage.detail,period:"按顺序"})):resumed?.projectSteps??null);
   const [taskProjectChoice,setTaskProjectChoice]=useState(projectEntry.project?.id||"");
   const [taskStepOverrides,setTaskStepOverrides]=useState<Record<number,string[]>>({});
@@ -714,7 +715,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         if(projectEntry.mode==="plan"){
           if(existing.started){onAction("项目已启动并锁定执行计划，不能在当前版本中重新编排");setConfirmation(false);return;}
           const stages=editableProjectSteps.map(stage=>({title:stage.title,state:"待开始" as const,detail:stage.period+" · "+stage.detail}));
-          if(!stages.length||stages.some(stage=>!stage.title.trim())){onAction("未生成可执行的任务安排，请补充项目目标");return;}
+          if(!stages.length||stages.some(stage=>!stage.title.trim()||!stage.detail.trim())){onAction("未生成可执行的任务安排，请补充项目目标");return;}
           const candidateLinks=resolveSelectedLinks(matchingNames);
           const links=candidateLinks.length?candidateLinks:existing.links??[];
           savePreviewProject({...existing,stages,links,resources:links.map(link=>link.label),milestone:stages[0].title,
@@ -730,7 +731,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");onAction("已关联已有项目："+existing.name);return;
       }
       if(linkedProjectId){onAction("当前会话已经关联项目，请继续描述工作或新建会话。");setConfirmation(false);return;}
-      if(!editableProjectSteps.length||editableProjectSteps.some(stage=>!stage.title.trim())){onAction("请保留至少一项有效任务并填写任务名称");return;}
+      if(!editableProjectSteps.length||editableProjectSteps.some(stage=>!stage.title.trim()||!stage.detail.trim())){onAction("请保留至少一项有效任务并填写任务名称");return;}
       const resolvedProjectName=projectName.trim()||request.replace(/^(?:帮我|请|创建|新建|建立|一个|做一个|加入)+/g,"").trim().slice(0,32)||"新建业务演示项目";
       try{const links=resolveSelectedLinks(matchingNames);const p=createPreviewProject({name:resolvedProjectName,goal:request,scope:validSelectedStores.join("、"),template:projectEntry.template?.name,resources:links.map(link=>link.label)},organizationId,memberId);const stages=editableProjectSteps.map(stage=>({title:stage.title,state:"待开始" as const,detail:stage.period+" · "+stage.detail}));savePreviewProject({...p,links,stages,milestone:stages[0]?.title||"待规划",status:"待确认",started:false,duration:projectPlan.duration,expectedOutcomes:projectPlan.outcomes},organizationId,memberId);setLinkedProjectId(p.id);setSelectedResources(old=>[...new Set([...old,p.name,...links.map(link=>link.label)])]);const now=Date.now();const drafts:PreviewMessage[]=[];setMessages(current=>[...current,{id:now,role:"user",text:request},{id:now+1,role:"assistant",createdProjectId:p.id,text:"已创建本地演示项目："+p.name+"。"+(drafts.length?"已准备资源草案，审核后自动关联。":"")+" 项目尚未启动。"},...drafts]);setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");return;}catch{onAction("本地项目保存失败，请检查浏览器存储权限");return;}
     }
@@ -779,9 +780,19 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           {(!existingProjectId||projectEntry.mode==="plan")&&<>
           <div className={styles.projectPlanColumns} data-compact="true">
            <section className={`${styles.projectPlanBlock} ${styles.projectStagesBlock}`} aria-label="项目执行计划">
-            <div className={styles.projectPlanHeading}><div className={styles.projectSectionTitle}><span className={styles.projectSectionIndex}>01</span><strong>项目任务计划</strong></div><div className={styles.planningHeadingActions}><small>共 {editableProjectSteps.length} 项任务</small><button type="button" className={styles.projectTextButton} onClick={()=>setProjectSteps(rows=>[...(rows??projectPlan.stages),{title:"新任务",detail:"填写执行目标与交付标准",period:"按顺序"}])}>+ 添加任务</button></div></div>
+            <div className={styles.projectPlanHeading}><div className={styles.projectSectionTitle}><span className={styles.projectSectionIndex}>01</span><strong>项目任务计划</strong></div><div className={styles.planningHeadingActions}><small>共 {editableProjectSteps.length} 项任务</small><button type="button" className={styles.projectTextButton} onClick={()=>{setProjectEditingStep(editableProjectSteps.length);setProjectSteps(rows=>[...(rows??projectPlan.stages),{title:"",detail:"",period:"按顺序"}])}}>+ 添加任务</button></div></div>
             <ol className={styles.projectPhases}>{editableProjectSteps.map((stage,index)=><li key={index} className={styles.projectPhaseCard}>
-             <b>{String(index+1).padStart(2,"0")}</b><div><input aria-label={"任务"+(index+1)+"名称"} className={`${styles.planningTaskInput} ${styles.projectTaskTitleInput}`} value={stage.title} onChange={e=>setProjectSteps(rows=>(rows??projectPlan.stages).map((s,i)=>i===index?{...s,title:e.target.value}:s))}/><textarea rows={1} aria-label={"任务"+(index+1)+"内容"} className={`${styles.planningTaskInput} ${styles.projectTaskDetailInput}`} value={stage.detail} onChange={e=>setProjectSteps(rows=>(rows??projectPlan.stages).map((s,i)=>i===index?{...s,detail:e.target.value}:s))}/></div><div className={styles.planningTaskActions}><button type="button" aria-label={"删除任务"+(index+1)} onClick={()=>setProjectSteps(rows=>(rows??projectPlan.stages).filter((_,i)=>i!==index))}>删除</button></div>
+              <b>{String(index+1).padStart(2,"0")}</b>
+              {projectEditingStep===index?
+                <div className={styles.projectStageEditor}>
+                  <label>任务名称<input aria-label={"任务"+(index+1)+"名称"} value={stage.title} onChange={e=>setProjectSteps(rows=>(rows??projectPlan.stages).map((row,i)=>i===index?{...row,title:e.target.value}:row))}/></label>
+                  <label>执行内容<textarea aria-label={"任务"+(index+1)+"内容"} rows={2} value={stage.detail} onChange={e=>setProjectSteps(rows=>(rows??projectPlan.stages).map((row,i)=>i===index?{...row,detail:e.target.value}:row))}/></label>
+                </div>:
+                <div className={styles.projectStageDisplay}>
+                  <strong>{stage.title||"未命名任务"}</strong>
+                  <span>{stage.detail||"尚未填写执行内容"}</span>
+                </div>}
+              <div className={styles.planningTaskActions}><button type="button" onClick={()=>setProjectEditingStep(projectEditingStep===index?null:index)}>{projectEditingStep===index?"完成":"修改"}</button><button type="button" aria-label={"删除任务"+(index+1)} onClick={()=>{setProjectSteps(rows=>(rows??projectPlan.stages).filter((_,i)=>i!==index));setProjectEditingStep(null)}}>删除</button></div>
             </li>)}</ol>
            </section>
            <section className={`${styles.projectPlanBlock} ${styles.projectResourcesBlock}`} aria-label="关联资源">
