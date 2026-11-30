@@ -1234,3 +1234,9 @@
 .projectPlanColumns[data-compact="true"] .projectResourcesBlock{align-self:start}
 @media(max-width:720px){.projectPlanColumns[data-compact="true"]{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:650px){.thread>.inlineConfirmation:has(.schedulePlanDetails),.inlineConfirmation:has(.schedulePlanDetails){width:100%!important;max-width:100%!important}}
+
+.scheduleMissingResources{display:grid;gap:8px;border:1px solid var(--cn-border);border-radius:8px;padding:10px 12px;background:var(--cn-inset)}
+.scheduleMissingResources>strong{font-size:14px;color:var(--cn-heading)}
+.scheduleMissingResources .taskPreparationRow{padding:7px 0}
+.scheduleMissingResources .taskPreparationRow:last-of-type{border-bottom:0}
+.scheduleMissingResources .projectAiDraft{min-width:0}
