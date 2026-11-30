@@ -1412,3 +1412,20 @@
 .outcomeDialog[data-artifact-kind="report"] .outcomeBody>section{max-width:900px;width:100%;margin-inline:auto;border-radius:6px}
 .outcomeDialog[data-artifact-kind="report"] .outcomeBody>section h3{font-size:18px}
 @media(max-width:700px){.outcomeDialog{width:calc(100vw - 16px);max-height:94dvh}.outcomeDialog>header,.outcomeDialog>footer{padding:16px 18px}.outcomeBody{padding:14px}.outcomeBody>section{padding:15px}.outcomeDialog>header h2{font-size:20px}}
+
+
+/* 2026-12: Flat document editor: no decorative rails, no cards-within-cards. */
+.outcomeDialog .outcomeBody{display:block;padding:14px 32px 26px;background:var(--cn-surface)}
+.outcomeDialog .outcomeBody>section,.outcomeDialog[data-artifact-kind] .outcomeBody>section{width:100%;max-width:none;margin:0;padding:17px 0;border:0;border-left:0;border-radius:0;background:transparent;box-shadow:none}
+.outcomeDialog .outcomeBody>section+section{border-top:1px solid var(--cn-border)}
+.outcomeDialog .outcomeBody>.knowledgeDraftSection{padding:13px 0}
+.outcomeDialog .knowledgeDraftSection label{display:grid;gap:8px;color:var(--cn-heading);font-size:15px;font-weight:650}
+.outcomeDialog .knowledgeDraftSection input,.outcomeDialog .knowledgeDraftSection textarea{display:block;width:100%;max-width:none;margin:0;box-sizing:border-box;background:var(--cn-inset);border:1px solid var(--cn-border);box-shadow:none;color:var(--cn-text);font-weight:400;font-size:15px;line-height:1.8;padding:10px 13px}
+.outcomeDialog .knowledgeDraftSection input{height:43px}
+.outcomeDialog .knowledgeDraftSection textarea{height:auto;min-height:44px;max-height:none;overflow:hidden;resize:none;white-space:pre-wrap}
+.outcomeDialog .outcomeBody h3{font-size:17px;font-weight:700}
+.outcomeDialog .outcomeBody p{font-size:15px;line-height:1.9}
+.outcomeDialog .outcomeBody>.knowledgeDraftNotice{padding:12px 0 0;border:0;font-size:13px}
+.outcomeDialog[data-artifact-kind="report"] .outcomeBody{background:var(--cn-surface)}
+.outcomeDialog[data-artifact-kind="report"] .outcomeBody>section{border-radius:0}
+@media(max-width:700px){.outcomeDialog .outcomeBody{padding:10px 16px 22px}}
