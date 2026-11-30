@@ -1365,3 +1365,18 @@
 .projectPlanCheckResults ul{margin:0;padding-left:18px;display:grid;gap:5px;line-height:1.5}
 .projectPlanCheckResults button{justify-self:start}
 @media(max-width:550px){.projectGoalCompactTop{align-items:flex-start}.projectGoalCompactTitle{flex:1}.projectGoalCompactTop>.projectTextButton{flex:none}}
+
+/* Consistent inline planning: editable title and compact review results. */
+.conversationPlanNameLine{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.conversationPlanNameLine strong{font-size:15px;line-height:1.45;overflow-wrap:anywhere;min-width:0;flex:1;color:var(--cn-heading)}
+.conversationPlanNameLine input,.scheduleNameField input{box-sizing:border-box;min-width:0;width:100%;height:36px;padding:7px 10px;border-radius:6px;border:1px solid var(--cn-border-strong);background:var(--cn-inset);color:var(--cn-text);font:inherit;font-size:14px}
+.conversationPlanNameLine button,.conversationPlanCheckButton,.conversationPlanReviewResult button{flex:none;border:1px solid var(--cn-border-strong);border-radius:6px;padding:6px 10px;background:transparent;color:var(--cn-text);font-size:12px;cursor:pointer;white-space:nowrap}
+.conversationPlanGoal{padding:7px 9px!important}
+.conversationPlanReview{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.conversationPlanCheckButton{font-weight:600}
+.conversationPlanReviewResult{display:grid;gap:5px;flex-basis:100%;padding:9px 11px;border:1px solid var(--cn-border);border-radius:7px;background:var(--cn-inset);font-size:13px;color:var(--cn-text)}
+.conversationPlanReviewResult strong{font-size:13px;color:var(--cn-heading)}
+.conversationPlanReviewResult p{padding:0;margin:0;line-height:1.5;overflow-wrap:anywhere}
+.conversationPlanReviewResult button{justify-self:start;margin-top:4px}
+.scheduleNameField{display:grid;gap:6px;color:var(--cn-muted);font-size:13px}
+@media(max-width:550px){.conversationPlanNameLine{align-items:flex-start}.conversationPlanNameLine strong{padding-top:5px}}
