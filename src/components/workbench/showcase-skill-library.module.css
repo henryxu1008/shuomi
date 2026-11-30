@@ -361,3 +361,31 @@
  margin-inline:0;
 }
 .shell[data-skill-flow="home"] > .skillIntroGrid{width:auto;}
+
+
+/* Fix Pages e2e cross-viewport alignment: home regions must use the same
+   horizontal flex containing block, not independently resolved grid tracks. */
+.shell[data-skill-flow="home"]{
+ display:flex;
+ flex-direction:column;
+ align-items:stretch;
+ justify-content:flex-start;
+ min-width:0;
+}
+.shell[data-skill-flow="home"] > :is(.hero,.skillIntroGrid,.skillIntroFlow){
+ flex:0 0 auto;
+ align-self:stretch;
+ width:100%;
+ max-width:100%;
+ min-width:0;
+ margin-left:0;
+ margin-right:0;
+ box-sizing:border-box;
+}
+.shell[data-skill-flow="home"] > .skillIntroGrid{
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+}
+@media(max-width:1060px){
+ .shell[data-skill-flow="home"] > .skillIntroGrid{grid-template-columns:minmax(0,1fr)}
+}
