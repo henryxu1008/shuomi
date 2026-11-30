@@ -542,11 +542,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const currentTaskFingerprint=JSON.stringify({steps:taskDraftSteps.map(x=>x.trim()),draft,resources:selectedResources,stores:selectedStores,overrides:taskStepOverrides});
   const taskStepResourceInfo=(step:string)=>{
     if(/选择|读取|批次|商品|SKU|采集/.test(step))return "输入 · 我的数据中的商品或批次";
-    if(/审核|确认|核对/.test(step))return "输入 · 已有数据及前序结果；人工确认";
+    if(/审核|确认|核对/.test(step))return "审核 · 检查实际生成结果并由用户确认";
     if(/标题|文案/.test(step))return "能力 · 标题优化技能；输出英文优化版本";
     if(/图片|印花|轮播图/.test(step))return "能力 · 图片/POD技能；输出图片草案";
     if(/店铺|刊登|上架|履约/.test(step))return "输入 · 已绑定店铺；执行经原业务模块确认";
-    return "输入 · 前序任务结果；能力按步骤需求核验";
+    return "根据步骤目标检查必要的数据和执行能力";
   };
   const resolveSelectedLinks=(resourceNames=selectedResources,storeNames=validSelectedStores):ProjectResourceLink[]=>{
    const links:ProjectResourceLink[]=[];
@@ -811,7 +811,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
                <div className={styles.taskWideReferences}>
                  <strong>所需资源</strong>
                  <div className={styles.taskWideChips}>
-                   {stepResources.map(resource=><span key={resource.id} className={styles.taskResourceMatched}><b>{resourceKindLabel(resource.kind==="data"?"data":resource.kind)}</b>{resource.name}<em>已关联</em></span>)}
+                   {stepResources.map(resource=><span key={resource.id} className={styles.taskResourceMatched}><b>{resourceKindLabel(resource.kind==="data"?"data":resource.kind)}</b>{resource.name}<em>已匹配</em></span>)}
                    {storeRequired&&validSelectedStores.map(name=><span key={name} className={styles.taskResourceMatched}><b>店铺</b>{name}<em>已关联</em></span>)}
                    {missing.map(row=><span key={row.kind+row.name} className={styles.taskMissingResource}><b>{resourceKindLabel(row.kind)}</b>{row.name}<em>缺失</em></span>)}
                    {!stepResources.length&&!(storeRequired&&validSelectedStores.length)&&!missing.length&&<span className={styles.taskResourceNone}>无需提前关联资源</span>}
