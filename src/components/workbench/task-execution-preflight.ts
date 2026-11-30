@@ -1,7 +1,7 @@
 /** Preflight only: preview resources are never an authorization to invoke backend services. */
 export type ExecutionResource = {id:string;name:string;kind:string;available:boolean;capability:"read"|"invoke"|"project";path?:string};
 export type ExecutionStore = {id:string;name:string;archived?:boolean;platformStoreId?:string;platformIdStatus?:string;connectionIssue?:string;serviceExpiresAt?:string};
-export type ExecutionRequest = {resourceIds?:string[];storeIds?:string[];projectId?:string;businessPath?:string;sourceKind?:string};
+export type ExecutionRequest = {resourceIds?:string[];resourceRefs?:{id:string;kind:string}[];storeIds?:string[];projectId?:string;businessPath?:string;sourceKind?:string};
 export type ExecutionFinding = {kind:"resource"|"store"|"executor"|"business";id?:string;label:string;status:"ready"|"missing"|"blocked"|"manual";detail:string;path?:string};
 export type ExecutionPreflight = {allowed:boolean;mode:"blocked"|"business"|"ready";findings:ExecutionFinding[];checkedAt:string};
 
@@ -18,12 +18,15 @@ export function inspectExecutionRequest(
 ):ExecutionPreflight{
  const now=options.now??Date.now();
  const findings:ExecutionFinding[]=[];
- const byResource=new Map(resources.map(r=>[r.id,r]));
  const byStore=new Map(stores.map(r=>[r.id,r]));
- for(const id of [...new Set(task.resourceIds??[])]){
-  const row=byResource.get(id);
+ const typedRefs=task.resourceRefs?.length?task.resourceRefs:(task.resourceIds??[]).map(id=>({id,kind:""}));
+ const deduped=[...new Map(typedRefs.map(r=>[r.kind+":"+r.id,r])).values()];
+ for(const ref of deduped){
+  const id=ref.id;
+  const matches=resources.filter(r=>r.id===id&&(!ref.kind||r.kind===ref.kind));
+  const row=matches.length===1?matches[0]:undefined;
   if(!row||!row.available){
-   findings.push({kind:"resource",id,label:"引用资源",status:"missing",detail:"资源已删除、归档或当前组织不可见，请重新关联"});
+   findings.push({kind:"resource",id,label:ref.kind?ref.kind+" · "+id:"引用资源 · "+id,status:"missing",detail:matches.length>1?"资源 ID 存在类型歧义，请重新选择精确资源":ref.kind?"资源类型不匹配、已删除、归档或当前组织不可见":"资源已删除、归档或当前组织不可见，请重新关联"});
   }else{
    const isCallable=row.capability==="invoke";
    const kindLabel=({knowledge:"知识库",skill:"技能",report:"报告",agent:"智能体",tool:"工具",module:"生态服务",batch:"商品批次",product:"商品",data:"我的数据",store:"店铺"} as Record<string,string>)[row.kind]||"资源";
