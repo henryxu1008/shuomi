@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {decodeResourceText,decodeResourceSections,encodeResourceDefinition,resourceFields,validateResourceDefinition} from "./resource-definition-schema";
+import {decodeResourceText,decodeResourceSections,encodeResourceDefinition,resourceFields,validateResourceDefinition,prepareGeneratedArtifact} from "./resource-definition-schema";
 
 describe("distinct resource definitions",()=>{
  it("uses different fixed fields for knowledge, skill and report",()=>{
@@ -30,4 +30,12 @@ describe("distinct resource definitions",()=>{
   expect(validateResourceDefinition(parsed)).toContain("请补充数据来源与核验");
   expect(validateResourceDefinition(parsed)).toContain("请补充局限与待确认");
  });
+});
+
+it("completes generated report drafts with explicit missing evidence and preserves canonical fields",()=>{
+ const draft=prepareGeneratedArtifact("report","市场调研",[{heading:"报告说明",content:"测试报告"},{heading:"数据来源与核验",content:"来源待核实"}]);
+ expect(validateResourceDefinition(draft)).toEqual([]);
+ expect(draft.fields.find(f=>f.key==="limits")?.value).toContain("尚待核实");
+ expect(draft.fields.find(f=>f.key==="analysis")?.value).toContain("缺少可核验");
+ expect(decodeResourceSections("report",draft.title,draft.fields.map(f=>({heading:f.label,content:f.value})))).toEqual(draft);
 });

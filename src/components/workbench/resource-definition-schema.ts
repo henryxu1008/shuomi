@@ -36,7 +36,7 @@ const aliases:Record<ResourceKind,Record<string,RegExp>>={
 };
 export function decodeResourceSections(kind:ResourceKind,title:string,sections:readonly {heading:string;content:string}[]):ResourceDefinition{
  const fields=resourceFields[kind].map(descriptor=>{
-  const matches=sections.filter(section=>aliases[kind][descriptor.key].test(section.heading));
+  const matches=sections.filter(section=>{const exact=resourceFields[kind].find(field=>field.label===section.heading);return exact?exact.key===descriptor.key:aliases[kind][descriptor.key].test(section.heading);});
   return {key:descriptor.key,label:descriptor.label,value:matches.map(section=>section.content.trim()).filter(Boolean).join("\n\n")};
  });
  const used=new Set(sections.filter(section=>resourceFields[kind].some(descriptor=>aliases[kind][descriptor.key].test(section.heading))));
@@ -58,4 +58,11 @@ export function validateResourceDefinition(def:ResourceDefinition):string[]{
   if(!def.fields.find(field=>field.key===key)?.value.trim())errors.push("请补充"+resourceFields[def.kind].find(f=>f.key===key)?.label);
  }
  return errors;
+}
+
+/** Complete generated draft fields without claiming that missing evidence exists. */
+export function prepareGeneratedArtifact(kind:"skill"|"report",title:string,sections:readonly {heading:string;content:string}[]):ResourceDefinition{
+ const def=decodeResourceSections(kind,title,sections);
+ const reportMissing:Record<string,string>={scope:"研究范围和统计口径尚待确认。",source:"尚未提供可核验的数据来源；不得视为已核验。",analysis:"缺少可核验的分析证据，暂不提供事实性结果。",conclusion:"证据不足，暂不能得出结论。",limits:"资料与样本尚待核实，正式使用前需人工确认。"};
+ return {...def,fields:def.fields.map(field=>field.value.trim()?field:{...field,value:kind==="report"?reportMissing[field.key]:"待补充并核对具体的执行定义；尚未验证执行能力。"})};
 }

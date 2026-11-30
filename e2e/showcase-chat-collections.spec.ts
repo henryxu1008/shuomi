@@ -211,6 +211,8 @@ test("seven work modes persist reviewable records without pretending to run an A
  await expect(page.getByRole("dialog",{name:"美国站经营表现分析",exact:true}).getByRole("textbox",{name:"数据来源与核验"})).toBeVisible();
  await expect(page.getByRole("dialog",{name:"美国站经营表现分析",exact:true}).getByRole("textbox",{name:"结论与建议"})).toBeVisible();
  await page.getByRole("button",{name:"确认加入报告"}).click();
+ await expect(page.getByRole("dialog").filter({has:page.getByRole("button",{name:"确认加入报告"})})).toHaveCount(0);
+ await expect(thread).toContainText("已在本次演示中确认加入报告");
  await expect(thread).toContainText("当前为本地演示");
  await page.goto("/shuomi/#/workbench/ai/reports/all");
  const reportRow=page.getByRole("row").filter({hasText:"美国站经营表现分析"}).first();
@@ -433,6 +435,8 @@ test("business examples fill complete prompts and create project resource drafts
  await page.getByRole("button",{name:"生成报告草案",exact:true}).click();
  await thread.getByRole("button",{name:"查看并修改"}).last().click();
  await page.getByRole("button",{name:"确认加入报告"}).click();
+ await expect(page.getByRole("dialog").filter({has:page.getByRole("button",{name:"确认加入报告"})})).toHaveCount(0);
+ await expect(thread).toContainText("已在本次演示中确认加入报告");
  const updated=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]")[0].links);
  expect(updated.map((l:{kind:string})=>l.kind)).toEqual(expect.arrayContaining(["skill","report"]));
 });

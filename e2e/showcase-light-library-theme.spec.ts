@@ -561,6 +561,8 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  const preview=page.getByRole("dialog",{name:"美国站商品市场调研演示",exact:true});
  await expect(preview).toBeVisible();
  await preview.getByRole("button",{name:"确认加入报告",exact:true}).click();
+ await expect(preview).toHaveCount(0);
+ await expect(page.getByLabel("聊天记录")).toContainText("已在本次演示中确认加入报告");
  await page.goto("/shuomi/#/workbench/ai/reports");
  await expect(reports.getByText("美国站商品市场调研演示")).toBeVisible();
  await reports.getByRole("button",{name:"管理分组"}).click();

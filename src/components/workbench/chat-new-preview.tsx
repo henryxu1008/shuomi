@@ -12,7 +12,7 @@ import {readPreviewProjects, createPreviewProject, savePreviewProject, projectTe
 import {readEnabledPreviewSkills,readPersonalPreviewSkills,savePersonalPreviewSkill} from "./showcase-skill-library";
 import {savePersonalKnowledge,readKnowledgeState} from "./showcase-knowledge-groups";
 import {savePreviewReport,readPreviewReports} from "./showcase-report-center";
-import {decodeResourceSections,validateResourceDefinition,resourceFields,type ResourceDefinition} from "./resource-definition-schema";
+import {decodeResourceSections,validateResourceDefinition,prepareGeneratedArtifact,resourceFields,type ResourceDefinition} from "./resource-definition-schema";
 import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
 
 // Stable mode indices are used by existing tasks, schedules and project links.
@@ -692,12 +692,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         const kind=message.approval;
         const all=(message.outcomeSections||[]).map(row=>({...row}));
         const title=message.artifactTitle||(kind==="report"?draftField(message.text,"报告主题")||message.request?.split("\n")[0]:message.request?.split("\n")[0].replace(/^(?:帮我创建一个|帮我创建|创建)/,"").trim())||"未命名"+(kind==="skill"?"技能":"报告");
-        const required=kind==="skill"?["技能目标","输入与资源","执行步骤","输出结果","验收标准","执行边界"]:["研究范围与方法","数据来源与核验","主要内容与发现","结论与建议","限制与待确认"];
         const sections=all.map((row,index)=>index===0&&kind==="report"&&(row.heading===title||row.heading===message.request?.split("\n")[0]||row.heading==="报告主题")?{...row,heading:"报告说明"}:index===0&&kind==="skill"&&row.heading===title?{...row,heading:"技能说明"}:row);
-        for(const heading of required){const alias=heading==="技能目标"?/技能目标|^目标$/:heading==="输入与资源"?/输入|资源/:heading==="执行步骤"?/执行步骤|^处理$/:heading==="输出结果"?/输出|成果/:heading==="验收标准"?/验收|检查标准/:heading==="执行边界"?/边界|限制|人工/:heading==="研究范围与方法"?/范围|方法/:heading==="数据来源与核验"?/来源|核验|数据口径/:heading==="主要内容与发现"?/发现|分析|候选|研究|内容|结果/:heading==="结论与建议"?/结论|建议|下一步/:/限制|核验|风险|待确认/;
-          if(!sections.some(row=>alias.test(row.heading)))sections.push({heading,content:kind==="skill"?"待补充并核对具体的执行定义。":"待补充可核实的资料及结论，不应编造数据。"});
-        }
-        setArtifactDraft(decodeResourceSections(kind,title,sections));
+        setArtifactDraft(prepareGeneratedArtifact(kind,title,sections));
       }return;
     }
     setArtifactDraft(null);
