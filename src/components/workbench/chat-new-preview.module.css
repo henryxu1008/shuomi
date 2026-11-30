@@ -1240,3 +1240,25 @@
 .scheduleMissingResources .taskPreparationRow{padding:7px 0}
 .scheduleMissingResources .taskPreparationRow:last-of-type{border-bottom:0}
 .scheduleMissingResources .projectAiDraft{min-width:0}
+
+/* One-column project editor: avoid clipped names, dense header and two-up mini cards. */
+.projectPlanColumns[data-compact="true"]{display:grid;grid-template-columns:minmax(0,1fr)!important;gap:10px}
+.projectPlanColumns[data-compact="true"] .projectPhases{display:grid;grid-template-columns:minmax(0,1fr)!important;gap:7px}
+.projectPlanColumns[data-compact="true"] .projectPhaseCard{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:start;min-height:0;padding:10px 12px;border-radius:8px}
+.projectPlanColumns[data-compact="true"] .projectPhaseCard>div:nth-child(2){min-width:0;display:grid;gap:3px}
+.projectPlanColumns[data-compact="true"] .planningTaskInput{box-sizing:border-box;display:block;width:100%;min-width:0;height:auto;min-height:26px;max-height:100px;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;padding:3px 5px;font-size:14px}
+.projectPlanColumns[data-compact="true"] .projectPhaseCard textarea:nth-child(2){font-size:13px;color:var(--cn-muted)}
+.projectPlanColumns[data-compact="true"] .planningTaskActions{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.projectPlanColumns[data-compact="true"] .planningTaskActions button{white-space:nowrap;font-size:12px}
+.projectPlanColumns[data-compact="true"] .projectResourcesBlock{align-self:start}
+.projectGoalBlock{gap:7px!important;padding:10px 12px!important}
+.projectGoalBlock .projectGoalFields{align-items:center;gap:10px}
+.projectGoalBlock .projectGoalSummary{font-size:13px;line-height:1.5}
+.projectGoalBlock .projectPlanHeading{min-height:24px}
+.projectGoalBlock .projectPeriod{align-self:center}
+.projectGoalBlock .projectPeriod strong{white-space:nowrap}
+.scheduleStepsSection{display:grid;gap:8px;border:1px solid var(--cn-border);background:var(--cn-inset);padding:10px 12px;border-radius:8px}
+.scheduleStepsSection .projectPlanHeading strong{font-size:14px}
+.scheduleStepsSection .taskSimpleSteps{gap:6px}
+.scheduleStepsSection .taskSimpleSteps li{padding:7px 9px}
+@media(max-width:650px){.projectPlanColumns[data-compact="true"] .projectPhaseCard{grid-template-columns:27px minmax(0,1fr)}.projectPlanColumns[data-compact="true"] .planningTaskActions{grid-column:2;justify-content:flex-end}}
