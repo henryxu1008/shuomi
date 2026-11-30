@@ -1389,3 +1389,26 @@
 .outcomeBody .knowledgeDraftNotice{font-size:12px;color:var(--cn-muted);line-height:1.5;margin:0}
 .knowledgeDraftError{margin-right:auto;color:var(--cn-danger,#ea5455);font-size:12px}
 @media(max-width:650px){.outcomeDialog>footer{flex-wrap:wrap}.outcomeDialog>footer button{flex:1}.knowledgeDraftError{flex-basis:100%}}
+
+
+/* 2026-12: Generated artifacts match saved knowledge, skill and report readers. */
+.outcomeDialog{width:min(1240px,calc(100vw - 32px));max-height:92dvh;min-height:min(540px,92dvh);border-radius:16px}
+.outcomeDialog>header{padding:20px 30px}
+.outcomeDialog>header small{font-size:13px}
+.outcomeDialog>header h2{font-size:23px;line-height:1.45;letter-spacing:-.015em}
+.outcomeDialog>header p{font-size:14px;line-height:1.7}
+.outcomeBody{padding:22px 30px;gap:12px;align-content:start}
+.outcomeBody>section{border-radius:11px;padding:18px 22px}
+.outcomeBody h3{font-size:16px;line-height:1.55}
+.outcomeBody p{font-size:15px;line-height:1.9}
+.outcomeBody>.knowledgeDraftSection{padding:16px 20px;gap:10px}
+.knowledgeDraftSection label{font-size:15px;line-height:1.55;font-weight:650}
+.knowledgeDraftSection input,.knowledgeDraftSection textarea{font-size:15px;line-height:1.85;border-radius:9px;padding:11px 13px}
+.knowledgeDraftSection textarea{min-height:90px}
+.outcomeDialog>footer{padding:15px 30px}
+.outcomeDialog[data-artifact-kind="knowledge"] .outcomeBody>section{border-left:3px solid var(--cn-link)}
+.outcomeDialog[data-artifact-kind="skill"] .outcomeBody>section{border-left:3px solid var(--cn-primary)}
+.outcomeDialog[data-artifact-kind="report"] .outcomeBody{background:var(--cn-inset)}
+.outcomeDialog[data-artifact-kind="report"] .outcomeBody>section{max-width:900px;width:100%;margin-inline:auto;border-radius:6px}
+.outcomeDialog[data-artifact-kind="report"] .outcomeBody>section h3{font-size:18px}
+@media(max-width:700px){.outcomeDialog{width:calc(100vw - 16px);max-height:94dvh}.outcomeDialog>header,.outcomeDialog>footer{padding:16px 18px}.outcomeBody{padding:14px}.outcomeBody>section{padding:15px}.outcomeDialog>header h2{font-size:20px}}
