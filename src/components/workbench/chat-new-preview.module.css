@@ -1129,3 +1129,9 @@
 .inlineConfirmation:has(> .taskPlanClose){position:relative;padding-top:38px!important}
 .taskPlanClose{position:absolute;top:8px;right:10px;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--cn-border);border-radius:6px;background:var(--cn-inset);color:var(--cn-text);font-size:20px;line-height:1;cursor:pointer;z-index:1}
 .taskPlanClose:focus-visible{outline:2px solid var(--cn-primary);outline-offset:2px}
+
+/* Submitted goals remain fully readable while the chat composer clears. */
+.conversationPlanGoal{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;word-break:break-word;line-height:1.6!important;display:block!important;max-height:none!important;-webkit-line-clamp:unset!important}
+.planningTaskWorkspace .taskGoalNote{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;word-break:break-word;line-height:1.6!important;display:block!important;max-height:none!important}
+.taskNameInline textarea{box-sizing:border-box;min-width:0;width:100%;min-height:54px;max-height:100px;resize:vertical;padding:9px 12px;border:1px solid var(--cn-border-strong);border-radius:7px;background:var(--cn-surface);color:var(--cn-text);font:inherit;font-weight:400;font-size:14px;line-height:1.6;overflow-y:auto}
+.taskNameInline textarea::placeholder{color:var(--cn-muted);opacity:1}
