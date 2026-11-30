@@ -110,9 +110,9 @@ export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly P
  const current=executable.find(task=>task.state!=="completed");
  const currentNeedsConfirmation=Boolean(current&&["pending","revision","errors"].includes(current.state));
  const fingerprint=projectTaskFingerprint(tasks);
- const acceptanceValid=Boolean(project.finalAcceptance&&project.finalAcceptance.taskFingerprint===fingerprint&&
-  project.finalAcceptance.conclusion.trim());
- const readyForAcceptance=(!total||completed===total)&&!needsAttention;
+ const readyForAcceptance=total>0&&completed===total&&!needsAttention;
+ // Task and business-module completion are the acceptance facts; a second manual project gate is unnecessary.
+ const acceptanceValid=readyForAcceptance||Boolean(project.finalAcceptance&&project.finalAcceptance.taskFingerprint===fingerprint&&project.finalAcceptance.conclusion.trim());
  const status:ProjectStatus=project.status==="已归档"?"已归档":currentNeedsConfirmation?"待确认":
   !total&&!acceptanceValid?(project.status==="已完成"?"待确认":project.status):!readyForAcceptance?"进行中":acceptanceValid?"已完成":"待确认";
  return {status,total,completed,needsAttention,progress:total?Math.round(completed/total*100):null,readyForAcceptance,acceptanceValid,fingerprint};
