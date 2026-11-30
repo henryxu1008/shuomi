@@ -194,7 +194,7 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
  const save=(next:ReportStore,message:string)=>{try{writePreviewReports(organizationId,memberId,next);setStore(next);setNotice(message)}catch{setNotice("演示数据保存失败，请检查浏览器存储权限")}};
  const updateReport=(id:string,changes:Partial<PreviewReport>)=>save({...store,reports:store.reports.map(r=>r.id===id?{...r,...changes}:r)},"已更新报告");
  const beginReportEdit=(report:PreviewReport)=>{
-  setEditReportId(report.id);setEditReportTitle(report.title);setEditReportSections(parseReportSections(report.summary).map(section=>({...section})));setEditReportError("");
+  setDetail(null);setEditReportId(report.id);setEditReportTitle(report.title);setEditReportSections(parseReportSections(report.summary).map(section=>({...section})));setEditReportError("");
  };
  const saveReportEdit=()=>{
   if(!editReportId)return;
