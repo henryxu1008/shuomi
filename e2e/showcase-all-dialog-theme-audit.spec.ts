@@ -126,7 +126,7 @@ for(const theme of ["dark","light"] as const){
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("heading",{name:"确认发起任务"})).toBeVisible();
   await expect(dialog).toContainText("检查商品资料");
-  await expect(dialog.getByRole("button",{name:"确认并继续"})).toBeEnabled();
+  await expect(dialog.getByRole("button",{name:"确认创建任务",exact:true})).toBeEnabled();
   await expect(page.getByRole("region",{name:"新建会话输入区"})).toContainText("确认发起任务");
   const rect=await dialog.boundingBox();
   const viewport=page.viewportSize()!;

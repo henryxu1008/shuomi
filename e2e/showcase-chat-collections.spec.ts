@@ -89,7 +89,7 @@ test("ShuoMi Chat opens composer directly without intro landing or horizontal ta
  await expect(composer.getByLabel("描述你的业务目标")).toBeVisible();
  await expect(page.getByRole("complementary",{name:"选择执行方式"})).toBeVisible();
  await expect(page.getByRole("button",{name:"介绍发起任务"})).toBeVisible();
- await expect(page.getByRole("button",{name:"介绍加入我的项目"})).toBeVisible();
+ await expect(page.getByRole("button",{name:"介绍发起项目"})).toBeVisible();
 });
 test("new chat keeps task and schedule demo inside one conversation and orders task below chat",async({page})=>{
  await page.goto("/shuomi/#/workbench/ai/chat/new");
@@ -153,7 +153,7 @@ test("conversation stays in original composer for all right-hand work modes",asy
  await page.getByLabel("会话内确认任务").getByRole("button",{name:"确认并继续"}).click();
  await expect(thread).toContainText("已保存定时计划到任务中心");
  expect(page.url()).toBe(original);
- await right.getByRole("button",{name:"加入我的项目",exact:true}).click();
+ await right.getByRole("button",{name:"发起项目",exact:true}).click();
  await page.getByLabel("描述你的业务目标").fill("管理本月商品上新");
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  await page.getByRole("textbox",{name:"项目名称"}).fill("会话内项目");
@@ -279,7 +279,7 @@ test("all seven modes offer 介绍 in a centered dialog, leaving selection and i
   {mode:"创建会话",heading:"创建会话有什么作用？"},
   {mode:"发起任务",heading:"发起任务后如何执行？"},
   {mode:"执行定时任务",heading:"定时任务如何运行？"},
-  {mode:"加入我的项目",heading:"项目是什么？创建后怎么推进？"},
+  {mode:"发起项目",heading:"发起项目后如何推进？"},
   {mode:"加入我的知识库",heading:"知识库是什么？建好后怎么用？"},
   {mode:"保存为我的技能",heading:"技能是什么？保存后怎么执行？"},
   {mode:"加入我的报告",heading:"报告是什么？生成后去哪查看？"},
@@ -298,8 +298,8 @@ test("all seven modes offer 介绍 in a centered dialog, leaving selection and i
   const after=await input.boundingBox();
   expect(Math.abs(after!.y-original!.y)).toBeLessThan(3);
  }
- await right.getByRole("button",{name:"加入我的项目",exact:true}).click();
- await expect(right.getByRole("button",{name:"加入我的项目",exact:true})).toHaveAttribute("aria-pressed","true");
+ await right.getByRole("button",{name:"发起项目",exact:true}).click();
+ await expect(right.getByRole("button",{name:"发起项目",exact:true})).toHaveAttribute("aria-pressed","true");
  await input.fill("创建一个新品开发项目");
  await expect(input).toHaveValue("创建一个新品开发项目");
  expect(page.url()).toBe(currentURL);
@@ -337,14 +337,14 @@ test("draft 查看 opens concrete outcome previews and keeps task plans in the c
  for(const entry of [
   {mode:"发起任务",action:"确认任务草案",topic:"复核商品属性",kind:"任务"},
   {mode:"执行定时任务",action:"确认定时计划",topic:"每周检查异常",kind:"定时任务"},
-  {mode:"加入我的项目",action:"生成项目计划",topic:"新品测试项目",kind:"项目"}
+  {mode:"发起项目",action:"生成项目计划",topic:"新品测试项目",kind:"项目"}
  ]){
   await modes.getByRole("button",{name:entry.mode,exact:true}).click();
   await input.fill(entry.topic);
   await composer.getByRole("button",{name:entry.action}).click();
   const confirmation=thread.getByRole("region",{name:"会话内确认任务"});
   await expect(confirmation).toBeVisible();
-  if(entry.kind==="项目"){await expect(confirmation).toContainText("项目执行计划");await expect(confirmation).toContainText("预期成果");await confirmation.getByRole("button",{name:"继续修改",exact:true}).click();continue;}
+  if(entry.kind==="项目"){await expect(confirmation.getByLabel("项目执行计划")).toBeVisible();await expect(confirmation).toContainText("预期成果");await confirmation.getByRole("button",{name:"继续修改",exact:true}).click();continue;}
   if(entry.kind==="任务"){await expect(confirmation).toContainText("任务目标");await expect(confirmation.getByRole("textbox",{name:"执行步骤1",exact:true})).toBeVisible();await confirmation.getByRole("button",{name:"继续修改",exact:true}).click();await expect(confirmation).toHaveCount(0);continue;}
   await confirmation.getByRole("button",{name:"查看详情"}).click();
   const details=confirmation.getByRole("region",{name:"当前任务计划完整详情"});
@@ -369,13 +369,13 @@ test("business examples fill complete prompts and create project resource drafts
  const right=page.getByRole("complementary",{name:"选择执行方式"});
  const input=page.getByLabel("描述你的业务目标");
  await right.getByRole("button",{name:"执行定时任务",exact:true}).click();
- await right.getByRole("button",{name:/每天9点检查订单异常/}).click();
- await expect(input).toHaveValue(/每天09:00/);
+ await right.getByRole("button",{name:/每周跟踪美国杯子价格/}).click();
+ await expect(input).toHaveValue(/每周一09:00/);
  await page.getByRole("button",{name:"确认定时计划",exact:true}).click();
- await expect(page.getByLabel("执行频率")).toHaveValue("daily");
+ await expect(page.getByLabel("执行频率")).toHaveValue("weekly");
  await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"返回修改"}).click();
- await right.getByRole("button",{name:"加入我的项目",exact:true}).click();
- await right.getByRole("button",{name:/创建POD新品开发项目/}).click();
+ await right.getByRole("button",{name:"发起项目",exact:true}).click();
+ await right.getByRole("button",{name:/亚马逊T恤商品优化项目/}).click();
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  // The rebuilt workspace already has matching POD resources. Explicitly choose none to exercise the missing-resource draft path.
  const proposal=page.getByRole("region",{name:"会话内确认任务"});
@@ -396,7 +396,7 @@ test("business examples fill complete prompts and create project resource drafts
  const links=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]")[0].links);
  expect(links.map((l:{kind:string})=>l.kind)).toEqual(expect.arrayContaining(["knowledge","skill"]));
  await right.getByRole("button",{name:"加入我的报告",exact:true}).click();
- await right.getByRole("button",{name:/生成项目阶段复盘报告/}).click();
+ await right.getByRole("button",{name:/美国热门印花元素报告/}).click();
  await page.getByRole("button",{name:"生成报告草案",exact:true}).click();
  await thread.getByRole("button",{name:"查看完整报告"}).click();
  await page.getByRole("button",{name:"确认加入报告"}).click();
@@ -430,18 +430,20 @@ test("chat actions remain fixed and recent saved conversations restore their mes
 test("project proposal is clear and creation stays separate from starting",async({page})=>{
  await page.goto("/shuomi/#/workbench/ai/chat/new");
  const modes=page.getByRole("complementary",{name:"选择执行方式"});
- await modes.getByRole("button",{name:"加入我的项目",exact:true}).click();
- await modes.getByRole("button",{name:/创建无需店铺的创业项目/}).click();
+ await modes.getByRole("button",{name:"发起项目",exact:true}).click();
+ await modes.getByRole("button",{name:/美国市场杯子选品项目/}).click();
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  const proposal=page.getByRole("region",{name:"会话内确认任务"});
  for(const text of ["项目目标","项目执行计划","关联资源","预期成果"])await expect(proposal).toContainText(text);
  await expect(proposal.getByRole("button",{name:"选择店铺",exact:true})).toHaveCount(0);
  await expect(proposal.getByRole("checkbox")).toHaveCount(0);
+ await proposal.getByRole("textbox",{name:"任务1名称",exact:true}).fill("核对美国杯子品牌资料");
  await proposal.getByRole("button",{name:"确认创建项目"}).click();
  const thread=page.getByLabel("聊天记录");
  await expect(thread).toContainText("待启动");
  const project=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]")[0]);
  expect((await project()).started).toBe(false);
+ expect((await project()).stages[0].title).toBe("核对美国杯子品牌资料");
  await thread.getByRole("button",{name:"启动项目",exact:true}).click();
  await expect(thread).toContainText("执行计划已确认，已按顺序建立");
  expect((await project()).started).toBe(true);
@@ -493,11 +495,12 @@ test("wide history preview restores the actual work mode and pending project pro
  await nav.getByRole("button",{name:"＋ 新建会话",exact:true}).click();
  await input.fill("历史功能恢复验收");
  await page.getByRole("button",{name:"发送消息",exact:true}).click();
- await modes.getByRole("button",{name:"加入我的项目",exact:true}).click();
- await modes.getByRole("button",{name:/创建无需店铺的创业项目/}).click();
+ await modes.getByRole("button",{name:"发起项目",exact:true}).click();
+ await modes.getByRole("button",{name:/美国市场杯子选品项目/}).click();
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  const proposal=page.getByRole("region",{name:"会话内确认任务"});
  await proposal.getByRole("textbox",{name:"项目名称"}).fill("恢复项目方案");
+ await proposal.getByRole("textbox",{name:"任务1名称",exact:true}).fill("恢复后的品牌核对任务");
  await expect(proposal).toContainText("预期成果");
  await nav.getByRole("button",{name:"最近",exact:true}).click();
  await page.getByRole("button",{name:"更多操作：历史功能恢复验收"}).click();
@@ -507,13 +510,14 @@ test("wide history preview restores the actual work mode and pending project pro
   await page.getByRole("button",{name:"查看会话：历史功能恢复验收"}).click();
   const dialog=page.getByRole("dialog",{name:"查看会话演示"});
   await expect(dialog.getByLabel("历史对话内容")).toContainText("历史功能恢复验收");
-  await expect(dialog.getByLabel("历史会话信息")).toContainText("加入我的项目");
+  await expect(dialog.getByLabel("历史会话信息")).toContainText("发起项目");
   const bounds=await dialog.boundingBox();expect(bounds!.width).toBeGreaterThan(900);expect(bounds!.width).toBeGreaterThan(bounds!.height);
   if(view==="最近")await dialog.getByRole("button",{name:"返回列表"}).click();
   else await dialog.getByRole("button",{name:"继续会话"}).click();
  }
- await expect(modes.getByRole("button",{name:"加入我的项目",exact:true})).toHaveAttribute("aria-pressed","true");
+ await expect(modes.getByRole("button",{name:"发起项目",exact:true})).toHaveAttribute("aria-pressed","true");
  await expect(proposal.getByRole("textbox",{name:"项目名称"})).toHaveValue("恢复项目方案");
+ await expect(proposal.getByRole("textbox",{name:"任务1名称",exact:true})).toHaveValue("恢复后的品牌核对任务");
  await expect(proposal.getByRole("button",{name:"确认创建项目"})).toBeVisible();
  await proposal.getByRole("button",{name:"确认创建项目"}).click();
  await expect(page.getByLabel("聊天记录")).toContainText("恢复项目方案");
