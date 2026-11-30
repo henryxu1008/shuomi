@@ -434,7 +434,8 @@ test("project proposal is clear and creation stays separate from starting",async
  await modes.getByRole("button",{name:/美国市场杯子选品项目/}).click();
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  const proposal=page.getByRole("region",{name:"会话内确认任务"});
- for(const text of ["项目目标","项目执行计划","关联资源","预期成果"])await expect(proposal).toContainText(text);
+ for(const text of ["项目目标","任务分解与执行计划","关联资源","预期成果"])await expect(proposal).toContainText(text);
+ await expect(proposal.getByLabel("项目执行计划")).toBeVisible();
  await expect(proposal.getByRole("button",{name:"选择店铺",exact:true})).toHaveCount(0);
  await expect(proposal.getByRole("checkbox")).toHaveCount(0);
  await proposal.getByRole("textbox",{name:"任务1名称",exact:true}).fill("核对美国杯子品牌资料");

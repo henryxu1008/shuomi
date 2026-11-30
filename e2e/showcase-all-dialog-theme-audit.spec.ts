@@ -137,6 +137,7 @@ for(const theme of ["dark","light"] as const){
   const bg=rgb(colors.bg),fg=rgb(colors.fg);
   expect(bg).not.toBeNull();expect(fg).not.toBeNull();
   if(bg&&fg){const b=luminance(bg),t=luminance(fg);expect((Math.max(b,t)+.05)/(Math.min(b,t)+.05)).toBeGreaterThanOrEqual(4.5);if(theme==="light")expect(b).toBeGreaterThan(.55);else expect(b).toBeLessThan(.34);}
-  await dialog.getByRole("button",{name:"返回修改"}).click();await expect(dialog).not.toBeVisible();
+  await dialog.getByRole("button",{name:"继续修改",exact:true}).click();await expect(dialog).not.toBeVisible();
+  await expect(page.locator("#chat-new-prompt")).toHaveValue("检查商品资料");
  });
 }
