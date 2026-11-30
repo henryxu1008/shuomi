@@ -197,6 +197,8 @@ test("seven work modes persist reviewable records without pretending to run an A
  await expect(thread).toContainText("已生成可审核的技能流程交互预览");
  await thread.getByRole("button",{name:"查看并修改"}).last().click();
  await expect(page.getByRole("dialog",{name:"商品图片规格审核",exact:true})).toContainText("技能定义");
+ await expect(page.getByRole("dialog",{name:"商品图片规格审核",exact:true}).getByRole("textbox",{name:"技能输入参数与资源"})).toBeVisible();
+ await expect(page.getByRole("dialog",{name:"商品图片规格审核",exact:true}).getByRole("textbox",{name:"技能输出结构"})).toBeVisible();
  await page.getByRole("button",{name:"确认保存技能"}).click();
  await expect(thread).toContainText("保存技能不会自动运行");
 
@@ -206,6 +208,8 @@ test("seven work modes persist reviewable records without pretending to run an A
  await expect(thread).toContainText("已生成可审核的报告内容交互预览");
  await thread.getByRole("button",{name:"查看并修改"}).last().click();
  await expect(page.getByRole("dialog",{name:"美国站经营表现分析",exact:true})).toContainText("业务数值均为示意，不代表已执行统计");
+ await expect(page.getByRole("dialog",{name:"美国站经营表现分析",exact:true}).getByRole("textbox",{name:"数据来源与核验"})).toBeVisible();
+ await expect(page.getByRole("dialog",{name:"美国站经营表现分析",exact:true}).getByRole("textbox",{name:"结论与建议"})).toBeVisible();
  await page.getByRole("button",{name:"确认加入报告"}).click();
  await expect(thread).toContainText("当前为本地演示");
  await page.goto("/shuomi/#/workbench/ai/reports/all");
