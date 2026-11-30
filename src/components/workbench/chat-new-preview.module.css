@@ -926,3 +926,10 @@
  .projectPlan .projectPhases,.projectPlan .projectResourceCards{grid-template-columns:minmax(0,1fr)}
  .projectPlan .projectGoalFields{grid-template-columns:minmax(0,1fr)}
 }
+
+
+/* My Data is the sole top-level data entry; subtypes remain inside its picker. */
+.resourceCategoryHint{margin:0;padding:3px 2px 7px;color:var(--cn-muted);font-size:12px;line-height:1.5}
+.resourceTabs[aria-label="资源与能力分类"]{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.resourceTabs[aria-label="我的数据内部分类"]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:4px}
+.resourceTabs[aria-label="资源与能力分类"] button,.resourceTabs[aria-label="我的数据内部分类"] button{white-space:nowrap;min-width:0}
