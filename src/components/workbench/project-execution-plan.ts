@@ -20,7 +20,7 @@ export function confirmPlannedProject(org:string,member:string,id:string):{ok:bo
   scope:project.scope||"通用项目",state:"pending" as const,progress:0,
   time:index===0?"等待第一步确认":"等待前序任务完成",
   createdAt:new Date().toISOString(),
-  storeIds:(project.links??[]).filter(x=>x.kind==="store").map(x=>x.id),
+  storeIds:(project.links??[]).filter(x=>x.kind==="store"&&(!stage.resourceIds||stage.resourceIds.includes(x.id))).map(x=>x.id),
   resourceIds:(project.links??[]).filter(x=>x.kind!=="store"&&(!stage.resourceIds||stage.resourceIds.includes(x.id))).map(x=>x.id)
  })).filter(task=>!prior.some(old=>old.id===task.id));
  if(inserted.length)saveShowcaseTaskCenterTasks(org,member,[...all,...inserted]);
