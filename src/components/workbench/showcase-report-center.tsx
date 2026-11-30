@@ -4,7 +4,7 @@ import {useEffect,useState} from "react";
 import {useRouter} from "next/navigation";
 import styles from "./showcase-report-center.module.css";
 import {cleanResourceHeading,resourceSectionRole} from "./resource-reader-format";
-import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,type ResourceDefinition} from "./resource-definition-schema";
+import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,resourceReadiness,type ResourceDefinition} from "./resource-definition-schema";
 import {WorkbenchDateRange} from "./workbench-date-picker";
 import {readPreviewProjects} from "./showcase-project-data";
 import {ensureRebuiltDemoSuite} from "./showcase-suite-reset-2026";
@@ -280,6 +280,7 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
       
       {(chosen.source==="demo"||!reportHasProvenance)&&<div className={styles.reportWarning}><strong>{chosen.source==="demo"?"演示样本 · 请勿作为正式经营依据":"数据来源待核验"}</strong><p>{chosen.source==="demo"?"本报告含模拟业务数据，不能代表真实店铺、成交或市场调查结果。":"当前正文未能识别完整的数据来源章节。正式对外使用前，应补充可追溯资料、统计口径和核验记录。"}</p></div>}
       {reportOverview.length>0&&<section className={styles.reportExecutive} aria-label="报告摘要"><div className={styles.reportSectionEyebrow}>摘要</div>{reportOverview.map((line,i)=><p key={i}>{line}</p>)}</section>}
+      {chosen.definition&&resourceReadiness(chosen.definition).warnings.length>0&&<div className={styles.reportWarning} role="status"><strong>内容尚待核验</strong><p>{resourceReadiness(chosen.definition).warnings.join("；")}</p></div>}
       <div className={styles.reportBodyHeading}><strong>报告正文</strong><span>{reportReaderSections.length} 个章节</span></div>
       <div className={styles.reportChapters}>{reportReaderSections.map(section=><section key={section.index} id={"report-section-"+section.index} data-section-role={resourceSectionRole("report",section.heading)} className={styles.reportChapter}><div className={styles.reportChapterTitle}><span>{String(section.index+1).padStart(2,"0")}</span><h3>{cleanResourceHeading(section.heading)}</h3></div><div className={styles.reportChapterText}>{section.body.split(/\n\s*\n/).filter(Boolean).map((paragraph,index)=><p key={index}>{paragraph}</p>)}</div></section>)}</div>
       <div className={styles.reportEvidenceFooter}><strong>来源与说明</strong><p>{reportHasProvenance?"来源、数据口径及局限性以正文对应章节记载为准，引用前请核验原始资料。":"暂无可核验的正式来源信息；不得将本文直接作为已证实的事实或市场数据。"}</p>{reportSources.length>0&&<small>可重点核对：{reportSources.map(x=>x.heading.replace(/^【|】$/g,"")).slice(0,4).join(" · ")}</small>}</div>
