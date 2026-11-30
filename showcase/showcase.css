@@ -759,7 +759,7 @@ html.light main.showcase-content[data-route="/workbench/data/api"] [class*="_api
   --shuomi-page-title-padding-inline:18px;
  }
 }
-main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article):has(> header:has(h1)) {
+main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article):has(> header h1) {
  padding-top:var(--shuomi-page-title-offset)!important;
  margin-top:0!important;
 }
@@ -837,7 +837,7 @@ main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,arti
 }
 /* Root spacing applies only to ordinary business grids. Keep special cockpit,
    chat heights, nested content grids and independently sized dialogs intact. */
-.showcase-content > :is(div,main,section,article):has(> header:has(h1)){
+.showcase-content > :is(div,main,section,article):has(> header h1){
  row-gap:var(--shuomi-page-gap,16px);
 }
 .showcase-content :where([data-shuomi-filter="balanced"]){
@@ -891,10 +891,10 @@ main.showcase-content {
 @media(max-width:1279px){
  main.showcase-content{--shuomi-title-font:23px;--shuomi-title-line:30px;--shuomi-title-copy-font:13px;--shuomi-title-copy-line:20px;--shuomi-title-crumb-font:13px;--shuomi-title-crumb-line:19px}
 }
-main.showcase-content:not([data-route="/workbench"]):has(> :is(div,main,section,article) > header:has(h1):not([hidden])) {
+main.showcase-content:not([data-route="/workbench"]):has(> :is(div,main,section,article) > header:not([hidden]) h1) {
  padding-top:0!important;
 }
-main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article):has(> header:has(h1)) {
+main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article):has(> header h1) {
  padding-top:var(--shuomi-page-title-offset)!important;
  align-content:start;
 }
@@ -933,12 +933,12 @@ main.showcase-content > :is(div,main,section,article) > [data-section] {margin-b
  main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1) h1 {white-space:nowrap!important}
 }
 
-/* The shell owns the vertical inset; module-level padding must not override it. */
-html body .showcase-shell > .showcase-main > main.showcase-content:not([data-route="/workbench"]):has(> :is(div,main,section,article) > header:has(h1)) {
- padding-block-start:var(--shuomi-page-title-offset)!important;
+/* The shell owns the vertical inset. CSS :has() cannot be nested; use a descendant h1 inside the relative selector. */
+html body .showcase-shell > .showcase-main > main.showcase-content:not([data-route="/workbench"]):has(> :is(div,main,section,article) > header h1) {
+ padding-top:var(--shuomi-page-title-offset)!important;
 }
-html body .showcase-shell > .showcase-main > main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article):has(> header:has(h1)) {
- padding-block-start:0!important;
+html body .showcase-shell > .showcase-main > main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article):has(> header h1) {
+ padding-top:0!important;
  margin-block-start:0!important;
 }
 html body .showcase-shell > .showcase-main > main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1) {
