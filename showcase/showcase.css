@@ -959,11 +959,10 @@ html body .showcase-shell > .showcase-main > main.showcase-content:not([data-rou
  box-sizing:border-box;inline-size:100%;max-inline-size:100%;min-inline-size:0;justify-self:stretch;
 }
 
-/* At the constrained desktop breakpoint use a shared, conservative canvas cap.
-   1920 - 288px rail - 48px padding - 17px native scrollbar = 1567px.
-   Keep the scrollbar and fixed dialog viewport untouched. */
-@media(min-width:1920px) and (max-width:2559px){
- .showcase-shell:not([data-sidebar-collapsed]) > .showcase-main {
-  --shuomi-business-width:min(1600px,calc(100vw - var(--console-sidebar-width,288px) - 2 * var(--shuomi-canvas-padding) - 17px));
- }
+/* Preserve the shared 1600/1740px canvas caps. A single explicit zero-minimum
+   grid track prevents intrinsic content from widening the reference header. */
+main.showcase-content[data-route="/workbench/overview/goals"] > :is(div,main,section,article):has(> header h1),
+main.showcase-content[data-route="/workbench/listing"] > :is(div,main,section,article):has(> header h1),
+main.showcase-content[data-route^="/workbench/listing/"] > :is(div,main,section,article):has(> header h1) {
+ grid-template-columns:minmax(0,1fr);
 }
