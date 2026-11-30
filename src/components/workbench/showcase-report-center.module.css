@@ -208,3 +208,19 @@
 .reportChapterEditor .reportEditChapter{border-bottom:1px solid var(--line);padding:13px 0}
 .reportChapterEditor textarea{height:auto;min-height:44px;max-height:none;overflow:hidden;resize:none;font-size:15px;line-height:1.85}
 @media(max-width:780px){.reportReaderDialog .reportPaper{padding:16px 8px}}
+
+
+/* Report titles have exactly one automatically rendered chapter number. */
+.reportReaderDialog .reportExecutive{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:22px 25px;margin-bottom:24px}
+.reportReaderDialog .reportExecutive .reportSectionEyebrow{font-size:13px;font-weight:700;letter-spacing:.02em}
+.reportReaderDialog .reportExecutive p{font-size:15px;line-height:1.9}
+.reportReaderAside nav a{transition:background-color .15s ease,color .15s ease}
+.reportReaderAside nav a:hover,.reportReaderAside nav a:focus-visible{background:var(--bg);outline-offset:2px}
+.reportReaderDialog .reportBodyHeading{padding-bottom:11px;border-bottom:1px solid var(--line)}
+.reportReaderDialog .reportChapter{padding:22px 0 24px}
+.reportReaderDialog .reportChapterTitle{gap:14px;align-items:center;margin-bottom:12px}
+.reportReaderDialog .reportChapterTitle>span{display:grid;place-items:center;min-width:34px;height:34px;background:var(--panel);border-radius:9px;font-size:13px}
+.reportReaderDialog .reportChapterTitle h3{font-size:19px;font-weight:720}
+.reportReaderDialog .reportChapterText{margin-left:48px}
+.reportReaderDialog .reportChapter[data-section-role="source"] .reportChapterText p{color:var(--muted);font-size:14px}
+@media(max-width:780px){.reportReaderDialog .reportChapterText{margin-left:0}.reportReaderDialog .reportExecutive{padding:18px}}
