@@ -334,3 +334,17 @@
 .projectResultDetail{padding:16px 20px;display:grid;gap:12px;max-height:65vh;overflow-y:auto}
 .projectResultDetail p{margin:0;color:var(--text);font-size:14px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap}
 .projectResultDetail strong{color:var(--title)}
+
+/* Keep the project dialog usable when its own available width is constrained. */
+.projectWorkspace{container-type:inline-size}
+@container (max-width:1040px){
+ .projectWorkspaceColumns{grid-template-columns:minmax(190px,.8fr) minmax(0,1.5fr);overflow:auto}
+ .projectWorkspacePanel{overflow:visible}
+ .projectWorkspacePanel:last-child{grid-column:1/-1;border-top:1px solid var(--line);min-height:180px}
+}
+@container (max-width:620px){
+ .projectWorkspaceColumns{display:block;overflow:auto}
+ .projectWorkspacePanel{border-right:0;border-bottom:1px solid var(--line)}
+ .projectWorkspaceToolbar{flex-wrap:wrap;align-items:flex-start}
+ .projectWorkspaceTaskHeader{flex-wrap:wrap}
+}

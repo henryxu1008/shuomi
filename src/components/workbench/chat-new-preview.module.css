@@ -996,3 +996,16 @@
 .taskReviewDismiss{justify-self:end}
 @media(max-width:1000px){.taskWideStep{grid-template-columns:42px minmax(0,1fr) auto}.taskWideReferences{grid-column:2/3;border-left:0;border-top:1px solid var(--cn-border);padding:10px 0 0}.taskWideActions{grid-column:3;grid-row:1}.taskStepResourcePicker{grid-column:1/-1}}
 @media(max-width:650px){.taskWideStep{grid-template-columns:40px minmax(0,1fr);padding:10px}.taskWideActions{grid-column:2;grid-row:auto;justify-self:end}.taskWideReferences{grid-column:1/-1}.taskStepResourceOptions{grid-template-columns:1fr}}
+
+/* Use the real available planning width, including a narrowed main canvas. */
+.inlineConfirmation:has(.planningTaskWorkspace){container-type:inline-size}
+@container (max-width:740px){
+ .planningTaskWorkspace .planningSplit{grid-template-columns:minmax(0,1fr)}
+ .planningTaskWorkspace .projectPlanFooter{flex-wrap:wrap}
+ .planningTaskWorkspace .projectFooterNote{flex-basis:100%}
+}
+@container (max-width:440px){
+ .taskNameInline{grid-template-columns:minmax(0,1fr);gap:6px}
+ .taskResourceRow{flex-direction:column;align-items:flex-start}
+ .taskResourceActions{align-self:flex-end;flex-wrap:wrap}
+}

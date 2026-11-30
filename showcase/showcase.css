@@ -774,3 +774,81 @@ main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,arti
  padding:var(--shuomi-page-title-padding-block) var(--shuomi-page-title-padding-inline)!important;
  border-radius:6px!important;
 }
+
+/* Shared responsive business canvas, independently of display DPR or browser zoom.
+   Preserve the approved 2K geometry. Smaller desktops use available work area,
+   not a scaled-down bitmap or an additional module-specific outer gutter. */
+.showcase-shell > .showcase-main {
+ --shuomi-business-width:100%;
+ --shuomi-canvas-padding:12px;
+ --shuomi-page-gap:12px;
+ --shuomi-card-padding:16px;
+ --shuomi-control-height:40px;
+ --shuomi-canvas-width:100%;
+}
+@media(min-width:1024px){
+ .showcase-shell > .showcase-main{--shuomi-canvas-padding:16px;--shuomi-page-gap:14px;--shuomi-card-padding:18px}
+}
+@media(min-width:1440px){
+ .showcase-shell > .showcase-main{--shuomi-canvas-padding:20px;--shuomi-page-gap:16px;--shuomi-card-padding:20px}
+}
+@media(min-width:1600px){
+ .showcase-shell > .showcase-main{--shuomi-canvas-padding:24px}
+}
+@media(min-width:1920px){
+ .showcase-shell > .showcase-main{--shuomi-business-width:1600px;--shuomi-canvas-width:calc(var(--shuomi-business-width) + 2 * var(--shuomi-canvas-padding))}
+}
+@media(min-width:2560px){
+ .showcase-shell > .showcase-main{--shuomi-business-width:1740px;--shuomi-canvas-padding:24px;--shuomi-page-gap:18px;--shuomi-card-padding:24px}
+}
+.showcase-shell > .showcase-main > main.showcase-content {
+ box-sizing:border-box;width:100%;min-width:0;
+ max-width:var(--shuomi-canvas-width);
+ margin-inline:auto;padding-inline:var(--shuomi-canvas-padding);
+}
+.showcase-shell > .showcase-main > main.showcase-content > :is(div,main,section,article) {
+ box-sizing:border-box;width:100%;max-width:var(--shuomi-business-width);
+ min-width:0;margin-inline:0;
+ padding-inline:0;
+}
+@media(min-width:768px){
+ .showcase-content{padding-top:0}
+ .showcase-content{
+  --shuomi-page-title-offset:16px;
+  --shuomi-page-title-height:104px;
+  --shuomi-page-title-padding-block:14px;
+  --shuomi-page-title-padding-inline:18px;
+ }
+}
+@media(min-width:1280px){
+ .showcase-content{--shuomi-page-title-offset:20px;--shuomi-page-title-height:116px;--shuomi-page-title-padding-block:16px;--shuomi-page-title-padding-inline:20px}
+}
+@media(min-width:1440px){
+ .showcase-content{--shuomi-page-title-offset:24px;--shuomi-page-title-height:124px;--shuomi-page-title-padding-block:18px;--shuomi-page-title-padding-inline:22px}
+}
+@media(min-width:1600px){
+ .showcase-content{--shuomi-page-title-offset:28px;--shuomi-page-title-height:132px;--shuomi-page-title-padding-block:20px;--shuomi-page-title-padding-inline:24px}
+}
+@media(min-width:1920px){
+ .showcase-content{--shuomi-page-title-offset:32px;--shuomi-page-title-height:140px;--shuomi-page-title-padding-block:22px;--shuomi-page-title-padding-inline:28px}
+}
+@media(min-width:2560px){
+ .showcase-content{--shuomi-page-title-offset:44px;--shuomi-page-title-height:152px;--shuomi-page-title-padding-block:26px;--shuomi-page-title-padding-inline:30px}
+}
+/* Root spacing applies only to ordinary business grids. Keep special cockpit,
+   chat heights, nested content grids and independently sized dialogs intact. */
+.showcase-content > :is(div,main,section,article):has(> header:has(h1)){
+ row-gap:var(--shuomi-page-gap,16px);
+}
+.showcase-content :where([data-shuomi-filter="balanced"]){
+ min-width:0;max-width:100%;gap:8px;
+}
+.showcase-content :where([data-shuomi-filter="balanced"] input,[data-shuomi-filter="balanced"] select){
+ min-width:0;max-width:100%;
+}
+.showcase-content :where([class*="_tableWrap_"],[class*="_tableScroll_"],[class*="_tableViewport_"]){
+ min-width:0;max-width:100%;overflow-x:auto;
+}
+.showcase-content :where([role="dialog"][aria-modal="true"]){
+ max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);
+}

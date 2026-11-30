@@ -501,3 +501,29 @@ test("2560px business canvas stays centered across modules and themes",async({pa
   }
  }
 });
+
+test("shared business canvas responds to six desktop viewports without excessive gutters",async({page})=>{
+ test.setTimeout(120000);
+ for(const route of ["/overview/goals","/ai/chat/new","/ai/projects/mine","/data/mine","/stores","/tools/mine"]){
+  await page.goto(entry+route);
+  for(const theme of ["dark","light"]){
+   const toggle=page.getByRole("button",{name:theme==="light"?"切换浅色主题":"切换深色主题"});
+   if(await toggle.isVisible())await toggle.click();
+   for(const [width,height] of [[1280,720],[1366,768],[1440,900],[1600,900],[1920,1080],[2560,1440]]){
+    await page.setViewportSize({width,height});
+    const main=page.locator("main.showcase-content");
+    await expect(main).toBeVisible();
+    const m=await main.evaluate(el=>{
+     const b=el.getBoundingClientRect(),p=el.parentElement!.getBoundingClientRect(),s=getComputedStyle(el);
+     return {width:b.width,available:p.width,offset:Math.abs((b.left-p.left)-(p.right-b.right)),padding:parseFloat(s.paddingLeft),rootWidth:el.firstElementChild?.getBoundingClientRect().width??0};
+    });
+    const padding=width>=1600?24:width>=1440?20:16;
+    const cap=width>=2560?1788:width>=1920?1648:m.available;
+    expect(m.offset,route+" "+width).toBeLessThan(2);
+    expect(m.padding,route+" "+width).toBe(padding);
+    expect(Math.abs(m.width-Math.min(m.available,cap)),route+" "+width).toBeLessThan(2);
+    expect(m.rootWidth,route+" "+width).toBeLessThanOrEqual(m.width-2*padding+2);
+   }
+  }
+ }
+});
