@@ -458,3 +458,22 @@
 .skillWorkflowReader .skillSection h3{font-size:16px}
 .skillWorkflowReader .skillSectionContent p{font-size:15px;line-height:1.9}
 .skillWorkflowReader .skillCaution{border-left:0;border-top:1px solid var(--s-line);padding:12px 0}
+
+
+/* Skill summary leads, with execution steps visually distinct from constraints. */
+.skillWorkflowReader .skillGoalSummary{display:grid;gap:9px;padding:21px 24px;margin:8px 0 19px;background:var(--s-panel);border:1px solid var(--s-line);border-radius:12px}
+.skillGoalSummary small{font-size:13px;color:var(--s-muted);font-weight:650}
+.skillGoalSummary p{font-size:16px;line-height:1.8;color:var(--s-txt);margin:0;white-space:pre-wrap}
+.skillWorkflowReader .skillWorkflowIntro{padding:11px 0 13px}
+.skillWorkflowReader .skillWorkflowIntro strong{font-size:17px;font-weight:720}
+.skillWorkflowReader .skillWorkflowIntro span{font-size:13px}
+.skillWorkflowReader .skillSection{padding:19px 0}
+.skillWorkflowReader .skillWorkflowHeading{align-items:center;gap:13px;margin-bottom:9px}
+.skillWorkflowReader .skillWorkflowHeading span{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:9px;background:var(--s-panel);color:var(--s-txt);font-size:13px}
+.skillWorkflowReader .skillSection h3{font-size:17px;font-weight:700}
+.skillWorkflowReader .skillSectionContent{padding:0 0 0 45px}
+.skillWorkflowReader .skillSectionContent p{font-size:15px;line-height:1.85}
+.skillWorkflowReader .skillSection[data-section-role="source"]{background:var(--s-panel);border:1px solid var(--s-line);border-radius:11px;padding:16px 20px;margin-top:13px}
+.skillWorkflowReader .skillSection[data-section-role="source"] .skillSectionContent{padding-left:45px}
+.skillWorkflowReader .skillCaution{font-size:13px;line-height:1.8}
+@media(max-width:650px){.skillWorkflowReader .skillSectionContent,.skillWorkflowReader .skillSection[data-section-role="source"] .skillSectionContent{padding-left:0}}
