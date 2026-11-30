@@ -950,11 +950,6 @@ html body .showcase-shell > .showcase-main > main.showcase-content:not([data-rou
  main.showcase-content > [data-account-suite]:has(> header h1) {row-gap:max(20px,var(--shuomi-page-gap,20px));}
 }
 
-/* Reserve the same viewport gutter on short and long pages. Otherwise the
-   document scrollbar changes the business canvas width between route visits. */
-@media(min-width:1024px){
- html:has(.showcase-shell){scrollbar-gutter:stable;}
-}
 /* Page roots and their title cards must fill the same available inline size,
    independently of intrinsic grid track sizes and module-specific width rules. */
 html body .showcase-shell > .showcase-main > main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article):has(> header h1){
@@ -962,4 +957,13 @@ html body .showcase-shell > .showcase-main > main.showcase-content:not([data-rou
 }
 html body .showcase-shell > .showcase-main > main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1){
  box-sizing:border-box;inline-size:100%;max-inline-size:100%;min-inline-size:0;justify-self:stretch;
+}
+
+/* At the constrained desktop breakpoint use a shared, conservative canvas cap.
+   1920 - 288px rail - 48px padding - 17px native scrollbar = 1567px.
+   Keep the scrollbar and fixed dialog viewport untouched. */
+@media(min-width:1920px) and (max-width:2559px){
+ .showcase-shell:not([data-sidebar-collapsed]) > .showcase-main {
+  --shuomi-business-width:min(1600px,calc(100vw - var(--console-sidebar-width,288px) - 2 * var(--shuomi-canvas-padding) - 17px));
+ }
 }
