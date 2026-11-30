@@ -7,7 +7,7 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await expect(page).toHaveURL(/chat\/new\?preview=1&taskMode=task/);
  await page.locator("#chat-new-prompt").fill("演示自定义任务");
  await page.getByRole("button",{name:"确认任务草案",exact:true}).click();
- await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"确认创建任务",exact:true}).click();
+ await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:/^(保存任务草案|确认创建任务)$/}).click();
  await page.goto(base+"/ai/tasks/pending");
  await expect(page.getByText("演示自定义任务",{exact:true})).toBeVisible();
  await page.goto(base+"/ai/projects");
@@ -16,7 +16,8 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await page.locator("#chat-new-prompt").fill("制定增长目标和阶段安排");
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  const project=page.getByRole("region",{name:"会话内确认任务"});
- await project.getByRole("textbox",{name:"项目名称"}).fill("演示增长项目");
+ await project.getByRole("button",{name:"查看／调整计划",exact:true}).click();
+  await project.getByRole("textbox",{name:"项目名称"}).fill("演示增长项目");
  await expect(project.getByRole("heading",{name:"项目方案",exact:true})).toBeVisible();
  await project.getByRole("button",{name:"确认创建项目",exact:true}).click();
  await expect(page.getByText(/已创建本地演示项目：演示增长项目/)).toBeVisible();

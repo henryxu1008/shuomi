@@ -124,7 +124,8 @@ for(const theme of ["dark","light"] as const){
   await page.getByRole("button",{name:"确认任务草案",exact:true}).click();
   const dialog=page.getByRole("region",{name:"会话内确认任务"});
   await expect(dialog).toBeVisible();
-  const planner=dialog.getByLabel("任务规划方案",{exact:true});
+  await dialog.getByRole("button",{name:"查看／调整计划",exact:true}).click();
+   const planner=dialog.getByLabel("任务规划方案",{exact:true});
   await expect(planner).toBeVisible();
   for(const label of ["01 · 任务目标","02 · AI 执行计划","03 · 执行准备"]){
    await expect(planner.getByText(label,{exact:true})).toBeVisible();

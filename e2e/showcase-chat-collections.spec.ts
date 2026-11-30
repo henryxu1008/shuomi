@@ -156,7 +156,8 @@ test("conversation stays in original composer for all right-hand work modes",asy
  await right.getByRole("button",{name:"发起项目",exact:true}).click();
  await page.getByLabel("描述你的业务目标").fill("管理本月商品上新");
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
- await page.getByRole("textbox",{name:"项目名称"}).fill("会话内项目");
+ await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"查看／调整计划",exact:true}).click();
+  await page.getByRole("textbox",{name:"项目名称"}).fill("会话内项目");
  await page.getByLabel("会话内确认任务").getByRole("button",{name:"确认创建项目"}).click();
  await expect(thread).toContainText("会话内项目");
  expect(page.url()).toBe(original);
@@ -344,8 +345,8 @@ test("draft 查看 opens concrete outcome previews and keeps task plans in the c
   await composer.getByRole("button",{name:entry.action}).click();
   const confirmation=thread.getByRole("region",{name:"会话内确认任务"});
   await expect(confirmation).toBeVisible();
-  if(entry.kind==="项目"){await expect(confirmation.getByLabel("项目执行计划")).toBeVisible();await expect(confirmation).toContainText("预期成果");await confirmation.getByRole("button",{name:"继续修改",exact:true}).click();continue;}
-  if(entry.kind==="任务"){await expect(confirmation).toContainText("任务目标");await expect(confirmation.getByRole("textbox",{name:"执行步骤1",exact:true})).toBeVisible();await confirmation.getByRole("button",{name:"继续修改",exact:true}).click();await expect(confirmation).toHaveCount(0);continue;}
+  if(entry.kind==="项目"){await confirmation.getByRole("button",{name:"查看／调整计划",exact:true}).click();await expect(confirmation.getByLabel("项目执行计划")).toBeVisible();await expect(confirmation).toContainText("预期成果");await confirmation.getByRole("button",{name:"继续修改",exact:true}).click();continue;}
+  if(entry.kind==="任务"){await confirmation.getByRole("button",{name:"查看／调整计划",exact:true}).click();await expect(confirmation).toContainText("任务目标");await expect(confirmation.getByRole("textbox",{name:"执行步骤1",exact:true})).toBeVisible();await confirmation.getByRole("button",{name:"继续修改",exact:true}).click();await expect(confirmation).toHaveCount(0);continue;}
   await confirmation.getByRole("button",{name:"查看详情"}).click();
   const details=confirmation.getByRole("region",{name:"当前任务计划完整详情"});
   await expect(details).toContainText(entry.topic);
@@ -379,7 +380,8 @@ test("business examples fill complete prompts and create project resource drafts
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  // Review resource creation before the project exists. The Amazon example needs two skills, not a knowledge base.
  const proposal=page.getByRole("region",{name:"会话内确认任务"});
- const resourceSection=proposal.getByLabel("关联资源");
+ await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).click();
+  const resourceSection=proposal.getByLabel("关联资源");
  const skillLine=resourceSection.locator('[class*="projectResourceLine"]').filter({has:page.getByText("技能库",{exact:true})});
  await expect(skillLine).toBeVisible();
  await expect(resourceSection.getByText("知识库",{exact:true})).toHaveCount(0);
@@ -452,7 +454,8 @@ test("project proposal is clear and creation stays separate from starting",async
  await modes.getByRole("button",{name:/美国市场杯子选品项目/}).click();
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  const proposal=page.getByRole("region",{name:"会话内确认任务"});
- for(const text of ["项目目标","项目任务计划","关联资源","预期成果"])await expect(proposal).toContainText(text);
+ await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).click();
+  for(const text of ["项目目标","项目任务计划","关联资源","预期成果"])await expect(proposal).toContainText(text);
  await expect(proposal.getByLabel("项目执行计划")).toBeVisible();
  await expect(proposal.getByRole("button",{name:"选择店铺",exact:true})).toHaveCount(0);
  await expect(proposal.getByRole("checkbox")).toHaveCount(0);
@@ -530,7 +533,8 @@ test("wide history preview restores the actual work mode and pending project pro
  await modes.getByRole("button",{name:/美国市场杯子选品项目/}).click();
  await page.getByRole("button",{name:"生成项目计划",exact:true}).click();
  const proposal=page.getByRole("region",{name:"会话内确认任务"});
- await proposal.getByRole("textbox",{name:"项目名称"}).fill("恢复项目方案");
+ await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).click();
+  await proposal.getByRole("textbox",{name:"项目名称"}).fill("恢复项目方案");
  await proposal.getByRole("textbox",{name:"任务1名称",exact:true}).fill("恢复后的品牌核对任务");
  await expect(proposal).toContainText("预期成果");
  await nav.getByRole("button",{name:"最近",exact:true}).click();
@@ -547,7 +551,8 @@ test("wide history preview restores the actual work mode and pending project pro
   else await dialog.getByRole("button",{name:"继续会话"}).click();
  }
  await expect(modes.getByRole("button",{name:"发起项目",exact:true})).toHaveAttribute("aria-pressed","true");
- await expect(proposal.getByRole("textbox",{name:"项目名称"})).toHaveValue("恢复项目方案");
+ if(await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).isVisible())await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).click();
+  await expect(proposal.getByRole("textbox",{name:"项目名称"})).toHaveValue("恢复项目方案");
  await expect(proposal.getByRole("textbox",{name:"任务1名称",exact:true})).toHaveValue("恢复后的品牌核对任务");
  await expect(proposal.getByRole("button",{name:"确认创建项目"})).toBeVisible();
  await proposal.getByRole("button",{name:"确认创建项目"}).click();

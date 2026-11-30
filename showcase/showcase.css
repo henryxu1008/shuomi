@@ -864,7 +864,7 @@ main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,arti
    Use the shell for the top inset, not each module's own padding. Scope to
    actual page headings; nested content headings and dialog titles are excluded. */
 main.showcase-content {
- --shuomi-title-font:26px;
+ --shuomi-title-font:28px;
  --shuomi-title-line:34px;
  --shuomi-title-copy-font:14px;
  --shuomi-title-copy-line:22px;
@@ -892,10 +892,10 @@ main.showcase-content {
  main.showcase-content{--shuomi-title-font:23px;--shuomi-title-line:30px;--shuomi-title-copy-font:13px;--shuomi-title-copy-line:20px;--shuomi-title-crumb-font:13px;--shuomi-title-crumb-line:19px}
 }
 main.showcase-content:not([data-route="/workbench"]):has(> :is(div,main,section,article) > header:has(h1):not([hidden])) {
- padding-top:var(--shuomi-page-title-offset)!important;
+ padding-top:0!important;
 }
 main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article):has(> header:has(h1)) {
- padding-top:0!important;
+ padding-top:var(--shuomi-page-title-offset)!important;
  align-content:start;
 }
 main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1) {
@@ -928,3 +928,7 @@ main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,arti
 }
 main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1) > div:has(>h1) {min-width:0}
 main.showcase-content > :is(div,main,section,article) > [data-section] {margin-block:0!important}
+
+@media(min-width:1280px){
+ main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1) h1 {white-space:nowrap!important}
+}
