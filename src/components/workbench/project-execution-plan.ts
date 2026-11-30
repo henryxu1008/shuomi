@@ -4,6 +4,32 @@ import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTas
 
 export {orderedProjectTasks,isFiniteExecutionTask,firstIncompleteTaskIndex} from "./project-step-order";
 
+/**
+ * Preview-only rule matcher for stage INPUT references, not an AI invocation.
+ * Do not attach a skill merely because it belongs to the project. The user can
+ * review and override the binding in Project Center before confirmation.
+ */
+export function suggestStageResourceIds(stage:{title:string;detail:string},links:readonly {id:string;kind:string;label:string}[]):string[]{
+ const text=(stage.title+" "+stage.detail).toLowerCase();
+ const uses=(pattern:RegExp)=>pattern.test(text);
+ return [...new Set(links.filter(link=>{
+  const label=link.label.toLowerCase();
+  if(link.kind==="store")return uses(/店铺|订单|刊登|上架|履约|库存|价格|销售|经营/);
+  if(link.kind==="batch"||link.kind==="product"||link.kind==="data")return uses(/商品|批次|sku|数据|采集|原始|分析|选品|产品/);
+  if(link.kind==="report")return uses(/引用.{0,8}报告|参考.{0,8}报告|依据.{0,8}报告|已有报告/);
+  if(link.kind==="knowledge")return uses(/规则|规范|合规|标准|知识|调研|研究|审核/);
+  if(link.kind==="skill"||link.kind==="agent"||link.kind==="tool"){
+   if(/标题|文案/.test(label))return uses(/标题|文案/);
+   if(/轮播|主图|图片|图像|印花|pod/i.test(label))return uses(/轮播|主图|图片|图像|印花|pod/i);
+   if(/采集|抓取/.test(label))return uses(/采集|抓取/);
+   if(/选品|货盘/.test(label))return uses(/选品|商品筛选|货盘/);
+   if(/诊断|经营|利润/.test(label))return uses(/诊断|经营|利润/);
+   return Boolean(label)&&text.includes(label);
+  }
+  return false;
+ }).map(link=>link.id))];
+}
+
 /** Freeze AI-proposed stages and linked resources when the user confirms the project plan. */
 export function confirmPlannedProject(org:string,member:string,id:string):{ok:boolean;message:string}{
  const project=readPreviewProjects(org,member).find(p=>p.id===id);
