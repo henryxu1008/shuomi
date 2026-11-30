@@ -1095,3 +1095,32 @@
 .conversationPlanButtons button.primary{background:var(--cn-primary);border-color:var(--cn-primary);color:#fff}
 .thread>.inlineConfirmation:has(.projectPlan),.thread>.inlineConfirmation:has(.planningTaskWorkspace){align-self:flex-start;width:min(100%,940px);max-width:940px;box-sizing:border-box}
 @media(max-width:650px){.thread>.inlineConfirmation:has(.conversationPlanSummary){width:100%}.conversationPlanButtons button{flex:1}}
+
+/* Narrow chat-sized planning cards, rather than full-width work forms. */
+.thread>.inlineConfirmation:has(.conversationPlanSummary),
+.inlineConfirmation:has(.conversationPlanSummary){
+  align-self:flex-start!important;
+  width:min(100%,560px)!important;
+  max-width:560px!important;
+  box-sizing:border-box;
+}
+.thread>.inlineConfirmation:has(.projectPlan),
+.thread>.inlineConfirmation:has(.planningTaskWorkspace),
+.inlineConfirmation:has(.projectPlan),
+.inlineConfirmation:has(.planningTaskWorkspace){
+  align-self:flex-start!important;
+  width:min(100%,720px)!important;
+  max-width:720px!important;
+  box-sizing:border-box;
+}
+.conversationPlanSummary{gap:8px}
+.conversationPlanButtons{padding-top:3px}
+.planningTaskWorkspace .projectPlanBlock,.projectPlan .projectPlanBlock{padding:11px 12px}
+@media(max-width:650px){
+  .thread>.inlineConfirmation:has(.conversationPlanSummary),
+  .thread>.inlineConfirmation:has(.projectPlan),
+  .thread>.inlineConfirmation:has(.planningTaskWorkspace),
+  .inlineConfirmation:has(.conversationPlanSummary),
+  .inlineConfirmation:has(.projectPlan),
+  .inlineConfirmation:has(.planningTaskWorkspace){width:100%!important;max-width:100%!important}
+}
