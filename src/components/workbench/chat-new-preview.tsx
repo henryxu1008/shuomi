@@ -379,7 +379,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       else if(prompt.includes("每周")){setScheduleFrequency("weekly");setScheduleWeekday(prompt.includes("周五")?"5":"1");}
     }
     if(modeIndex===2){
-      setExistingProjectId("");setProjectName(prompt.split(/[，；。\n]/)[0].replace(/^(?:帮我|请|为我)?(?:创建|建立|新建)(?:一个)?/,"").trim().slice(0,32));
+      setExistingProjectId("");setProjectName(prompt.split(/[，；。\n]/)[0].replace(/^(?:帮我|请|为我)?(?:创建|建立|新建)(?:一个)?/,"").trim().slice(0,32));setProjectResourceDraft(null);setProjectResourceDraftNotice("");setProjectResourceExcluded([]);setProjectSteps(null);if(/杯子选品|亚马逊.*T恤商品优化/.test(prompt)){setSelectedStores([]);setSelectedResources([]);}
       if(/已有经营分析报告/.test(prompt)){
         const report=readPreviewReports(organizationId,memberId).reports.find(r=>/经营|复盘/.test(r.title));
         if(report)setSelectedResources(old=>[...new Set([...old,report.title])]);
@@ -491,8 +491,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const missingProjectKinds=projectSuggestedNames.filter(item=>!projectLinks.some(link=>link.kind===item.kind&&link.label===item.name));
   const openAiProjectDraft=(kind:"knowledge"|"skill",name?:string)=>{
    const suggested=name||projectSuggestedNames.find(row=>row.kind===kind)?.name||(kind==="knowledge"?"项目业务知识":"项目执行技能");
-   const sections=createLocalReviewDraft(kind,suggested+"\\n"+draft,selectedResourceNames,validSelectedStores)||[];
-   setProjectResourceDraft({kind,name:suggested,content:sections.map(section=>section.heading+"\\n"+section.content).join("\\n\\n")});
+   const sections=createLocalReviewDraft(kind,suggested+"\n"+draft,selectedResourceNames,validSelectedStores)||[];
+   setProjectResourceDraft({kind,name:suggested,content:sections.map(section=>section.heading+"\n"+section.content).join("\n\n")});
    setProjectResourceDraftNotice("已生成可编辑的演示草案，审核确认后保存到对应资源库并引用。");
   };
   const saveAiProjectDraft=()=>{
@@ -526,7 +526,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");
     if(original)void requestOutcome(index,original.text);
   };
-  const startNewConversation = () => { onAction(""); setChatActive(false); setConversationId(crypto.randomUUID());setMessages([]);setGuideFor(null);setExpandedDraftId(null);setConfirmDetailsOpen(false); setDraft(""); setConfirmation(false); setModeIndex(0); setSelectedResources([]); setSelectedStores([]); setFiles([]); setLinkedProjectId("");setExistingProjectId("");setProjectName("");setProjectSteps(null);setTaskTitle("");setTaskSteps([]);setProjectResourceExcluded([]);setShowExistingProject(false);setPrepareProjectResources(true); };
+  const startNewConversation = () => { onAction(""); setChatActive(false); setConversationId(crypto.randomUUID());setMessages([]);setGuideFor(null);setExpandedDraftId(null);setConfirmDetailsOpen(false); setDraft(""); setConfirmation(false); setModeIndex(0); setSelectedResources([]); setSelectedStores([]); setFiles([]); setLinkedProjectId("");setExistingProjectId("");setProjectName("");setProjectSteps(null);setTaskTitle("");setTaskSteps([]);setProjectResourceExcluded([]);setShowExistingProject(false);setPrepareProjectResources(true);setProjectResourceDraft(null);setProjectResourceDraftNotice(""); };
   const handleApproval = (message: PreviewMessage, confirm: boolean) => {
     if (!message.approval) return;
     if(confirm&&!(message.jobStatus==="ready"&&message.outcomeSections?.length)){onAction("尚未生成完整成果，无法确认保存");return;}
