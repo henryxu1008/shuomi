@@ -167,3 +167,12 @@
 .knowledgeReaderNotice{font-size:13px;line-height:1.7}
 .detailDialog .dialogFooter,.editorDialog .dialogFooter{padding:16px 30px}
 @media(max-width:700px){.detailDialog,.editorDialog{width:calc(100vw - 16px);max-height:94dvh}.detailDialog .dialogHeader,.editorDialog .dialogHeader,.detailDialog .detailContent,.detailDialog .dialogFooter{padding-left:18px;padding-right:18px}.knowledgeReaderFacts{grid-template-columns:1fr}}
+
+
+/* 2026-12: Knowledge editor uses headings and thin rules, not stacked bordered tiles. */
+.editorDialog .editorChapters{gap:0}
+.editorDialog .editorChapter{padding:15px 0;border:0;border-bottom:1px solid var(--kg-line);border-radius:0;background:transparent;box-shadow:none;gap:8px}
+.editorDialog .editorChapter .editField{font-size:15px;gap:9px}
+.editorDialog .editorChapter textarea{height:auto;min-height:44px;max-height:none;overflow:hidden;resize:none;font-size:15px;line-height:1.8;border-radius:9px;background:var(--kg-raised)}
+.editorDialog .editorSection{gap:15px}
+.editorDialog .editorHeading small{font-size:13px}
