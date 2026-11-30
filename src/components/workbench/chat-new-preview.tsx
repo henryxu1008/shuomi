@@ -591,7 +591,6 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     if(suggestion)issues.push("建议增加结果保存和异常通知步骤");
     setScheduleReview({fingerprint:scheduleReviewFingerprint,issues,suggestion});
   };
-  const summaryPlanName=modeIndex===2?(projectName.trim()||projectPlan.goal||planningText):modeIndex===1?(scheduledName.trim()||planningText.split(/[，。；\\n]/)[0]):(taskTitle.trim()||planningText.split(/[，。；\\n]/)[0]);
   const checkPlanningSummary=()=>{if(modeIndex===2)checkProjectPlan();else if(modeIndex===1)reviewScheduledPlan();else reviewTaskPlan();};
   const taskStepResourceInfo=(step:string)=>{
     if(/选择|读取|批次|商品|SKU|采集/.test(step))return "输入 · 我的数据中的商品或批次";
@@ -613,6 +612,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const matchingNames=normalizeChatResources(resourceCatalog,[...selectedResources,...suggestedResources.map(r=>r.name)]);
   const projectLinks=resolveSelectedLinks(matchingNames);
   const projectPlan=buildProjectPlan(planningText);
+  const summaryPlanName=modeIndex===2?(projectName.trim()||projectPlan.goal||planningText):modeIndex===1?(scheduledName.trim()||planningText.split(/[，。；\\n]/)[0]):(taskTitle.trim()||planningText.split(/[，。；\\n]/)[0]);
   const editableProjectSteps=projectSteps??projectPlan.stages;
   const projectCheckFingerprint=JSON.stringify({goal:planningText,name:projectName,stages:editableProjectSteps,resources:selectedResources,stores:selectedStores});
   const checkProjectPlan=()=>{
