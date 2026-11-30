@@ -733,3 +733,56 @@
 .projectPlan .projectPhases li.projectPhaseCard .planningTaskInput{display:block;font-size:12px;line-height:1.4}
 .projectPlan .projectPhases li.projectPhaseCard .planningTaskInput:first-child{font-size:13px;font-weight:650}
 @media(max-width:760px){.planningSplit,.projectPlanColumns{grid-template-columns:minmax(0,1fr)}.planningResourceSummary{grid-template-columns:70px minmax(0,1fr) auto}}
+
+
+/* Project planning: explicit grid placement prevents the period/actions cell
+   from sharing the title cell (older generic >div rules caused overlap). */
+.projectPlan .projectPhases li.projectPhaseCard{
+  grid-template-columns:34px minmax(0,1fr) auto;
+  grid-template-rows:minmax(0,auto);
+  align-items:center;
+  min-width:0;
+}
+.projectPlan .projectPhases li.projectPhaseCard>div:first-of-type{
+  grid-column:2;
+  grid-row:1;
+  display:grid;
+  gap:3px;
+  min-width:0;
+  padding:0;
+  align-self:center;
+}
+.projectPlan .projectPhases li.projectPhaseCard>div.planningTaskActions{
+  grid-column:3;
+  grid-row:1;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  justify-self:end;
+  gap:5px;
+  padding:0;
+  min-width:40px;
+}
+.projectPlan .projectPhases li.projectPhaseCard .planningTaskInput{
+  box-sizing:border-box;
+  min-height:25px;
+  height:auto;
+  line-height:1.45;
+  text-overflow:ellipsis;
+}
+.planningResourceSummary{
+  grid-template-columns:64px minmax(0,1fr) auto;
+  min-width:0;
+}
+.planningResourceSummary strong{
+  min-width:0;
+  white-space:nowrap;
+}
+.planningResourceSummary span{
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+@container (max-width:480px){
+ .projectPlan .projectPhases li.projectPhaseCard{grid-template-columns:32px minmax(0,1fr) auto}
+ .projectPlan .projectPhases li.projectPhaseCard>div.planningTaskActions{grid-column:3;grid-row:1}
+}
