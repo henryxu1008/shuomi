@@ -821,7 +821,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         </div>}
         {modeIndex===6&&planDetailExpanded&&<div className={styles.planningTaskWorkspace} aria-label="任务规划方案">
           <section className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>01 · 任务目标</strong><button type="button" className={styles.projectTextButton} onClick={()=>setPlanDetailExpanded(false)}>返回摘要</button></div>
-            <label className={styles.taskNameInline}><span>任务名称</span><input aria-label="任务名称" value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder={planningText.slice(0,40)||"输入任务名称"}/></label>
+            <label className={styles.taskNameInline}><span>任务名称</span><textarea aria-label="任务名称" rows={2} value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder={planningText||"输入任务名称"}/></label>
             <p className={styles.taskGoalNote}>{planningText}</p>
           </section>
           <section className={styles.projectPlanBlock}>
