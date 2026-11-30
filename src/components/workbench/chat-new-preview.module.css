@@ -1167,3 +1167,24 @@
  .inlineConfirmation:has(.conversationPlanSummary):has(> .taskPlanClose){padding-top:38px!important}
  .conversationPlanSummary ol li{padding:7px}
 }
+
+/* Content-density responsive summary: avoid wide empty rows and excess cards. */
+.thread>.inlineConfirmation:has(.conversationPlanSummary[data-density="compact"]),
+.inlineConfirmation:has(.conversationPlanSummary[data-density="compact"]){
+ width:min(100%,565px)!important;max-width:565px!important
+}
+.thread>.inlineConfirmation:has(.conversationPlanSummary[data-density="spacious"]),
+.inlineConfirmation:has(.conversationPlanSummary[data-density="spacious"]){
+ width:min(100%,640px)!important;max-width:640px!important
+}
+.conversationPlanSummary{gap:8px}
+.conversationPlanSummary ol{gap:0;border:1px solid var(--cn-border);border-radius:8px;overflow:hidden;background:var(--cn-inset)}
+.conversationPlanSummary ol li{min-height:35px;padding:6px 10px;border:0;border-radius:0;background:transparent;gap:9px}
+.conversationPlanSummary ol li+li{border-top:1px solid var(--cn-border)}
+.conversationPlanSummary ol li b{width:24px;height:24px}
+.conversationPlanTop{padding-bottom:8px}
+.conversationPlanButtons{padding-top:9px}
+@media(max-width:650px){
+ .thread>.inlineConfirmation:has(.conversationPlanSummary[data-density]),
+ .inlineConfirmation:has(.conversationPlanSummary[data-density]){width:100%!important;max-width:100%!important}
+}
