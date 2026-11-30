@@ -115,7 +115,9 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
   const match=part.match(/^【([^】]+)】\s*/);
   return {title:match?.[1]||"知识内容",body:part.replace(/^【[^】]+】\s*/,"").trim()};
  }).filter(part=>part.body)||[];
- const knowledgeScope=selectedKnowledge?.name.includes("SHEIN")?"SHEIN · 美国站":selectedKnowledge?.name.includes("POD")?"POD 商品业务":"按知识内容确定";
+ const knowledgeDefinition=selectedKnowledge?.definition?.kind==="knowledge"?selectedKnowledge.definition:selectedKnowledge?decodeResourceText("knowledge",selectedKnowledge.name,selectedKnowledge.description):null;
+ const knowledgeScope=knowledgeDefinition?.fields.find(field=>field.key==="scope")?.value||"尚未明确适用范围";
+ const knowledgeSource=knowledgeDefinition?.fields.find(field=>field.key==="source")?.value||"暂无可核验的资料来源";
  const editItem=state.items.find(x=>x.id===editor);
  const updateItem=(item:KnowledgeItem,changes:Partial<KnowledgeItem>,message:string)=>save({...state,items:state.items.map(x=>x.id===item.id?{...x,...changes,updated:Date.now()}:x)},message);
  return <div className={styles.root} data-my-knowledge-groups>
@@ -144,10 +146,10 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
   {selectedKnowledge&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setReading(null)}}><section className={`${styles.dialog} ${styles.detailDialog}`} role="dialog" aria-modal="true" aria-label="知识库完整内容">
    <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 查看内容</small><h2>{selectedKnowledge.name}</h2></div><button type="button" aria-label="关闭知识内容" onClick={()=>setReading(null)}>×</button></header>
    <div className={styles.detailMeta}><span>来源：{selectedKnowledge.origin}</span><span>分组：{selectedKnowledge.group||"未分组"}</span><span>更新：{selectedKnowledge.updated?new Date(selectedKnowledge.updated).toLocaleDateString("zh-CN"):"—"}</span></div>
-   <div className={styles.detailContent}>
-    <section className={styles.detailSection}><h3>知识简介</h3><p>{selectedKnowledge.name}，用于相关工作中的规范核对与资料参考。</p></section>
-    <section className={styles.detailSection}><h3>适用范围</h3><p>{knowledgeScope} · 按任务需要引用，不强制绑定项目</p></section>
-    <section className={styles.detailSection}><h3>知识内容</h3><div className={styles.knowledgeSections}>{knowledgeSections.map((part,index)=><article key={index} className={styles.knowledgeSection}><h4>{part.title}</h4><p>{part.body}</p></article>)}</div></section>
+   <div className={`${styles.detailContent} ${styles.knowledgeReader}`}>
+    <div className={styles.knowledgeReaderFacts}><div><small>适用范围</small><p>{knowledgeScope}</p></div><div><small>资料核验</small><p>{knowledgeSource}</p></div></div>
+    <section className={styles.detailSection}><h3>完整知识条目</h3><div className={styles.knowledgeSections}>{knowledgeSections.map((part,index)=><article key={index} className={styles.knowledgeSection}><h4>{part.title}</h4><p>{part.body}</p></article>)}</div></section>
+    <p className={styles.knowledgeReaderNotice}>知识内容仅供当前授权范围内检索引用；来源待核验时不得作为已确认的官方规则或市场事实。</p>
    </div>
    <footer className={styles.dialogFooter}><button type="button" onClick={()=>setReading(null)}>关闭</button><button className={styles.primary} type="button" onClick={()=>{setReading(null);router.push("/workbench/ai/chat/new?preview=1&knowledgeMode=reference&knowledgeId="+encodeURIComponent(selectedKnowledge.id)+"&knowledgeName="+encodeURIComponent(selectedKnowledge.name))}}>使用知识</button></footer>
   </section></div>}
