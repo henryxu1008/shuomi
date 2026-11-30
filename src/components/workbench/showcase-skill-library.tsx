@@ -268,9 +268,9 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  {detailPreview&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setDetailSkill(null)}}><section className={`${styles.groupDialog} ${styles.skillDetailDialog}`} role="dialog" aria-modal="true" aria-label="完整技能定义">
   <header className={styles.skillDialogHeader}><div><small>我的技能 / 查看内容</small><h2>{detailPreview.name}</h2></div><button type="button" aria-label="关闭技能详情" onClick={()=>setDetailSkill(null)}>×</button></header>
   <div className={styles.skillMeta}><span>来源：我的</span><span>所属分组：{groupState.assignments["personal:"+detailPreview.name]||"未分组"}</span><span>状态：已启用（演示配置）</span></div>
-  <div className={styles.skillDetailBody}><section className={styles.skillSection}><h3>技能简介</h3><p>{detailPreview.name}，用于在会话中按定义的步骤辅助处理业务。</p></section>
-   {skillDetailSections.map((part,index)=><section className={styles.skillSection} key={part.key}><h3>{part.title}</h3><div className={styles.skillSectionContent}>{part.body.split(/\n/).map((line,i)=><p key={i}>{line}</p>)}</div></section>)}
-   <p className={styles.skillCaution}>已启用表示技能可被选择，不代表已接入真实经营数据或后台自动执行服务。</p>
+  <div className={`${styles.skillDetailBody} ${styles.skillWorkflowReader}`}><div className={styles.skillWorkflowIntro}><strong>能力定义与执行顺序</strong><span>输入 → 执行 → 输出 → 验收</span></div>
+   {skillDetailSections.map((part,index)=><section className={styles.skillSection} key={part.key}><div className={styles.skillWorkflowHeading}><span>{String(index+1).padStart(2,"0")}</span><h3>{part.title}</h3></div><div className={styles.skillSectionContent}>{part.body.split(/\n/).map((line,i)=><p key={i}>{line}</p>)}</div></section>)}
+   <p className={styles.skillCaution}>本页为技能定义；实际调用仍须检查输入、工具权限、执行器和验收规则。不可将“已启用”视作执行成功。</p>
   </div>
   <footer className={styles.skillDialogFooter}><button type="button" onClick={()=>setDetailSkill(null)}>关闭</button><button className={styles.primary} type="button" onClick={()=>{chat("reference",detailPreview.name);setDetailSkill(null)}}>使用技能</button></footer>
  </section></div>}
