@@ -9,7 +9,7 @@ import {readPreviewProjects} from "./showcase-project-data";
 import {ensureRebuiltDemoSuite} from "./showcase-suite-reset-2026";
 import {downloadReportDocx,printReportPdf} from "./report-download";
 
-export type PreviewReport={id:string;title:string;type:string;createdAt:number;favorite:boolean;group:string;summary:string;projectId?:string;documentPath?:string;source?:"chat"|"demo"|"task"};
+export type PreviewReport={id:string;title:string;type:string;createdAt:number;favorite:boolean;group:string;summary:string;definition?:ResourceDefinition;projectId?:string;documentPath?:string;source?:"chat"|"demo"|"task"};
 type ReportStore={groups:string[];reports:PreviewReport[]};
 export const projectDemoReports:PreviewReport[]=[
  {id:"demo-report-growth",title:"SHEIN 美国站利润诊断准备报告（演示）",type:"经营报告",projectId:"demo-project-shein-growth",createdAt:Date.now()-7200000,favorite:false,group:"",summary:`一、报告定位
@@ -91,8 +91,8 @@ export function readPreviewReports(org:string,member:string):ReportStore{
  catch{return {groups:[],reports:scopedDemoReports(org,member)}}
 }
 export function writePreviewReports(org:string,member:string,data:ReportStore){sessionStorage.setItem(key(org,member),JSON.stringify(data));window.dispatchEvent(new CustomEvent("shuomi-reports-changed"))}
-export function savePreviewReport(org:string,member:string,title:string,summary:string,projectId?:string){
- const previous=readPreviewReports(org,member);const report:PreviewReport={id:crypto.randomUUID(),title:title.trim().slice(0,100),type:"调研报告",createdAt:Date.now(),favorite:false,group:"",summary,projectId,source:projectId?"task":"chat"};
+export function savePreviewReport(org:string,member:string,title:string,summary:string,projectId?:string,definition?:ResourceDefinition){
+ const previous=readPreviewReports(org,member);const report:PreviewReport={id:crypto.randomUUID(),title:title.trim().slice(0,100),type:"调研报告",createdAt:Date.now(),favorite:false,group:"",summary,definition:definition??decodeResourceText("report",title,summary),projectId,source:projectId?"task":"chat"};
  if(!report.title)return null;
  writePreviewReports(org,member,{...previous,reports:[report,...previous.reports]});return report;
 }
@@ -195,7 +195,7 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
  const save=(next:ReportStore,message:string)=>{try{writePreviewReports(organizationId,memberId,next);setStore(next);setNotice(message)}catch{setNotice("演示数据保存失败，请检查浏览器存储权限")}};
  const updateReport=(id:string,changes:Partial<PreviewReport>)=>save({...store,reports:store.reports.map(r=>r.id===id?{...r,...changes}:r)},"已更新报告");
  const beginReportEdit=(report:PreviewReport)=>{
-  setDetail(null);setEditReportId(report.id);setEditReportTitle(report.title);setEditReportDefinition(decodeResourceText("report",report.title,parseReportSections(report.summary).map(section=>"【"+section.heading.replace(/[【】]/g,"")+"】\n"+section.body).join("\n\n")));setEditReportError("");
+  setDetail(null);setEditReportId(report.id);setEditReportTitle(report.title);setEditReportDefinition(report.definition?.kind==="report"?report.definition:decodeResourceText("report",report.title,parseReportSections(report.summary).map(section=>"【"+section.heading.replace(/[【】]/g,"")+"】\n"+section.body).join("\n\n")));setEditReportError("");
  };
  const saveReportEdit=()=>{
   if(!editReportId)return;
@@ -206,7 +206,7 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
   const active=store.reports.find(report=>report.id===editReportId);
   if(!active||active.source==="demo"){setEditReportError("演示示例报告为只读，不可直接修改");return;}
   const summary=encodeResourceDefinition({...editReportDefinition,title});
-  updateReport(editReportId,{title,summary});
+  updateReport(editReportId,{title,summary,definition:{...editReportDefinition,title}});
   setEditReportId(null);setEditReportError("");
  };
  const toggleFavorite=(id:string)=>{try{const next={...store,reports:store.reports.map(r=>r.id===id?{...r,favorite:!r.favorite}:r)};writePreviewReports(organizationId,memberId,next);setStore(next);setNotice("");}catch{setNotice("收藏状态保存失败，请检查浏览器存储权限")}};
