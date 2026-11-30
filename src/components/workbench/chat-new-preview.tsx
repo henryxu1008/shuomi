@@ -13,7 +13,7 @@ import {readPreviewProjects, createPreviewProject, savePreviewProject, projectTe
 import {readEnabledPreviewSkills,readPersonalPreviewSkills,savePersonalPreviewSkill} from "./showcase-skill-library";
 import {savePersonalKnowledge,readKnowledgeState} from "./showcase-knowledge-groups";
 import {savePreviewReport,readPreviewReports} from "./showcase-report-center";
-import {decodeResourceSections,validateResourceDefinition,prepareGeneratedArtifact,resourceFields,type ResourceDefinition} from "./resource-definition-schema";
+import {decodeResourceSections,validateResourceDefinition,prepareGeneratedArtifact,resourceReadiness,resourceFields,type ResourceDefinition} from "./resource-definition-schema";
 import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
 
 // Stable mode indices are used by existing tasks, schedules and project links.
@@ -719,7 +719,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const updated={...item,artifactTitle:knowledgeDraftTitle.trim(),outcomeSections:def.fields.map(field=>({heading:field.label,content:field.value.trim()}))};
     setMessages(rows=>rows.map(row=>row.id===item.id?updated:row));
     setKnowledgeDraftError("");
-    if(confirm){handleApproval(updated,true);setExpandedDraftId(null);setKnowledgeDraftSections(null);}
+    if(confirm&&handleApproval(updated,true)){setExpandedDraftId(null);setKnowledgeDraftSections(null);}
   };
   const saveArtifactDraft=(item:PreviewMessage,confirm:boolean)=>{
     const draft=artifactDraft;
@@ -730,11 +730,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const updated={...item,artifactTitle:draft.title.trim().slice(0,100),outcomeSections:normalized};
     setMessages(old=>old.map(row=>row.id===item.id?updated:row));
     setKnowledgeDraftError("");
-    if(confirm){handleApproval(updated,true);setExpandedDraftId(null);setArtifactDraft(null);}
+    if(confirm&&handleApproval(updated,true)){setExpandedDraftId(null);setArtifactDraft(null);}
   };
   const handleApproval = (message: PreviewMessage, confirm: boolean) => {
-    if (!message.approval) return;
-    if(confirm&&!(message.jobStatus==="ready"&&message.outcomeSections?.length)){onAction("尚未生成完整成果，无法确认保存");return;}
+    if (!message.approval) return false;
+    if(confirm&&!(message.jobStatus==="ready"&&message.outcomeSections?.length)){onAction("尚未生成完整成果，无法确认保存");return false;}
     const labels: Record<ApprovalKind, string> = { knowledge: "知识库", skill: "技能", report: "报告" };
     const label = labels[message.approval];
     let savedResourceName="";let savedResourceId="";
@@ -743,15 +743,15 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       const title=(message.artifactTitle||message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("报告主题："))?.slice(5).trim());
       if(title){try{
         const saved=savePreviewReport(organizationId,memberId,title,(message.outcomeSections||[]).map((section,i)=>(/^(?:[一二三四五六七八九十]+、|第[一二三四五六七八九十0-9]+[章节部分][：:]?|【[^】]+】)/.test(section.heading)?section.heading:"【"+section.heading.replace(/[【】]/g,"")+"】")+"\n"+section.content).join("\n\n"),projectId||undefined,decodeResourceSections("report",title,message.outcomeSections||[]));
-        if(!saved){onAction("报告主题为空，未保存演示报告");return;}
+        if(!saved){onAction("报告主题为空，未保存演示报告");return false;}
         savedResourceName=saved.title;savedResourceId=saved.id;
-      }catch{onAction("报告演示数据保存失败，请检查浏览器存储权限");return}}
+      }catch{onAction("报告演示数据保存失败，请检查浏览器存储权限");return false;}}
     }
     if(confirm&&message.approval==="knowledge"){
       const name=message.artifactTitle||message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("主题：")||line.startsWith("整理主题："))?.replace(/^(主题：|整理主题：)/,"").trim();
-      if(name){try{if(!savePersonalKnowledge(organizationId,memberId,name,(message.outcomeSections||[]).map(section=>"【"+section.heading.replace(/[【】]/g,"")+"】\n"+section.content).join("\n\n"),decodeResourceSections("knowledge",name,message.outcomeSections||[]))){onAction("同名知识条目已存在，请修改标题后再保存");return;}savedResourceName=name;savedResourceId=readKnowledgeState(organizationId,memberId).items.find(k=>k.name===name.trim().slice(0,80)&&k.origin==="我的")?.id||"";}catch{onAction("知识库演示记录保存失败");return}}
+      if(name){try{if(!savePersonalKnowledge(organizationId,memberId,name,(message.outcomeSections||[]).map(section=>"【"+section.heading.replace(/[【】]/g,"")+"】\n"+section.content).join("\n\n"),decodeResourceSections("knowledge",name,message.outcomeSections||[]))){onAction("同名知识条目已存在，请修改标题后再保存");return false;}savedResourceName=name;savedResourceId=readKnowledgeState(organizationId,memberId).items.find(k=>k.name===name.trim().slice(0,80)&&k.origin==="我的")?.id||"";}catch{onAction("知识库演示记录保存失败");return false;}}
     }
-    if(confirm&&message.approval==="skill"){const goal=message.artifactTitle||(/亚马逊.*轮播图/.test(message.request||"")?"亚马逊高转化轮播图技能":/亚马逊.*标题/.test(message.request||"")?"亚马逊高质量标题技能":(message.request||"").split("\n")[0].replace(/^(?:帮我创建一个|帮我创建|创建)/,"").trim().slice(0,80)||(message.text.split("\n").find(line=>line.startsWith("技能目标："))?.slice(5).trim()||message.outcomeSections?.[0]?.heading||"技能流程草案"));if(goal){savedResourceName=skillEntry.mode==="edit"&&skillEntry.name?skillEntry.name:goal;savedResourceId=readPersonalPreviewSkills(organizationId,memberId).find(s=>s.name===savedResourceName)?.id||crypto.randomUUID();if(!savePersonalPreviewSkill({id:savedResourceId,name:savedResourceName,description:(message.outcomeSections||[]).map(section=>"【"+section.heading.replace(/[【】]/g,"")+"】\n"+section.content).join("\n\n")||goal,definition:decodeResourceSections("skill",savedResourceName,message.outcomeSections||[])},organizationId,memberId)){onAction("技能保存失败，请检查浏览器存储权限");return;}}}
+    if(confirm&&message.approval==="skill"){const goal=message.artifactTitle||(/亚马逊.*轮播图/.test(message.request||"")?"亚马逊高转化轮播图技能":/亚马逊.*标题/.test(message.request||"")?"亚马逊高质量标题技能":(message.request||"").split("\n")[0].replace(/^(?:帮我创建一个|帮我创建|创建)/,"").trim().slice(0,80)||(message.text.split("\n").find(line=>line.startsWith("技能目标："))?.slice(5).trim()||message.outcomeSections?.[0]?.heading||"技能流程草案"));if(goal){savedResourceName=skillEntry.mode==="edit"&&skillEntry.name?skillEntry.name:goal;savedResourceId=readPersonalPreviewSkills(organizationId,memberId).find(s=>s.name===savedResourceName)?.id||crypto.randomUUID();if(!savePersonalPreviewSkill({id:savedResourceId,name:savedResourceName,description:(message.outcomeSections||[]).map(section=>"【"+section.heading.replace(/[【】]/g,"")+"】\n"+section.content).join("\n\n")||goal,definition:decodeResourceSections("skill",savedResourceName,message.outcomeSections||[])},organizationId,memberId)){onAction("技能保存失败，请检查浏览器存储权限");return false;}}}
     if(confirm&&savedResourceName&&savedResourceId&&projectId){
       const project=readPreviewProjects(organizationId,memberId).find(item=>item.id===projectId&&item.status!=="已归档");
       if(project&&!project.started){
@@ -768,6 +768,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       text: confirm ? "已在本次演示中确认加入" + label + "。"+(message.approval==="knowledge"?"可在「我的知识库」管理，后续通过「资源与能力」引用；知识库不会自行执行任务。":message.approval==="skill"?"可在「我的技能」查看，后续在会话中引用并指定具体任务；保存技能不会自动运行。":"可在「我的报告」查看或收藏，必要时关联项目继续复盘。")+" 当前为本地演示，生成的资源在AI工作台对应菜单中管理。" : "好的，请在下方告诉我需要调整的内容，我会更新这份" + label + "草案。",
     }));
     onAction(confirm ? "演示确认加入" + label : "继续修改" + label + "草案");
+    return true;
   };
   const startProject=(id:string)=>{
     try{
@@ -1053,6 +1054,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           <textarea ref={node=>{if(node){node.style.height="auto";node.style.height=node.scrollHeight+"px"}}} onInput={event=>{event.currentTarget.style.height="auto";event.currentTarget.style.height=event.currentTarget.scrollHeight+"px"}} aria-label={"知识正文"+index} rows={3} value={section.content} onChange={event=>updateKnowledgeDraft(index,"content",event.target.value)} placeholder={index===2?"注明来源链接、来源时间和核验状态":index===3?"注明版本、更新日期和失效条件":"填写知识内容"}/>
         </section>)}
       </div>:<div className={styles.artifactSections}>{previewSections(item).map((section,index)=><section key={section.heading} data-section-role={resourceSectionRole(kind,section.heading)} className={styles.artifactKnowledgeSection}><h3>{kind==="knowledge"?cleanResourceHeading(section.heading):String(index+1).padStart(2,"0")+"  "+cleanResourceHeading(section.heading)}</h3><p>{section.content}</p></section>)}</div>}
+      {editing&&(()=>{const definition=kind==="knowledge"?decodeResourceSections("knowledge",knowledgeDraftTitle,knowledgeDraftSections||[]):artifactDraft;if(!definition)return null;const missing=validateResourceDefinition(definition);const check=resourceReadiness(definition);return <div className={styles.artifactCheck} role="status" aria-live="polite"><strong>内容检查 · {missing.length?"需补充字段":check.warnings.length?"待人工核验":"结构完整"}</strong>{missing.map((issue,i)=><p key={"missing-"+i}>{issue}</p>)}{check.warnings.map((warning,i)=><p key={"review-"+i}>{warning}</p>)}</div>})()}
       <p className={styles.knowledgeDraftNotice}>{kind==="knowledge"?"请核实资料来源和有效版本后保存。":kind==="skill"?"保存技能定义不代表已接入执行器；实际调用仍须校验权限与验收规则。":"报告应保留可核验的数据来源与统计口径，不将演示内容当作真实经营结果。"}</p>
     </div>
     <footer>{knowledgeDraftError&&<span className={styles.knowledgeDraftError} role="alert">{knowledgeDraftError}</span>}<button type="button" onClick={()=>setExpandedDraftId(null)}>关闭</button><button type="button" onClick={()=>kind==="knowledge"?saveKnowledgeDraft(item,false):saveArtifactDraft(item,false)}>保存修改</button><button className={styles.primary} type="button" onClick={()=>kind==="knowledge"?saveKnowledgeDraft(item,true):saveArtifactDraft(item,true)}>{kind==="knowledge"?"确认加入知识库":kind==="skill"?"确认保存技能":"确认加入报告"}</button></footer></section></div>})()}
