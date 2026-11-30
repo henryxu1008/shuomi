@@ -824,7 +824,7 @@ main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,arti
  .showcase-content{--shuomi-page-title-offset:20px;--shuomi-page-title-height:116px;--shuomi-page-title-padding-block:16px;--shuomi-page-title-padding-inline:20px}
 }
 @media(min-width:1440px){
- .showcase-content{--shuomi-page-title-offset:24px;--shuomi-page-title-height:124px;--shuomi-page-title-padding-block:18px;--shuomi-page-title-padding-inline:22px}
+ .showcase-content{--shuomi-page-title-offset:24px;--shuomi-page-title-height:130px;--shuomi-page-title-padding-block:20px;--shuomi-page-title-padding-inline:24px}
 }
 @media(min-width:1600px){
  .showcase-content{--shuomi-page-title-offset:28px;--shuomi-page-title-height:132px;--shuomi-page-title-padding-block:20px;--shuomi-page-title-padding-inline:24px}
