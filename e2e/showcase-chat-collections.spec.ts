@@ -461,7 +461,10 @@ test("project proposal is clear and creation stays separate from starting",async
   await expect(draft).toHaveCount(0);
  }
  await expect(proposal.getByLabel("关联资源")).toContainText("执行准备已匹配");
+ await proposal.getByLabel("项目执行计划").getByRole("listitem").first().getByRole("button",{name:"修改",exact:true}).click();
  await proposal.getByRole("textbox",{name:"任务1名称",exact:true}).fill("核对美国杯子品牌资料");
+ await proposal.getByLabel("项目执行计划").getByRole("listitem").first().getByRole("button",{name:"完成",exact:true}).click();
+ await expect(proposal.getByLabel("项目执行计划").getByRole("listitem").first()).toContainText("核对美国杯子品牌资料");
  await proposal.getByRole("button",{name:"确认创建项目"}).click();
  const thread=page.getByLabel("聊天记录");
  await expect(thread).toContainText("待启动");
@@ -526,6 +529,7 @@ test("wide history preview restores the actual work mode and pending project pro
  const proposal=page.getByRole("region",{name:"会话内确认任务"});
  await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).click();
   await proposal.getByRole("textbox",{name:"项目名称"}).fill("恢复项目方案");
+ await proposal.getByLabel("项目执行计划").getByRole("listitem").first().getByRole("button",{name:"修改",exact:true}).click();
  await proposal.getByRole("textbox",{name:"任务1名称",exact:true}).fill("恢复后的品牌核对任务");
  await expect(proposal).toContainText("执行准备");
  await nav.getByRole("button",{name:"最近",exact:true}).click();
@@ -544,7 +548,11 @@ test("wide history preview restores the actual work mode and pending project pro
  await expect(modes.getByRole("button",{name:"发起项目",exact:true})).toHaveAttribute("aria-pressed","true");
  if(await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).isVisible())await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).click();
   await expect(proposal.getByRole("textbox",{name:"项目名称"})).toHaveValue("恢复项目方案");
- await expect(proposal.getByRole("textbox",{name:"任务1名称",exact:true})).toHaveValue("恢复后的品牌核对任务");
+ const restoredStep=proposal.getByLabel("项目执行计划").getByRole("listitem").first();
+ if(await restoredStep.getByRole("button",{name:"修改",exact:true}).isVisible())await restoredStep.getByRole("button",{name:"修改",exact:true}).click();
+ await expect(restoredStep.getByRole("textbox",{name:"任务1名称",exact:true})).toHaveValue("恢复后的品牌核对任务");
+ await restoredStep.getByRole("button",{name:"完成",exact:true}).click();
+ await expect(restoredStep).toContainText("恢复后的品牌核对任务");
  await expect(proposal.getByRole("button",{name:"确认创建项目"})).toBeVisible();
  await proposal.getByRole("button",{name:"确认创建项目"}).click();
  await expect(page.getByLabel("聊天记录")).toContainText("恢复项目方案");
