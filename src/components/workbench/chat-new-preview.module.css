@@ -1262,3 +1262,27 @@
 .scheduleStepsSection .taskSimpleSteps{gap:6px}
 .scheduleStepsSection .taskSimpleSteps li{padding:7px 9px}
 @media(max-width:650px){.projectPlanColumns[data-compact="true"] .projectPhaseCard{grid-template-columns:27px minmax(0,1fr)}.projectPlanColumns[data-compact="true"] .planningTaskActions{grid-column:2;justify-content:flex-end}}
+
+/* Final project editor density: content-sized rows; one resource per line. */
+.projectGoalBlock .projectGoalFields{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:center!important}
+.projectGoalBlock .projectGoalFields .projectNameField{width:100%;min-width:0}
+.projectGoalActions{display:flex;align-items:center;gap:8px;min-width:0}
+.projectPeriodBadge{font-size:12px;padding:5px 9px;line-height:1.2;border:1px solid var(--cn-border);border-radius:6px;background:var(--cn-inset);white-space:nowrap;color:var(--cn-text)}
+.projectGoalBlock .projectPlanHeading{gap:8px}
+.projectGoalBlock .projectGoalSummary{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.projectPlanColumns[data-compact="true"] .projectPhaseCard{display:grid!important;grid-template-columns:30px minmax(0,1fr) 38px!important;grid-template-rows:auto!important;align-items:center!important;gap:8px!important;min-height:0!important;padding:8px 10px!important}
+.projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard>b{grid-column:1!important;grid-row:1!important;align-self:center}
+.projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard>div:nth-child(2){grid-column:2!important;grid-row:1!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-self:center!important;gap:2px!important;padding:0!important}
+.projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard>div.projectPhaseCardActions,
+.projectPlanColumns[data-compact="true"] .projectPhases li.projectPhaseCard>div.planningTaskActions{grid-column:3!important;grid-row:1!important;align-self:center!important;justify-self:end!important;padding:0!important;display:flex!important}
+.projectPlanColumns[data-compact="true"] .projectTaskTitleInput{width:100%;height:29px!important;min-height:29px!important;max-height:29px!important;line-height:20px!important;padding:4px 6px!important;border-color:transparent!important;white-space:nowrap!important;text-overflow:ellipsis!important;overflow:hidden!important;font-size:14px!important;font-weight:650!important}
+.projectPlanColumns[data-compact="true"] .projectTaskDetailInput{width:100%;height:28px!important;min-height:28px!important;max-height:84px!important;line-height:19px!important;padding:3px 6px!important;resize:vertical;overflow:auto;font-size:13px!important;white-space:pre-wrap!important}
+.projectPlanColumns[data-compact="true"] .projectResourceCards{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:0!important}
+.projectPlanColumns[data-compact="true"] .projectResourceLine{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto!important;align-items:center!important;gap:8px!important;padding:9px 2px!important;border:0!important;border-bottom:1px solid var(--cn-border)!important;border-radius:0!important;background:transparent!important;min-height:40px!important}
+.projectPlanColumns[data-compact="true"] .projectResourceLine>div:first-child{grid-column:1!important;grid-row:1!important;display:grid!important;gap:2px!important;min-width:0}
+.projectPlanColumns[data-compact="true"] .projectResourceLine>div.projectResourceActions{grid-column:2!important;grid-row:1!important;display:flex!important;gap:6px!important;align-self:center!important;justify-self:end!important;white-space:nowrap!important}
+.projectPlanColumns[data-compact="true"] .projectResourceLine>button{grid-column:2!important;grid-row:1!important;align-self:center!important;justify-self:end!important}
+.projectPlanColumns[data-compact="true"] .projectResourceLine strong{font-size:13px!important;line-height:1.5!important;overflow-wrap:anywhere}
+.projectPlanColumns[data-compact="true"] .projectResourceLine small{font-size:12px!important;line-height:1.4!important}
+.projectPlanColumns[data-compact="true"] .projectResourceActions button{font-size:12px!important;padding:6px 8px!important}
+@media(max-width:520px){.projectPlanColumns[data-compact="true"] .projectResourceLine{grid-template-columns:minmax(0,1fr)!important}.projectPlanColumns[data-compact="true"] .projectResourceLine>div.projectResourceActions{grid-column:1!important;grid-row:2!important;justify-self:end!important}.projectPlanColumns[data-compact="true"] .projectResourceLine>button{grid-column:1!important;grid-row:2!important}}
