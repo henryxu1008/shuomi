@@ -540,15 +540,14 @@ test("shared business canvas responds to six desktop viewports without excessive
    await expect(root).toBeVisible();
    const blocks=root.locator(':scope > header,:scope > [class*="knowledgeTabRow"],:scope > [aria-label="选择知识库"],:scope > [aria-label="知识引用说明"]');
    await expect(blocks).toHaveCount(4);
+   for(const block of await blocks.all())await expect(block).toBeVisible();
+   await expect.poll(async()=>root.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    const children=Array.from(el.querySelectorAll(':scope > header,:scope > [class*="knowledgeTabRow"],:scope > [aria-label="选择知识库"],:scope > [aria-label="知识引用说明"]'));
+    return Math.max(...children.map(child=>{const b=child.getBoundingClientRect();return Math.max(Math.abs(b.x-r.x),Math.abs(b.width-r.width));}));
+   }),{message:theme+" "+width+" knowledge section alignment"}).toBeLessThan(2);
    const ref=await root.boundingBox();
    expect(ref).not.toBeNull();
-   for(const block of await blocks.all()){
-    await expect(block).toBeVisible();
-    const b=await block.boundingBox();
-    expect(b).not.toBeNull();
-    expect(Math.abs(b!.x-ref!.x)).toBeLessThan(2);
-    expect(Math.abs(b!.width-ref!.width)).toBeLessThan(2);
-   }
    for(const tab of ["official","mine"]){
     await page.goto(entry+"/ai/knowledge/"+tab);
     const sub=page.locator('[data-library-page="knowledge-'+tab+'"]');

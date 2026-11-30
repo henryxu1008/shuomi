@@ -975,3 +975,11 @@ main.showcase-content[data-route^="/workbench/listing/"] > :is(div,main,section,
   max-inline-size:min(var(--shuomi-business-width),calc(100vw - var(--console-sidebar-width,288px) - 2 * var(--shuomi-canvas-padding) - 17px));
  }
 }
+
+/* Knowledge landing: all four sections use the exact same grid track. */
+html body .showcase-shell > .showcase-main > main.showcase-content > [data-library-hub="knowledge"] {
+ box-sizing:border-box;grid-template-columns:minmax(0,1fr);justify-items:stretch;padding-inline:0!important;
+}
+html body .showcase-shell > .showcase-main > main.showcase-content > [data-library-hub="knowledge"] > :is(header,[class*="knowledgeTabRow"],[aria-label="选择知识库"],[aria-label="知识引用说明"]) {
+ box-sizing:border-box;inline-size:100%!important;max-inline-size:100%!important;min-inline-size:0;margin-inline:0!important;justify-self:stretch;grid-column:1 / -1;
+}
