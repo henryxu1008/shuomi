@@ -5242,3 +5242,23 @@
 :global(.light) .goalsPreview .goalDeleteDialog p{color:#6f6b7d}
 :global(.light) .goalsPreview .goalDeleteDialog button{background:#f8f7fa;color:#444050;border-color:#e6e6f1}
 :global(.light) .goalsPreview .goalDeleteDialog footer button.primary{background:#7367f0;color:#fff;border-color:#7367f0}
+
+/* Knowledge sections must share the outer business canvas, not a second 1600px cap. */
+.libraryHubPreview[data-library-hub="knowledge"] {
+ display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;
+ width:100%;max-width:none;min-width:0;margin-inline:0;padding-inline:0;
+ gap:var(--shuomi-page-gap,16px);
+}
+.libraryHubPreview[data-library-hub="knowledge"] > :is(.header,.knowledgeTabRow,.knowledgeIntroGrid,.knowledgeIntroFlow) {
+ box-sizing:border-box;width:100%;max-width:none;min-width:0;margin-inline:0;justify-self:stretch;
+}
+.libraryHubPreview[data-library-hub="knowledge"] > .header {
+ min-height:var(--shuomi-page-title-height,130px);
+ padding:var(--shuomi-page-title-padding-block,20px) var(--shuomi-page-title-padding-inline,24px);
+ border-radius:6px;
+}
+.libraryHubPreview[data-library-hub="knowledge"] .knowledgeIntroLead,
+.libraryHubPreview[data-library-hub="knowledge"] .knowledgeIntroSupporting {
+ margin:0;display:inline;font-size:inherit;font-weight:400;line-height:inherit;
+}
+.libraryHubPreview[data-library-hub="knowledge"] .knowledgeIntroSupporting::before{content:" "}

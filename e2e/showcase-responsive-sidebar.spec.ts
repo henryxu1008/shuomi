@@ -527,3 +527,37 @@ test("shared business canvas responds to six desktop viewports without excessive
   }
  }
 });
+
+ test("knowledge landing and tabs use the shared business canvas at desktop widths",async({page})=>{
+ test.setTimeout(100000);
+ for(const [width,height] of [[1280,720],[1440,900],[1920,1080],[2560,1440]]){
+  await page.setViewportSize({width,height});
+  for(const theme of ["dark","light"]){
+   await page.goto(entry+"/ai/knowledge");
+   const toggle=page.getByRole("button",{name:theme==="light"?"切换浅色主题":"切换深色主题"});
+   if(await toggle.isVisible())await toggle.click();
+   const root=page.locator('[data-library-hub="knowledge"]');
+   await expect(root).toBeVisible();
+   const blocks=root.locator(':scope > header,:scope > [class*="knowledgeTabRow"],:scope > [aria-label="选择知识库"],:scope > [aria-label="知识引用说明"]');
+   await expect(blocks).toHaveCount(4);
+   const ref=await root.boundingBox();
+   expect(ref).not.toBeNull();
+   for(const block of await blocks.all()){
+    await expect(block).toBeVisible();
+    const b=await block.boundingBox();
+    expect(b).not.toBeNull();
+    expect(Math.abs(b!.x-ref!.x)).toBeLessThan(2);
+    expect(Math.abs(b!.width-ref!.width)).toBeLessThan(2);
+   }
+   for(const tab of ["official","mine"]){
+    await page.goto(entry+"/ai/knowledge/"+tab);
+    const sub=page.locator('[data-library-page="knowledge-'+tab+'"]');
+    await expect(sub).toBeVisible();
+    const b=await sub.boundingBox();
+    expect(b).not.toBeNull();
+    expect(Math.abs(b!.x-ref!.x)).toBeLessThan(2);
+    expect(Math.abs(b!.width-ref!.width)).toBeLessThan(2);
+   }
+  }
+ }
+});

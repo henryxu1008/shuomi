@@ -3232,3 +3232,17 @@
  .supplyDetailPreview .catalogApplyLayout>article{padding:16px;}
  .supplyDetailPreview .catalogApplyActions .primary{width:100%;}
 }
+
+/* Knowledge subpages follow the same shared business edges. */
+.libraryDetailPreview[data-library-page^="knowledge-"]{
+ width:100%;max-width:none;min-width:0;margin-inline:0;padding-inline:0;
+ grid-template-columns:minmax(0,1fr);gap:var(--shuomi-page-gap,16px);
+}
+.libraryDetailPreview[data-library-page^="knowledge-"] > :is(header,section,nav,div):not([role="dialog"]){
+ min-width:0;max-width:100%;box-sizing:border-box;
+}
+.libraryDetailPreview[data-library-page^="knowledge-"] > .header{
+ width:100%;margin-inline:0;border-radius:6px;
+ min-height:var(--shuomi-page-title-height,130px);
+ padding:var(--shuomi-page-title-padding-block,20px) var(--shuomi-page-title-padding-inline,24px);
+}
