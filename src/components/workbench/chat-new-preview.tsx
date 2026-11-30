@@ -110,7 +110,8 @@ function previewSections(message:PreviewMessage):{heading:string;content:string}
 
 /** Reviewable local work products; these never claim AI or external-source execution. */
 function createLocalReviewDraft(kind:ApprovalKind,prompt:string,resources:string[],stores:string[]):OutcomeSection[]|null{
- const title=prompt.split("\n")[0].replace(/^(?:主题|技能目标|报告主题|整理主题)[:：]\s*/,"").trim().slice(0,80)||"未命名内容";
+ const baseTitle=prompt.split("\\n")[0].replace(/^(?:主题|技能目标|报告主题|整理主题)[:：]\\s*/,"").trim().slice(0,80)||"未命名内容";
+ const title=kind==="knowledge"&&/亚马逊.*运营规则/.test(prompt)?"亚马逊平台运营规则":kind==="knowledge"&&/美国市场.*杯子.*品牌/.test(prompt)?"美国市场杯子品牌":kind==="skill"&&/亚马逊.*轮播图/.test(prompt)?"亚马逊高转化轮播图技能":kind==="skill"&&/亚马逊.*标题/.test(prompt)?"亚马逊高质量标题技能":baseTitle;
  const original=prompt.match(/(?:资料原文|规则原文|原始资料)[:：]([\s\S]*)/)?.[1]?.trim();
  if(kind==="knowledge"&&/亚马逊平台运营规则/.test(prompt))return [
  {heading:title,content:"亚马逊美国站卖家运营规则·待核实知识草案"},
@@ -492,7 +493,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       const name=message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("主题：")||line.startsWith("整理主题："))?.replace(/^(主题：|整理主题：)/,"").trim();
       if(name){try{if(!savePersonalKnowledge(organizationId,memberId,name,(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n"))){onAction("同名知识条目已存在，请修改标题后再保存");return;}savedResourceName=name;savedResourceId=readKnowledgeState(organizationId,memberId).items.find(k=>k.name===name.trim().slice(0,80)&&k.origin==="我的")?.id||"";}catch{onAction("知识库演示记录保存失败");return}}
     }
-    if(confirm&&message.approval==="skill"){const goal=(message.text.split("\n").find(line=>line.startsWith("技能目标："))?.slice(5).trim()||message.outcomeSections?.[0]?.content?.split("\n")[0]||"技能流程草案");if(goal){savedResourceName=skillEntry.mode==="edit"&&skillEntry.name?skillEntry.name:goal;savedResourceId=readPersonalPreviewSkills(organizationId,memberId).find(s=>s.name===savedResourceName)?.id||crypto.randomUUID();savePersonalPreviewSkill({id:savedResourceId,name:savedResourceName,description:(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n")||goal},organizationId,memberId);}}
+    if(confirm&&message.approval==="skill"){const goal=/亚马逊.*轮播图/.test(message.request||"")?"亚马逊高转化轮播图技能":/亚马逊.*标题/.test(message.request||"")?"亚马逊高质量标题技能":(message.request||"").split("\n")[0].replace(/^(?:帮我创建一个|帮我创建|创建)/,"").trim().slice(0,80)||(message.text.split("\n").find(line=>line.startsWith("技能目标："))?.slice(5).trim()||message.outcomeSections?.[0]?.heading||"技能流程草案");if(goal){savedResourceName=skillEntry.mode==="edit"&&skillEntry.name?skillEntry.name:goal;savedResourceId=readPersonalPreviewSkills(organizationId,memberId).find(s=>s.name===savedResourceName)?.id||crypto.randomUUID();savePersonalPreviewSkill({id:savedResourceId,name:savedResourceName,description:(message.outcomeSections||[]).map(section=>section.heading+"\n"+section.content).join("\n\n")||goal},organizationId,memberId);}}
     if(confirm&&savedResourceName&&savedResourceId&&projectId){
       const project=readPreviewProjects(organizationId,memberId).find(item=>item.id===projectId&&item.status!=="已归档");
       if(project&&!project.started){
