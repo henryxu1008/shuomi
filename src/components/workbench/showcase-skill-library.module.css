@@ -412,3 +412,17 @@
  padding-inline:21px;
 }
 @media(max-width:720px){.shell[data-skill-flow="home"] > .skillIntroFlow{padding-inline:15px}}
+
+/* Skill details read as a compact execution specification, never as a report. */
+.skillWorkflowReader{gap:0;padding-top:12px;padding-bottom:16px;align-content:start}
+.skillWorkflowIntro{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px;border-bottom:1px solid var(--s-line);padding:6px 0 13px;margin-bottom:3px}
+.skillWorkflowIntro strong{font-size:14px;color:var(--s-txt)}
+.skillWorkflowIntro span{font-size:12px;color:var(--s-muted)}
+.skillWorkflowReader .skillSection{display:block;border-bottom:1px solid var(--s-line);padding:12px 0}
+.skillWorkflowHeading{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
+.skillWorkflowHeading span{font-size:11px;font-weight:700;color:var(--s-muted);min-width:20px}
+.skillWorkflowReader .skillSection h3{font-size:14px;line-height:1.6}
+.skillWorkflowReader .skillSectionContent{background:transparent;border:0;border-radius:0;padding:0 0 0 32px;gap:3px}
+.skillWorkflowReader .skillSectionContent p{font-size:13px;line-height:1.75}
+.skillWorkflowReader .skillCaution{margin-top:12px;border-left:2px solid var(--s-line);padding:8px 12px}
+@media(max-width:650px){.skillWorkflowReader .skillSectionContent{padding-left:0}}
