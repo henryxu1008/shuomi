@@ -242,7 +242,7 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
   <section className={styles.toolbar} aria-label="报告筛选">
    <form className={styles.searchForm} onSubmit={e=>{e.preventDefault();setSearch(query);setPage(1)}}><input aria-label="搜索报告" placeholder="搜索报告名称或关键词" value={query} onChange={e=>setQuery(e.target.value)}/><button type="submit" className={styles.primary}>确定</button></form>
    <div className={styles.controls}>
-    <select aria-label="报告类型" value={type} onChange={e=>{setType(e.target.value);setPage(1)}}><option>全部类型</option><option>调研报告</option><option>经营报告</option><option>其他报告</option></select>
+    <div className={styles.reportTypeChips} role="group" aria-label="报告类型">{["全部类型","调研报告","经营报告","其他报告"].map(label=><button key={label} type="button" aria-pressed={type===label} onClick={()=>{setType(label);setPage(1)}}>{label}</button>)}</div>
     <WorkbenchDateRange label="选择报告日期" from={from} to={to} onChange={(start,end)=>{setFrom(start);setTo(end);setPage(1)}}/>
         <button type="button" onClick={()=>setShowGroups(true)}>管理分组</button>
     <button type="button" onClick={reset}>重置</button>
