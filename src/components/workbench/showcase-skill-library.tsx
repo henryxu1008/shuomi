@@ -4,6 +4,7 @@ import {useState,useEffect,useRef} from "react";
 import {useRouter} from "next/navigation";
 import {BookOpen, LibraryBig, Users, Info, Layers3, MessageSquare, Zap} from "lucide-react";
 import styles from "./showcase-skill-library.module.css";
+import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition} from "./resource-definition-schema";
 import {ensureFirstGrowthDiagnosisSkill} from "./first-growth-project-demo";
 import {readPreviewProjects} from "./showcase-project-data";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
@@ -105,14 +106,16 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const openSkillEditor=(name:string)=>{
   const skill=personal.find(item=>item.name===name);if(!skill)return;
   setEditSkillId(skill.id||skill.name);setEditSkillName(skill.name);
-  setEditParts(splitSkillDefinition(skill.description));setEditError("");setMoreSkill(null);setDetailSkill(null);
+  setEditParts(decodeResourceText("skill",skill.name,skill.description).fields.map(field=>({key:field.key,title:field.label,body:field.value})));setEditError("");setMoreSkill(null);setDetailSkill(null);
  };
  const saveSkillEdit=()=>{
   if(!editingSkill)return;const name=editSkillName.trim();
   const parts=editParts.map(part=>({...part,title:part.title.trim(),body:part.body.trim()}));
-  if(!name||parts.some(part=>!part.title||!part.body)){setEditError("请填写技能名称及每个章节的标题和正文");return}
+  const normalized=decodeResourceText("skill",name,parts.map(part=>"【"+part.title+"】\n"+part.body).join("\n\n"));
+  const errors=validateResourceDefinition(normalized);
+  if(errors.length){setEditError(errors.join("；"));return}
   if(personal.some(item=>item!==editingSkill&&item.name===name)){setEditError("技能名称重复，请修改后保存");return}
-  const next={...editingSkill,name,description:parts.map(part=>"【"+part.title+"】\n"+part.body).join("\n\n")};
+  const next={...editingSkill,name,description:encodeResourceDefinition(normalized)};
   try{
    const changed=personal.map(item=>item===editingSkill?next:item);
    sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify(changed));
@@ -275,14 +278,10 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
   <header className={styles.skillDialogHeader}><div><small>我的技能 / 编辑</small><h2>编辑技能内容</h2><p>逐项维护技能的目标、输入、执行步骤、输出和异常处理。</p></div><button type="button" aria-label="关闭技能编辑" onClick={()=>setEditSkillId(null)}>×</button></header>
   <div className={styles.skillEditBody}>
    <section className={styles.skillEditSection}><h3><span>01</span> 基本信息</h3><label>技能名称<input aria-label="技能名称" maxLength={100} value={editSkillName} onChange={e=>setEditSkillName(e.target.value)} required/></label></section>
-   <section className={styles.skillEditSection}><h3><span>02</span> 技能内容与执行规则</h3><small>每个章节可独立编辑；建议包括输入条件、处理步骤、输出结果和使用边界。</small>
-    {editParts.map((part,index)=><div className={styles.skillEditPart} key={part.key}><div className={styles.skillEditPartHeader}><strong>章节 {index+1}</strong><button type="button" disabled={editParts.length===1} onClick={()=>setEditParts(old=>old.filter(p=>p.key!==part.key))}>删除章节</button></div>
-     <label>章节标题<input aria-label={"技能章节"+(index+1)+"标题"} maxLength={60} value={part.title} onChange={e=>setEditParts(old=>old.map(p=>p.key===part.key?{...p,title:e.target.value}:p))}/></label>
-     <label>章节正文<textarea aria-label={"技能章节"+(index+1)+"正文"} rows={Math.max(4,Math.min(10,part.body.split("\n").length+2))} value={part.body} onChange={e=>setEditParts(old=>old.map(p=>p.key===part.key?{...p,body:e.target.value}:p))}/></label>
-    </div>)}
-    <button type="button" className={styles.addSkillPart} onClick={()=>setEditParts(old=>[...old,{key:crypto.randomUUID(),title:"",body:""}])}>＋ 添加章节</button>
+   <section className={styles.skillEditSection}><h3><span>02</span> 执行定义</h3><small>按照固定的技能字段维护。模型与工具调用尚需在真实执行服务中配置并验收；保存定义不会触发执行。</small>
+    {editParts.map((part,index)=><div className={styles.skillEditPart} key={part.key}><label>{part.title}<textarea aria-label={"技能"+part.title} rows={Math.max(3,Math.min(9,part.body.split("\n").length+2))} value={part.body} onChange={e=>setEditParts(old=>old.map(p=>p.key===part.key?{...p,body:e.target.value}:p))}/></label></div>)}
    </section>
-   <section className={styles.skillEditSection}><h3><span>03</span> 保存前检查</h3><p>共 {editParts.length} 个章节。保存后更新原技能，资源 ID 保持不变；引用与后台执行配置不会自动变更。</p></section>
+   <section className={styles.skillEditSection}><h3><span>03</span> 保存前检查</h3><p>固定六项执行字段。保存后更新原技能，资源 ID 保持不变；引用与后台执行配置不会自动变更。</p></section>
   </div>{editError&&<p className={styles.skillEditError} role="alert">{editError}</p>}
   <footer className={styles.skillDialogFooter}><button type="button" onClick={()=>setEditSkillId(null)}>取消</button><button type="submit" className={styles.primary}>保存修改</button></footer>
  </form></div>}
