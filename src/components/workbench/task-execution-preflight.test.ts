@@ -19,6 +19,16 @@ describe("preview task execution preflight",()=>{
   const check=inspectExecutionRequest({resourceIds:["missing","t1"]},resources,[],{});
   expect(check.findings.filter(f=>f.kind==="resource").every(f=>f.status==="missing")).toBe(true);
  });
+ it("uses kind plus ID to distinguish similarly identified resource records",()=>{
+  const collided=[
+   {id:"shared",name:"标题定义",kind:"skill",capability:"invoke" as const,available:true},
+   {id:"shared",name:"审核知识",kind:"knowledge",capability:"read" as const,available:true}
+  ];
+  const typed=inspectExecutionRequest({resourceRefs:[{id:"shared",kind:"knowledge"}]},collided,[]);
+  expect(typed.findings.find(f=>f.kind==="resource")?.label).toContain("知识库");
+  const legacy=inspectExecutionRequest({resourceIds:["shared"]},collided,[]);
+  expect(legacy.findings.find(f=>f.kind==="resource")?.status).toBe("missing");
+ });
  it("blocks expired or disconnected stores",()=>{
   const check=inspectExecutionRequest({storeIds:["store1"]},resources,stores,{now:Date.parse("2027-02-01T00:00:00Z")});
   expect(check.findings.find(f=>f.kind==="store")?.status).toBe("blocked");
