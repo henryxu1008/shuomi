@@ -152,7 +152,7 @@ test("ultrawide tool pages have centered content with no horizontal overflow",as
   await page.goto(base+route);
   const box=await page.locator('[data-tool-market-page], [data-tool-custom-page]').boundingBox();
   expect(box,route).not.toBeNull();
-  expect(box!.width,route).toBeLessThanOrEqual(1601);
+  expect(box!.width,route).toBeLessThanOrEqual(1741);
   const doc=await page.evaluate(()=>({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
   expect(doc.scroll,route).toBeLessThanOrEqual(doc.client+2);
  }

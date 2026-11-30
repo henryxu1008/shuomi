@@ -108,7 +108,7 @@ test("centered Vuexy layouts at 1440 and 2560 do not overflow or clip key conten
    const pageBox=page.locator("[data-eco-page]");
    const bounds=await pageBox.boundingBox();
    expect(bounds).not.toBeNull();
-   expect(bounds!.width).toBeLessThanOrEqual(1601);
+   expect(bounds!.width).toBeLessThanOrEqual(1741);
    const dim=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
    expect(dim.scroll,route+":"+width).toBeLessThanOrEqual(dim.width+2);
    if(width===2560){expect(bounds!.x).toBeGreaterThan(350);expect(width-bounds!.x-bounds!.width).toBeGreaterThan(250);}

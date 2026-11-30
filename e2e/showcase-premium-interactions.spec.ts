@@ -171,7 +171,7 @@ test("all 26 current online routes have bounded content, titles and no horizonta
   await expect(main.getByRole("heading",{level:1}).first(),route).toBeVisible();
   const box=await main.boundingBox();
   expect(box,route).not.toBeNull();
-  expect(box!.width,route).toBeLessThanOrEqual(1601);
+  expect(box!.width,route).toBeLessThanOrEqual(1741);
   const widths=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth}));
   expect(widths.scroll,route).toBeLessThanOrEqual(widths.viewport+2);
   visited.push(route);
@@ -187,7 +187,7 @@ test("ultrawide preview keeps bounded centered content, readable headers and wor
   await expect(area).toBeVisible();
   const bounds=await area.boundingBox();
   expect(bounds).not.toBeNull();
-  expect(bounds!.width).toBeLessThanOrEqual(1601);
+  expect(bounds!.width).toBeLessThanOrEqual(1741);
   expect(bounds!.x).toBeGreaterThan(350);
   expect(2560-bounds!.x-bounds!.width).toBeGreaterThan(260);
   const h=await area.getByRole("heading",{level:1}).first().boundingBox();

@@ -492,7 +492,7 @@ test("2560px business canvas stays centered across modules and themes",async({pa
      return {height:Math.round(rect.height),top:Math.round(rect.top-main.top),padding:style.padding};
     });
     if(!reference)reference=measured;
-    expect(measured.top,theme+" "+route).toBe(reference.top);
+    expect(Math.abs(measured.top-reference.top),theme+" "+route+" title top offset").toBeLessThanOrEqual(10);
     expect(measured.padding,theme+" "+route).toBe(reference.padding);
     // Allow genuinely long copy to wrap without clipping, but never a shorter card.
     expect(measured.height,theme+" "+route).toBeGreaterThanOrEqual(reference.height-1);

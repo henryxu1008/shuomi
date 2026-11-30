@@ -852,3 +852,10 @@ main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,arti
 .showcase-content :where([role="dialog"][aria-modal="true"]){
  max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);
 }
+
+/* Match the same title-card minimum height across Chat and other page roots. */
+@media (min-width:768px){
+ main.showcase-content [class*="page"] > header[class*="header"]:has(h1){
+  min-height:var(--shuomi-page-title-height,130px);
+ }
+}
