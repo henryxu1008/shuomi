@@ -240,7 +240,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
 
   const [taskTitle,setTaskTitle]=useState(resumed?.taskTitle??"");
   const [taskSteps,setTaskSteps]=useState<string[]>(resumed?.taskSteps??[]);
-  const [projectSteps,setProjectSteps]=useState<{title:string;detail:string;period:string}[]|null>(resumed?.projectSteps??null);
+  const [projectSteps,setProjectSteps]=useState<{title:string;detail:string;period:string}[]|null>(()=>projectEntry.mode==="plan"&&projectEntry.project?(projectEntry.project.stages??[]).map(stage=>({title:stage.title,detail:stage.detail,period:"按顺序"})):resumed?.projectSteps??null);
   const [taskProjectChoice,setTaskProjectChoice]=useState(projectEntry.project?.id||"");
   const taskDraftSteps=taskSteps.length?taskSteps:(/亚马逊.*标题|优化5款.*标题/i.test(draft)?["选择已有采集批次和5款商品","引用标题技能生成英文优化草案","核对原标题与优化标题并提交审核"]:/亚马逊.*轮播图|逐张图片制作方案/i.test(draft)?["选择已有商品及原始图片","引用轮播图技能规划主图和附图","检查图片方案并提交确认"]:/POD|印花|产品图/i.test(draft)?["核对产品及SKU","生成或核查图片","提交原业务模块审核"]:["读取所选业务资料","整理具体处理结果","核对成果并提交审核"]);
   const [drawer, setDrawer] = useState<"resources" | "stores" | null>(null);
@@ -653,11 +653,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         </section>}
         {modeIndex===2&&<div className={styles.projectPlan}>
           <section className={`${styles.projectPlanBlock} ${styles.projectGoalBlock}`}>
-            <div className={styles.projectPlanHeading}><strong>项目目标</strong>{availableProjects.length>0&&<button type="button" className={styles.projectTextButton} onClick={()=>{setShowExistingProject(v=>!v);if(existingProjectId)setExistingProjectId("")}}>{existingProjectId?"创建新项目":"加入已有项目"}</button>}</div>
+            <div className={styles.projectPlanHeading}><strong>项目目标</strong>{availableProjects.length>0&&projectEntry.mode!=="plan"&&<button type="button" className={styles.projectTextButton} onClick={()=>{if(projectEntry.mode==="plan")return;setShowExistingProject(v=>!v);if(existingProjectId)setExistingProjectId("")}}>{existingProjectId?"创建新项目":"加入已有项目"}</button>}</div>
             {(showExistingProject||existingProjectId)&&<label className={styles.projectNameField}>选择已有项目<select aria-label="选择已有项目" value={existingProjectId} onChange={e=>setExistingProjectId(e.target.value)}><option value="">创建新项目</option>{availableProjects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
             {!existingProjectId?<><div className={styles.projectGoalFields}><label className={styles.projectNameField}>项目名称<input aria-label="项目名称" value={projectName} onChange={e=>setProjectName(e.target.value)} placeholder={draft.split(/[，。；\n]/)[0].slice(0,32)}/></label><div className={styles.projectPeriod}><span>项目周期</span><strong>{projectPlan.duration}</strong></div></div><p className={styles.projectGoalSummary}>目标：{projectPlan.goal}</p></>:<p>{availableProjects.find(p=>p.id===existingProjectId)?.goal} · 原项目资源与成果保持不变。</p>}
           </section>
-          {!existingProjectId&&<>
+          {(!existingProjectId||projectEntry.mode==="plan")&&<>
           <div className={styles.projectPlanColumns}>
            <section className={`${styles.projectPlanBlock} ${styles.projectStagesBlock}`} aria-label="项目执行计划">
             <div className={styles.projectPlanHeading}><div className={styles.projectSectionTitle}><span className={styles.projectSectionIndex}>01</span><strong>项目任务计划</strong></div><div className={styles.planningHeadingActions}><small>共 {editableProjectSteps.length} 项任务</small><button type="button" className={styles.projectTextButton} onClick={()=>setProjectSteps(rows=>[...(rows??projectPlan.stages),{title:"新任务",detail:"填写执行目标与交付标准",period:"按顺序"}])}>+ 添加任务</button></div></div>
@@ -696,7 +696,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
            <p className={styles.projectOutcomeHint}>已有报告只作为参考；新生成的报告独立保存到「我的报告」，项目按需引用。</p>
           </section>
           </>}
-          <footer className={styles.projectPlanFooter}><span className={styles.projectFooterNote}>{existingProjectId?"现有项目的资料与任务不变":"资源均为按需引用，确认后保存项目计划"}</span><button type="button" onClick={()=>{setConfirmation(false);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button><button className={styles.primary} type="button" onClick={confirmAction}>{existingProjectId?(projectEntry.mode==="plan"?"保存AI规划":"确认加入项目"):"确认创建项目"}</button></footer>
+          <footer className={styles.projectPlanFooter}><span className={styles.projectFooterNote}>{existingProjectId?(projectEntry.mode==="plan"?"修改原项目的未启动计划；保留项目编号及历史成果":"现有项目的资料与任务不变"):"资源均为按需引用，确认后保存项目计划"}</span><button type="button" onClick={()=>{setConfirmation(false);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button><button className={styles.primary} type="button" onClick={confirmAction}>{existingProjectId?(projectEntry.mode==="plan"?"保存AI规划":"确认加入项目"):"确认创建项目"}</button></footer>
         </div>}
         {modeIndex===6&&<div className={styles.planningTaskWorkspace} aria-label="任务规划方案">
           <section className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>01 · 任务目标</strong><small>单项工作，不需要配置项目阶段</small></div>
