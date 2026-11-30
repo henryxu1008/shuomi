@@ -1047,3 +1047,14 @@
 .taskWideChips .taskResourceMore{flex:none;min-height:28px;white-space:nowrap;border:1px solid var(--cn-border-strong);border-radius:6px;padding:4px 8px;background:transparent;color:var(--cn-text);font-size:12px;cursor:pointer}
 .taskWideChips .taskResourceMore:hover{border-color:var(--cn-accent,#7367f0)}
 @media(max-width:850px){.taskWideChips[data-expanded="false"]>span.taskResourceMatched:nth-of-type(2),.taskWideChips[data-expanded="false"]>span.taskMissingResource:nth-of-type(2){display:none}}
+
+/* Minimal task planning surface: prioritize step name, resource and actions. */
+.planningTaskWorkspace .taskGoalNote{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;color:var(--cn-muted);font-size:13px}
+.planningTaskWorkspace .taskWideStep{padding:9px 12px;min-height:60px;row-gap:6px}
+.planningTaskWorkspace .taskWideMain{gap:0}
+.planningTaskWorkspace .taskWideMain input{padding:5px 6px}
+.planningTaskWorkspace .taskWideReferences{gap:0}
+.planningTaskWorkspace .taskWideChips span.taskResourceMatched,.planningTaskWorkspace .taskWideChips span.taskMissingResource{padding:4px 6px}
+.planningTaskWorkspace .taskWideChips .taskResourceMore{border-color:transparent;min-height:27px;padding:3px 5px}
+.planningTaskWorkspace .planningOutcome{padding:10px 12px}
+.planningTaskWorkspace .projectPlanFooter{margin-top:2px}
