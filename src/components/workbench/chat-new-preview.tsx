@@ -188,6 +188,12 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [reportEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("reportMode"));
   const [modeIndex, setModeIndex] = useState(taskEntry==="task"?6:taskEntry==="scheduled"?1:reportEntry==="create"?5:knowledgeEntry==="create"?3:(projectEntry.mode==="create"||projectEntry.mode==="plan")?2:skillEntry.mode==="create"||skillEntry.mode==="edit"?4:typeof resumed?.modeIndex==="number"&&Number.isInteger(resumed.modeIndex)&&resumed.modeIndex>=0&&resumed.modeIndex<modes.length?resumed.modeIndex:0);
   const [draft, setDraft] = useState(skillEntry.mode==="edit"&&readPersonalPreviewSkills(organizationId,memberId).some(s=>s.name===skillEntry.name)?"编辑技能："+skillEntry.name:projectEntry.template?projectEntry.template.description:projectEntry.project?(projectEntry.mode==="plan"?"请根据项目目标重新规划任务顺序与所需资源："+projectEntry.project.goal:"继续推进："+projectEntry.project.name):resumed?.draft||"");
+
+  const [taskTitle,setTaskTitle]=useState("");
+  const [taskSteps,setTaskSteps]=useState<string[]>([]);
+  const [projectSteps,setProjectSteps]=useState<{title:string;detail:string;period:string}[]|null>(null);
+  const [taskProjectChoice,setTaskProjectChoice]=useState(projectEntry.project?.id||"");
+  const taskDraftSteps=taskSteps.length?taskSteps:(/POD|印花|产品图/i.test(draft)?["核对产品及SKU","生成或核查图片","提交原业务模块审核"]:["读取授权范围与现有资料","执行分析或处理并记录结果","核对结果并输出待确认事项"]);
   const [drawer, setDrawer] = useState<"resources" | "stores" | null>(null);
   const [resourceTab, setResourceTab] = useState("我的知识库");
   const [resourceSearch, setResourceSearch] = useState("");
@@ -363,6 +369,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     setConfirmation(true);
   };
   const availableProjects=readPreviewProjects(organizationId,memberId).filter(project=>project.status!=="已归档");
+  const editableProjectSteps=projectSteps??projectPlan.stages;
   const resourceCatalog=readChatResourceCatalog(organizationId,memberId,deliveredDatasets);
   const selectedResourceNames=selectedResources.map(item=>chatResourceName(resourceCatalog,item));
   const visibleResources=resourceCatalog.filter(item=>item.tab===resourceTab&&(resourceTab!=="我的数据"||dataCategory==="全部"||item.category===dataCategory)&&[item.name,item.description,item.category,item.version,item.id].join(" ").toLowerCase().includes(resourceSearch.toLowerCase()));
@@ -471,10 +478,10 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const storeLabel = selectedStores.length ? selectedStores.join("、") : "通用业务";
     const resourceLabel = selectedResources.length ? selectedResourceNames.join("、") : "由硕米自动匹配";
     if(modeIndex===6){
-      if(linkedProjectId&&readPreviewProjects(organizationId,memberId).some(p=>p.id===linkedProjectId&&p.started)){onAction("此项目已确认执行计划，不能临时添加任务。请先在项目规划阶段确定完整步骤。");setConfirmation(false);return;}
+      if((taskProjectChoice||linkedProjectId)&&readPreviewProjects(organizationId,memberId).some(p=>p.id===(taskProjectChoice||linkedProjectId)&&p.started)){onAction("此项目已确认执行计划，不能临时添加任务。请先在项目规划阶段确定完整步骤。");setConfirmation(false);return;}
       try{
         const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
-        const item:ShowcaseTask={id:crypto.randomUUID(),createdAt:new Date().toISOString(),name:request.slice(0,60),description:"通过硕米Chat创建的任务草案，待人工确认执行",scope:selectedStores.join("、")||"通用业务",storeIds:resolveSelectedLinks().filter(l=>l.kind==="store").map(l=>l.id),resourceIds:resolveSelectedLinks().filter(l=>l.kind!=="store").map(l=>l.id),state:"pending",time:"刚刚创建",projectId:linkedProjectId||undefined};
+        const item:ShowcaseTask={id:crypto.randomUUID(),createdAt:new Date().toISOString(),name:(taskTitle.trim()||request.slice(0,60)),description:"通过硕米Chat规划的任务，待用户确认执行。目标："+request+"；执行步骤："+taskDraftSteps.map((step,i)=>(i+1)+"."+step).join(" → "),scope:selectedStores.join("、")||"通用业务",storeIds:resolveSelectedLinks().filter(l=>l.kind==="store").map(l=>l.id),resourceIds:resolveSelectedLinks().filter(l=>l.kind!=="store").map(l=>l.id),state:"pending",time:"刚刚创建",projectId:(taskProjectChoice||linkedProjectId)||undefined};
         saveShowcaseTaskCenterTasks(organizationId,memberId,[item,...rows]);
         setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已保存任务草案至任务中心「待确认」。当前仅为本地演示数据，尚未实际执行。可前往任务中心查看并确认。"}]);
         setChatActive(true);setConfirmation(false);setDraft("");onAction("任务草案已加入任务中心待确认（演示）");return;
@@ -497,8 +504,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         if(!existing){onAction("所选项目不存在或已归档，请重新选择");return;}
         if(projectEntry.mode==="plan"){
           if(existing.started){onAction("项目已启动并锁定执行计划，不能在当前版本中重新编排");setConfirmation(false);return;}
-          const stages=projectPlan.stages.map(stage=>({title:stage.title,state:"待开始" as const,detail:stage.period+" · "+stage.detail}));
-          if(!stages.length){onAction("未生成可执行的任务安排，请补充项目目标");return;}
+          const stages=editableProjectSteps.map(stage=>({title:stage.title,state:"待开始" as const,detail:stage.period+" · "+stage.detail}));
+          if(!stages.length||stages.some(stage=>!stage.title.trim())){onAction("未生成可执行的任务安排，请补充项目目标");return;}
           const candidateLinks=resolveSelectedLinks(matchingNames);
           const links=candidateLinks.length?candidateLinks:existing.links??[];
           savePreviewProject({...existing,stages,links,resources:links.map(link=>link.label),milestone:stages[0].title,
@@ -515,7 +522,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       }
       if(linkedProjectId){onAction("当前会话已经关联项目，请继续描述工作或新建会话。");setConfirmation(false);return;}
       const resolvedProjectName=projectName.trim()||request.replace(/^(?:帮我|请|创建|新建|建立|一个|做一个|加入)+/g,"").trim().slice(0,32)||"新建业务演示项目";
-      try{const links=resolveSelectedLinks(matchingNames);const p=createPreviewProject({name:resolvedProjectName,goal:request,scope:validSelectedStores.join("、"),template:projectEntry.template?.name,resources:links.map(link=>link.label)},organizationId,memberId);const stages=projectPlan.stages.map(stage=>({title:stage.title,state:"待开始" as const,detail:stage.period+" · "+stage.detail}));savePreviewProject({...p,links,stages,milestone:stages[0].title,status:"待确认",started:false,duration:projectPlan.duration,expectedOutcomes:projectPlan.outcomes},organizationId,memberId);setLinkedProjectId(p.id);setSelectedResources(old=>[...new Set([...old,p.name,...links.map(link=>link.label)])]);const now=Date.now();const drafts:PreviewMessage[]=prepareProjectResources?missingProjectKinds.map((kind,i)=>{const title=p.name+(kind==="knowledge"?" · 业务知识":" · 执行技能");return {id:now+2+i,role:"assistant",approval:kind,projectId:p.id,request:title,jobStatus:"ready",outcomeSections:createLocalReviewDraft(kind,title+"\n"+request,links.map(link=>link.label),validSelectedStores)||undefined,text:"已准备项目所需"+(kind==="knowledge"?"知识条目":"技能")+"演示草案，可在当前会话审核；保存后自动关联项目。"}}):[];setMessages(current=>[...current,{id:now,role:"user",text:request},{id:now+1,role:"assistant",createdProjectId:p.id,text:"已创建本地演示项目："+p.name+"。"+(drafts.length?"已准备资源草案，审核后自动关联。":"")+" 项目尚未启动。"},...drafts]);setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");return;}catch{onAction("本地项目保存失败，请检查浏览器存储权限");return;}
+      try{const links=resolveSelectedLinks(matchingNames);const p=createPreviewProject({name:resolvedProjectName,goal:request,scope:validSelectedStores.join("、"),template:projectEntry.template?.name,resources:links.map(link=>link.label)},organizationId,memberId);const stages=projectPlan.stages.map(stage=>({title:stage.title,state:"待开始" as const,detail:stage.period+" · "+stage.detail}));savePreviewProject({...p,links,stages,milestone:stages[0]?.title||"待规划",status:"待确认",started:false,duration:projectPlan.duration,expectedOutcomes:projectPlan.outcomes},organizationId,memberId);setLinkedProjectId(p.id);setSelectedResources(old=>[...new Set([...old,p.name,...links.map(link=>link.label)])]);const now=Date.now();const drafts:PreviewMessage[]=prepareProjectResources?missingProjectKinds.map((kind,i)=>{const title=p.name+(kind==="knowledge"?" · 业务知识":" · 执行技能");return {id:now+2+i,role:"assistant",approval:kind,projectId:p.id,request:title,jobStatus:"ready",outcomeSections:createLocalReviewDraft(kind,title+"\n"+request,links.map(link=>link.label),validSelectedStores)||undefined,text:"已准备项目所需"+(kind==="knowledge"?"知识条目":"技能")+"演示草案，可在当前会话审核；保存后自动关联项目。"}}):[];setMessages(current=>[...current,{id:now,role:"user",text:request},{id:now+1,role:"assistant",createdProjectId:p.id,text:"已创建本地演示项目："+p.name+"。"+(drafts.length?"已准备资源草案，审核后自动关联。":"")+" 项目尚未启动。"},...drafts]);setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");return;}catch{onAction("本地项目保存失败，请检查浏览器存储权限");return;}
     }
     const replyByMode = [
       "",
@@ -554,9 +561,9 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           {!existingProjectId&&<>
           <div className={styles.projectPlanColumns}>
            <section className={`${styles.projectPlanBlock} ${styles.projectStagesBlock}`} aria-label="项目执行计划">
-            <div className={styles.projectPlanHeading}><div className={styles.projectSectionTitle}><span className={styles.projectSectionIndex}>01</span><strong>项目执行计划</strong></div><small>共 {projectPlan.stages.length} 个阶段</small></div>
-            <ol className={styles.projectPhases}>{projectPlan.stages.map((stage,index)=><li key={stage.title} className={styles.projectPhaseCard}>
-             <b>{String(index+1).padStart(2,"0")}</b><div><strong>{stage.title}</strong><small>{stage.detail}</small></div><span>{stage.period}</span>
+            <div className={styles.projectPlanHeading}><div className={styles.projectSectionTitle}><span className={styles.projectSectionIndex}>01</span><strong>项目执行计划</strong></div><div className={styles.planningHeadingActions}><small>共 {editableProjectSteps.length} 项任务</small><button type="button" className={styles.projectTextButton} onClick={()=>setProjectSteps(rows=>[...(rows??projectPlan.stages),{title:"新任务",detail:"填写执行目标与交付标准",period:"按顺序"}])}>+ 添加任务</button></div></div>
+            <ol className={styles.projectPhases}>{editableProjectSteps.map((stage,index)=><li key={index} className={styles.projectPhaseCard}>
+             <b>{String(index+1).padStart(2,"0")}</b><div><input aria-label={"任务"+(index+1)+"名称"} className={styles.planningTaskInput} value={stage.title} onChange={e=>setProjectSteps(rows=>(rows??projectPlan.stages).map((s,i)=>i===index?{...s,title:e.target.value}:s))}/><input aria-label={"任务"+(index+1)+"内容"} className={styles.planningTaskInput} value={stage.detail} onChange={e=>setProjectSteps(rows=>(rows??projectPlan.stages).map((s,i)=>i===index?{...s,detail:e.target.value}:s))}/></div><div className={styles.planningTaskActions}><span>{stage.period}</span><button type="button" aria-label={"删除任务"+(index+1)} onClick={()=>setProjectSteps(rows=>(rows??projectPlan.stages).filter((_,i)=>i!==index))}>删除</button></div>
             </li>)}</ol>
            </section>
            <section className={`${styles.projectPlanBlock} ${styles.projectResourcesBlock}`} aria-label="关联资源">
@@ -585,7 +592,25 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           </>}
           <footer className={styles.projectPlanFooter}><span className={styles.projectFooterNote}>{existingProjectId?"现有项目的资料与任务不变":"资源均为按需引用，确认后保存项目计划"}</span><button type="button" onClick={()=>{setConfirmation(false);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button><button className={styles.primary} type="button" onClick={confirmAction}>{existingProjectId?(projectEntry.mode==="plan"?"保存AI规划":"确认加入项目"):"确认创建项目"}</button></footer>
         </div>}
-        {modeIndex!==2&&<>
+        {modeIndex===6&&<div className={styles.planningTaskWorkspace} aria-label="任务规划方案">
+          <section className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>01 · 任务目标</strong><small>单项工作，不需要配置项目阶段</small></div>
+            <label className={styles.projectNameField}>任务名称<input aria-label="任务名称" value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder={draft.slice(0,40)||"输入任务名称"}/></label>
+            <p>{draft}</p>
+          </section>
+          <div className={styles.planningSplit}>
+           <section className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>02 · 执行步骤</strong><button type="button" className={styles.projectTextButton} onClick={()=>setTaskSteps([...taskDraftSteps,"新执行步骤"])}>+ 添加</button></div>
+            <ol className={styles.planningCompactSteps}>{taskDraftSteps.map((step,i)=><li key={i}><b>{String(i+1).padStart(2,"0")}</b><input aria-label={"执行步骤"+(i+1)} value={step} onChange={e=>setTaskSteps(taskDraftSteps.map((v,j)=>i===j?e.target.value:v))}/><button type="button" aria-label={"移除步骤"+(i+1)} disabled={taskDraftSteps.length<=1} onClick={()=>setTaskSteps(taskDraftSteps.filter((_,j)=>j!==i))}>×</button></li>)}</ol>
+           </section>
+           <section className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>03 · 资源与归属</strong><small>按需引用</small></div>
+            <label className={styles.projectNameField}>关联项目（可选）<select aria-label="任务关联项目" value={taskProjectChoice} onChange={e=>setTaskProjectChoice(e.target.value)}><option value="">独立任务</option>{availableProjects.filter(p=>!p.started||p.id===linkedProjectId).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+            <div className={styles.planningResourceSummary}><strong>店铺</strong><span>{selectedStores.join("、")||"按需选择"}</span><button type="button" onClick={()=>{setPendingStores(selectedStores);setDrawer("stores")}}>选择</button></div>
+            <div className={styles.planningResourceSummary}><strong>知识、技能及报告</strong><span>{selectedResourceNames.join("、")||"暂无引用"}</span><button type="button" onClick={()=>{setPendingResources(normalizeChatResources(resourceCatalog,selectedResources));setDrawer("resources")}}>选择</button></div>
+           </section>
+          </div>
+          <div className={styles.planningOutcome}><strong>04 · 预期成果</strong><span>完成本任务的执行记录、结果及待确认事项；若关联项目，结果可同步回项目中心。</span></div>
+          <footer className={styles.projectPlanFooter}><span className={styles.projectFooterNote}>确认后保存待确认任务，不会伪造后台执行成功</span><button type="button" onClick={()=>{setConfirmation(false);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button><button type="button" className={styles.primary} disabled={!taskDraftSteps.every(x=>x.trim())} onClick={confirmAction}>确认创建任务</button></footer>
+        </div>}
+        {modeIndex!==2&&modeIndex!==6&&<>
         <div className={styles.confirmSummary}>{modeIndex === 1 && <><span>执行安排</span><strong>{scheduleDescription}</strong></>}<span>执行方式</span><strong>{mode.title}</strong><span>工作内容</span><p>{draft}</p><span>关联店铺</span><p>{selectedStores.length ? selectedStores.join("、") : "未关联店铺"}</p><span>引用资源</span><p>{selectedResources.length ? selectedResourceNames.join("、") : "由硕米自动匹配"}</p></div>
         <footer className={styles.drawerFooter}><button onClick={() => setConfirmation(false)}>返回修改</button><button type="button" aria-expanded={confirmDetailsOpen} onClick={()=>setConfirmDetailsOpen(value=>!value)}>{confirmDetailsOpen?"收起详情":"查看详情"}</button><button className={styles.primary} onClick={confirmAction}>确认并继续</button></footer>
         {confirmDetailsOpen&&<section className={styles.draftDetails} aria-label="当前任务计划完整详情">
