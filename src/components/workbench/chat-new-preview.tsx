@@ -278,6 +278,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [prepareProjectResources,setPrepareProjectResources]=useState(resumed?.prepareProjectResources??true);
   const [projectResourceExcluded,setProjectResourceExcluded]=useState<string[]>(resumed?.projectResourceExcluded||[]);
   const [showExistingProject,setShowExistingProject]=useState(false);
+  const [projectResourceDraft,setProjectResourceDraft]=useState<{kind:"knowledge"|"skill";name:string;content:string}|null>(null);
+  const [projectResourceDraftNotice,setProjectResourceDraftNotice]=useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const workspaceRef=useRef<HTMLDivElement>(null);
@@ -377,7 +379,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       else if(prompt.includes("每周")){setScheduleFrequency("weekly");setScheduleWeekday(prompt.includes("周五")?"5":"1");}
     }
     if(modeIndex===2){
-      setExistingProjectId("");setProjectName(prompt.split(/[，；。\n]/)[0].replace(/^(?:创建|基于已有经营分析报告创建)/,"").slice(0,32));
+      setExistingProjectId("");setProjectName(prompt.split(/[，；。\n]/)[0].replace(/^(?:帮我|请|为我)?(?:创建|建立|新建)(?:一个)?/,"").trim().slice(0,32));
       if(/已有经营分析报告/.test(prompt)){
         const report=readPreviewReports(organizationId,memberId).reports.find(r=>/经营|复盘/.test(r.title));
         if(report)setSelectedResources(old=>[...new Set([...old,report.title])]);
@@ -441,13 +443,29 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const personalKnowledgeRows=readKnowledgeState(organizationId,memberId).items;
   const personalReportRows=readPreviewReports(organizationId,memberId).reports;
   const invalidResourceNames=selectedResources.filter(value=>!findChatResource(resourceCatalog,value)?.available).map(value=>chatResourceName(resourceCatalog,value));
-  const projectTopic=/杯子选品|杯子品牌/.test(draft)?/杯子.*品牌|杯子.*选品/:/亚马逊.*(?:T恤商品优化|标题优化|轮播图)/i.test(draft)?/亚马逊.*(?:标题|轮播图|运营规则)/:/POD|印花/i.test(draft)?/POD|印花|定制|图片/i:/(SHEIN|经营|店铺|运营)/i.test(draft)?/SHEIN|经营|店铺/i:null;
-  const suggestedResources=modeIndex===2 && projectTopic
-    ? [...personalSkillRows.map(item=>({name:item.name,kind:"skill"})),
-       ...personalKnowledgeRows.map(item=>({name:item.name,kind:"knowledge"})),
-       ...personalReportRows.map(item=>({name:item.title,kind:"report"}))]
-       .filter(item=>projectTopic.test(item.name)&&!selectedResourceNames.includes(item.name)&&!projectResourceExcluded.includes(item.kind)).filter((item,index,all)=>all.findIndex(x=>x.kind===item.kind)===index)
-    : [];
+  // Deterministic local recommendations based on the project goal. No external AI calls.
+  const projectIsCups=/杯子.*(?:选品|品牌|市场)|(?:选品|品牌).*杯子/.test(draft);
+  const projectIsAmazon=/亚马逊.*(?:标题|轮播图|商品优化|T恤)|(?:标题|轮播图).*亚马逊/i.test(draft);
+  const projectIsPod=/POD|印花|定制商品/i.test(draft);
+  const projectWantsSkill=projectIsAmazon||projectIsPod||/商品优化|店铺经营|经营诊断|经营提升/.test(draft);
+  const projectWantsKnowledge=projectIsCups||projectIsPod||/平台规则|运营规范|经营诊断/.test(draft);
+  const projectSuggestedNames:{kind:"knowledge"|"skill";name:string}[]=[
+   ...(projectIsCups?[{kind:"knowledge" as const,name:"美国市场杯子品牌"}]:[]),
+   ...(projectIsAmazon?[{kind:"skill" as const,name:"亚马逊高质量标题技能"},{kind:"skill" as const,name:"亚马逊高转化轮播图技能"}]:[]),
+   ...(projectIsPod?[{kind:"knowledge" as const,name:"POD印花审核规范"},{kind:"skill" as const,name:"POD商品图片检查技能"}]:[]),
+   ...(!projectIsCups&&!projectIsAmazon&&!projectIsPod&&projectWantsKnowledge?[{kind:"knowledge" as const,name:"店铺经营规范知识库"}]:[]),
+   ...(!projectIsCups&&!projectIsAmazon&&!projectIsPod&&projectWantsSkill?[{kind:"skill" as const,name:"经营诊断技能"}]:[])
+  ];
+  const availableProjectResourceNames=[
+   ...personalSkillRows.map(item=>({name:item.name,kind:"skill" as const})),
+   ...personalKnowledgeRows.map(item=>({name:item.name,kind:"knowledge" as const})),
+   ...personalReportRows.map(item=>({name:item.title,kind:"report" as const}))
+  ];
+  const suggestedResources=modeIndex===2?projectSuggestedNames.flatMap(target=>{
+   const sameType=availableProjectResourceNames.filter(row=>row.kind===target.kind);
+   const match=sameType.find(row=>row.name===target.name)||sameType.find(row=>row.name.includes(target.name)||target.name.includes(row.name));
+   return match&&!projectResourceExcluded.includes(target.kind)?[match]:[];
+  }):[];
   const resolveSelectedLinks=(resourceNames=selectedResources,storeNames=validSelectedStores):ProjectResourceLink[]=>{
    const links:ProjectResourceLink[]=[];
    for(const name of storeNames){
@@ -457,14 +475,45 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
    links.push(...chatResourceLinks(resourceCatalog,resourceNames));
    return links.filter((link,i,all)=>all.findIndex(row=>row.kind===link.kind&&row.id===link.id&&row.resourceType===link.resourceType)===i);
   };
-  const projectResourceNeed=projectNeedsStore||/POD|印花|商品优化|刊登/.test(draft);
   const matchingNames=normalizeChatResources(resourceCatalog,[...selectedResources,...suggestedResources.map(r=>r.name)]);
   const projectLinks=resolveSelectedLinks(matchingNames);
   const projectPlan=buildProjectPlan(draft);
   const editableProjectSteps=projectSteps??projectPlan.stages;
-  const visibleProjectKinds=(["knowledge","skill","report"] as const).filter(kind=>projectResourceNeed||kind==="knowledge"&&/杯子选品|杯子品牌/.test(draft)||projectLinks.some(link=>link.kind===kind)||kind==="report"&&/已有报告|参考报告|历史报告/.test(draft));
-  const openProjectResource=(kind:"knowledge"|"skill"|"report")=>{setProjectResourceExcluded(old=>[...new Set([...old,kind])]);setPendingResources(matchingNames);setResourceTab(kind==="knowledge"?"我的知识库":kind==="skill"?"我的技能":"我的报告");setResourceSearch("");setDrawer("resources")};
-  const missingProjectKinds=projectResourceNeed?(["knowledge","skill"] as const).filter(kind=>!resolveSelectedLinks(matchingNames).some(link=>link.kind===kind)):[];
+  const visibleProjectKinds=(["knowledge","skill","report"] as const).filter(kind=>
+   projectSuggestedNames.some(item=>item.kind===kind)||projectLinks.some(link=>link.kind===kind)
+   ||kind==="report"&&/已有报告|参考报告|历史报告/.test(draft));
+  const openProjectResource=(kind:"knowledge"|"skill"|"report")=>{
+   setProjectResourceExcluded(old=>[...new Set([...old,kind])]);
+   setPendingResources(matchingNames);
+   setResourceTab(kind==="knowledge"?"我的知识库":kind==="skill"?"我的技能":"我的报告");
+   setResourceSearch("");setDrawer("resources");
+  };
+  const missingProjectKinds=projectSuggestedNames.filter(item=>!projectLinks.some(link=>link.kind===item.kind&&link.label===item.name));
+  const openAiProjectDraft=(kind:"knowledge"|"skill",name?:string)=>{
+   const suggested=name||projectSuggestedNames.find(row=>row.kind===kind)?.name||(kind==="knowledge"?"项目业务知识":"项目执行技能");
+   const sections=createLocalReviewDraft(kind,suggested+"\\n"+draft,selectedResourceNames,validSelectedStores)||[];
+   setProjectResourceDraft({kind,name:suggested,content:sections.map(section=>section.heading+"\\n"+section.content).join("\\n\\n")});
+   setProjectResourceDraftNotice("已生成可编辑的演示草案，审核确认后保存到对应资源库并引用。");
+  };
+  const saveAiProjectDraft=()=>{
+   if(!projectResourceDraft)return;
+   const name=projectResourceDraft.name.trim(),content=projectResourceDraft.content.trim();
+   if(!name||!content){setProjectResourceDraftNotice("请填写资源名称和内容后再保存");return;}
+   try{
+    if(projectResourceDraft.kind==="knowledge"){
+     if(readKnowledgeState(organizationId,memberId).items.some(row=>row.name===name)){setProjectResourceDraftNotice("同名知识库已存在，请选择已有资源或修改名称");return;}
+     if(!savePersonalKnowledge(organizationId,memberId,name,content)){setProjectResourceDraftNotice("未能保存知识库，请修改名称后重试");return;}
+    }else{
+     if(readPersonalPreviewSkills(organizationId,memberId).some(row=>row.name===name)){setProjectResourceDraftNotice("同名技能已存在，请选择已有资源或修改名称");return;}
+     savePersonalPreviewSkill({id:crypto.randomUUID(),name,description:content},organizationId,memberId);
+    }
+    setProjectResourceExcluded(old=>old.filter(kind=>kind!==projectResourceDraft.kind));
+    setSelectedResources(old=>[...new Set([...old,name])]);
+    refreshResources(v=>v+1);
+    setProjectResourceDraft(null);
+    setProjectResourceDraftNotice("已创建并引用「"+name+"」（本地演示资源），请继续确认项目方案。");
+   }catch{setProjectResourceDraftNotice("演示资源保存失败，请检查浏览器存储权限。");}
+  };
   const weekdayNames = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
   const scheduleDescription = scheduleFrequency === "daily"
     ? "每天 " + scheduleTime
