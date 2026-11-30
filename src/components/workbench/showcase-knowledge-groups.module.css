@@ -176,3 +176,16 @@
 .editorDialog .editorChapter textarea{height:auto;min-height:44px;max-height:none;overflow:hidden;resize:none;font-size:15px;line-height:1.8;border-radius:9px;background:var(--kg-raised)}
 .editorDialog .editorSection{gap:15px}
 .editorDialog .editorHeading small{font-size:13px}
+
+
+/* Clear knowledge hierarchy without duplicated fact panels. */
+.knowledgeReader{gap:0;padding-top:14px}
+.knowledgeReader .knowledgeSections{display:block}
+.knowledgeReader .knowledgeSection{position:relative;padding:20px 0;border:0;border-bottom:1px solid var(--kg-line)}
+.knowledgeReader .knowledgeSection:first-child{padding-top:10px}
+.knowledgeReader .knowledgeSection h4{font-size:17px;font-weight:730;letter-spacing:-.01em;line-height:1.55;margin-bottom:8px}
+.knowledgeReader .knowledgeSection p{max-width:94ch;font-size:15px;line-height:1.9;color:var(--kg-text)}
+.knowledgeReader .knowledgeSection[data-section-role="summary"]{padding:18px 22px;margin:8px 0;border:1px solid var(--kg-line);border-radius:12px;background:var(--kg-raised)}
+.knowledgeReader .knowledgeSection[data-section-role="source"]{padding:16px 0;color:var(--kg-muted)}
+.knowledgeReader .knowledgeSection[data-section-role="source"] p{color:var(--kg-muted);font-size:14px}
+.knowledgeReader .knowledgeReaderNotice{border-top:0;margin-top:18px}
