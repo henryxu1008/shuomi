@@ -803,7 +803,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           <div className={styles.conversationPlanTop}><strong>{modeIndex===2?"项目计划已整理":modeIndex===1?"定时计划已整理":"任务计划已整理"}</strong><span>{modeIndex===1?scheduleDescription:(modeIndex===2?editableProjectSteps.length:taskDraftSteps.length)+" 个"+(modeIndex===2?"任务":"步骤")}</span></div>
           <div className={styles.conversationPlanNameLine}>
             {summaryNameEditing?<input aria-label={modeIndex===2?"项目名称":modeIndex===1?"定时任务名称":"任务名称"} value={modeIndex===2?projectName:modeIndex===1?scheduledName:taskTitle} onChange={e=>{if(modeIndex===2)setProjectName(e.target.value);else if(modeIndex===1)setScheduledName(e.target.value);else setTaskTitle(e.target.value)}} placeholder={summaryPlanName||"输入名称"}/>:<strong>{summaryPlanName||"未命名任务"}</strong>}
-            <button type="button" onClick={()=>setSummaryNameEditing(value=>!value)}>{summaryNameEditing?"完成":"修改名称"}</button>
+            <button type="button" onClick={()=>{if(!summaryNameEditing){if(modeIndex===1&&!scheduledName.trim())setScheduledName(summaryPlanName.slice(0,60));if(modeIndex===6&&!taskTitle.trim())setTaskTitle(summaryPlanName.slice(0,60));if(modeIndex===2&&!projectName.trim())setProjectName(summaryPlanName.slice(0,60))}setSummaryNameEditing(value=>!value)}}>{summaryNameEditing?"完成":"修改名称"}</button>
           </div>
           <p className={styles.conversationPlanGoal}><span className={styles.conversationPlanGoalText}>{planningText}</span></p>
           <ol>{(modeIndex===1?schedulePlannedSteps:modeIndex===2?editableProjectSteps.map(x=>x.title):taskDraftSteps).slice(0,3).map((step,i)=><li key={i}><b>{String(i+1).padStart(2,"0")}</b><span>{step}</span></li>)}</ol>
@@ -833,7 +833,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
             <p>{projectPlan.goal}</p>
             <div className={styles.projectGoalCompactActions}>
               <span>{projectPlan.duration}</span>
-              <button type="button" onClick={checkProjectPlan}>AI 检查方案</button>
+              <button type="button" onClick={checkProjectPlan}>AI 检查优化</button>
             </div>
             {projectPlanCheck&&projectPlanCheck.fingerprint===projectCheckFingerprint&&<div className={styles.projectPlanCheckResults} role="status">
               <strong>{projectPlanCheck.issues.length?"检查发现 "+projectPlanCheck.issues.length+" 项待核对":"当前规划检查通过"}</strong>
