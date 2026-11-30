@@ -5,7 +5,7 @@ import {useRouter} from "next/navigation";
 import {BookOpen, LibraryBig, Users, Info, Layers3, MessageSquare, Zap} from "lucide-react";
 import styles from "./showcase-skill-library.module.css";
 import {cleanResourceHeading,resourceSectionRole} from "./resource-reader-format";
-import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,type ResourceDefinition} from "./resource-definition-schema";
+import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,resourceReadiness,type ResourceDefinition} from "./resource-definition-schema";
 import {ensureFirstGrowthDiagnosisSkill} from "./first-growth-project-demo";
 import {readPreviewProjects} from "./showcase-project-data";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
@@ -274,6 +274,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
   <div className={`${styles.skillDetailBody} ${styles.skillWorkflowReader}`}>{skillGoalSection&&<section className={styles.skillGoalSummary} aria-label="技能目标"><small>技能目标</small><p>{skillGoalSection.body}</p></section>}
    <div className={styles.skillWorkflowIntro}><strong>执行规范</strong><span>按照输入、处理、输出及验收顺序阅读</span></div>
    {skillProcessSections.map((part,index)=><section className={styles.skillSection} data-section-role={resourceSectionRole("skill",part.title)} key={part.key}><div className={styles.skillWorkflowHeading}><span>{String(index+1).padStart(2,"0")}</span><h3>{cleanResourceHeading(part.title)}</h3></div><div className={styles.skillSectionContent}>{part.body.split(/\n/).map((line,i)=><p key={i}>{line}</p>)}</div></section>)}
+   {detailPreview.definition&&resourceReadiness(detailPreview.definition).warnings.length>0&&<p className={styles.skillCaution} role="status">{resourceReadiness(detailPreview.definition).warnings.join("；")}</p>}
    <p className={styles.skillCaution}>本页为技能定义；实际调用仍须检查输入、工具权限、执行器和验收规则。不可将“已启用”视作执行成功。</p>
   </div>
   <footer className={styles.skillDialogFooter}><button type="button" onClick={()=>setDetailSkill(null)}>关闭</button><button className={styles.primary} type="button" onClick={()=>{chat("reference",detailPreview.name);setDetailSkill(null)}}>使用技能</button></footer>
