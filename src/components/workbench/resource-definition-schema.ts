@@ -35,13 +35,25 @@ const aliases:Record<ResourceKind,Record<string,RegExp>>={
  report:{scope:/范围|口径|方法|说明|研究目标|样本/,source:/来源|核验|数据来源/,analysis:/分析|发现|数据|结果|指标|比较|观察/,conclusion:/结论|建议|动作|下一步/,limits:/局限|限制|风险|待确认/}
 };
 export function decodeResourceSections(kind:ResourceKind,title:string,sections:readonly {heading:string;content:string}[]):ResourceDefinition{
- const fields=resourceFields[kind].map(descriptor=>{
-  const matches=sections.filter(section=>{const exact=resourceFields[kind].find(field=>field.label===section.heading);return exact?exact.key===descriptor.key:aliases[kind][descriptor.key].test(section.heading);});
-  return {key:descriptor.key,label:descriptor.label,value:matches.map(section=>section.content.trim()).filter(Boolean).join("\n\n")};
- });
- const used=new Set(sections.filter(section=>resourceFields[kind].some(descriptor=>aliases[kind][descriptor.key].test(section.heading))));
- const leftovers=sections.filter(section=>!used.has(section)&&section.content.trim()).map(section=>section.heading+"\n"+section.content).join("\n\n");
- if(leftovers){const primary=kind==="knowledge"?"content":kind==="skill"?"steps":"analysis";const field=fields.find(x=>x.key===primary)!;field.value=[field.value,leftovers].filter(Boolean).join("\n\n")}
+ const fields=resourceFields[kind].map(descriptor=>({key:descriptor.key,label:descriptor.label,value:""}));
+ const unknown:string[]=[];
+ for(const section of sections){
+  const value=section.content.trim();
+  if(!value)continue;
+  const heading=section.heading.trim().replace(/^【|】$/g,"").replace(/^(?:\d{1,2}[.、．]\s*|[一二三四五六七八九十]+、\s*)/,"");
+  // Exact canonical labels take precedence. Fallback aliases are checked in
+  // contract order, with a single owner for each section: no duplicate content.
+  const exact=resourceFields[kind].find(descriptor=>descriptor.label===heading);
+  const target=exact??resourceFields[kind].find(descriptor=>aliases[kind][descriptor.key].test(heading));
+  if(!target){unknown.push(section.heading+"\n"+value);continue}
+  const field=fields.find(item=>item.key===target.key)!;
+  field.value=[field.value,value].filter(Boolean).join("\n\n");
+ }
+ if(unknown.length){
+  const primary=kind==="knowledge"?"content":kind==="skill"?"steps":"analysis";
+  const field=fields.find(item=>item.key===primary)!;
+  field.value=[field.value,unknown.join("\n\n")].filter(Boolean).join("\n\n");
+ }
  return {kind,title,schemaVersion:1,fields};
 }
 export function decodeResourceText(kind:ResourceKind,title:string,text:string):ResourceDefinition{
@@ -58,6 +70,24 @@ export function validateResourceDefinition(def:ResourceDefinition):string[]{
   if(!def.fields.find(field=>field.key===key)?.value.trim())errors.push("请补充"+resourceFields[def.kind].find(f=>f.key===key)?.label);
  }
  return errors;
+}
+
+/** A complete schema is not proof of reliable source data or executable skills. */
+export function resourceReadiness(def:ResourceDefinition):{status:"needs-review"|"ready-for-review";warnings:string[]}{
+ const warnings:string[]=[];
+ const byKey=(key:string)=>def.fields.find(field=>field.key===key)?.value.trim()||"";
+ const placeholder=/待补充|待核验|尚未|未提供|未经核验|缺少可核验|证据不足|暂不能|待确认|尚待核实|未接入|待配置|尚未验证|仍需核实|未验证/;
+ if(def.kind==="knowledge"){
+  if(!byKey("source")||placeholder.test(byKey("source")))warnings.push("知识来源尚未核实，不应作为已确认的官方规则或市场事实");
+  if(!byKey("version"))warnings.push("缺少资料版本或有效期，引用前需核对规则是否更新");
+ }else if(def.kind==="skill"){
+  if(def.fields.some(field=>placeholder.test(field.value)))warnings.push("技能定义含待补信息，不能标记为已具备执行能力");
+  warnings.push("保存技能定义不代表工具、权限和执行器已接入，正式执行须验收");
+ }else{
+  if(!byKey("source")||placeholder.test(byKey("source")))warnings.push("数据来源尚未核验，不能将报告视为正式研究结论");
+  if(!byKey("analysis")||placeholder.test(byKey("analysis")))warnings.push("缺少可复核的分析证据，不能据此作出事实性结论");
+ }
+ return {status:warnings.length?"needs-review":"ready-for-review",warnings};
 }
 
 /** Complete generated draft fields without claiming that missing evidence exists. */
