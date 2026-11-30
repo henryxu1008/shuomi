@@ -41,7 +41,9 @@ test("task and project creation produce visible local drafts",async({page})=>{
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail.getByText("演示增长项目",{exact:true})).toBeVisible();
  await expect(detail.getByRole("heading",{name:"项目成果",exact:true})).toBeVisible();
- await expect(detail.getByText("尚无项目成果",{exact:true})).toBeVisible();
+ await expect(detail.getByText("任务完成进度",{exact:true})).toBeVisible();
+ await expect(detail.getByText("0 / "+startedTasks.length+" 项已完成",{exact:true})).toBeVisible();
+ await expect(detail.getByRole("button",{name:"查看报告",exact:true})).toHaveCount(0);
  await expect(detail.getByRole("button",{name:"生成报告",exact:true})).toBeDisabled();
  await expect(detail.getByRole("textbox",{name:"成果名称"})).toHaveCount(0);
  // Seed an executor-produced report in this isolated browser session, not a manual outcome.
@@ -55,10 +57,14 @@ test("task and project creation produce visible local drafts",async({page})=>{
   sessionStorage.setItem(key,JSON.stringify(store));
   window.dispatchEvent(new Event("shuomi-reports-changed"));
  },projectId);
- await expect(detail.getByText("增长计划成果",{exact:true}).first()).toBeVisible();
+ await expect(detail.getByText("报告 · 增长计划成果",{exact:true}).first()).toBeVisible();
  await expect(detail.getByRole("button",{name:"查看报告",exact:true})).toBeVisible();
- await expect(detail.getByText("独立参考报告",{exact:true})).toHaveCount(0);
- await expect(detail.getByText(/尚无项目成果/)).toHaveCount(0);
+ await expect(detail.getByText("报告 · 独立参考报告",{exact:true})).toHaveCount(0);
+ await expect(detail.getByRole("button",{name:"归档项目",exact:true})).toHaveCount(0);
+ await detail.getByRole("button",{name:"停止项目",exact:true}).click();
+ await detail.getByRole("button",{name:"确认停止",exact:true}).click();
+ await expect(detail.locator('[data-status]')).toHaveText("已停止");
+ await expect(detail.getByRole("button",{name:"执行任务",exact:true}).first()).toBeDisabled();
  await detail.getByRole("button",{name:"归档项目"}).click();
  await detail.getByRole("button",{name:"确认归档"}).click();
  await expect(row).toHaveCount(0);
@@ -66,7 +72,7 @@ test("task and project creation produce visible local drafts",async({page})=>{
  const archived=page.locator("tr").filter({hasText:"演示增长项目"});
  await archived.getByRole("button",{name:"查看详情"}).click();
  await expect(detail.getByRole("heading",{name:"项目成果",exact:true})).toBeVisible();
- await expect(detail.getByText("增长计划成果",{exact:true})).toBeVisible();
+ await expect(detail.getByText("报告 · 增长计划成果",{exact:true})).toBeVisible();
  await detail.getByRole("button",{name:"恢复项目"}).click();
  await detail.getByRole("button",{name:"确认恢复"}).click();
  await expect(archived).toHaveCount(0);

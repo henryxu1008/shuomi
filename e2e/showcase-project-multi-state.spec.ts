@@ -49,8 +49,14 @@ test("POD project displays its actual batch, connected skill and original review
  await page.locator('tr[data-project-id="suite26-project-pod"]').getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail.getByRole("heading",{name:"项目资源（按需）"})).toBeVisible();
- await expect(detail.getByText("SDS POD · 2款公开目录商品（演示）",{exact:true}).first()).toBeVisible();
- await expect(detail.getByText("POD 印花与SKU关联检查技能（重建演示）").first()).toBeVisible();
+ const batch=detail.locator('[class*="projectWorkspaceResource"]').filter({hasText:"SDS POD · 2款公开目录商品（演示）"});
+ await expect(batch).toBeVisible();
+ await expect(batch.getByText("商品批次",{exact:true})).toBeVisible();
+ await expect(batch.getByRole("button",{name:"查看内容"})).toHaveCount(0);
+ const skill=detail.locator('[class*="projectWorkspaceResource"]').filter({hasText:"POD 印花与SKU关联检查技能（重建演示）"});
+ await expect(skill).toBeVisible();
+ await expect(skill.getByText("技能",{exact:true})).toBeVisible();
+ await expect(skill.getByRole("button",{name:"查看内容"})).toBeEnabled();
  await expect(detail.getByRole("heading",{name:"任务分解与执行"})).toBeVisible();
  await expect(detail.getByText("POD 印花审核（3张）").first()).toBeVisible();
  await expect(detail.getByText("POD 商品图逐SKU审核与刊登准备").first()).toBeVisible();
@@ -97,8 +103,16 @@ test("project completion follows actual task states without a second approval an
  await expect(detail.getByText("2/2 项完成",{exact:false})).toBeVisible();
  await expect(detail.getByText("项目完成验收",{exact:true})).toHaveCount(0);
  await expect(detail.getByRole("button",{name:"确认项目完成",exact:true})).toHaveCount(0);
- await expect(detail.getByText("加拿大站商品资料核对阶段验收（模拟）",{exact:true}).first()).toBeVisible();
- await expect(detail.getByText("标题、属性和SKU描述的模拟检查记录已保存。",{exact:true})).toBeVisible();
+ await expect(detail.getByText("报告 · 加拿大站商品资料核对阶段验收（模拟）",{exact:true})).toBeVisible();
+ const task=detail.locator('[data-task-id="suite26-task-finished-content"]');
+ await task.getByRole("button",{name:"查看结果",exact:true}).click();
+ const result=page.getByRole("dialog",{name:"任务实际执行结果"});
+ await expect(result).toBeVisible();
+ await expect(result).toContainText("标题、属性和SKU描述的模拟检查记录已保存。");
+ await expect(result).toContainText("已完成");
+ await result.getByRole("button",{name:"关闭任务结果"}).click();
+ await expect(result).toHaveCount(0);
+ await expect(detail).toBeVisible();
 });
 
 test("confirmed project shows one ordered execution list and does not allow mid-flight changes",async({page})=>{
