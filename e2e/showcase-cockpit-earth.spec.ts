@@ -616,7 +616,7 @@ test("chat keeps work modes available after sending, without overlapping the com
       const confirmation=page.getByRole("region",{name:"会话内确认任务"});
       await expect(confirmation).toBeVisible();
       await expect(confirmation).toContainText("核对商品资料");
-      await confirmation.getByRole("button",{name:"返回修改"}).click();
+      await confirmation.getByRole("button",{name:"继续修改",exact:true}).click();
       await expect(confirmation).not.toBeVisible();
       await expect(panel).toBeVisible();
       await page.screenshot({path:"test-results/chat-persistent-work-modes-"+size.width+"-"+theme+".png",fullPage:false});
@@ -680,13 +680,17 @@ test("task center modes retain readable light/dark surfaces and functional task 
  const root=page.locator('[data-task-center-preview="running"]');
  // Real task lists may be empty; test the available create flow rather
  // than silently adding a fixture to the user's workspace.
- if(await root.locator('[data-task-state]').count()){
-  await root.locator('[data-task-state]').first().getByRole("button").first().click();
+ const blocked=root.getByRole("button",{name:"待执行",exact:true});
+ for(const button of await blocked.all())await expect(button).toBeDisabled();
+ const available=root.getByRole("button",{name:"查看",exact:true});
+ if(await available.count()){
+  await available.first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
  }else{
-  await expect(root.getByText("没有符合条件的任务。")).toBeVisible();
+  if(!(await root.locator('[data-task-state]').count()))await expect(root.getByText("没有符合条件的任务。")).toBeVisible();
+  else await expect(blocked.first()).toBeDisabled();
   await root.getByRole("button",{name:/新建任务/}).click();
   await expect(page).toHaveURL(/chat\/new\?preview=1&taskMode=task/);
   await expect(page.getByRole("button",{name:"发起任务",exact:true})).toHaveAttribute("aria-pressed","true");
@@ -694,7 +698,7 @@ test("task center modes retain readable light/dark surfaces and functional task 
   await page.getByRole("button",{name:"确认任务草案",exact:true}).click();
   const dialog=page.getByRole("region",{name:"会话内确认任务"});
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("button",{name:"返回修改"}).click();
+  await dialog.getByRole("button",{name:"继续修改",exact:true}).click();
   await expect(dialog).not.toBeVisible();
   await page.goto("/shuomi/#/workbench/ai/tasks/running");
  }
