@@ -189,3 +189,24 @@
 .knowledgeReader .knowledgeSection[data-section-role="source"]{padding:16px 0;color:var(--kg-muted)}
 .knowledgeReader .knowledgeSection[data-section-role="source"] p{color:var(--kg-muted);font-size:14px}
 .knowledgeReader .knowledgeReaderNotice{border-top:0;margin-top:18px}
+
+
+/* Restore the Nov 29 layered knowledge reader (without duplicated scope/source). */
+.detailDialog .knowledgeReader{padding:24px 30px 28px;gap:15px;background:var(--kg-surface)}
+.detailDialog .knowledgeReader .knowledgeSections{display:grid;gap:14px}
+.detailDialog .knowledgeReader .knowledgeSection,
+.detailDialog .knowledgeReader .knowledgeSection[data-section-role="summary"],
+.detailDialog .knowledgeReader .knowledgeSection[data-section-role="source"]{
+  display:grid;gap:10px;margin:0;padding:19px 23px;border:1px solid var(--kg-line);
+  border-radius:12px;background:var(--kg-raised);box-shadow:0 3px 12px rgb(0 0 0 / 5%);
+}
+.detailDialog .knowledgeReader .knowledgeSection h4{font-size:17px;font-weight:740;margin:0;color:var(--kg-text);line-height:1.5}
+.detailDialog .knowledgeReader .knowledgeSection p{font-size:15px;line-height:1.85;color:var(--kg-text);max-width:none}
+.detailDialog .knowledgeReader .knowledgeSection[data-section-role="source"]{
+  background:color-mix(in srgb,var(--kg-raised) 72%,var(--kg-surface));border-style:solid
+}
+.detailDialog .knowledgeReader .knowledgeSection[data-section-role="source"] p{color:var(--kg-muted);font-size:14px}
+.editorDialog .editorChapters{display:grid;gap:13px}
+.editorDialog .editorChapter{padding:17px 20px;border:1px solid var(--kg-line);border-radius:11px;background:var(--kg-raised);box-shadow:0 2px 9px rgb(0 0 0 / 4%)}
+.editorDialog .editorChapter textarea{background:var(--kg-surface);border:1px solid var(--kg-line);min-height:44px;max-height:none;overflow:hidden;resize:none}
+@media(max-width:700px){.detailDialog .knowledgeReader{padding:15px}.detailDialog .knowledgeReader .knowledgeSection{padding:16px}.editorDialog .editorChapter{padding:14px}}
