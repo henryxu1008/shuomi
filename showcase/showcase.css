@@ -949,3 +949,17 @@ html body .showcase-shell > .showcase-main > main.showcase-content:not([data-rou
 @media(min-width:1280px){
  main.showcase-content > [data-account-suite]:has(> header h1) {row-gap:max(20px,var(--shuomi-page-gap,20px));}
 }
+
+/* Reserve the same viewport gutter on short and long pages. Otherwise the
+   document scrollbar changes the business canvas width between route visits. */
+@media(min-width:1024px){
+ html:has(.showcase-shell){scrollbar-gutter:stable;}
+}
+/* Page roots and their title cards must fill the same available inline size,
+   independently of intrinsic grid track sizes and module-specific width rules. */
+html body .showcase-shell > .showcase-main > main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article):has(> header h1){
+ inline-size:100%;max-inline-size:var(--shuomi-business-width);min-inline-size:0;
+}
+html body .showcase-shell > .showcase-main > main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1){
+ box-sizing:border-box;inline-size:100%;max-inline-size:100%;min-inline-size:0;justify-self:stretch;
+}
