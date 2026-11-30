@@ -347,3 +347,17 @@
 .officialDialogBody p{font-size:13px;line-height:1.85;margin:0;color:var(--s-txt)}
 .introDialog footer{border-top:1px solid var(--s-line);padding:14px 24px}
 @media(max-width:700px){.introDialog{width:calc(100vw - 18px)}.introDialog header,.officialDialogBody,.introDialog footer{padding-left:16px;padding-right:16px}}
+
+/* Use the same grid track and reset horizontal margins for every landing
+   region, including the semantic aside and shared navigation. */
+.shell[data-skill-flow="home"]{grid-template-columns:minmax(0,1fr);justify-items:stretch;align-content:start;}
+.shell[data-skill-flow="home"] > :is(header,nav,section,aside){
+ grid-column:1 / -1;
+ justify-self:stretch;
+ box-sizing:border-box;
+ width:auto;
+ min-width:0;
+ max-width:none;
+ margin-inline:0;
+}
+.shell[data-skill-flow="home"] > .skillIntroGrid{width:auto;}
