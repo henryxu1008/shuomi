@@ -762,7 +762,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         </section>}
         {(modeIndex===2||modeIndex===6)&&!planDetailExpanded&&<div className={styles.conversationPlanSummary} data-density={(modeIndex===2?(projectName.trim()||projectPlan.goal||planningText):(taskTitle.trim()||planningText)).length>75?"spacious":"compact"} aria-label={modeIndex===2?"项目规划摘要":"任务规划摘要"}>
           <div className={styles.conversationPlanTop}><strong>{modeIndex===2?"项目计划已整理":"任务计划已整理"}</strong><span>{modeIndex===2?editableProjectSteps.length:taskDraftSteps.length} 个{modeIndex===2?"任务":"步骤"}</span></div>
-          <p className={styles.conversationPlanGoal}>{modeIndex===2?(projectName.trim()||projectPlan.goal||planningText):(taskTitle.trim()||planningText)}</p>
+          <p className={styles.conversationPlanGoal}><span className={styles.conversationPlanGoalMark} aria-hidden="true">◎</span><span className={styles.conversationPlanGoalText}>{modeIndex===2?(projectName.trim()||projectPlan.goal||planningText):(taskTitle.trim()||planningText)}</span></p>
           <ol>{(modeIndex===2?editableProjectSteps.map(x=>x.title):taskDraftSteps).slice(0,3).map((step,i)=><li key={i}><b>{String(i+1).padStart(2,"0")}</b><span>{step}</span></li>)}</ol>
           {(modeIndex===2?editableProjectSteps.length:taskDraftSteps.length)>3&&<small>另外还有 {(modeIndex===2?editableProjectSteps.length:taskDraftSteps.length)-3} 个步骤，可在完整规划中查看</small>}
           {modeIndex===6&&<p className={styles.conversationPlanNeeds}>{matchedTaskNeeds.some(row=>!row.matched&&!row.storeReady)?matchedTaskNeeds.filter(row=>!row.matched&&!row.storeReady).length+" 项资源待补充":"执行准备已匹配"}</p>}
