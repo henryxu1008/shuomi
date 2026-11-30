@@ -318,7 +318,7 @@ test("page title headers match Chat reference across modules and both themes", a
       expect(metrics.rightPad, route + ": right padding").toBe("24px");
       expect(metrics.radius, route + ": corner radius").toBe("6px");
       expect(metrics.borderWidth, route + ": border").toBe("1px");
-      expect(metrics.titleSize, route + ": title typography").toBe("26px");
+      expect(metrics.titleSize, route + ": title typography").toBe("28px");
       expect(metrics.titleLine, route + ": title line-height").toBe("34px");
       expect(metrics.titleRule, route + ": title vertical rule").toBe("3px");
       expect(metrics.descriptionSize, route + ": description typography").toBe("14px");

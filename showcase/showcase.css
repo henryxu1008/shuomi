@@ -932,3 +932,15 @@ main.showcase-content > :is(div,main,section,article) > [data-section] {margin-b
 @media(min-width:1280px){
  main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1) h1 {white-space:nowrap!important}
 }
+
+/* The shell owns the vertical inset; module-level padding must not override it. */
+html body .showcase-shell > .showcase-main > main.showcase-content:not([data-route="/workbench"]):has(> :is(div,main,section,article) > header:has(h1)) {
+ padding-block-start:var(--shuomi-page-title-offset)!important;
+}
+html body .showcase-shell > .showcase-main > main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article):has(> header:has(h1)) {
+ padding-block-start:0!important;
+ margin-block-start:0!important;
+}
+html body .showcase-shell > .showcase-main > main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1) {
+ margin-block-start:0!important;
+}

@@ -143,7 +143,7 @@ for(const theme of ["dark","light"] as const){
    await expect(planner.getByText("✓ 已匹配所需资源")).toBeVisible();
   }
   await expect(planner.getByRole("button",{name:/^(保存任务草案|确认创建任务)$/})).toBeEnabled();
-  await expect(page.getByRole("region",{name:"新建会话输入区"}).getByLabel("任务规划方案",{exact:true})).toBeVisible();
+  await expect(page.locator('[data-conversation-composer="stable"]').getByLabel("任务规划方案",{exact:true})).toBeVisible();
   const rect=await dialog.boundingBox();
   const viewport=page.viewportSize()!;
   expect(rect).not.toBeNull();
