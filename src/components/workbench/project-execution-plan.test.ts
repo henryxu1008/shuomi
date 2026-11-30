@@ -11,7 +11,7 @@ vi.mock("./showcase-task-center",()=>({
  readShowcaseTaskCenterTasks:()=>store.tasks,
  saveShowcaseTaskCenterTasks:(_org:string,_member:string,tasks:Array<Record<string,unknown>>)=>{store.tasks=tasks}
 }));
-import {confirmPlannedProject} from "./project-execution-plan";
+import {confirmPlannedProject,suggestStageResourceIds} from "./project-execution-plan";
 beforeEach(()=>{
  store.projects=[{id:"p1",name:"测试项目",status:"待确认",started:false,scope:"SHEIN美国站",
   links:[{kind:"store",id:"SIM-ADMIN-01"},{kind:"knowledge",id:"known-1"}],
@@ -63,5 +63,27 @@ describe("AI project plan confirmation",()=>{
   store.projects[0].status="已归档";
   expect(confirmPlannedProject("org","admin","p1").ok).toBe(false);
   expect(store.tasks).toHaveLength(0);
+ });
+});
+
+describe("project stage input resource suggestions",()=>{
+ const resources=[
+  {id:"k1",kind:"knowledge",label:"平台刊登规则"},
+  {id:"s-title",kind:"skill",label:"亚马逊高质量标题技能"},
+  {id:"s-image",kind:"skill",label:"亚马逊高转化轮播图技能"},
+  {id:"r1",kind:"report",label:"美国市场报告"},
+  {id:"store1",kind:"store",label:"管理员店铺01"},
+  {id:"data1",kind:"data",label:"采集批次"}
+ ];
+ it("uses only title resources for a title step",()=>{
+  expect(suggestStageResourceIds({title:"优化商品标题",detail:"引用标题技能与商品数据"},resources)).toEqual(["s-title","data1"]);
+ });
+ it("does not treat all project-wide references as each stage input",()=>{
+  expect(suggestStageResourceIds({title:"编排轮播主图",detail:"规划图片展示"},resources)).toEqual(["s-image"]);
+ });
+ it("selects source records for submission and distinguishes reference from output reports",()=>{
+  expect(suggestStageResourceIds({title:"店铺刊登审核",detail:"核对规则后提交"},resources)).toEqual(["k1","store1"]);
+  expect(suggestStageResourceIds({title:"生成最终报告",detail:"产出项目总结"},resources)).toEqual([]);
+  expect(suggestStageResourceIds({title:"分析已有报告",detail:"引用报告形成结论"},resources)).toEqual(["r1"]);
  });
 });
