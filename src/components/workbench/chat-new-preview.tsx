@@ -649,7 +649,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       if(taskProjectChoice&&readPreviewProjects(organizationId,memberId).some(p=>p.id===taskProjectChoice&&p.started)){onAction("此项目已确认执行计划，不能临时添加任务。请先在项目规划阶段确定完整步骤。");setConfirmation(false);return;}
       try{
         const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
-        const inferredTokens=[...new Set([...matchedTaskNeeds.flatMap(row=>row.matched?[chatResourceToken(row.matched)]:[]),...taskDraftSteps.flatMap((step,i)=>taskStepChoices(step,i))])];
+        const inferredTokens=[...new Set(taskDraftSteps.flatMap((step,i)=>taskStepChoices(step,i)))];
         const taskLinks=resolveSelectedLinks([...new Set([...selectedResources,...inferredTokens])]);
         const item:ShowcaseTask={id:crypto.randomUUID(),demoScenario:/亚马逊高质量标题技能|英文优化标题/.test(request)?"amazon-title":/亚马逊高转化轮播图技能|逐张图片制作方案/.test(request)?"amazon-gallery":undefined,createdAt:new Date().toISOString(),name:(taskTitle.trim()||request.slice(0,60)),description:"通过硕米Chat规划的任务，待用户确认执行。目标："+request+"；执行步骤："+taskDraftSteps.map((step,i)=>(i+1)+"."+step+"（"+taskStepResourceInfo(step)+"；引用："+taskStepChoices(step,i).map(token=>findChatResource(resourceCatalog,token)?.name??token).join("、")+"）").join(" → ")+"；资源核对："+matchedTaskNeeds.map(row=>row.name+"："+(row.storeReady||row.matched?"已匹配":"需补充")).join("、"),scope:selectedStores.join("、")||"通用业务",storeIds:taskLinks.filter(l=>l.kind==="store").map(l=>l.id),resourceIds:taskLinks.filter(l=>l.kind!=="store").map(l=>l.id),state:"pending",time:"刚刚创建",projectId:taskProjectChoice||undefined};
         saveShowcaseTaskCenterTasks(organizationId,memberId,[item,...rows]);
