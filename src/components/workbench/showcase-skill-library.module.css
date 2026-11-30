@@ -449,3 +449,12 @@
 .skillEditSection label,.skillEditPart label{font-size:14px}
 .skillEditPart textarea{font-size:15px;line-height:1.8}
 @media(max-width:700px){.skillDetailDialog,.skillEditDialog{width:calc(100vw - 16px);max-height:94dvh}.skillDialogHeader,.skillMeta,.skillDialogFooter,.skillDetailBody,.skillEditBody{padding-left:18px;padding-right:18px}}
+
+
+/* 2026-12: Skills are sequential specifications, with compact open editing fields. */
+.skillEditDialog .skillEditPart{padding:17px 0;border:0;border-bottom:1px solid var(--s-line);border-radius:0;background:transparent;gap:9px}
+.skillEditDialog .skillEditPart textarea{height:auto;min-height:44px;max-height:none;overflow:hidden;resize:none;background:var(--s-panel);border-radius:9px}
+.skillWorkflowReader .skillSection{padding:17px 0}
+.skillWorkflowReader .skillSection h3{font-size:16px}
+.skillWorkflowReader .skillSectionContent p{font-size:15px;line-height:1.9}
+.skillWorkflowReader .skillCaution{border-left:0;border-top:1px solid var(--s-line);padding:12px 0}
