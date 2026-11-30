@@ -275,7 +275,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [guideFor,setGuideFor]=useState<number|null>(null);
   const [expandedDraftId,setExpandedDraftId]=useState<number|null>(null);
   const [confirmDetailsOpen,setConfirmDetailsOpen]=useState(false);
-  const [prepareProjectResources,setPrepareProjectResources]=useState(resumed?.prepareProjectResources??true);
+  const [prepareProjectResources,setPrepareProjectResources]=useState(resumed?.prepareProjectResources??false);
   const [projectResourceExcluded,setProjectResourceExcluded]=useState<string[]>(resumed?.projectResourceExcluded||[]);
   const [showExistingProject,setShowExistingProject]=useState(false);
   const [projectResourceDraft,setProjectResourceDraft]=useState<{kind:"knowledge"|"skill";name:string;content:string}|null>(null);
@@ -489,7 +489,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
    setResourceSearch("");setDrawer("resources");
   };
   const missingProjectKinds=projectSuggestedNames.filter(item=>!projectLinks.some(link=>link.kind===item.kind&&link.label===item.name));
-  const openAiProjectDraft=(kind:"knowledge"|"skill",name?:string)=>{
+  const openAiProjectDraft=(kind:"knowledge"|"skill"|"report",name?:string)=>{
+   if(kind==="report")return;
    const suggested=name||projectSuggestedNames.find(row=>row.kind===kind)?.name||(kind==="knowledge"?"项目业务知识":"项目执行技能");
    const sections=createLocalReviewDraft(kind,suggested+"\n"+draft,selectedResourceNames,validSelectedStores)||[];
    setProjectResourceDraft({kind,name:suggested,content:sections.map(section=>section.heading+"\n"+section.content).join("\n\n")});
@@ -526,7 +527,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");
     if(original)void requestOutcome(index,original.text);
   };
-  const startNewConversation = () => { onAction(""); setChatActive(false); setConversationId(crypto.randomUUID());setMessages([]);setGuideFor(null);setExpandedDraftId(null);setConfirmDetailsOpen(false); setDraft(""); setConfirmation(false); setModeIndex(0); setSelectedResources([]); setSelectedStores([]); setFiles([]); setLinkedProjectId("");setExistingProjectId("");setProjectName("");setProjectSteps(null);setTaskTitle("");setTaskSteps([]);setProjectResourceExcluded([]);setShowExistingProject(false);setPrepareProjectResources(true);setProjectResourceDraft(null);setProjectResourceDraftNotice(""); };
+  const startNewConversation = () => { onAction(""); setChatActive(false); setConversationId(crypto.randomUUID());setMessages([]);setGuideFor(null);setExpandedDraftId(null);setConfirmDetailsOpen(false); setDraft(""); setConfirmation(false); setModeIndex(0); setSelectedResources([]); setSelectedStores([]); setFiles([]); setLinkedProjectId("");setExistingProjectId("");setProjectName("");setProjectSteps(null);setTaskTitle("");setTaskSteps([]);setProjectResourceExcluded([]);setShowExistingProject(false);setPrepareProjectResources(false);setProjectResourceDraft(null);setProjectResourceDraftNotice(""); };
   const handleApproval = (message: PreviewMessage, confirm: boolean) => {
     if (!message.approval) return;
     if(confirm&&!(message.jobStatus==="ready"&&message.outcomeSections?.length)){onAction("尚未生成完整成果，无法确认保存");return;}
@@ -666,7 +667,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
             </li>)}</ol>
            </section>
            <section className={`${styles.projectPlanBlock} ${styles.projectResourcesBlock}`} aria-label="关联资源">
-            <div className={styles.projectPlanHeading}><div className={styles.projectSectionTitle}><span className={styles.projectSectionIndex}>02</span><strong>关联资源</strong></div><small>已选择 {projectLinks.length} 项</small></div>
+            <div className={styles.projectPlanHeading}><div className={styles.projectSectionTitle}><span className={styles.projectSectionIndex}>02</span><strong>关联资源</strong></div><small>按目标匹配 · 已关联 {projectLinks.length} 项</small></div>
             <div className={styles.projectResourceCards}>
             {(projectNeedsStore||validSelectedStores.length>0)&&<div className={styles.projectResourceLine}>
              <div><strong>目标店铺</strong><small>{validSelectedStores.join("、")||"尚未选择；涉及店铺数据的执行须先绑定"}</small></div>
