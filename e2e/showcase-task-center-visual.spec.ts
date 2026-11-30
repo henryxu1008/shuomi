@@ -89,25 +89,26 @@ test("task lifecycle preserves review conversation, handles retry and retains co
  await dialog.getByRole("button",{name:"关闭弹窗"}).click();
  await page.locator('[class*="taskRow"]').filter({hasText:"美国站潜力商品分析"}).getByRole("button",{name:"去确认",exact:true}).click();
  await expect(page.getByRole("log").getByText("演示：先核对商品筛选规则",{exact:true})).toBeVisible();
- await dialog.getByRole("button",{name:"确认并继续执行",exact:true}).click();
- await page.goto(base+"/running");
+ await dialog.getByRole("button",{name:"核查并申请执行",exact:true}).click();
+ await expect(dialog.getByLabel("执行前核查记录")).toContainText("尚不可真实执行");
+ await page.goto(base+"/pending");
  const task=page.locator('[class*="taskRow"]').filter({hasText:"美国站潜力商品分析"});
  await expect(task).toBeVisible();
- await task.getByRole("button").first().click();
- await expect(dialog.getByRole("button",{name:"模拟执行异常",exact:true})).toHaveCount(0);
+ // The fake executor's state update remains an independent event.
  await executorEvent(page,"e2e-pending",{state:"errors",description:"演示授权异常"},"执行器报告异常");
  await page.goto(base+"/errors");
  const failed=page.locator('[class*="taskRow"]').filter({hasText:"美国站潜力商品分析"});
  await failed.getByRole("button").first().click();
- const retry=dialog.getByRole("button",{name:"确认并申请重试",exact:true});
+ const retry=dialog.getByRole("button",{name:"核查并申请重试",exact:true});
  await expect(retry).toBeDisabled();
  await dialog.getByRole("textbox",{name:"处理说明"}).fill("演示：核对阻塞解除");
  await dialog.getByRole("button",{name:"发送消息",exact:true}).click();
  await dialog.getByRole("checkbox",{name:"已核对阻塞解除（演示）"}).check();
  await retry.click();
- await page.goto(base+"/running");
- await task.getByRole("button").first().click();
- await expect(dialog.getByRole("button",{name:"模拟执行完成",exact:true})).toHaveCount(0);
+ await expect(dialog.getByLabel("执行前核查记录")).toContainText("尚不可真实执行");
+ await page.goto(base+"/errors");
+ await expect(page.locator('[class*="taskRow"]').filter({hasText:"美国站潜力商品分析"})).toBeVisible();
+ // Only a separate synthetic execution result may complete the task in this fixture.
  await executorEvent(page,"e2e-pending",{state:"completed",progress:100,result:"演示分析结果"},"执行器报告完成");
  await page.goto(base+"/completed");
  await task.getByRole("button").first().click();
