@@ -56,22 +56,49 @@ test("POD project displays its actual batch, connected skill and original review
  await expect(detail.getByText("POD 商品图逐SKU审核与刊登准备").first()).toBeVisible();
 });
 
-test("project final acceptance is source-aware, and completed sample has simulated evidence",async({page})=>{
+test("project completion follows actual task states without a second approval and retains simulated results",async({page})=>{
  await openProjects(page);
- await page.locator('tr[data-project-id="suite26-project-growth"]').getByRole("button",{name:"查看详情"}).click();
+ const growth=page.locator('tr[data-project-id="suite26-project-growth"]');
+ await expect(growth.locator('[data-status]')).toHaveText("待确认");
+ await growth.getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail.getByRole("heading",{name:"项目成果"})).toBeVisible();
- await detail.getByText("项目完成验收",{exact:true}).click();
- await expect(detail.getByText(/尚未完成|需重新确认/).first()).toBeVisible();
- await detail.getByRole("textbox",{name:"最终验收结论"}).fill("验收测试：未完成业务任务不能提前结案");
- await expect(detail.getByRole("button",{name:"确认项目完成",exact:true})).toBeDisabled();
- await detail.getByRole("button",{name:"关闭项目详情"}).click();
- await page.locator('tr[data-project-id="suite26-project-finished"]').getByRole("button",{name:"查看详情"}).click();
- await expect(detail.getByRole("heading",{name:"项目成果"})).toBeVisible();
- await expect(detail.getByText("完成记录",{exact:true})).toBeVisible();
- await expect(detail.getByText(/已完成人工演示资料核对和阶段复盘/)).toBeVisible();
+ await expect(detail.locator('[data-status]')).toHaveText("待确认");
+ await expect(detail.getByText("0/2 项完成",{exact:false})).toBeVisible();
+ await expect(detail.getByRole("button",{name:"生成报告",exact:true})).toBeDisabled();
  await expect(detail.getByText("项目完成验收",{exact:true})).toHaveCount(0);
- await expect(detail.getByText("加拿大站商品资料核对阶段验收（模拟）").first()).toBeVisible();
+ await expect(detail.getByRole("button",{name:"确认项目完成",exact:true})).toHaveCount(0);
+ // Rehearse task-center state transitions in this isolated browser session.
+ // The project itself is not edited and no final acceptance is injected.
+ const setTaskState=async(id:string,state:"completed"|"revision")=>page.evaluate(({id,state})=>{
+  const key="shuomi-task-center-clean-v1:SM-ENT-000001:admin";
+  const rows=JSON.parse(sessionStorage.getItem(key)||"[]");
+  if(!rows.some((t:{id:string})=>t.id===id))throw new Error("Missing task "+id);
+  sessionStorage.setItem(key,JSON.stringify(rows.map((t:{id:string})=>t.id===id?{...t,state,progress:state==="completed"?100:0,result:"模拟任务状态回写"}:t)));
+  window.dispatchEvent(new Event("shuomi-project-tasks-changed"));
+ },{id,state});
+ await setTaskState("suite26-task-growth-authorize","completed");
+ await expect(detail.locator('[data-status]')).toHaveText("进行中");
+ await expect(detail.getByText("1/2 项完成",{exact:false})).toBeVisible();
+ await expect(detail.getByRole("button",{name:"生成报告",exact:true})).toBeEnabled();
+ await setTaskState("suite26-task-growth-diagnose","completed");
+ await expect(detail.locator('[data-status]')).toHaveText("已完成");
+ await expect(detail.getByText("2/2 项完成",{exact:false})).toBeVisible();
+ await expect(growth.locator('[data-status]')).toHaveText("已完成");
+ await setTaskState("suite26-task-growth-authorize","revision");
+ await expect(detail.locator('[data-status]')).toHaveText("待确认");
+ await expect(growth.locator('[data-status]')).toHaveText("待确认");
+ await detail.getByRole("button",{name:"关闭项目详情"}).click();
+ const finished=page.locator('tr[data-project-id="suite26-project-finished"]');
+ await expect(finished.locator('[data-status]')).toHaveText("已完成");
+ await finished.getByRole("button",{name:"查看详情"}).click();
+ await expect(detail.getByRole("heading",{name:"项目成果"})).toBeVisible();
+ await expect(detail.locator('[data-status]')).toHaveText("已完成");
+ await expect(detail.getByText("2/2 项完成",{exact:false})).toBeVisible();
+ await expect(detail.getByText("项目完成验收",{exact:true})).toHaveCount(0);
+ await expect(detail.getByRole("button",{name:"确认项目完成",exact:true})).toHaveCount(0);
+ await expect(detail.getByText("加拿大站商品资料核对阶段验收（模拟）",{exact:true}).first()).toBeVisible();
+ await expect(detail.getByText("标题、属性和SKU描述的模拟检查记录已保存。",{exact:true})).toBeVisible();
 });
 
 test("confirmed project shows one ordered execution list and does not allow mid-flight changes",async({page})=>{
