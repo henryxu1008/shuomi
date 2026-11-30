@@ -1220,3 +1220,17 @@
  .inlineConfirmation:has(.conversationPlanSummary[data-density]){width:100%!important;max-width:100%!important}
  .conversationPlanGoal{padding:8px!important}
 }
+
+/* Consistent conversation cards for one-time, recurring and project plans. */
+.thread>.inlineConfirmation:has(.schedulePlanDetails),
+.inlineConfirmation:has(.schedulePlanDetails){align-self:flex-start!important;box-sizing:border-box;width:min(100%,620px)!important;max-width:620px!important}
+.schedulePlanDetails{display:grid;gap:12px;min-width:0}
+.schedulePlanDetails>.conversationPlanGoal{margin:0}
+.schedulePlanDetails>.scheduleFields{padding:11px 12px;gap:10px;border-radius:8px;background:var(--cn-inset)}
+.schedulePlanDetails>.scheduleFields label{gap:5px;font-size:14px}
+.schedulePlanDetails>.scheduleFields select,.schedulePlanDetails>.scheduleFields input{min-height:38px;height:38px}
+.projectPlanColumns[data-compact="true"]{grid-template-columns:minmax(0,1.2fr) minmax(220px,.8fr);gap:10px}
+.projectPlanColumns[data-compact="true"] .projectPlanBlock{padding:12px}
+.projectPlanColumns[data-compact="true"] .projectResourcesBlock{align-self:start}
+@media(max-width:720px){.projectPlanColumns[data-compact="true"]{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){.thread>.inlineConfirmation:has(.schedulePlanDetails),.inlineConfirmation:has(.schedulePlanDetails){width:100%!important;max-width:100%!important}}
