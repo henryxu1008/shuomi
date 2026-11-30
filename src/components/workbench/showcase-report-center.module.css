@@ -198,3 +198,13 @@
 .reportEvidenceFooter p{font-size:13px}
 .reportReaderDialog .reportDetailFooter{padding:14px 26px}
 @media(max-width:780px){.reportReaderLayout{grid-template-columns:1fr}.reportReaderDialog .reportReaderContent{padding:10px}.reportPaper{padding:24px 19px}.reportCover h2{font-size:23px}.reportReaderDialog .reportDetailHeader,.reportReaderDialog .reportMeta,.reportReaderDialog .reportDetailFooter{padding-left:16px;padding-right:16px}}
+
+
+/* 2026-12: Clean report hierarchy; no pseudo cover or nested bordered paper. */
+.reportReaderDialog .reportReaderContent{background:var(--bg)}
+.reportReaderDialog .reportPaper{width:min(100%,980px);min-height:0;padding:22px 32px 32px;border:0;box-shadow:none;background:transparent}
+.reportReaderDialog .reportExecutive{padding:10px 0 21px}
+.reportReaderDialog .reportReaderAside{background:var(--panel)}
+.reportChapterEditor .reportEditChapter{border-bottom:1px solid var(--line);padding:13px 0}
+.reportChapterEditor textarea{height:auto;min-height:44px;max-height:none;overflow:hidden;resize:none;font-size:15px;line-height:1.85}
+@media(max-width:780px){.reportReaderDialog .reportPaper{padding:16px 8px}}
