@@ -244,6 +244,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [taskProjectChoice,setTaskProjectChoice]=useState(projectEntry.project?.id||"");
   const [taskStepOverrides,setTaskStepOverrides]=useState<Record<number,string[]>>({});
   const [taskEditingResourceStep,setTaskEditingResourceStep]=useState<number|null>(null);
+  const [taskResourceDraftTokens,setTaskResourceDraftTokens]=useState<string[]>([]);
   const [taskOptimization,setTaskOptimization]=useState<{fingerprint:string;issues:string[];proposed:string[]}|null>(null);
   const taskDraftSteps=taskSteps.length?taskSteps:(/亚马逊.*标题|优化5款.*标题/i.test(draft)?["选择已有采集批次和5款商品","引用标题技能生成英文优化草案","核对原标题与优化标题并提交审核"]:/亚马逊.*轮播图|逐张图片制作方案/i.test(draft)?["选择已有商品及原始图片","引用轮播图技能规划主图和附图","检查图片方案并提交确认"]:/POD|印花|产品图/i.test(draft)?["核对产品及SKU","生成或核查图片","提交原业务模块审核"]:["读取所选业务资料","整理具体处理结果","核对成果并提交审核"]);
   const [drawer, setDrawer] = useState<"resources" | "stores" | null>(null);
@@ -495,15 +496,26 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const taskStepNeeds=(step:string,index:number)=>{
     const kinds:("data"|"skill"|"knowledge"|"store")[]=[];
     if(/选择|读取|采集|批次|商品|SKU|数据/.test(step)&&index===0)kinds.push("data");
-    if(/生成|优化|重构|诊断|分析|技能|图片|标题|文案|印花/.test(step))kinds.push("skill");
+    if(/生成|优化|重构|诊断|分析|调用技能|图片制作|标题制作|文案制作/.test(step)&&!/审核|核对|确认/.test(step))kinds.push("skill");
     if(/规则|规范|合规/.test(step))kinds.push("knowledge");
     if(/店铺|上架|刊登|履约|发货|同步平台/.test(step))kinds.push("store");
     return matchedTaskNeeds.filter(need=>kinds.includes(need.kind));
   };
+  const resourceKindLabel=(kind:string)=>({data:"我的数据",product:"商品",batch:"商品批次",knowledge:"知识库",skill:"技能",store:"店铺",agent:"智能体",tool:"工具",report:"报告",module:"业务模块"} as Record<string,string>)[kind]??"资源";
   const taskStepChoices=(step:string,index:number)=>{
     if(Object.prototype.hasOwnProperty.call(taskStepOverrides,index))return taskStepOverrides[index];
     const desired=taskStepNeeds(step,index);
     return [...new Set(desired.flatMap(item=>item.matched?[chatResourceToken(item.matched)]:[]))];
+  };
+  const openTaskResourceDialog=(index:number)=>{
+    setTaskResourceDraftTokens(taskStepChoices(taskDraftSteps[index]??"",index));
+    setTaskEditingResourceStep(index);
+  };
+  const saveTaskResourceDialog=()=>{
+    if(taskEditingResourceStep===null)return;
+    setTaskStepOverrides(old=>({...old,[taskEditingResourceStep]:taskResourceDraftTokens}));
+    setTaskOptimization(null);
+    setTaskEditingResourceStep(null);
   };
   const reviewTaskPlan=()=>{
     const steps=taskDraftSteps.map(x=>x.trim());
@@ -786,11 +798,10 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
            </div>}
            <ol className={styles.taskWideSteps}>{taskDraftSteps.map((step,i)=>{
              const required=taskStepNeeds(step,i);
-             const overrides=taskStepOverrides[i]??[];
              const stepTokens=taskStepChoices(step,i);
              const stepResources=stepTokens.map(token=>findChatResource(resourceCatalog,token)).filter((v):v is NonNullable<typeof v>=>Boolean(v));
              const storeRequired=required.some(row=>row.kind==="store");
-             const missing=required.filter(row=>!row.matched&&!row.storeReady);
+             const missing=required.filter(row=>!row.storeReady&&!stepResources.some(resource=>row.kind==="data"?resource.tab==="我的数据":resource.kind===row.kind));
              return <li key={i} className={styles.taskWideStep}>
                <span className={styles.taskWideSequence}>{String(i+1).padStart(2,"0")}</span>
                <div className={styles.taskWideMain}>
@@ -798,38 +809,44 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
                  <small>{taskStepResourceInfo(step)}</small>
                </div>
                <div className={styles.taskWideReferences}>
-                 <strong>引用资源</strong>
+                 <strong>所需资源</strong>
                  <div className={styles.taskWideChips}>
-                   {stepResources.map(resource=><span key={resource.id}>{resource.tab} · {resource.name}</span>)}
-                   {storeRequired&&validSelectedStores.map(name=><span key={name}>店铺 · {name}</span>)}
-                   {i>0&&<span>前序步骤 · 步骤{String(i).padStart(2,"0")}结果</span>}
-                   {!stepResources.length&&!storeRequired&&i===0&&<span>尚未关联资源</span>}
-                   {missing.map(row=><span key={row.kind+row.name} className={styles.taskMissingResource}>{row.name} · 待补充</span>)}
-                 </div>
-                 <div className={styles.taskWideResourceActions}>
-                   <button type="button" onClick={()=>setTaskEditingResourceStep(taskEditingResourceStep===i?null:i)}>{taskEditingResourceStep===i?"收起资源":"修改资源"}</button>
-                   {missing.filter(row=>row.creatable).map(row=><button key={row.name} type="button" className={styles.projectAiCreateButton} onClick={()=>{openAiProjectDraft(row.kind==="skill"?"skill":"knowledge",row.name);setTaskEditingResourceStep(i)}}>AI 创建{row.kind==="skill"?"技能":"知识库"}</button>)}
+                   {stepResources.map(resource=><span key={resource.id} className={styles.taskResourceMatched}><b>{resourceKindLabel(resource.kind==="data"?"data":resource.kind)}</b>{resource.name}<em>已关联</em></span>)}
+                   {storeRequired&&validSelectedStores.map(name=><span key={name} className={styles.taskResourceMatched}><b>店铺</b>{name}<em>已关联</em></span>)}
+                   {missing.map(row=><span key={row.kind+row.name} className={styles.taskMissingResource}><b>{resourceKindLabel(row.kind)}</b>{row.name}<em>缺失</em></span>)}
+                   {!stepResources.length&&!(storeRequired&&validSelectedStores.length)&&!missing.length&&<span className={styles.taskResourceNone}>无需提前关联资源</span>}
                  </div>
                </div>
+               <div className={styles.taskWideResourceActions}><button type="button" onClick={()=>openTaskResourceDialog(i)}>修改资源</button></div>
                <div className={styles.taskWideActions}><button type="button" aria-label={"删除步骤"+(i+1)} disabled={taskDraftSteps.length<=1} onClick={()=>{setTaskSteps(taskDraftSteps.filter((_,j)=>j!==i));setTaskStepOverrides(prev=>Object.fromEntries(Object.entries(prev).filter(([key])=>Number(key)!==i).map(([key,tokens])=>[Number(key)>i?Number(key)-1:Number(key),tokens])));setTaskOptimization(null);setTaskEditingResourceStep(null)}}>删除</button></div>
-               {taskEditingResourceStep===i&&<div className={styles.taskStepResourcePicker}>
-                 <div><strong>为步骤 {String(i+1).padStart(2,"0")} 选择已有资源</strong><span>只显示已存在且可引用的资源，店铺只能通过店铺中心绑定。</span></div>
-                 <div className={styles.taskStepResourceOptions}>
-                   {resourceCatalog.filter(row=>row.available).map(resource=>{
-                     const token=chatResourceToken(resource);const checked=stepTokens.includes(token);
-                     return <label key={token}><input type="checkbox" checked={checked} onChange={e=>setTaskStepOverrides(prev=>({...prev,[i]:e.target.checked?[...new Set([...stepTokens,token])]:stepTokens.filter(t=>t!==token)}))}/><span>{resource.tab} · {resource.name}</span></label>
-                   })}
-                   {!resourceCatalog.some(row=>row.available)&&<p>当前没有可引用资源，请先到所属业务模块创建或获得授权。</p>}
-                 </div>
-                 {storeRequired&&<button type="button" onClick={()=>{setPendingStores(selectedStores);setDrawer("stores")}}>选择已绑定店铺</button>}
-               </div>}
              </li>
            })}</ol>
            {projectResourceDraftNotice&&<p className={styles.taskResourceHint} role="status">{projectResourceDraftNotice}</p>}
            {projectResourceDraft&&<div className={styles.projectAiDraft} aria-label="任务缺失资源创建草案"><div className={styles.projectPlanHeading}><strong>AI 创建{projectResourceDraft.kind==="skill"?"技能":"知识库"}草案</strong><button type="button" onClick={()=>setProjectResourceDraft(null)}>关闭</button></div><label>名称<input value={projectResourceDraft.name} onChange={e=>setProjectResourceDraft(v=>v?{...v,name:e.target.value}:v)}/></label><label>内容<textarea rows={5} value={projectResourceDraft.content} onChange={e=>setProjectResourceDraft(v=>v?{...v,content:e.target.value}:v)}/></label><div className={styles.projectAiDraftFooter}><button type="button" onClick={()=>setProjectResourceDraft(null)}>取消</button><button type="button" className={styles.primary} onClick={saveAiProjectDraft}>审核保存并引用</button></div></div>}
           </section>
-          <section className={styles.projectPlanBlock} aria-label="执行资源汇总"><div className={styles.projectPlanHeading}><strong>03 · 执行资源</strong><div className={styles.taskPlannerActions}><small>按步骤关联，缺失时提示补齐</small><button type="button" className={styles.projectTextButton} onClick={()=>{setTaskStepOverrides({});setTaskOptimization(null);setTaskEditingResourceStep(null);setProjectResourceDraftNotice("已根据最新任务步骤重新识别资源，请逐项核对。")}}>重新识别</button></div></div><p className={styles.taskResourceHint}>资源引用以各步骤为准；数据统一从「我的数据」选择，店铺单独绑定，智能体、工具及生态服务只使用官方已提供的能力。</p></section>
-          <div className={styles.planningOutcome}><strong>04 · 预期成果</strong><span>保存各步骤结果、资源引用和待确认事项；缺少必要资源时保留待确认状态，不视为执行成功。</span></div>
+
+          {taskEditingResourceStep!==null&&(()=>{
+            const currentStep=taskDraftSteps[taskEditingResourceStep]??"";
+            const required=taskStepNeeds(currentStep,taskEditingResourceStep);
+            const currentSelected=taskResourceDraftTokens.map(token=>findChatResource(resourceCatalog,token)).filter((row):row is NonNullable<typeof row>=>Boolean(row));
+            const groups=chatResourceTabs.filter(tab=>resourceCatalog.some(row=>row.tab===tab&&row.available));
+            return <div className={styles.taskResourceModalBackdrop} onMouseDown={e=>{if(e.target===e.currentTarget)setTaskEditingResourceStep(null)}}>
+              <section role="dialog" aria-modal="true" aria-label="修改步骤引用资源" className={styles.taskResourceModal}>
+                <header><div><h2>修改步骤 {String(taskEditingResourceStep+1).padStart(2,"0")} 的资源</h2><p>{currentStep}</p></div><button type="button" aria-label="关闭资源弹窗" onClick={()=>setTaskEditingResourceStep(null)}>×</button></header>
+                <div className={styles.taskResourceModalBody}>
+                  <div className={styles.taskResourceModalSection}><strong>当前选择</strong><div className={styles.taskWideChips}>{currentSelected.length?currentSelected.map(row=><span key={row.id} className={styles.taskResourceMatched}><b>{resourceKindLabel(row.kind)}</b>{row.name}</span>):<span>尚未选择资源</span>}</div></div>
+                  {required.some(row=>row.kind==="store")&&<div className={styles.taskResourceModalSection}><strong>店铺</strong><p>{validSelectedStores.join("、")||"尚未选择绑定店铺"}</p><button type="button" onClick={()=>{setPendingStores(selectedStores);setDrawer("stores")}}>选择已绑定店铺</button></div>}
+                  {groups.map(tab=><div className={styles.taskResourceModalSection} key={tab}><strong>{tab}</strong><div className={styles.taskStepResourceOptions}>{resourceCatalog.filter(row=>row.available&&row.tab===tab).map(row=>{
+                    const token=chatResourceToken(row);
+                    return <label key={token}><input type="checkbox" checked={taskResourceDraftTokens.includes(token)} onChange={e=>setTaskResourceDraftTokens(old=>e.target.checked?[...new Set([...old,token])]:old.filter(x=>x!==token))}/><span>{row.name}</span></label>;
+                  })}</div></div>)}
+                  {required.filter(row=>row.creatable&&!currentSelected.some(r=>r.kind===row.kind)).map(row=><div key={row.kind+row.name} className={styles.taskResourceModalSection}><strong>{resourceKindLabel(row.kind)} · {row.name}</strong><p>没有合适的已有资源时，可生成草案，经审核保存后关联，不直接运行任务。</p><button type="button" onClick={()=>{openAiProjectDraft(row.kind==="skill"?"skill":"knowledge",row.name);setTaskEditingResourceStep(null)}}>AI 创建{resourceKindLabel(row.kind)}</button></div>)}
+                </div>
+                <footer><button type="button" onClick={()=>setTaskEditingResourceStep(null)}>取消</button><button type="button" className={styles.primary} onClick={saveTaskResourceDialog}>确认保存资源</button></footer>
+              </section>
+            </div>;
+          })()}
+          <div className={styles.planningOutcome}><strong>03 · 预期成果</strong><span>保存各步骤结果、资源引用和待确认事项；缺少必要资源时保留待确认状态，不视为执行成功。</span></div>
           <footer className={styles.projectPlanFooter}><span className={styles.projectFooterNote}>确认只创建待确认任务；需补资源或人工审核时不会自动执行</span><button type="button" onClick={()=>{setConfirmation(false);document.getElementById("chat-new-prompt")?.focus()}}>继续修改</button><button type="button" className={styles.primary} disabled={!taskDraftSteps.every(x=>x.trim())} onClick={confirmAction}>确认创建任务</button></footer>
         </div>}
         {modeIndex!==2&&modeIndex!==6&&<>
