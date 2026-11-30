@@ -1,0 +1,46 @@
+/** Preflight only: preview resources are never an authorization to invoke backend services. */
+export type ExecutionResource = {id:string;name:string;kind:string;available:boolean;capability:"read"|"invoke"|"project";path?:string};
+export type ExecutionStore = {id:string;name:string;archived?:boolean;platformStoreId?:string;platformIdStatus?:string;connectionIssue?:string;serviceExpiresAt?:string};
+export type ExecutionRequest = {resourceIds?:string[];storeIds?:string[];projectId?:string;businessPath?:string;sourceKind?:string};
+export type ExecutionFinding = {kind:"resource"|"store"|"executor"|"business";id?:string;label:string;status:"ready"|"missing"|"blocked"|"manual";detail:string;path?:string};
+export type ExecutionPreflight = {allowed:boolean;mode:"blocked"|"business";findings:ExecutionFinding[];checkedAt:string};
+
+/**
+ * A display-only skill/tool/agent in the showcase is never an executable adapter.
+ * The real runtime must supply an authenticated, task-scoped executor and return
+ * an execution ID before any task may enter 'running'. No such adapter is wired here.
+ */
+export function inspectExecutionRequest(
+ task:ExecutionRequest,
+ resources:readonly ExecutionResource[],
+ stores:readonly ExecutionStore[],
+ options:{now?:number;executorAvailable?:boolean}={}
+):ExecutionPreflight{
+ const now=options.now??Date.now();
+ const findings:ExecutionFinding[]=[];
+ const byResource=new Map(resources.map(r=>[r.id,r]));
+ const byStore=new Map(stores.map(r=>[r.id,r]));
+ for(const id of [...new Set(task.resourceIds??[])]){
+  const row=byResource.get(id);
+  if(!row||!row.available){
+   findings.push({kind:"resource",id,label:"引用资源",status:"missing",detail:"资源已删除、归档或当前组织不可见，请重新关联"});
+  }else{
+   const isCallable=row.capability==="invoke";
+   findings.push({kind:"resource",id,label:row.name,status:"ready",detail:isCallable?"已找到能力定义；尚需验证真实服务调用权限":"可作为参考资料读取，不表示已调用执行能力",path:row.path});
+  }
+ }
+ for(const id of [...new Set(task.storeIds??[])]){
+  const store=byStore.get(id);
+  const ok=Boolean(store&&!store.archived&&store.platformStoreId&&store.platformIdStatus!=="获取失败"&&!store.connectionIssue&&store.serviceExpiresAt&&Date.parse(store.serviceExpiresAt)>now);
+  findings.push({kind:"store",id,label:store?.name||"关联店铺",status:ok?"ready":"blocked",detail:ok?"演示店铺绑定及服务期检查通过；仍须正式授权验证":"店铺不存在、已删除、连接异常或服务期无效",path:"/workbench/stores/mine"});
+ }
+ if(task.sourceKind||task.businessPath){
+  findings.push({kind:"business",label:"原业务模块处理",status:"manual",detail:"业务记录的审批、发货、刊登必须在原模块确认，并以其实际状态回写",path:task.businessPath});
+  return {allowed:false,mode:"business",findings,checkedAt:new Date(now).toISOString()};
+ }
+ if(!options.executorAvailable){
+  findings.push({kind:"executor",label:"真实执行器",status:"blocked",detail:"当前演示页尚未绑定经过授权的模型/技能/工具执行服务；不可标记进行中或已完成"});
+ }
+ const allowed=Boolean(options.executorAvailable)&&findings.every(f=>f.status==="ready");
+ return {allowed,mode:allowed?"blocked":"blocked",findings,checkedAt:new Date(now).toISOString()};
+}
