@@ -195,8 +195,8 @@ test("seven work modes persist reviewable records without pretending to run an A
  await input.fill("商品图片规格审核");
  await page.getByRole("button",{name:"生成技能草案",exact:true}).click();
  await expect(thread).toContainText("已生成可审核的技能流程交互预览");
- await page.getByRole("button",{name:"查看完整技能"}).click();
- await expect(page.getByRole("dialog",{name:"一、技能目标与适用场景",exact:true})).toContainText("执行流程");
+ await thread.getByRole("button",{name:"查看并修改"}).last().click();
+ await expect(page.getByRole("dialog",{name:"商品图片规格审核",exact:true})).toContainText("技能定义");
  await page.getByRole("button",{name:"确认保存技能"}).click();
  await expect(thread).toContainText("保存技能不会自动运行");
 
@@ -204,7 +204,7 @@ test("seven work modes persist reviewable records without pretending to run an A
  await input.fill("美国站经营表现分析");
  await page.getByRole("button",{name:"生成报告草案",exact:true}).click();
  await expect(thread).toContainText("已生成可审核的报告内容交互预览");
- await page.getByRole("button",{name:"查看完整报告"}).click();
+ await thread.getByRole("button",{name:"查看并修改"}).last().click();
  await expect(page.getByRole("dialog",{name:"美国站经营表现分析",exact:true})).toContainText("业务数值均为示意，不代表已执行统计");
  await page.getByRole("button",{name:"确认加入报告"}).click();
  await expect(thread).toContainText("当前为本地演示");
@@ -320,8 +320,8 @@ test("draft 查看 opens concrete outcome previews and keeps task plans in the c
  const input=composer.getByLabel("描述你的业务目标");
  for(const entry of [
   {mode:"加入我的知识库",action:"整理知识条目",detail:"查看并修改",topic:"售后规则知识"},
-  {mode:"保存为我的技能",action:"生成技能草案",detail:"查看完整技能",topic:"图片审核标准"},
-  {mode:"加入我的报告",action:"生成报告草案",detail:"查看完整报告",topic:"新品利润分析"},
+  {mode:"保存为我的技能",action:"生成技能草案",detail:"查看并修改",topic:"图片审核标准"},
+  {mode:"加入我的报告",action:"生成报告草案",detail:"查看并修改",topic:"新品利润分析"},
  ]){
   await modes.getByRole("button",{name:entry.mode,exact:true}).click();
   await input.fill(entry.topic);
@@ -368,7 +368,7 @@ test("draft 查看 opens concrete outcome previews and keeps task plans in the c
  await input.fill("普通对话不需要草案详情");
  await composer.getByRole("button",{name:"发送消息"}).click();
  await expect(thread).toContainText("普通对话不需要草案详情");
- await expect(thread.getByRole("button",{name:"查看并修改"})).toHaveCount(1);
+ await expect(thread.getByRole("button",{name:"查看并修改"})).toHaveCount(3);
  await expect(input).toBeVisible();
  expect(page.url()).toBe(url);
 });
@@ -415,7 +415,7 @@ test("business examples fill complete prompts and create project resource drafts
  await right.getByRole("button",{name:"加入我的报告",exact:true}).click();
  await right.getByRole("button",{name:/美国热门印花元素报告/}).click();
  await page.getByRole("button",{name:"生成报告草案",exact:true}).click();
- await thread.getByRole("button",{name:"查看完整报告"}).click();
+ await thread.getByRole("button",{name:"查看并修改"}).last().click();
  await page.getByRole("button",{name:"确认加入报告"}).click();
  const updated=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]")[0].links);
  expect(updated.map((l:{kind:string})=>l.kind)).toEqual(expect.arrayContaining(["skill","report"]));
