@@ -475,7 +475,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const wantsTitle=/标题|文案|关键词/i.test(goal);
     const wantsData=/采集|商品|SKU|批次|我的数据|分析|调研/i.test(goal);
     const wantsKnowledge=/规范|规则|审核标准|政策|平台要求/i.test(goal);
-    const skillName=wantsImage?"亚马逊高转化轮播图技能":wantsTitle?"亚马逊高质量标题技能":/POD/i.test(goal)?"POD商品图片检查技能":"经营诊断技能";
+    const skillName=/POD|印花/i.test(goal)?"POD商品图片检查技能":wantsImage?"亚马逊高转化轮播图技能":wantsTitle?"亚马逊高质量标题技能":"经营诊断技能";
     const needs:{kind:"data"|"skill"|"knowledge"|"store";name:string;reason:string;creatable:boolean}[]=[];
     if(wantsData)needs.push({kind:"data",name:"我的数据 / 商品批次",reason:"选择已有商品、批次或授权数据，不得凭空生成真实商品",creatable:false});
     if(wantsStore)needs.push({kind:"store",name:"店铺中心已绑定店铺",reason:"仅可选择已绑定且有权限的店铺",creatable:false});
