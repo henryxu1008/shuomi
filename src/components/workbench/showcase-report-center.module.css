@@ -162,3 +162,9 @@
 .reportPaper>.reportSource{margin-top:12px}
 .reportReaderDialog .reportDetailFooter{padding:11px 22px}
 @media(max-width:780px){.reportReaderLayout{grid-template-columns:1fr}.reportReaderAside{border-right:0;border-bottom:1px solid var(--line);padding:7px 12px;overflow:visible;gap:4px}.reportReaderAside nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin}.reportReaderAside a{flex:none;max-width:180px}.reportReaderAside>strong,.reportReaderAside>small{display:none}.reportReaderDialog .reportReaderContent{padding:9px}.reportPaper{padding:20px 17px}.reportCover h2{font-size:20px}.reportChapterText{margin-left:0}.reportReaderDialog .reportDetailHeader{padding:12px 15px}.reportReaderDialog .reportMeta{padding:8px 15px}}
+
+/* Visible low-height report filters: no hidden type dropdown. */
+.reportTypeChips{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}
+.page .reportTypeChips button{min-height:34px;padding:5px 10px;font-size:12px;border-radius:6px;background:transparent}
+.page .reportTypeChips button[aria-pressed="true"]{border-color:#7367f0;color:var(--text);background:var(--panel);font-weight:700}
+@media(max-width:650px){.reportTypeChips{flex-wrap:nowrap;max-width:100%;overflow-x:auto;padding-bottom:2px}.page .reportTypeChips button{flex:none}}
