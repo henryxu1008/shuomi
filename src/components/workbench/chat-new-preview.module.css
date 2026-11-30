@@ -933,3 +933,31 @@
 .resourceTabs[aria-label="资源与能力分类"]{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
 .resourceTabs[aria-label="我的数据内部分类"]{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:4px}
 .resourceTabs[aria-label="资源与能力分类"] button,.resourceTabs[aria-label="我的数据内部分类"] button{white-space:nowrap;min-width:0}
+
+/* Compact single-task confirmation: readable text, aligned controls and visible resource provenance. */
+.planningTaskWorkspace{gap:12px;font-size:14px}
+.planningTaskWorkspace .projectPlanBlock{padding:14px 16px}
+.planningTaskWorkspace .projectPlanHeading strong{font-size:16px}
+.planningTaskWorkspace .projectPlanHeading small{font-size:13px}
+.taskNameInline{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:12px;color:var(--cn-heading);font-size:14px;font-weight:600}
+.taskNameInline input{box-sizing:border-box;min-width:0;width:100%;min-height:42px;padding:9px 12px;border:1px solid var(--cn-border-strong);border-radius:7px;background:var(--cn-surface);color:var(--cn-text);font:inherit;font-weight:400}
+.taskGoalNote{margin:3px 0 0;color:var(--cn-muted);font-size:14px;line-height:1.6}
+.planningTaskWorkspace .planningCompactSteps{gap:9px}
+.planningTaskWorkspace .planningCompactSteps li{grid-template-columns:32px minmax(0,1fr) 28px;gap:10px;padding:11px}
+.planningTaskWorkspace .planningCompactSteps b{width:32px;height:32px;font-size:13px}
+.taskStepDetail{display:grid;gap:4px;min-width:0}
+.planningTaskWorkspace .taskStepDetail input{font-size:14px;font-weight:600;padding:6px 8px}
+.taskStepDetail small{display:block;padding-left:8px;font-size:12px;line-height:1.5;color:var(--cn-muted);overflow-wrap:anywhere}
+.taskResourceHint{font-size:13px;color:var(--cn-muted);line-height:1.5;margin:3px 0 8px}
+.taskResourceRow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--cn-border);padding:10px 0;min-width:0}
+.taskResourceRow>div:first-child{display:grid;gap:4px;min-width:0;flex:1}
+.taskResourceRow strong{font-size:14px;color:var(--cn-heading)}
+.taskResourceRow span{font-size:14px;color:var(--cn-text);overflow-wrap:anywhere}
+.taskResourceRow small{font-size:12px;line-height:1.45;color:var(--cn-muted)}
+.taskResourceActions{display:flex;gap:6px;flex-shrink:0;align-items:center}
+.taskResourceActions button,.taskResourceManual button{min-height:34px;padding:6px 10px;border-radius:6px;background:transparent;border:1px solid var(--cn-border-strong);color:var(--cn-text);font-size:13px;white-space:nowrap;cursor:pointer}
+.taskResourceActions .projectAiCreateButton{background:color-mix(in srgb,var(--cn-accent,#7367f0) 17%,var(--cn-surface));border-color:var(--cn-accent,#7367f0);color:var(--cn-heading)}
+.taskResourceManual{margin-top:10px}
+.planningTaskWorkspace .planningOutcome strong,.planningTaskWorkspace .planningOutcome span{font-size:14px}
+.planningTaskWorkspace .projectFooterNote{font-size:13px}
+@media(max-width:650px){.taskNameInline{grid-template-columns:1fr;gap:6px}.taskResourceRow{align-items:flex-start;flex-direction:column}.taskResourceActions{align-self:flex-end}}
