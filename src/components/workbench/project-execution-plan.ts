@@ -16,6 +16,7 @@ export function confirmPlannedProject(org:string,member:string,id:string):{ok:bo
  // Do not overwrite or duplicate an existing task, including a task with an in-flight result.
  const inserted:ShowcaseTask[]=stages.map((stage,index)=>({
   id:"project-step:"+id+":"+(index+1),projectId:id,sequence:index+1,
+  demoScenario:/杯子选品|杯子品牌/.test(project.goal||project.name)?"cups-project":/亚马逊.*T恤商品优化/.test(project.goal||project.name)?"amazon-project":undefined,
   name:stage.title,description:stage.detail,
   scope:project.scope||"通用项目",state:"pending" as const,progress:0,
   time:index===0?"等待第一步确认":"等待前序任务完成",
