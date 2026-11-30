@@ -436,3 +436,33 @@ test("my data collection filters stay aligned and readable in both themes",async
  await expect(filters.getByRole("textbox",{name:"搜索采集批次"})).toBeVisible();
  await expect(filters.getByRole("button",{name:"确认"})).toBeVisible();
 });
+
+// The 2K business canvas is shared by every page; gutters must never block controls.
+test("2560px business canvas stays centered across modules and themes",async({page})=>{
+ test.setTimeout(100000);
+ await page.setViewportSize({width:2560,height:1440});
+ for(const theme of ["dark","light"]){
+  for(const route of ["","/ai/chat/new","/ai/projects/mine","/ai/tasks","/data/mine","/listing/waiting","/stores","/tools/mine","/services/market","/account/organization"]){
+   await page.goto(entry+route);
+   const switchTheme=page.getByRole("button",{name:theme==="light"?"切换浅色主题":"切换深色主题"});
+   if(await switchTheme.isVisible())await switchTheme.click();
+   const main=page.locator("main.showcase-content");
+   await expect(main).toBeVisible();
+   await expect.poll(()=>main.evaluate(el=>{
+    const box=el.getBoundingClientRect(),parent=el.parentElement!.getBoundingClientRect();
+    const style=getComputedStyle(el.parentElement!,"::before");
+    return {width:Math.round(box.width),balanced:Math.abs((box.left-parent.left)-(parent.right-box.right))<2,animation:style.animationName,pointer:style.pointerEvents};
+   }),{message:theme+" "+route}).toEqual({width:1648,balanced:true,animation:"shuomi-gutter-breathe",pointer:"none"});
+   const root=main.locator(":scope > :is(div,main,section,article)").first();
+   await expect(root).toBeVisible();
+   const dimensions=await root.evaluate(el=>({width:el.getBoundingClientRect().width,scroll:document.documentElement.scrollWidth,viewport:innerWidth}));
+   expect(dimensions.width,route).toBeLessThanOrEqual(1601);
+   expect(dimensions.width,route).toBeGreaterThanOrEqual(1599);
+   expect(dimensions.scroll,route).toBeLessThanOrEqual(dimensions.viewport+1);
+  }
+ }
+ await page.emulateMedia({reducedMotion:"reduce"});
+ await expect.poll(()=>page.locator(".showcase-main").evaluate(el=>getComputedStyle(el,"::before").animationName)).toBe("none");
+ await page.setViewportSize({width:1920,height:1080});
+ await expect.poll(()=>page.locator(".showcase-main").evaluate(el=>getComputedStyle(el,"::before").content)).toBe("none");
+});

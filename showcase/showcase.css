@@ -674,3 +674,64 @@ html.light main.showcase-content[data-route="/workbench/data/api"] [class*="_api
 
 /* Store matrix inherits the same canvas as all Vuexy pages. */
 .showcase-content[data-route="/workbench/overview/stores"]{background:transparent}
+
+/* Unified 2K desktop canvas: match the approved 1600px Chat content reference.
+   Keep the sidebar/topbar full-size; only the shared business canvas is centered.
+   Gutters are decorative, never interactive, and never painted behind cards. */
+@media (min-width:2560px) {
+ .showcase-shell > .showcase-main {
+  --shuomi-business-width:1600px;
+  --shuomi-canvas-padding:24px;
+  --shuomi-canvas-width:calc(var(--shuomi-business-width) + 2 * var(--shuomi-canvas-padding));
+  --shuomi-gutter-grid:rgba(129,145,205,.055);
+  --shuomi-gutter-dot:rgba(139,157,228,.16);
+  --shuomi-gutter-glow:rgba(115,103,240,.11);
+  position:relative;
+ }
+ .light .showcase-shell > .showcase-main {
+  --shuomi-gutter-grid:rgba(100,117,173,.045);
+  --shuomi-gutter-dot:rgba(100,117,173,.12);
+  --shuomi-gutter-glow:rgba(115,103,240,.065);
+ }
+ .showcase-shell > .showcase-main > main.showcase-content {
+  box-sizing:border-box;
+  width:100%;
+  max-width:var(--shuomi-canvas-width);
+  min-width:0;
+  margin-inline:auto;
+  padding-inline:var(--shuomi-canvas-padding);
+ }
+ /* Individual page roots previously supplied conflicting caps and gutters. */
+ .showcase-shell > .showcase-main > main.showcase-content > :is(div,main,section,article) {
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  max-width:var(--shuomi-business-width);
+  margin-inline:0;
+ }
+ .showcase-shell > .showcase-main::before,
+ .showcase-shell > .showcase-main::after {
+  content:"";
+  position:absolute;
+  top:var(--console-header-height,72px);
+  bottom:0;
+  width:max(0px,calc((100% - var(--shuomi-canvas-width)) / 2));
+  pointer-events:none;
+  background-image:
+   radial-gradient(ellipse at 50% 28%,var(--shuomi-gutter-glow),transparent 64%),
+   radial-gradient(circle,var(--shuomi-gutter-dot) 0.8px,transparent 1.7px),
+   linear-gradient(90deg,var(--shuomi-gutter-grid) 1px,transparent 1px),
+   linear-gradient(var(--shuomi-gutter-grid) 1px,transparent 1px);
+  background-size:100% 100%,68px 84px,48px 48px,48px 48px;
+  mask-image:linear-gradient(to bottom,transparent 0%,#000 12%,#000 78%,transparent 100%);
+  opacity:.68;
+  animation:shuomi-gutter-breathe 22s ease-in-out infinite alternate;
+ }
+ .showcase-shell > .showcase-main::before {left:0}
+ .showcase-shell > .showcase-main::after {right:0;animation-delay:-11s}
+ @media(prefers-reduced-motion:reduce){
+  .showcase-shell > .showcase-main::before,
+  .showcase-shell > .showcase-main::after {animation:none;opacity:.55}
+ }
+}
+@keyframes shuomi-gutter-breathe {from{opacity:.42}to{opacity:.82}}
