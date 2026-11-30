@@ -961,3 +961,38 @@
 .planningTaskWorkspace .planningOutcome strong,.planningTaskWorkspace .planningOutcome span{font-size:14px}
 .planningTaskWorkspace .projectFooterNote{font-size:13px}
 @media(max-width:650px){.taskNameInline{grid-template-columns:1fr;gap:6px}.taskResourceRow{align-items:flex-start;flex-direction:column}.taskResourceActions{align-self:flex-end}}
+
+/* Full-width per-step task plan: one resource mapping per execution step. */
+.taskPlannerActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.taskWideSteps{list-style:none;display:grid;gap:10px;margin:0;padding:0}
+.taskWideStep{display:grid;grid-template-columns:46px minmax(220px,1.05fr) minmax(280px,1.15fr) auto;align-items:center;column-gap:14px;row-gap:10px;background:var(--cn-inset);border:1px solid var(--cn-border);border-radius:9px;padding:12px 14px;min-width:0}
+.taskWideSequence{display:grid;place-items:center;width:42px;height:42px;background:color-mix(in srgb,var(--cn-accent,#7367f0) 26%,var(--cn-surface));color:var(--cn-heading);border-radius:8px;font-size:15px;font-weight:700}
+.taskWideMain{min-width:0;display:grid;gap:6px}
+.taskWideMain input{box-sizing:border-box;width:100%;min-width:0;padding:7px 8px;background:transparent;border:1px solid transparent;border-radius:6px;color:var(--cn-heading);font:inherit;font-size:15px;font-weight:650}
+.taskWideMain input:focus{outline:none;border-color:var(--cn-border-strong)}
+.taskWideMain small{padding:0 8px;color:var(--cn-muted);font-size:13px;line-height:1.5}
+.taskWideReferences{min-width:0;padding-left:13px;border-left:1px solid var(--cn-border);display:grid;gap:7px}
+.taskWideReferences>strong{color:var(--cn-heading);font-size:13px}
+.taskWideChips{display:flex;flex-wrap:wrap;gap:6px}
+.taskWideChips span{border:1px solid var(--cn-border-strong);border-radius:6px;padding:5px 7px;font-size:12px;line-height:1.4;color:var(--cn-text);overflow-wrap:anywhere}
+.taskWideChips .taskMissingResource{border-color:color-mix(in srgb,#e8a946 55%,var(--cn-border));color:var(--cn-heading)}
+.taskWideResourceActions{display:flex;flex-wrap:wrap;gap:7px}
+.taskWideResourceActions button,.taskWideActions button,.taskStepResourcePicker>button,.taskReviewActions button,.taskReviewDismiss{min-height:32px;border:1px solid var(--cn-border-strong);border-radius:6px;padding:5px 9px;background:transparent;color:var(--cn-text);font-size:13px;cursor:pointer}
+.taskWideResourceActions .projectAiCreateButton{border-color:var(--cn-accent,#7367f0);color:var(--cn-heading);background:color-mix(in srgb,var(--cn-accent,#7367f0) 17%,var(--cn-surface))}
+.taskWideActions{align-self:center}
+.taskWideActions button:disabled{opacity:.45;cursor:not-allowed}
+.taskStepResourcePicker{grid-column:2/-1;padding:12px;border:1px solid var(--cn-border);border-radius:8px;background:var(--cn-surface);display:grid;gap:10px}
+.taskStepResourcePicker>div:first-child{display:grid;gap:4px;font-size:14px}
+.taskStepResourcePicker>div:first-child span{font-size:13px;color:var(--cn-muted)}
+.taskStepResourceOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;max-height:240px;overflow:auto}
+.taskStepResourceOptions label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--cn-text);min-width:0}
+.taskStepResourceOptions label span{overflow-wrap:anywhere}
+.taskStepResourcePicker>button{justify-self:start}
+.taskPlanReview{display:grid;gap:10px;margin:10px 0;padding:12px 14px;border:1px solid var(--cn-border-strong);border-radius:8px;background:var(--cn-surface);font-size:14px;color:var(--cn-text)}
+.taskPlanReview strong{font-size:15px;color:var(--cn-heading)}
+.taskPlanReview ul{margin:0;padding-left:22px;display:grid;gap:5px;font-size:13px}
+.taskReviewActions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13px}
+.taskReviewActions span{flex:1}
+.taskReviewDismiss{justify-self:end}
+@media(max-width:1000px){.taskWideStep{grid-template-columns:42px minmax(0,1fr) auto}.taskWideReferences{grid-column:2/3;border-left:0;border-top:1px solid var(--cn-border);padding:10px 0 0}.taskWideActions{grid-column:3;grid-row:1}.taskStepResourcePicker{grid-column:1/-1}}
+@media(max-width:650px){.taskWideStep{grid-template-columns:40px minmax(0,1fr);padding:10px}.taskWideActions{grid-column:2;grid-row:auto;justify-self:end}.taskWideReferences{grid-column:1/-1}.taskStepResourceOptions{grid-template-columns:1fr}}
