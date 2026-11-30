@@ -495,7 +495,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   }):[];
   // Demo-only deterministic identification; actual execution must verify resource capabilities and permissions.
   const taskNeeds=(()=>{
-    const goal=[planningText,...taskDraftSteps].join(" ");
+    const goal=[planningText,...(modeIndex===1?schedulePlannedSteps:taskDraftSteps)].join(" ");
     const wantsStore=/店铺|上架|刊登|订单|库存|经营|履约|SHEIN/i.test(goal);
     const wantsImage=/轮播图|主图|详情图|图片生成|印花|POD/i.test(goal);
     const wantsTitle=/标题|文案|关键词/i.test(goal);
@@ -701,7 +701,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       if(!schedulePlannedSteps.length||schedulePlannedSteps.some(step=>!step.trim()||step==="新执行步骤")){onAction("请先完成定时任务执行步骤");return;}
       try{
         const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
-        const task:ShowcaseTask={id:crypto.randomUUID(),demoScenario:/杯子竞品清单|杯子价格/.test(request)?"cups-price":/印花素材|印花趋势/.test(request)?"print-trends":undefined,createdAt:new Date().toISOString(),name:request.slice(0,60),description:"由当前会话保存的周期执行计划（本地演示，未创建后台调度作业）。目标："+request+"；执行步骤："+schedulePlannedSteps.map((step,i)=>(i+1)+"."+step).join(" → ")+"；资源核对："+matchedTaskNeeds.map(row=>row.name+"："+(row.matched||row.storeReady?"已匹配":"待补充")).join("、"),scope:storeLabel,storeIds:resolveSelectedLinks().filter(l=>l.kind==="store").map(l=>l.id),resourceIds:resolveSelectedLinks().filter(l=>l.kind!=="store").map(l=>l.id),state:"scheduled",time:"未实际调度",frequency:scheduleDescription,paused:true,projectId:linkedProjectId||undefined,history:[{time:"创建时",event:"计划已保存；等待正式调度接入与权限校验"}]};
+        const task:ShowcaseTask={id:crypto.randomUUID(),demoScenario:/杯子竞品清单|杯子价格/.test(request)?"cups-price":/印花素材|印花趋势/.test(request)?"print-trends":undefined,createdAt:new Date().toISOString(),name:request.slice(0,60),description:"由当前会话保存的周期执行计划（本地演示，未创建后台调度作业）。目标："+request+"；执行步骤："+schedulePlannedSteps.map((step,i)=>(i+1)+"."+step).join(" → ")+"；资源核对："+matchedTaskNeeds.map(row=>row.name+"："+(row.matched||row.storeReady?"已匹配":"待补充")).join("、"),scope:storeLabel,storeIds:resolveSelectedLinks([...new Set([...selectedResources,...matchedTaskNeeds.flatMap(row=>row.matched?[chatResourceToken(row.matched)]:[])])]).filter(l=>l.kind==="store").map(l=>l.id),resourceIds:resolveSelectedLinks([...new Set([...selectedResources,...matchedTaskNeeds.flatMap(row=>row.matched?[chatResourceToken(row.matched)]:[])])]).filter(l=>l.kind!=="store").map(l=>l.id),state:"scheduled",time:"未实际调度",frequency:scheduleDescription,paused:true,projectId:linkedProjectId||undefined,history:[{time:"创建时",event:"计划已保存；等待正式调度接入与权限校验"}]};
         saveShowcaseTaskCenterTasks(organizationId,memberId,[task,...rows]);
         setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已保存定时计划到任务中心「定时任务」："+task.name+"。执行安排："+scheduleDescription+"。计划暂处于暂停状态，尚未接入自动调度；可在任务中心查看并管理。"}]);
         setChatActive(true);setConfirmation(false);setPlanningGoal("");setScheduledSteps(null);setDraft("");onAction("定时计划已保存至任务中心（本地演示）");return;
