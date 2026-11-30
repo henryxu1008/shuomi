@@ -244,6 +244,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [taskProjectChoice,setTaskProjectChoice]=useState(projectEntry.project?.id||"");
   const [taskStepOverrides,setTaskStepOverrides]=useState<Record<number,string[]>>({});
   const [taskEditingResourceStep,setTaskEditingResourceStep]=useState<number|null>(null);
+  const [taskExpandedResources,setTaskExpandedResources]=useState<number|null>(null);
   const [taskResourceDraftTokens,setTaskResourceDraftTokens]=useState<string[]>([]);
   const [taskOptimization,setTaskOptimization]=useState<{fingerprint:string;issues:string[];proposed:string[]}|null>(null);
   const taskDraftSteps=taskSteps.length?taskSteps:(/亚马逊.*标题|优化5款.*标题/i.test(draft)?["选择已有采集批次和5款商品","引用标题技能生成英文优化草案","核对原标题与优化标题并提交审核"]:/亚马逊.*轮播图|逐张图片制作方案/i.test(draft)?["选择已有商品及原始图片","引用轮播图技能规划主图和附图","检查图片方案并提交确认"]:/POD|印花|产品图/i.test(draft)?["核对产品及SKU","生成或核查图片","提交原业务模块审核"]:["读取所选业务资料","整理具体处理结果","核对成果并提交审核"]);
@@ -802,6 +803,13 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
              const stepResources=stepTokens.map(token=>findChatResource(resourceCatalog,token)).filter((v):v is NonNullable<typeof v>=>Boolean(v));
              const storeRequired=required.some(row=>row.kind==="store");
              const missing=required.filter(row=>!row.storeReady&&!stepResources.some(resource=>row.kind==="data"?resource.tab==="我的数据":resource.kind===row.kind));
+             const resourceRows=[
+               ...missing.map(row=>({id:"missing:"+row.kind+":"+row.name,type:resourceKindLabel(row.kind),name:row.name,status:"缺失" as const})),
+               ...stepResources.map(row=>({id:"selected:"+row.id,type:resourceKindLabel(row.kind),name:row.name,status:"已匹配" as const})),
+               ...(storeRequired?validSelectedStores.map(name=>({id:"store:"+name,type:"店铺",name,status:"已关联" as const})):[])
+             ];
+             const expanded=taskExpandedResources===i;
+             const visibleResources=expanded?resourceRows:resourceRows.slice(0,2);
              return <li key={i} className={styles.taskWideStep}>
                <span className={styles.taskWideSequence}>{String(i+1).padStart(2,"0")}</span>
                <div className={styles.taskWideMain}>
@@ -810,15 +818,14 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
                </div>
                <div className={styles.taskWideReferences}>
                  <strong>所需资源</strong>
-                 <div className={styles.taskWideChips}>
-                   {stepResources.map(resource=><span key={resource.id} className={styles.taskResourceMatched}><b>{resourceKindLabel(resource.kind==="data"?"data":resource.kind)}</b>{resource.name}<em>已匹配</em></span>)}
-                   {storeRequired&&validSelectedStores.map(name=><span key={name} className={styles.taskResourceMatched}><b>店铺</b>{name}<em>已关联</em></span>)}
-                   {missing.map(row=><span key={row.kind+row.name} className={styles.taskMissingResource}><b>{resourceKindLabel(row.kind)}</b>{row.name}<em>缺失</em></span>)}
-                   {!stepResources.length&&!(storeRequired&&validSelectedStores.length)&&!missing.length&&<span className={styles.taskResourceNone}>无需提前关联资源</span>}
+                 <div className={styles.taskWideChips} data-expanded={expanded}>
+                   {visibleResources.map(row=><span key={row.id} title={row.type+" · "+row.name+" · "+row.status} className={row.status==="缺失"?styles.taskMissingResource:styles.taskResourceMatched}><b>{row.type}</b><span className={styles.taskResourceName}>{row.name}</span><em>{row.status}</em></span>)}
+                   {!resourceRows.length&&<span className={styles.taskResourceNone}>无需提前关联资源</span>}
+                   {resourceRows.length>2&&<button type="button" className={styles.taskResourceMore} aria-expanded={expanded} onClick={()=>setTaskExpandedResources(expanded?null:i)}>{expanded?"收起":"展开更多（"+(resourceRows.length-2)+"）"}</button>}
                  </div>
                </div>
                <div className={styles.taskWideResourceActions}><button type="button" onClick={()=>openTaskResourceDialog(i)}>修改资源</button></div>
-               <div className={styles.taskWideActions}><button type="button" aria-label={"删除步骤"+(i+1)} disabled={taskDraftSteps.length<=1} onClick={()=>{setTaskSteps(taskDraftSteps.filter((_,j)=>j!==i));setTaskStepOverrides(prev=>Object.fromEntries(Object.entries(prev).filter(([key])=>Number(key)!==i).map(([key,tokens])=>[Number(key)>i?Number(key)-1:Number(key),tokens])));setTaskOptimization(null);setTaskEditingResourceStep(null)}}>删除</button></div>
+               <div className={styles.taskWideActions}><button type="button" aria-label={"删除步骤"+(i+1)} disabled={taskDraftSteps.length<=1} onClick={()=>{setTaskSteps(taskDraftSteps.filter((_,j)=>j!==i));setTaskStepOverrides(prev=>Object.fromEntries(Object.entries(prev).filter(([key])=>Number(key)!==i).map(([key,tokens])=>[Number(key)>i?Number(key)-1:Number(key),tokens])));setTaskOptimization(null);setTaskEditingResourceStep(null);setTaskExpandedResources(null)}}>删除</button></div>
              </li>
            })}</ol>
            {projectResourceDraftNotice&&<p className={styles.taskResourceHint} role="status">{projectResourceDraftNotice}</p>}
