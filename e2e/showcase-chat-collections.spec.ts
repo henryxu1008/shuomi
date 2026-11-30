@@ -491,7 +491,7 @@ test("project proposal is clear and creation stays separate from starting",async
  expect((await project()).stages[0].title).toBe("核对美国杯子品牌资料");
  expect((await project()).links).toEqual(expect.arrayContaining([expect.objectContaining({kind:"knowledge",label:"美国市场杯子品牌",id:expect.any(String)})]));
  await thread.getByRole("button",{name:"启动项目",exact:true}).click();
- await expect(thread).toContainText("执行计划已确认，已按顺序建立");
+ await expect(thread).toContainText("项目计划已确认，已按顺序建立");
  expect((await project()).started).toBe(true);
  await expect(thread.getByRole("button",{name:"启动项目",exact:true})).toHaveCount(0);
 });

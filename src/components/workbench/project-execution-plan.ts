@@ -15,7 +15,7 @@ export function suggestStageResourceIds(stage:{title:string;detail:string},links
  return [...new Set(links.filter(link=>{
   const label=link.label.toLowerCase();
   if(link.kind==="store")return uses(/店铺|订单|刊登|上架|履约|库存|价格|销售|经营/);
-  if(link.kind==="batch"||link.kind==="product"||link.kind==="data")return uses(/商品|批次|sku|数据|采集|原始|分析|选品|产品/);
+  if(link.kind==="batch"||link.kind==="product"||link.kind==="data")return uses(/商品|批次|sku|数据|采集|原始|选品|产品/)||(uses(/分析/)&&!uses(/引用.{0,8}报告|参考.{0,8}报告|依据.{0,8}报告|已有报告/));
   if(link.kind==="report")return uses(/引用.{0,8}报告|参考.{0,8}报告|依据.{0,8}报告|已有报告/);
   if(link.kind==="knowledge")return uses(/规则|规范|合规|标准|知识|调研|研究|审核/);
   if(link.kind==="skill"||link.kind==="agent"||link.kind==="tool"){

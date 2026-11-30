@@ -557,7 +557,7 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await expect(page.getByRole("button",{name:"加入我的报告",exact:true})).toHaveAttribute("aria-pressed","true");
  await page.getByRole("textbox",{name:"描述你的业务目标"}).fill("美国站商品市场调研演示");
  await page.getByRole("button",{name:"生成报告草案"}).click();
- await page.getByRole("button",{name:"查看完整报告",exact:true}).click();
+ await page.getByRole("button",{name:"查看并修改",exact:true}).click();
  const preview=page.getByRole("dialog",{name:"美国站商品市场调研演示",exact:true});
  await expect(preview).toBeVisible();
  await preview.getByRole("button",{name:"确认加入报告",exact:true}).click();

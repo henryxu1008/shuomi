@@ -85,5 +85,7 @@ describe("project stage input resource suggestions",()=>{
   expect(suggestStageResourceIds({title:"店铺刊登审核",detail:"核对规则后提交"},resources)).toEqual(["k1","store1"]);
   expect(suggestStageResourceIds({title:"生成最终报告",detail:"产出项目总结"},resources)).toEqual([]);
   expect(suggestStageResourceIds({title:"分析已有报告",detail:"引用报告形成结论"},resources)).toEqual(["r1"]);
+  expect(suggestStageResourceIds({title:"分析已有报告",detail:"引用报告并核对商品数据"},resources)).toEqual(["r1","data1"]);
+  expect(suggestStageResourceIds({title:"分析趋势",detail:"形成结论"},resources)).toEqual(["data1"]);
  });
 });

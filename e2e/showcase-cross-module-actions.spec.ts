@@ -29,7 +29,7 @@ test("task and project creation produce visible local drafts",async({page})=>{
  const startTasks=()=>page.evaluate(id=>JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")||"[]").filter((t:{projectId?:string;id:string})=>t.projectId===id&&t.id.startsWith("project-step:"+id+":")),createdId);
  expect(await startTasks()).toHaveLength(0);
  await page.getByRole("button",{name:"启动项目",exact:true}).click();
- await expect(page.getByText(/执行计划已确认，已按顺序建立/)).toBeVisible();
+ await expect(page.getByText(/项目计划已确认，已按顺序建立/)).toBeVisible();
  await expect(page.getByText("已启动",{exact:true})).toBeVisible();
  await expect(page.getByRole("button",{name:"启动项目",exact:true})).toHaveCount(0);
  const startedTasks=await startTasks();
