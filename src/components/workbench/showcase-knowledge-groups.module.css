@@ -129,3 +129,18 @@
 .editorError{margin:0;padding:10px 24px;color:#ff9fad;font-size:13px;line-height:1.5;border-top:1px solid var(--kg-line)}
 .editorDialog .dialogFooter{flex-shrink:0}
 @media(max-width:700px){.editorDialog{width:calc(100vw - 18px);max-height:94dvh}.editorBody{padding:16px}.editorFields{grid-template-columns:1fr}.editorChapter{padding:13px}.editorHeading{align-items:flex-start}}
+
+/* Knowledge entries: compact reference facts and readable continuous knowledge, not report cards. */
+.knowledgeReader{gap:14px;padding-top:14px;align-content:start}
+.knowledgeReaderFacts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;border-bottom:1px solid var(--kg-line);padding-bottom:13px}
+.knowledgeReaderFacts>div{display:grid;gap:5px;min-width:0}
+.knowledgeReaderFacts small{font-size:11px;color:var(--kg-muted)}
+.knowledgeReaderFacts p{font-size:12px;line-height:1.65;margin:0;color:var(--kg-text);white-space:pre-wrap;overflow-wrap:anywhere}
+.knowledgeReader .detailSection{gap:8px}
+.knowledgeReader .knowledgeSections{gap:0}
+.knowledgeReader .knowledgeSection{border:0;border-radius:0;background:transparent;border-bottom:1px solid var(--kg-line);padding:11px 0}
+.knowledgeReader .knowledgeSection:first-child{padding-top:6px}
+.knowledgeReader .knowledgeSection h4{font-size:13px}
+.knowledgeReader .knowledgeSection p{line-height:1.8;font-size:13px}
+.knowledgeReaderNotice{margin:0;font-size:12px;line-height:1.65;color:var(--kg-muted)}
+@media(max-width:650px){.knowledgeReaderFacts{grid-template-columns:1fr}}
