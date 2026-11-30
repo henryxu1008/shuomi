@@ -549,7 +549,11 @@ test("wide history preview restores the actual work mode and pending project pro
  }
  await expect(modes.getByRole("button",{name:"发起项目",exact:true})).toHaveAttribute("aria-pressed","true");
  if(await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).isVisible())await proposal.getByRole("button",{name:"查看／调整计划",exact:true}).click();
-  await expect(proposal.getByRole("textbox",{name:"项目名称"})).toHaveValue("恢复项目方案");
+  if(await proposal.getByRole("button",{name:"修改名称",exact:true}).isVisible()){
+  await expect(proposal.getByText("恢复项目方案",{exact:true})).toBeVisible();
+  await proposal.getByRole("button",{name:"修改名称",exact:true}).click();
+ }
+ await expect(proposal.getByRole("textbox",{name:"项目名称"})).toHaveValue("恢复项目方案");
  const restoredStep=proposal.getByLabel("项目执行计划").getByRole("listitem").first();
  if(await restoredStep.getByRole("button",{name:"修改",exact:true}).isVisible())await restoredStep.getByRole("button",{name:"修改",exact:true}).click();
  await expect(restoredStep.getByRole("textbox",{name:"任务1名称",exact:true})).toHaveValue("恢复后的品牌核对任务");
