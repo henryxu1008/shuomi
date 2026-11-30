@@ -369,7 +369,6 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     setConfirmation(true);
   };
   const availableProjects=readPreviewProjects(organizationId,memberId).filter(project=>project.status!=="已归档");
-  const editableProjectSteps=projectSteps??projectPlan.stages;
   const resourceCatalog=readChatResourceCatalog(organizationId,memberId,deliveredDatasets);
   const selectedResourceNames=selectedResources.map(item=>chatResourceName(resourceCatalog,item));
   const visibleResources=resourceCatalog.filter(item=>item.tab===resourceTab&&(resourceTab!=="我的数据"||dataCategory==="全部"||item.category===dataCategory)&&[item.name,item.description,item.category,item.version,item.id].join(" ").toLowerCase().includes(resourceSearch.toLowerCase()));
@@ -413,6 +412,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const matchingNames=normalizeChatResources(resourceCatalog,[...selectedResources,...suggestedResources.map(r=>r.name)]);
   const projectLinks=resolveSelectedLinks(matchingNames);
   const projectPlan=buildProjectPlan(draft);
+  const editableProjectSteps=projectSteps??projectPlan.stages;
   const visibleProjectKinds=(["knowledge","skill","report"] as const).filter(kind=>projectResourceNeed||projectLinks.some(link=>link.kind===kind)||kind==="report"&&/已有报告|参考报告|历史报告/.test(draft));
   const openProjectResource=(kind:"knowledge"|"skill"|"report")=>{setProjectResourceExcluded(old=>[...new Set([...old,kind])]);setPendingResources(matchingNames);setResourceTab(kind==="knowledge"?"我的知识库":kind==="skill"?"我的技能":"我的报告");setResourceSearch("");setDrawer("resources")};
   const missingProjectKinds=projectResourceNeed?(["knowledge","skill"] as const).filter(kind=>!resolveSelectedLinks(matchingNames).some(link=>link.kind===kind)):[];
@@ -481,7 +481,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       if((taskProjectChoice||linkedProjectId)&&readPreviewProjects(organizationId,memberId).some(p=>p.id===(taskProjectChoice||linkedProjectId)&&p.started)){onAction("此项目已确认执行计划，不能临时添加任务。请先在项目规划阶段确定完整步骤。");setConfirmation(false);return;}
       try{
         const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
-        const item:ShowcaseTask={id:crypto.randomUUID(),createdAt:new Date().toISOString(),name:(taskTitle.trim()||request.slice(0,60)),description:"通过硕米Chat规划的任务，待用户确认执行。目标："+request+"；执行步骤："+taskDraftSteps.map((step,i)=>(i+1)+"."+step).join(" → "),scope:selectedStores.join("、")||"通用业务",storeIds:resolveSelectedLinks().filter(l=>l.kind==="store").map(l=>l.id),resourceIds:resolveSelectedLinks().filter(l=>l.kind!=="store").map(l=>l.id),state:"pending",time:"刚刚创建",projectId:(taskProjectChoice||linkedProjectId)||undefined};
+        const item:ShowcaseTask={id:crypto.randomUUID(),createdAt:new Date().toISOString(),name:(taskTitle.trim()||request.slice(0,60)),description:"通过硕米Chat规划的任务，待用户确认执行。目标："+request+"；执行步骤："+taskDraftSteps.map((step,i)=>(i+1)+"."+step).join(" → "),scope:selectedStores.join("、")||"通用业务",storeIds:resolveSelectedLinks().filter(l=>l.kind==="store").map(l=>l.id),resourceIds:resolveSelectedLinks().filter(l=>l.kind!=="store").map(l=>l.id),state:"pending",time:"刚刚创建",projectId:taskProjectChoice||undefined};
         saveShowcaseTaskCenterTasks(organizationId,memberId,[item,...rows]);
         setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已保存任务草案至任务中心「待确认」。当前仅为本地演示数据，尚未实际执行。可前往任务中心查看并确认。"}]);
         setChatActive(true);setConfirmation(false);setDraft("");onAction("任务草案已加入任务中心待确认（演示）");return;
