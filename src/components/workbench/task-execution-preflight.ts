@@ -3,7 +3,7 @@ export type ExecutionResource = {id:string;name:string;kind:string;available:boo
 export type ExecutionStore = {id:string;name:string;archived?:boolean;platformStoreId?:string;platformIdStatus?:string;connectionIssue?:string;serviceExpiresAt?:string};
 export type ExecutionRequest = {resourceIds?:string[];storeIds?:string[];projectId?:string;businessPath?:string;sourceKind?:string};
 export type ExecutionFinding = {kind:"resource"|"store"|"executor"|"business";id?:string;label:string;status:"ready"|"missing"|"blocked"|"manual";detail:string;path?:string};
-export type ExecutionPreflight = {allowed:boolean;mode:"blocked"|"business";findings:ExecutionFinding[];checkedAt:string};
+export type ExecutionPreflight = {allowed:boolean;mode:"blocked"|"business"|"ready";findings:ExecutionFinding[];checkedAt:string};
 
 /**
  * A display-only skill/tool/agent in the showcase is never an executable adapter.
@@ -42,5 +42,5 @@ export function inspectExecutionRequest(
   findings.push({kind:"executor",label:"真实执行器",status:"blocked",detail:"当前演示页尚未绑定经过授权的模型/技能/工具执行服务；不可标记进行中或已完成"});
  }
  const allowed=Boolean(options.executorAvailable)&&findings.every(f=>f.status==="ready");
- return {allowed,mode:allowed?"blocked":"blocked",findings,checkedAt:new Date(now).toISOString()};
+ return {allowed,mode:allowed?"ready":"blocked",findings,checkedAt:new Date(now).toISOString()};
 }
