@@ -103,7 +103,12 @@ test("project completion follows actual task states without a second approval an
  await expect(detail.getByText("2/2 项完成",{exact:false})).toBeVisible();
  await expect(detail.getByText("项目完成验收",{exact:true})).toHaveCount(0);
  await expect(detail.getByRole("button",{name:"确认项目完成",exact:true})).toHaveCount(0);
- await expect(detail.getByText("报告 · 加拿大站商品资料核对阶段验收（模拟）",{exact:true})).toBeVisible();
+ const reportTitle="报告 · 加拿大站商品资料核对阶段验收（模拟）";
+ const reportCard=detail.locator('[class*="projectWorkspaceResult"]').filter({has:page.getByText(reportTitle,{exact:true})});
+ await expect(reportCard).toHaveCount(1);
+ await expect(reportCard.getByText(reportTitle,{exact:true})).toBeVisible();
+ await expect(reportCard.getByRole("button",{name:"查看报告",exact:true})).toBeEnabled();
+ await expect(detail.getByLabel("任务分解与执行").getByText(reportTitle,{exact:true})).toBeVisible();
  const task=detail.locator('[data-task-id="suite26-task-finished-content"]');
  await task.getByRole("button",{name:"查看结果",exact:true}).click();
  const result=page.getByRole("dialog",{name:"任务实际执行结果"});
