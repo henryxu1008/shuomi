@@ -12,6 +12,7 @@ import {readPreviewProjects, createPreviewProject, savePreviewProject, projectTe
 import {readEnabledPreviewSkills,readPersonalPreviewSkills,savePersonalPreviewSkill} from "./showcase-skill-library";
 import {savePersonalKnowledge,readKnowledgeState} from "./showcase-knowledge-groups";
 import {savePreviewReport,readPreviewReports} from "./showcase-report-center";
+import {decodeResourceSections,validateResourceDefinition,resourceFields,type ResourceDefinition} from "./resource-definition-schema";
 import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
 
 // Stable mode indices are used by existing tasks, schedules and project links.
@@ -293,7 +294,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [expandedDraftId,setExpandedDraftId]=useState<number|null>(null);
   const [knowledgeDraftSections,setKnowledgeDraftSections]=useState<OutcomeSection[]|null>(null);
   const [knowledgeDraftError,setKnowledgeDraftError]=useState("");
-  const [artifactDraft,setArtifactDraft]=useState<{kind:"skill"|"report";title:string;sections:OutcomeSection[]}|null>(null);
+  const [artifactDraft,setArtifactDraft]=useState<ResourceDefinition|null>(null);
   const [confirmDetailsOpen,setConfirmDetailsOpen]=useState(false);
   const [prepareProjectResources,setPrepareProjectResources]=useState(resumed?.prepareProjectResources??false);
   const [projectResourceExcluded,setProjectResourceExcluded]=useState<string[]>(resumed?.projectResourceExcluded||[]);
@@ -695,7 +696,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         for(const heading of required){const alias=heading==="技能目标"?/技能目标|^目标$/:heading==="输入与资源"?/输入|资源/:heading==="执行步骤"?/执行步骤|^处理$/:heading==="输出结果"?/输出|成果/:heading==="验收标准"?/验收|检查标准/:heading==="执行边界"?/边界|限制|人工/:heading==="研究范围与方法"?/范围|方法/:heading==="数据来源与核验"?/来源|核验|数据口径/:heading==="主要内容与发现"?/发现|分析|候选|研究|内容|结果/:heading==="结论与建议"?/结论|建议|下一步/:/限制|核验|风险|待确认/;
           if(!sections.some(row=>alias.test(row.heading)))sections.push({heading,content:kind==="skill"?"待补充并核对具体的执行定义。":"待补充可核实的资料及结论，不应编造数据。"});
         }
-        setArtifactDraft({kind,title,sections});
+        setArtifactDraft(decodeResourceSections(kind,title,sections));
       }return;
     }
     setArtifactDraft(null);
@@ -726,13 +727,10 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   };
   const saveArtifactDraft=(item:PreviewMessage,confirm:boolean)=>{
     const draft=artifactDraft;
-    if(!draft||!draft.title.trim()||draft.sections.length<2||draft.sections.some(row=>!row.heading.trim()||!row.content.trim())){
-      setKnowledgeDraftError("请补齐名称、章节和正文后再保存");return;
-    }
-    if(draft.kind==="skill"&&!draft.sections.some(row=>/输入|资源/.test(row.heading))){setKnowledgeDraftError("技能必须明确输入或引用资源");return;}
-    if(draft.kind==="skill"&&!draft.sections.some(row=>/输出|成果/.test(row.heading))){setKnowledgeDraftError("技能必须明确输出结果");return;}
-    if(draft.kind==="report"&&!draft.sections.some(row=>/来源|核验/.test(row.heading))){setKnowledgeDraftError("报告必须保留资料来源与核验章节");return;}
-    const normalized=draft.sections.map(row=>({heading:row.heading.trim().slice(0,100),content:row.content.trim()}));
+    if(!draft)return;
+    const errors=validateResourceDefinition(draft);
+    if(errors.length){setKnowledgeDraftError(errors.join("；"));return;}
+    const normalized=draft.fields.map(field=>({heading:field.label,content:field.value.trim()}));
     const updated={...item,artifactTitle:draft.title.trim().slice(0,100),outcomeSections:normalized};
     setMessages(old=>old.map(row=>row.id===item.id?updated:row));
     setKnowledgeDraftError("");
@@ -1026,12 +1024,12 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       </aside>
 
 
-    {expandedDraftId!==null&&(()=>{const item=messages.find(message=>message.id===expandedDraftId&&message.approval);if(!item||item.jobStatus!=="ready"||!item.outcomeSections?.length)return null;const kind=item.approval!;const editing=kind==="knowledge"?knowledgeDraftSections:artifactDraft?.kind===kind?artifactDraft.sections:null;const previewTitle=kind==="knowledge"?editing?.[0]?.heading:artifactDraft?.kind===kind?artifactDraft.title:item.artifactTitle||item.outcomeSections[0]?.heading;return <div className={styles.outcomeBackdrop} onMouseDown={event=>{if(event.target===event.currentTarget)setExpandedDraftId(null)}}><section className={styles.outcomeDialog} role="dialog" aria-modal="true" aria-labelledby="outcome-preview-title">
+    {expandedDraftId!==null&&(()=>{const item=messages.find(message=>message.id===expandedDraftId&&message.approval);if(!item||item.jobStatus!=="ready"||!item.outcomeSections?.length)return null;const kind=item.approval!;const editing=kind==="knowledge"?knowledgeDraftSections:artifactDraft?.kind===kind?artifactDraft.fields.map(f=>({heading:f.label,content:f.value})):null;const previewTitle=kind==="knowledge"?editing?.[0]?.heading:artifactDraft?.kind===kind?artifactDraft.title:item.artifactTitle||item.outcomeSections[0]?.heading;return <div className={styles.outcomeBackdrop} onMouseDown={event=>{if(event.target===event.currentTarget)setExpandedDraftId(null)}}><section className={styles.outcomeDialog} role="dialog" aria-modal="true" aria-labelledby="outcome-preview-title">
     <header><div><small>{kind==="knowledge"?"知识条目":kind==="skill"?"技能定义":"调研报告"} · 待确认草案</small><h2 id="outcome-preview-title">{previewTitle||"未命名草案"}</h2><p>{kind==="knowledge"?"按照现有知识库章节格式编辑；来源未核验的内容不得当作事实。":kind==="skill"?"按技能的目标、输入、执行、输出及验收边界编辑；保存定义不代表执行能力已接入。":"按报告章节编辑并保留资料来源；没有真实数据时不能生成事实性结论。"}</p></div><button type="button" aria-label="关闭成果预览" onClick={()=>setExpandedDraftId(null)}>×</button></header>
     <div className={styles.outcomeBody}>
     {editing?<>
       {kind!=="knowledge"&&artifactDraft&&<section className={styles.knowledgeDraftSection}><label>{kind==="skill"?"技能名称":"报告名称"}<input aria-label={kind==="skill"?"技能名称":"报告名称"} value={artifactDraft.title} onChange={e=>{setArtifactDraft({...artifactDraft,title:e.target.value});setKnowledgeDraftError("")}}/></label></section>}
-      {editing.map((section,index)=><section key={index} className={styles.knowledgeDraftSection}><label>{kind==="knowledge"&&index===0?"知识名称":"章节标题"}<input aria-label={kind==="knowledge"&&index===0?"知识名称":"章节标题"+index} value={section.heading} onChange={event=>{if(kind==="knowledge")updateKnowledgeDraft(index,"heading",event.target.value);else setArtifactDraft(old=>old?{...old,sections:old.sections.map((row,i)=>i===index?{...row,heading:event.target.value}:row)}:null)}}/></label><label>{kind==="knowledge"&&index===0?"知识概述":"正文内容"}<textarea aria-label={kind==="knowledge"?"知识正文"+index:kind==="skill"?"技能正文"+index:"报告正文"+index} rows={index===0?2:4} value={section.content} onChange={event=>{if(kind==="knowledge")updateKnowledgeDraft(index,"content",event.target.value);else setArtifactDraft(old=>old?{...old,sections:old.sections.map((row,i)=>i===index?{...row,content:event.target.value}:row)}:null)}}/></label></section>)}
+      {kind==="knowledge"?editing.map((section,index)=><section key={index} className={styles.knowledgeDraftSection}><label>{index===0?"知识名称":"章节标题"}<input aria-label={index===0?"知识名称":"章节标题"+index} value={section.heading} onChange={event=>updateKnowledgeDraft(index,"heading",event.target.value)}/></label><label>{index===0?"知识概述":"正文内容"}<textarea aria-label={"知识正文"+index} rows={index===0?2:4} value={section.content} onChange={event=>updateKnowledgeDraft(index,"content",event.target.value)}/></label></section>):artifactDraft?.fields.map((field,index)=><section key={field.key} className={styles.knowledgeDraftSection}><label>{field.label}<textarea aria-label={kind==="skill"?"技能"+field.label:field.label} rows={index===2?5:3} placeholder={resourceFields[artifactDraft.kind].find(meta=>meta.key===field.key)?.hint} value={field.value} onChange={event=>{setArtifactDraft(old=>old?{...old,fields:old.fields.map(f=>f.key===field.key?{...f,value:event.target.value}:f)}:null);setKnowledgeDraftError("")}}/></label></section>)}
       <p className={styles.knowledgeDraftNotice}>{kind==="knowledge"?"来源与适用范围需要人工核实；正式知识库应保留资料版本。":kind==="skill"?"输入、执行能力和验收标准均须有真实接口支撑；本页仅保存技能定义。":"资料来源、统计范围和待核实事项必须明确；正式报告需可追溯的数据与计算。"} </p>
     </>:previewSections(item).map(section=><section key={section.heading}><h3>{section.heading}</h3><p>{section.content}</p></section>)}</div>
     <footer>{knowledgeDraftError&&<span className={styles.knowledgeDraftError} role="alert">{knowledgeDraftError}</span>}<button type="button" onClick={()=>setExpandedDraftId(null)}>关闭</button><button type="button" onClick={()=>kind==="knowledge"?saveKnowledgeDraft(item,false):saveArtifactDraft(item,false)}>保存修改</button><button className={styles.primary} type="button" onClick={()=>kind==="knowledge"?saveKnowledgeDraft(item,true):saveArtifactDraft(item,true)}>{kind==="knowledge"?"确认加入知识库":kind==="skill"?"确认保存技能":"确认加入报告"}</button></footer></section></div>})()}
