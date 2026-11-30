@@ -242,7 +242,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [taskSteps,setTaskSteps]=useState<string[]>(resumed?.taskSteps??[]);
   const [projectSteps,setProjectSteps]=useState<{title:string;detail:string;period:string}[]|null>(resumed?.projectSteps??null);
   const [taskProjectChoice,setTaskProjectChoice]=useState(projectEntry.project?.id||"");
-  const taskDraftSteps=taskSteps.length?taskSteps:(/POD|印花|产品图/i.test(draft)?["核对产品及SKU","生成或核查图片","提交原业务模块审核"]:["读取授权范围与现有资料","执行分析或处理并记录结果","核对结果并输出待确认事项"]);
+  const taskDraftSteps=taskSteps.length?taskSteps:(/亚马逊.*标题|优化5款.*标题/i.test(draft)?["选择已有采集批次和5款商品","引用标题技能生成英文优化草案","核对原标题与优化标题并提交审核"]:/亚马逊.*轮播图|逐张图片制作方案/i.test(draft)?["选择已有商品及原始图片","引用轮播图技能规划主图和附图","检查图片方案并提交确认"]:/POD|印花|产品图/i.test(draft)?["核对产品及SKU","生成或核查图片","提交原业务模块审核"]:["读取所选业务资料","整理具体处理结果","核对成果并提交审核"]);
   const [drawer, setDrawer] = useState<"resources" | "stores" | null>(null);
   const [resourceTab, setResourceTab] = useState("我的知识库");
   const [resourceSearch, setResourceSearch] = useState("");
