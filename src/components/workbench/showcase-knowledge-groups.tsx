@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 import {useRouter} from "next/navigation";
 import styles from "./showcase-knowledge-groups.module.css";
 import {cleanResourceHeading,resourceSectionRole} from "./resource-reader-format";
-import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,type ResourceDefinition} from "./resource-definition-schema";
+import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,resourceReadiness,type ResourceDefinition} from "./resource-definition-schema";
 import {readPreviewProjects} from "./showcase-project-data";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {ensureFirstGrowthKnowledge} from "./first-growth-project-demo";
@@ -145,6 +145,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
    <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 查看内容</small><h2>{selectedKnowledge.name}</h2></div><button type="button" aria-label="关闭知识内容" onClick={()=>setReading(null)}>×</button></header>
    <div className={styles.detailMeta}><span>来源：{selectedKnowledge.origin}</span><span>分组：{selectedKnowledge.group||"未分组"}</span><span>更新：{selectedKnowledge.updated?new Date(selectedKnowledge.updated).toLocaleDateString("zh-CN"):"—"}</span></div>
    <div className={`${styles.detailContent} ${styles.knowledgeReader}`}>
+    {selectedKnowledge?.definition&&resourceReadiness(selectedKnowledge.definition).warnings.length>0&&<p className={styles.knowledgeReaderNotice} role="status">{resourceReadiness(selectedKnowledge.definition).warnings.join("；")}</p>}
     <div className={styles.knowledgeSections}>{knowledgeSections.map((part,index)=><article key={index} data-section-role={resourceSectionRole("knowledge",part.title)} className={styles.knowledgeSection}><h4>{cleanResourceHeading(part.title)}</h4><p>{part.body}</p></article>)}</div>
     <p className={styles.knowledgeReaderNotice}>知识内容仅供当前授权范围内检索引用；来源待核验时不得作为已确认的官方规则或市场事实。</p>
    </div>
