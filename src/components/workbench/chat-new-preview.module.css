@@ -1058,3 +1058,21 @@
 .planningTaskWorkspace .taskWideChips .taskResourceMore{border-color:transparent;min-height:27px;padding:3px 5px}
 .planningTaskWorkspace .planningOutcome{padding:10px 12px}
 .planningTaskWorkspace .projectPlanFooter{margin-top:2px}
+
+/* AI task creation: plan first, only actionable missing requirements. */
+.taskSimpleSteps{list-style:none;display:grid;gap:8px;margin:0;padding:0}
+.taskSimpleSteps li{display:grid;grid-template-columns:34px minmax(0,1fr) 30px;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--cn-border);border-radius:8px;background:var(--cn-inset)}
+.taskSimpleSteps li>b{width:32px;height:32px;display:grid;place-items:center;border-radius:7px;background:color-mix(in srgb,var(--cn-accent,#7367f0) 22%,var(--cn-surface));color:var(--cn-heading);font-size:13px}
+.taskSimpleSteps input{min-width:0;width:100%;padding:6px 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--cn-heading);font:inherit;font-size:14px;font-weight:600}
+.taskSimpleSteps input:focus{outline:none;border-color:var(--cn-border-strong)}
+.taskSimpleSteps li>button{border:0;background:transparent;color:var(--cn-muted);font-size:19px;cursor:pointer}
+.taskSimpleSteps li>button:disabled{opacity:.35;cursor:not-allowed}
+.taskPreparationRow{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--cn-border)}
+.taskPreparationRow>div:first-child{display:grid;gap:4px;min-width:0;flex:1}
+.taskPreparationRow strong{font-size:14px;color:var(--cn-heading)}
+.taskPreparationRow small{font-size:13px;color:var(--cn-muted)}
+.taskPreparationActions{display:flex;gap:8px;align-items:center;flex:none}
+.taskPreparationActions button{min-height:34px;padding:7px 12px;border:1px solid var(--cn-border-strong);border-radius:7px;background:transparent;color:var(--cn-text);cursor:pointer;font-size:13px;white-space:nowrap}
+.taskPreparationActions button.primary{border:0}
+.taskPreparationReady{margin:0;font-size:14px;color:var(--cn-text)}
+@media(max-width:650px){.taskPreparationRow{flex-wrap:wrap}.taskPreparationActions{width:100%;justify-content:flex-end}}
