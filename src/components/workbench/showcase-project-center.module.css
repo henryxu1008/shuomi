@@ -270,3 +270,49 @@
 .projectPlanResources small{font-size:11px;color:var(--muted)}
 .projectPlanFooter{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:14px}
 @media(max-width:720px){.projectSequentialRow{flex-wrap:wrap;gap:9px;padding:12px}.projectSequenceText{min-width:calc(100% - 52px)}.projectSequentialRow>button{margin-left:44px}}
+
+
+/* Project planning workspace: overview / tasks / outcomes. */
+.projectWorkspace{display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden;background:var(--bg);color:var(--text)}
+.projectWorkspaceToolbar{flex:none;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 22px;border-bottom:1px solid var(--line)}
+.projectWorkspaceToolbar>div{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12px}
+.projectWorkspaceToolbar button{min-height:34px!important;font-size:12px!important;white-space:nowrap}
+.projectWorkspaceColumns{display:grid;grid-template-columns:minmax(230px,.9fr) minmax(400px,1.75fr) minmax(240px,.85fr);gap:0;flex:1;min-height:0;overflow:hidden}
+.projectWorkspacePanel{overflow:auto;min-width:0;padding:18px;border-right:1px solid var(--line)}
+.projectWorkspacePanel:last-child{border-right:0}
+.projectWorkspacePanel h3{font-size:16px;color:var(--title);margin:0 0 16px}
+.projectWorkspacePanel section{padding:0 0 17px;margin:0 0 16px;border-bottom:1px solid var(--line)}
+.projectWorkspacePanel h4{font-size:12px;color:var(--muted);margin:0 0 9px}
+.projectWorkspacePanel p{font-size:12px;line-height:1.7;overflow-wrap:anywhere;margin:4px 0;color:var(--text)}
+.projectWorkspaceResource{display:flex;align-items:flex-start;gap:6px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
+.projectWorkspaceResource span{flex:1;min-width:0;overflow-wrap:anywhere}
+.projectWorkspaceResource button,.projectWorkspaceTools button{min-height:26px!important;padding:3px 6px!important;font-size:11px!important}
+.projectWorkspaceTools{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.projectWorkspaceOutline{margin:0;padding-left:21px;display:grid;gap:11px;font-size:12px;line-height:1.6}
+.projectWorkspaceTitle{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.projectWorkspaceTitle small{font-size:11px;color:var(--muted)}
+.projectWorkspaceTask{border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:13px;margin:0 0 10px}
+.projectWorkspaceTask[data-step="current"]{border-color:var(--primary)}
+.projectWorkspaceTaskHeader{display:flex;align-items:flex-start;gap:9px}
+.projectWorkspaceTaskHeader>div{flex:1;min-width:0}
+.projectWorkspaceTaskHeader strong{font-size:13px;color:var(--title);line-height:1.4}
+.projectWorkspaceTaskHeader p{font-size:11px;color:var(--muted)}
+.projectWorkspaceChips{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0 0 43px}
+.projectWorkspaceChips span{font-size:10px;background:var(--bg);border:1px solid var(--line);padding:3px 6px;border-radius:5px;overflow-wrap:anywhere}
+.projectWorkspaceTaskActions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:7px;margin-top:10px}
+.projectWorkspaceTaskActions button{font-size:11px!important;padding:5px 10px!important;min-height:28px!important}
+.projectWorkspaceTaskActions button:disabled{opacity:.4;cursor:not-allowed}
+.projectWorkspaceEditor{display:grid;gap:10px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:8px}
+.projectWorkspaceEditor label{display:grid;gap:5px;font-size:12px}
+.projectWorkspaceEditor input:not([type="checkbox"]),.projectWorkspaceEditor textarea{width:100%;min-width:0;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:8px;border-radius:6px;font:inherit}
+.projectWorkspaceEditor fieldset{display:grid;gap:6px;border:1px solid var(--line);border-radius:6px;padding:9px}
+.projectWorkspaceEditor fieldset label{display:flex;align-items:center;gap:7px}
+.projectWorkspaceEditor>div{display:flex;justify-content:flex-end;gap:7px}
+.projectWorkspaceResult{padding:12px 0;border-bottom:1px solid var(--line);display:grid;gap:7px}
+.projectWorkspaceResult strong{font-size:12px;color:var(--title)}
+.projectWorkspaceResult button{justify-self:start;font-size:11px!important}
+.projectWorkspaceReport{margin-top:20px;padding:15px;border:1px solid var(--primary);border-radius:9px;background:color-mix(in srgb,var(--primary) 8%,var(--panel))}
+.projectWorkspaceReport button{width:100%;min-height:36px!important;margin-top:10px}
+.projectWorkspaceReport button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:1100px){.projectWorkspaceColumns{grid-template-columns:minmax(200px,.8fr) minmax(350px,1.5fr)}.projectWorkspacePanel:last-child{grid-column:1/-1;border-top:1px solid var(--line);min-height:250px}.projectWorkspaceColumns{overflow:auto}.projectWorkspacePanel{overflow:visible}}
+@media(max-width:700px){.projectWorkspaceToolbar{align-items:flex-start;flex-direction:column}.projectWorkspaceColumns{display:block;overflow:auto}.projectWorkspacePanel{border-right:0;border-bottom:1px solid var(--line)}.projectWorkspaceTaskHeader{flex-wrap:wrap}}
