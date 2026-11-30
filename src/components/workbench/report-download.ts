@@ -9,7 +9,7 @@ const cleanName=(name:string)=>name.replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_").sl
 const day=(n:number)=>new Date(n).toLocaleDateString("zh-CN");
 const paragraphs=(value:string)=>value.split(/\r?\n/).map(line=>{
  const text=line.trim();
- const heading=/^[一二三四五六七八九十]+、/.test(text);
+ const heading=/^(?:[一二三四五六七八九十]+、|【[^】]+】|第[一二三四五六七八九十0-9]+[章节部分])/.test(text);
  return '<w:p><w:pPr>'+ (heading?'<w:pStyle w:val="Heading2"/>':'')+'<w:spacing w:after="120" w:line="360" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:rFonts w:eastAsia="Microsoft YaHei" w:ascii="Calibri"/><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">'+escapeXml(line||" ")+'</w:t></w:r></w:p>';
 }).join("");
 function crc32(bytes:Uint8Array){
@@ -62,8 +62,9 @@ export function printReportPdf(report:ExportableReport):boolean{
  const frame=document.createElement("iframe");
  frame.setAttribute("aria-hidden","true");
  frame.style.position="fixed";frame.style.width="0";frame.style.height="0";frame.style.border="0";
- const text=escapeXml(report.summary).replace(/\r?\n/g,"<br>");
- frame.srcdoc='<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>'+escapeXml(report.title)+'</title><style>@page{size:A4;margin:17mm 18mm}body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#17263a;font-size:11pt;line-height:1.75}h1{font-size:21pt;line-height:1.35}p{margin:0 0 12px}.meta{color:#667085;border-bottom:1px solid #ddd;padding-bottom:12px;margin-bottom:20px}.notice{border:1px solid #bbb;background:#f8f8f8;padding:10px;margin-bottom:14px}article{overflow-wrap:anywhere}footer{margin-top:24px;border-top:1px solid #ddd;color:#667085;font-size:9pt}</style></head><body><h1>'+escapeXml(report.title)+'</h1><p class="meta">硕米智能引擎 · '+escapeXml(report.type)+' · '+day(report.createdAt)+'</p>'+(report.source==="demo"?'<p class="notice">模拟数据声明：本报告为演示材料，非真实经营结果。</p>':'')+'<article>'+text+'</article><footer>硕米智能引擎 · 报告导出</footer></body></html>';
+ const lines=report.summary.replace(/\r\n/g,"\n").split("\n");
+ const html=lines.map(line=>{const trimmed=line.trim();if(!trimmed)return "<div class=\"gap\"></div>";return /^(?:[一二三四五六七八九十]+、|【[^】]+】|第[一二三四五六七八九十0-9]+[章节部分])/.test(trimmed)?"<h2>"+escapeXml(trimmed.replace(/^【|】$/g,""))+"</h2>":"<p>"+escapeXml(line)+"</p>"}).join("");
+ frame.srcdoc='<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>'+escapeXml(report.title)+'</title><style>@page{size:A4;margin:17mm 18mm}body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#17263a;font-size:11pt;line-height:1.75}h1{font-size:21pt;line-height:1.35}p{margin:0 0 12px}.meta{color:#667085;border-bottom:1px solid #ddd;padding-bottom:12px;margin-bottom:20px}.notice{border:1px solid #bbb;background:#f8f8f8;padding:10px;margin-bottom:14px}article{overflow-wrap:anywhere}article h2{font-size:13pt;margin:16pt 0 6pt;padding-bottom:4pt;border-bottom:1px solid #e4e7ec;break-after:avoid}article p{margin:0 0 6pt;white-space:pre-wrap;line-height:1.75}article .gap{height:6pt}footer{margin-top:24px;border-top:1px solid #ddd;color:#667085;font-size:9pt}</style></head><body><h1>'+escapeXml(report.title)+'</h1><p class="meta">硕米智能引擎 · '+escapeXml(report.type)+' · '+day(report.createdAt)+'</p>'+(report.source==="demo"?'<p class="notice">模拟数据声明：本报告为演示材料，非真实经营结果。</p>':'')+'<article>'+html+'</article><footer>硕米智能引擎 · 报告导出</footer></body></html>';
  document.body.appendChild(frame);
  frame.onload=()=>{try{frame.contentWindow?.focus();frame.contentWindow?.print();}finally{window.setTimeout(()=>frame.remove(),60000)}};
  return true;
