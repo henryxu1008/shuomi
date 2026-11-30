@@ -501,8 +501,9 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     return matchedTaskNeeds.filter(need=>kinds.includes(need.kind));
   };
   const taskStepChoices=(step:string,index:number)=>{
+    if(Object.prototype.hasOwnProperty.call(taskStepOverrides,index))return taskStepOverrides[index];
     const desired=taskStepNeeds(step,index);
-    return [...new Set([...(taskStepOverrides[index]??[]),...desired.flatMap(item=>item.matched?[chatResourceToken(item.matched)]:[])])];
+    return [...new Set(desired.flatMap(item=>item.matched?[chatResourceToken(item.matched)]:[]))];
   };
   const reviewTaskPlan=()=>{
     const steps=taskDraftSteps.map(x=>x.trim());
