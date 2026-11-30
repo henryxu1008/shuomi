@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import styles from "./chat-new-preview.module.css";
 import {chatResourceTabs,readChatResourceCatalog,loadChatDeliveredDatasets,chatResourceToken,findChatResource,chatResourceName,normalizeChatResources,chatResourceLinks} from "./chat-resource-catalog";
 import {buildProjectPlan} from "./showcase-project-plan";
-import {confirmPlannedProject} from "./project-execution-plan";
+import {confirmPlannedProject,suggestStageResourceIds} from "./project-execution-plan";
 import {ShowcaseChatNavigation} from "./showcase-chat-navigation";
 import {activeChatKey,recordChatHistory} from "./showcase-chat-history";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
@@ -816,7 +816,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         if(!existing){onAction("所选项目不存在或已归档，请重新选择");return;}
         if(projectEntry.mode==="plan"){
           if(existing.started){onAction("项目已启动并锁定执行计划，不能在当前版本中重新编排");setConfirmation(false);return;}
-          const stages=editableProjectSteps.map(stage=>({title:stage.title,state:"待开始" as const,detail:stage.period+" · "+stage.detail}));
+          const stages=editableProjectSteps.map(stage=>({title:stage.title,state:"待开始" as const,detail:stage.period+" · "+stage.detail,resourceIds:suggestStageResourceIds({title:stage.title,detail:stage.detail},links)}));
           if(!stages.length||stages.some(stage=>!stage.title.trim()||!stage.detail.trim())){onAction("未生成可执行的任务安排，请补充项目目标");return;}
           const candidateLinks=resolveSelectedLinks(matchingNames);
           const links=candidateLinks.length?candidateLinks:existing.links??[];
