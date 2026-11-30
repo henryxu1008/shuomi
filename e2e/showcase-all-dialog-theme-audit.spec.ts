@@ -124,10 +124,17 @@ for(const theme of ["dark","light"] as const){
   await page.getByRole("button",{name:"确认任务草案",exact:true}).click();
   const dialog=page.getByRole("region",{name:"会话内确认任务"});
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("heading",{name:"确认发起任务"})).toBeVisible();
-  await expect(dialog).toContainText("检查商品资料");
-  await expect(dialog.getByRole("button",{name:"确认创建任务",exact:true})).toBeEnabled();
-  await expect(page.getByRole("region",{name:"新建会话输入区"})).toContainText("确认发起任务");
+  const planner=dialog.getByLabel("任务规划方案",{exact:true});
+  await expect(planner).toBeVisible();
+  for(const label of ["01 · 任务目标","02 · 执行步骤","03 · 执行资源","04 · 预期成果"]){
+   await expect(planner.getByText(label,{exact:true})).toBeVisible();
+  }
+  await expect(planner.getByRole("textbox",{name:"任务名称",exact:true})).toHaveValue("检查商品资料");
+  await expect(planner).toContainText("检查商品资料");
+  await expect(planner.getByRole("textbox",{name:"执行步骤1",exact:true})).not.toHaveValue("");
+  await expect(planner.getByRole("button",{name:"重新识别",exact:true})).toBeEnabled();
+  await expect(planner.getByRole("button",{name:"确认创建任务",exact:true})).toBeEnabled();
+  await expect(page.getByRole("region",{name:"新建会话输入区"}).getByLabel("任务规划方案",{exact:true})).toBeVisible();
   const rect=await dialog.boundingBox();
   const viewport=page.viewportSize()!;
   expect(rect).not.toBeNull();
