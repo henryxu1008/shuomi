@@ -279,7 +279,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
   <div className={styles.skillEditBody}>
    <section className={styles.skillEditSection}><h3><span>01</span> 基本信息</h3><label>技能名称<input aria-label="技能名称" maxLength={100} value={editSkillName} onChange={e=>setEditSkillName(e.target.value)} required/></label></section>
    <section className={styles.skillEditSection}><h3><span>02</span> 执行定义</h3><small>按照固定的技能字段维护。模型与工具调用尚需在真实执行服务中配置并验收；保存定义不会触发执行。</small>
-    {editParts.map((part,index)=><div className={styles.skillEditPart} key={part.key}><label>{part.title}<textarea aria-label={"技能"+part.title} rows={Math.max(3,Math.min(9,part.body.split("\n").length+2))} value={part.body} onChange={e=>setEditParts(old=>old.map(p=>p.key===part.key?{...p,body:e.target.value}:p))}/></label></div>)}
+    {editParts.map((part,index)=><div className={styles.skillEditPart} key={part.key}><label>{part.title}<textarea ref={node=>{if(node){node.style.height="auto";node.style.height=node.scrollHeight+"px"}}} onInput={event=>{event.currentTarget.style.height="auto";event.currentTarget.style.height=event.currentTarget.scrollHeight+"px"}} aria-label={"技能"+part.title} rows={Math.max(3,Math.min(9,part.body.split("\n").length+2))} value={part.body} onChange={e=>setEditParts(old=>old.map(p=>p.key===part.key?{...p,body:e.target.value}:p))}/></label></div>)}
    </section>
    <section className={styles.skillEditSection}><h3><span>03</span> 保存前检查</h3><p>固定六项执行字段。保存后更新原技能，资源 ID 保持不变；引用与后台执行配置不会自动变更。</p></section>
   </div>{editError&&<p className={styles.skillEditError} role="alert">{editError}</p>}
