@@ -1429,3 +1429,14 @@
 .outcomeDialog[data-artifact-kind="report"] .outcomeBody{background:var(--cn-surface)}
 .outcomeDialog[data-artifact-kind="report"] .outcomeBody>section{border-radius:0}
 @media(max-width:700px){.outcomeDialog .outcomeBody{padding:10px 16px 22px}}
+
+
+/* Chat artifacts share the saved reader's meaning-driven hierarchy. */
+.outcomeDialog .outcomeBody>section[data-section-role="summary"]{background:var(--cn-raised);border:1px solid var(--cn-border);border-radius:11px;padding:18px 21px;margin:12px 0}
+.outcomeDialog .outcomeBody>section[data-section-role="source"]{background:var(--cn-inset);border:1px solid var(--cn-border);border-radius:10px;padding:15px 20px;margin:12px 0}
+.outcomeDialog .outcomeBody>section[data-section-role="flow"]{padding:18px 0;border-top:1px solid var(--cn-border)}
+.outcomeDialog .outcomeBody>section[data-section-role="flow"]>h3{font-size:17px}
+.outcomeDialog .outcomeBody>section[data-section-role="body"]>h3{font-size:17px}
+.outcomeDialog[data-artifact-kind="report"] .outcomeBody>section[data-section-role="summary"],.outcomeDialog[data-artifact-kind="report"] .outcomeBody>section[data-section-role="source"]{max-width:none}
+.outcomeDialog .knowledgeDraftSection:has(textarea){border-bottom:1px solid var(--cn-border)}
+.outcomeDialog .knowledgeDraftSection:has(textarea):last-of-type{border-bottom:0}
