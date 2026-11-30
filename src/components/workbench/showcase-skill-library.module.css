@@ -426,3 +426,26 @@
 .skillWorkflowReader .skillSectionContent p{font-size:13px;line-height:1.75}
 .skillWorkflowReader .skillCaution{margin-top:12px;border-left:2px solid var(--s-line);padding:8px 12px}
 @media(max-width:650px){.skillWorkflowReader .skillSectionContent{padding-left:0}}
+
+
+/* 2026-12: Skill definition reader is an execution specification, not a knowledge article. */
+.shell{--s-bg:var(--card,#142237);--s-panel:var(--secondary,#1c3047);--s-line:var(--border,#30465c);--s-txt:var(--foreground,#edf5ff);--s-muted:var(--muted-foreground,#b5c8da);--s-title:var(--foreground,#edf5ff);--s-card-title:var(--console-blue,#77aeff)}
+:global(.light) .shell{--s-bg:var(--card,#fff);--s-panel:var(--secondary,#f1f5fa);--s-line:var(--border,#d8e4ee);--s-txt:var(--foreground,#172b45);--s-muted:var(--muted-foreground,#5f7184);--s-title:var(--foreground,#172b45)}
+.skillDetailDialog{width:min(1140px,calc(100vw - 36px));max-height:92dvh;border-radius:16px}
+.skillEditDialog{width:min(1140px,calc(100vw - 36px));max-height:92dvh;border-radius:16px}
+.skillDialogHeader{padding:22px 30px}
+.skillDialogHeader h2{font-size:23px;line-height:1.4;font-weight:730;letter-spacing:-.015em}
+.skillDialogHeader small{font-size:13px}
+.skillMeta{padding:12px 30px;font-size:13px}
+.skillDetailBody,.skillEditBody{padding:24px 30px;gap:18px}
+.skillWorkflowReader{align-content:start}
+.skillSection{gap:10px}
+.skillSection h3,.skillEditSection h3{font-size:16px;line-height:1.55}
+.skillSectionContent{border-radius:11px;padding:17px 21px}
+.skillSectionContent p{font-size:15px;line-height:1.85}
+.skillSection>p,.skillCaution{font-size:13px;line-height:1.75}
+.skillDialogFooter{padding:16px 30px}
+.skillEditPart{border-radius:11px}
+.skillEditSection label,.skillEditPart label{font-size:14px}
+.skillEditPart textarea{font-size:15px;line-height:1.8}
+@media(max-width:700px){.skillDetailDialog,.skillEditDialog{width:calc(100vw - 16px);max-height:94dvh}.skillDialogHeader,.skillMeta,.skillDialogFooter,.skillDetailBody,.skillEditBody{padding-left:18px;padding-right:18px}}
