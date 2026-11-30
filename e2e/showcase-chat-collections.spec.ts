@@ -217,7 +217,11 @@ test("seven work modes persist reviewable records without pretending to run an A
  await page.goto("/shuomi/#/workbench/ai/reports/all");
  const reportRow=page.getByRole("row").filter({hasText:"美国站经营表现分析"}).first();
  await reportRow.getByRole("button",{name:"查看内容"}).click();
- await page.getByRole("dialog",{name:"查看报告"}).getByRole("button",{name:"修改报告"}).click();
+ const reportReader=page.getByRole("dialog",{name:"查看报告"});
+ await expect(reportReader.getByRole("navigation",{name:"报告章节目录"})).toBeVisible();
+ await expect(reportReader.getByRole("heading",{name:"核心结论与阅读重点"})).toBeVisible();
+ await expect(reportReader.getByText("SHUOMI / RESEARCH & BUSINESS REPORT")).toBeVisible();
+ await reportReader.getByRole("button",{name:"修改报告"}).click();
  const reportEditor=page.getByRole("dialog",{name:"修改报告"});
  await expect(reportEditor.getByRole("textbox",{name:"编辑报告名称"})).toHaveValue("美国站经营表现分析");
  await reportEditor.getByRole("textbox",{name:"报告章节正文0"}).fill("报告正文经人工补充，尚无真实业务指标。");
