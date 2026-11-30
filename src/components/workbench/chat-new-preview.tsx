@@ -244,7 +244,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [taskProjectChoice,setTaskProjectChoice]=useState(projectEntry.project?.id||"");
   const taskDraftSteps=taskSteps.length?taskSteps:(/亚马逊.*标题|优化5款.*标题/i.test(draft)?["选择已有采集批次和5款商品","引用标题技能生成英文优化草案","核对原标题与优化标题并提交审核"]:/亚马逊.*轮播图|逐张图片制作方案/i.test(draft)?["选择已有商品及原始图片","引用轮播图技能规划主图和附图","检查图片方案并提交确认"]:/POD|印花|产品图/i.test(draft)?["核对产品及SKU","生成或核查图片","提交原业务模块审核"]:["读取所选业务资料","整理具体处理结果","核对成果并提交审核"]);
   const [drawer, setDrawer] = useState<"resources" | "stores" | null>(null);
-  const [resourceTab, setResourceTab] = useState("我的知识库");
+  const [resourceTab, setResourceTab] = useState("我的数据");
   const [resourceSearch, setResourceSearch] = useState("");
   const [dataCategory,setDataCategory]=useState("全部");
   const [deliveredDatasets,setDeliveredDatasets]=useState<Awaited<ReturnType<typeof loadChatDeliveredDatasets>>>([]);
@@ -785,11 +785,12 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
 
     {drawer && <div className={styles.overlay} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setDrawer(null); }}>
       <section className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="chat-drawer-title">
-        <header><div><h2 id="chat-drawer-title">{drawer === "resources" ? "选择资源与能力" : "关联店铺"}</h2><p>{drawer === "resources" ? "按需添加到当前会话；未选择时由硕米自动匹配。" : "选择业务范围，硕米将只使用所选店铺的数据。"}</p></div><button aria-label="关闭" onClick={() => setDrawer(null)}>×</button></header>
+        <header><div><h2 id="chat-drawer-title">{drawer === "resources" ? "选择资源与能力" : "关联店铺"}</h2><p>{drawer === "resources" ? "按现有菜单查找资源；商品、批次、版本和数据集都在「我的数据」内，系统按任务需要推荐。" : "选择业务范围，硕米将只使用所选店铺的数据。"}</p></div><button aria-label="关闭" onClick={() => setDrawer(null)}>×</button></header>
         {drawer === "resources" ? <>
-          <nav className={styles.resourceTabs}>{chatResourceTabs.map(tab => <button key={tab} className={resourceTab === tab ? styles.tabSelected : ""} onClick={() => { setResourceTab(tab); setResourceSearch("");setDataCategory("全部"); }}>{tab}</button>)}</nav>
+          <nav className={styles.resourceTabs} aria-label="资源与能力分类">{chatResourceTabs.map(tab => <button key={tab} className={resourceTab === tab ? styles.tabSelected : ""} onClick={() => { setResourceTab(tab); setResourceSearch("");setDataCategory("全部"); }}>{tab}</button>)}</nav>
           <div className={styles.drawerSearch}><input value={resourceSearch} onChange={event => setResourceSearch(event.target.value)} placeholder="搜索资源名称或关键词"/><span>{visibleResources.length} 项</span></div>
-          {resourceTab==="我的数据"&&<nav className={styles.resourceTabs} aria-label="数据资源分类">{["全部","采集批次","自有商品库","数据集"].map(category=><button type="button" key={category} className={dataCategory===category?styles.tabSelected:""} onClick={()=>setDataCategory(category)}>{category}</button>)}</nav>}
+          {resourceTab==="我的数据"&&<nav className={styles.resourceTabs} aria-label="我的数据内部分类">{["全部","采集批次","自有商品库","数据集"].map(category=><button type="button" key={category} className={dataCategory===category?styles.tabSelected:""} onClick={()=>setDataCategory(category)}>{category}</button>)}</nav>}
+          {resourceTab==="我的数据"&&<p className={styles.resourceCategoryHint}>采集批次、自有商品库及数据集统一从「我的数据」选择，批次与优化版本在这里直接引用。</p>}
           {resourceTab==="我的数据"&&datasetNotice&&<p role="status">{datasetNotice}</p>}
           <div className={styles.resourceList}>{visibleResources.map((item, index) => {const token=chatResourceToken(item);return <label key={token}><input type="checkbox" aria-label={item.name} disabled={!item.available} checked={selectedPending.includes(token)} onChange={()=>toggle(selectedPending,token,setPendingResources)}/><span><strong>{item.name}</strong><small>{item.category||item.tab} · {item.version|| (item.capability==="invoke"?"待授权调用":"可引用")} · {item.description.slice(0,100)}</small></span><b data-tone={index}>{item.available?"可引用":"已归档"}</b></label>})}{!visibleResources.length&&<p>当前分类暂无匹配资源，请在原业务模块添加或启用。</p>}</div>
           <footer className={styles.drawerFooter}><span>已选择 {pendingResources.length} 项</span><button onClick={() => setPendingResources([])}>清空</button><button className={styles.primary} onClick={() => { setSelectedResources(selectedPending); if(modeIndex===2){const names=new Set(selectedPending.map(value=>chatResourceName(resourceCatalog,value)));setProjectResourceExcluded([...new Set(projectSuggestedNames.filter(item=>!names.has(item.name)).map(item=>item.kind))]);} setDrawer(null); }}>确认引用</button></footer>
