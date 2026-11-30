@@ -760,7 +760,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           <label><span>执行时间</span><input type="time" value={scheduleTime} onChange={event => setScheduleTime(event.target.value)} /></label>
           <p>确认后保存可在任务中心查看的暂停计划；未接入调度器前不会实际触发执行。</p>
         </section>}
-        {(modeIndex===2||modeIndex===6)&&!planDetailExpanded&&<div className={styles.conversationPlanSummary} aria-label={modeIndex===2?"项目规划摘要":"任务规划摘要"}>
+        {(modeIndex===2||modeIndex===6)&&!planDetailExpanded&&<div className={styles.conversationPlanSummary} data-density={(modeIndex===2?(projectName.trim()||projectPlan.goal||planningText):(taskTitle.trim()||planningText)).length>75?"spacious":"compact"} aria-label={modeIndex===2?"项目规划摘要":"任务规划摘要"}>
           <div className={styles.conversationPlanTop}><strong>{modeIndex===2?"项目计划已整理":"任务计划已整理"}</strong><span>{modeIndex===2?editableProjectSteps.length:taskDraftSteps.length} 个{modeIndex===2?"任务":"步骤"}</span></div>
           <p className={styles.conversationPlanGoal}>{modeIndex===2?(projectName.trim()||projectPlan.goal||planningText):(taskTitle.trim()||planningText)}</p>
           <ol>{(modeIndex===2?editableProjectSteps.map(x=>x.title):taskDraftSteps).slice(0,3).map((step,i)=><li key={i}><b>{String(i+1).padStart(2,"0")}</b><span>{step}</span></li>)}</ol>
