@@ -735,3 +735,42 @@ html.light main.showcase-content[data-route="/workbench/data/api"] [class*="_api
  }
 }
 @keyframes shuomi-gutter-breathe {from{opacity:.42}to{opacity:.82}}
+
+/* Shared page-title card geometry: Goal Management is the reference.
+   Scope to page-level title headers, not dialog headers, data cards or cockpit hero. */
+.showcase-content {
+ --shuomi-page-title-offset:20px;
+ --shuomi-page-title-height:130px;
+ --shuomi-page-title-padding-block:20px;
+ --shuomi-page-title-padding-inline:24px;
+}
+@media(min-width:2400px){
+ .showcase-content{
+  --shuomi-page-title-height:152px;
+  --shuomi-page-title-padding-block:26px;
+  --shuomi-page-title-padding-inline:30px;
+ }
+}
+@media(max-width:767px){
+ .showcase-content{
+  --shuomi-page-title-offset:14px;
+  --shuomi-page-title-height:112px;
+  --shuomi-page-title-padding-block:16px;
+  --shuomi-page-title-padding-inline:18px;
+ }
+}
+main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article):has(> header:has(h1)) {
+ padding-top:var(--shuomi-page-title-offset)!important;
+ margin-top:0!important;
+}
+main.showcase-content:not([data-route="/workbench"]) > :is(div,main,section,article) > header:has(h1) {
+ box-sizing:border-box;
+ width:100%;
+ min-width:0;
+ min-height:var(--shuomi-page-title-height)!important;
+ height:auto!important;
+ max-height:none!important;
+ margin-top:0!important;
+ padding:var(--shuomi-page-title-padding-block) var(--shuomi-page-title-padding-inline)!important;
+ border-radius:6px!important;
+}

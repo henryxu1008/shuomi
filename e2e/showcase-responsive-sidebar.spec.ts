@@ -456,7 +456,7 @@ test("2560px business canvas stays centered across modules and themes",async({pa
    const root=main.locator(":scope > :is(div,main,section,article)").first();
    await expect(root).toBeVisible();
    const dimensions=await root.evaluate(el=>({width:el.getBoundingClientRect().width,scroll:document.documentElement.scrollWidth,viewport:innerWidth}));
-   expect(dimensions.width,route).toBeLessThanOrEqual(1601);
+   expect(dimensions.width,route).toBeLessThanOrEqual(1741);
    expect(dimensions.width,route).toBeGreaterThanOrEqual(1739);
    expect(dimensions.scroll,route).toBeLessThanOrEqual(dimensions.viewport+1);
   }
@@ -465,4 +465,33 @@ test("2560px business canvas stays centered across modules and themes",async({pa
  await expect.poll(()=>page.locator(".showcase-main").evaluate(el=>getComputedStyle(el,"::before").animationName)).toBe("none");
  await page.setViewportSize({width:1920,height:1080});
  await expect.poll(()=>page.locator(".showcase-main").evaluate(el=>getComputedStyle(el,"::before").content)).toBe("none");
+});
+
+ test("page title cards use Goal Management height and top offset in both themes",async({page})=>{
+ test.setTimeout(100000);
+ for(const viewport of [{width:2560,height:1440},{width:1440,height:900}]){
+  await page.setViewportSize(viewport);
+  for(const theme of ["dark","light"]){
+   let reference:{height:number;top:number;padding:string}|undefined;
+   for(const route of ["/overview/goals","/ai/chat/new","/ai/tasks","/ai/projects/mine","/agents/skills/mine","/ai/reports/all","/stores","/tools/mine","/services/market","/data/mine","/account/organization"]){
+    await page.goto(entry+route);
+    const toggle=page.getByRole("button",{name:theme==="light"?"切换浅色主题":"切换深色主题"});
+    if(await toggle.isVisible())await toggle.click();
+    const header=page.locator('main.showcase-content > :is(div,main,section,article) > header:has(h1)');
+    await expect(header).toHaveCount(1);
+    await expect(header).toBeVisible();
+    const measured=await header.evaluate(el=>{
+     const rect=el.getBoundingClientRect(),main=el.closest("main.showcase-content")!.getBoundingClientRect();
+     const style=getComputedStyle(el);
+     return {height:Math.round(rect.height),top:Math.round(rect.top-main.top),padding:style.padding};
+    });
+    if(!reference)reference=measured;
+    expect(measured.top,theme+" "+route).toBe(reference.top);
+    expect(measured.padding,theme+" "+route).toBe(reference.padding);
+    // Allow genuinely long copy to wrap without clipping, but never a shorter card.
+    expect(measured.height,theme+" "+route).toBeGreaterThanOrEqual(reference.height-1);
+    expect(measured.height,theme+" "+route).toBeLessThanOrEqual(reference.height+24);
+   }
+  }
+ }
 });
