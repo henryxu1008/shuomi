@@ -91,10 +91,9 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
  const [appliedSearch,setAppliedSearch]=useState("");
  const [editor,setEditor]=useState<string|null>(null);
  const [versionPanel,setVersionPanel]=useState<string|null>(null);
- const [showHiddenVersions,setShowHiddenVersions]=useState(false);
  const [historyPage,setHistoryPage]=useState(1);
- const [versionConfirm,setVersionConfirm]=useState<{id:string;version:number;action:"hide"|"delete"}|null>(null);
- const [versionDetail,setVersionDetail]=useState<{version:number;name:string;description:string}|null>(null);
+ const [versionConfirm,setVersionConfirm]=useState<{id:string;version:number;action:"delete"}|null>(null);
+ const [versionDetail,setVersionDetail]=useState<{version:number;name:string;description:string;definition?:ResourceDefinition}|null>(null);
  const [editName,setEditName]=useState("");
  const [editSections,setEditSections]=useState<EditSection[]>([]);
  const [editGroup,setEditGroup]=useState("");
@@ -135,7 +134,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
   return {projects:projects.length,tasks:tasks.length,total:projects.length+tasks.length};
  };
  const managedVersions=state.items.find(x=>x.id===versionPanel);
- const availableHistory=managedVersions?visibleHistory(managedVersions,showHiddenVersions):[];
+ const availableHistory=managedVersions?visibleHistory(managedVersions,true):[];
  const historyTotalPages=Math.max(1,Math.ceil(availableHistory.length/10));
  const shownHistory=availableHistory.slice((Math.min(historyPage,historyTotalPages)-1)*10,Math.min(historyPage,historyTotalPages)*10);
  const commitVersionAction=()=>{
@@ -143,7 +142,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
   const item=state.items.find(x=>x.id===versionConfirm.id);if(!item)return;
   try{
    const updated=updateKnowledgeHistory(item,versionConfirm.version,versionConfirm.action);
-   save({...state,items:state.items.map(x=>x.id===item.id?updated:x)},versionConfirm.action==="hide"?"历史版本已从常用列表隐藏":"历史版本正文已删除，保留最少版本审计信息");
+   save({...state,items:state.items.map(x=>x.id===item.id?updated:x)},"历史版本正文已删除，保留最少版本审计信息");
    setVersionConfirm(null);
   }catch(error){setNotice(error instanceof Error?error.message:"版本处理失败")}
  };
@@ -163,7 +162,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
     <td className={styles.timeCell}>{item.updated?new Date(item.updated).toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,"-"):"—"}</td>
     <td><div className={styles.rowActions}>
      {item.origin==="我的"&&<button type="button" onClick={()=>setReading(item.id)}>查看</button>}
-     {item.origin!=="我的"?<div className={styles.knowledgeMoreWrap}><button type="button" aria-label={item.name+"的更多操作"} aria-expanded={more===item.id} aria-haspopup="menu" onClick={()=>setMore(more===item.id?null:item.id)}>更多</button>{more===item.id&&<div role="menu" aria-label={item.name+"的操作"} className={styles.knowledgeMoreMenu}><button type="button" role="menuitem" onClick={()=>{setReading(item.id);setMore(null)}}>查看</button><button type="button" role="menuitem" onClick={()=>{setMoveTarget(item.group);setMoveKnowledgeId(item.id);setMore(null)}}>移动分组</button><button type="button" role="menuitem" className={styles.knowledgeMenuDanger} onClick={()=>{setRemoveKnowledgeId(item.id);setMore(null)}}>移出我的知识库</button></div>}</div>:<div className={styles.knowledgeMoreWrap}>
+     {item.origin!=="我的"?<div className={styles.knowledgeMoreWrap}><button type="button" aria-label={item.name+"的更多操作"} aria-expanded={more===item.id} aria-haspopup="menu" onClick={()=>setMore(more===item.id?null:item.id)}>更多</button>{more===item.id&&<div role="menu" aria-label={item.name+"的操作"} className={styles.knowledgeMoreMenu}><button type="button" role="menuitem" onClick={()=>{setReading(item.id);setMore(null)}}>查看</button><button type="button" role="menuitem" onClick={()=>{setMoveTarget(item.group);setMoveKnowledgeId(item.id);setMore(null)}}>移动分组</button><button type="button" role="menuitem" onClick={()=>{setVersionPanel(item.id);setHistoryPage(1);setMore(null)}}>版本记录</button><button type="button" role="menuitem" className={styles.knowledgeMenuDanger} onClick={()=>{setRemoveKnowledgeId(item.id);setMore(null)}}>移出我的知识库</button></div>}</div>:<div className={styles.knowledgeMoreWrap}>
       <button type="button" aria-label={item.name+"的更多操作"} aria-expanded={more===item.id} aria-haspopup="menu" onClick={()=>{setMore(more===item.id?null:item.id);setMoveTarget(item.group)}}>更多</button>
       {more===item.id&&<div role="menu" aria-label={item.name+"的操作"} className={styles.knowledgeMoreMenu}>
        {item.origin==="我的"&&<button type="button" role="menuitem" onClick={()=>{setEditor(item.id);setEditName(item.name);setEditSections((item.definition?.kind==="knowledge"?item.definition:decodeResourceText("knowledge",item.name,item.description)).fields.map(field=>({key:field.key,title:field.label,body:field.value})));setEditGroup(item.group);setEditError("");setMore(null)}}>编辑知识</button>}
@@ -201,21 +200,21 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
   </section></div>}
   {managedVersions&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget){setVersionPanel(null);setVersionDetail(null);setVersionConfirm(null)}}}><section className={`${styles.dialog} ${styles.detailDialog}`} role="dialog" aria-modal="true" aria-label="知识版本记录">
    <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 历史版本</small><h2>{managedVersions.name}</h2></div><button type="button" aria-label="关闭版本记录" onClick={()=>{setVersionPanel(null);setVersionDetail(null);setVersionConfirm(null)}}>×</button></header>
-   <div className={styles.detailMeta}><strong>当前版本 V{versionNumber(managedVersions)}</strong><span>历史 {managedVersions.versions?.length??0} 条</span><label><input type="checkbox" checked={showHiddenVersions} onChange={e=>{setShowHiddenVersions(e.target.checked);setHistoryPage(1)}}/> 显示已隐藏版本</label></div>
+   <div className={styles.detailMeta}><strong>当前版本 V{versionNumber(managedVersions)}</strong><span>历史 {managedVersions.versions?.length??0} 条</span></div>
    <div className={styles.versionHistoryList}>
-    <p className={styles.knowledgeReaderNotice}>只显示每页 10 条历史记录。隐藏不影响原有引用；删除会移除历史正文，保留版本号和操作记录。</p>
-    {shownHistory.map(v=><div key={v.version} className={styles.versionHistoryRow}><div><strong>V{v.version}</strong><small>{new Date(v.createdAt).toLocaleDateString("zh-CN")} · {v.deletedAt?"正文已删除":v.hidden?"已隐藏":v.usedBy?"创建时存在关联引用":"历史版本"}</small></div><div className={styles.versionHistoryActions}>
-     {!v.deletedAt&&<button type="button" onClick={()=>setVersionDetail({version:v.version,name:v.name,description:v.description||""})}>查看</button>}
-     {!v.deletedAt&&!v.hidden&&<button type="button" onClick={()=>setVersionConfirm({id:managedVersions.id,version:v.version,action:"hide"})}>隐藏</button>}
-     {!v.deletedAt&&<button type="button" className={styles.dangerButton} onClick={()=>setVersionConfirm({id:managedVersions.id,version:v.version,action:"delete"})}>删除</button>}
+    <p className={styles.knowledgeReaderNotice}>每页 10 条历史版本。可以查看、引用指定版本，或删除历史正文；删除保留最少审计记录。</p>
+    {shownHistory.map(v=><div key={v.version} className={styles.versionHistoryRow}><div><strong>V{v.version}</strong><small>{new Date(v.createdAt).toLocaleDateString("zh-CN")} · {v.deletedAt?"正文已删除":v.usedBy?"创建时存在关联引用":"历史版本"}</small></div><div className={styles.versionHistoryActions}>
+     {!v.deletedAt&&<button type="button" onClick={()=>setVersionDetail({version:v.version,name:v.name,description:v.description||"",definition:v.definition})}>查看</button>}
+     
+     {!v.deletedAt&&<button type="button" onClick={()=>router.push("/workbench/ai/chat/new?preview=1&knowledgeMode=reference&knowledgeId="+encodeURIComponent(managedVersions.id)+"&knowledgeName="+encodeURIComponent(managedVersions.name)+"&knowledgeVersion="+v.version)}>引用</button>}{!v.deletedAt&&<button type="button" className={styles.dangerButton} onClick={()=>setVersionConfirm({id:managedVersions.id,version:v.version,action:"delete"})}>删除</button>}
     </div></div>)}
     {!shownHistory.length&&<p className={styles.knowledgeReaderNotice}>暂无可显示的历史版本。修改正文后才生成新版本；只改名称或分组不生成版本。</p>}
    </div>
    {historyTotalPages>1&&<div className={styles.versionHistoryPagination}><span>第 {Math.min(historyPage,historyTotalPages)} / {historyTotalPages} 页</span><button type="button" disabled={historyPage<=1} onClick={()=>setHistoryPage(n=>n-1)}>上一页</button><button type="button" disabled={historyPage>=historyTotalPages} onClick={()=>setHistoryPage(n=>n+1)}>下一页</button></div>}
    <footer className={styles.dialogFooter}><button type="button" onClick={()=>setVersionPanel(null)}>关闭</button></footer>
   </section></div>}
-  {versionDetail&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setVersionDetail(null)}}><section className={`${styles.dialog} ${styles.detailDialog}`} role="dialog" aria-modal="true" aria-label="查看历史知识版本"><header className={styles.dialogHeader}><h2>{versionDetail.name} · V{versionDetail.version}</h2><button type="button" onClick={()=>setVersionDetail(null)}>×</button></header><div className={styles.versionHistoryContent}>{versionDetail.description}</div><footer className={styles.dialogFooter}><button type="button" onClick={()=>setVersionDetail(null)}>关闭</button></footer></section></div>}
-  {versionConfirm&&<div className={styles.overlay}><section className={`${styles.dialog} ${styles.manageDialog}`} role="alertdialog" aria-modal="true" aria-label="确认版本操作"><header className={styles.dialogHeader}><h2>{versionConfirm.action==="hide"?"隐藏历史版本":"确认删除历史版本"} V{versionConfirm.version}</h2></header><div className={styles.versionHistoryList}><p>{versionConfirm.action==="hide"?"隐藏后不再显示于普通版本列表，可以勾选显示已隐藏版本。历史正文和引用保留。":"删除后无法再查看该历史版本正文；现有任务只保留其版本号等最少追溯信息，不会自动修改已完成任务。"}</p><p>当前知识关联：{countKnowledgeUsers(versionConfirm.id).projects} 个项目、{countKnowledgeUsers(versionConfirm.id).tasks} 个任务。此统计基于现有引用，历史版本关联可能更多。</p></div><footer className={styles.dialogFooter}><button type="button" onClick={()=>setVersionConfirm(null)}>取消</button><button type="button" className={versionConfirm.action==="delete"?styles.dangerButton:styles.primary} onClick={commitVersionAction}>{versionConfirm.action==="delete"?"确认删除正文":"确认隐藏"}</button></footer></section></div>}
+  {versionDetail&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setVersionDetail(null)}}><section className={`${styles.dialog} ${styles.detailDialog}`} role="dialog" aria-modal="true" aria-label="查看历史知识版本"><header className={styles.dialogHeader}><h2>{versionDetail.name} · V{versionDetail.version}</h2><button type="button" onClick={()=>setVersionDetail(null)}>×</button></header><div className={`${styles.detailContent} ${styles.knowledgeReader}`}><div className={styles.knowledgeSections}>{versionDetail.definition?.fields?.length?versionDetail.definition.fields.map(field=><article key={field.key} className={styles.knowledgeSection}><h4>{cleanResourceHeading(field.label)}</h4><p>{field.value}</p></article>):<article className={styles.knowledgeSection}><h4>知识正文</h4><p>{versionDetail.description}</p></article>}</div></div><footer className={styles.dialogFooter}><button type="button" onClick={()=>setVersionDetail(null)}>关闭</button></footer></section></div>}
+  {versionConfirm&&<div className={styles.overlay}><section className={`${styles.dialog} ${styles.manageDialog}`} role="alertdialog" aria-modal="true" aria-label="确认版本操作"><header className={styles.dialogHeader}><h2>确认删除历史版本 V{versionConfirm.version}</h2></header><div className={styles.versionHistoryList}><p>删除后无法再查看该历史版本正文；现有任务只保留其版本号等最少追溯信息，不会自动修改已完成任务。</p><p>当前知识关联：{countKnowledgeUsers(versionConfirm.id).projects} 个项目、{countKnowledgeUsers(versionConfirm.id).tasks} 个任务。此统计基于现有引用，历史版本关联可能更多。</p></div><footer className={styles.dialogFooter}><button type="button" onClick={()=>setVersionConfirm(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={commitVersionAction}>确认删除正文</button></footer></section></div>}
   {editItem&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setEditor(null)}}><form className={`${styles.dialog} ${styles.editorDialog}`} role="dialog" aria-modal="true" aria-label="编辑知识内容" onSubmit={e=>{
    e.preventDefault();const name=editName.trim();
    const sections=editSections.map(part=>({...part,title:part.title.trim(),body:part.body.trim()}));
