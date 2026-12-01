@@ -62,7 +62,7 @@ test("project detail shows selected-task resources and only final report in comp
  await expect(result.getByRole("button",{name:"查看报告",exact:true})).toBeVisible();
  await expect(result.getByRole("button",{name:"生成最终报告"})).toHaveCount(0);
  await expect(result.getByRole("button",{name:"查看任务结果"})).toHaveCount(0);
- await expect(result.getByRole("button",{name:"项目管理"})).toHaveCount(0);
+ await expect(result.getByRole("button",{name:"项目管理"})).toBeVisible();
 });
 test("task center scenario states are reachable without creating unexpected records",async({page})=>{
  for(const tab of ["running","pending","completed","errors","scheduled"]){
@@ -117,15 +117,20 @@ test("deleting an archived and fully completed project preserves standalone repo
  expect(prior.every((id:string)=>state.reports.reports.some((report:{id:string;projectId?:string})=>report.id===id&&!report.projectId))).toBe(true);
 });
 
-test("project detail keeps lifecycle controls without redundant management menu",async({page})=>{
+test("project detail restores management button with lifecycle actions",async({page})=>{
  await openProjects(page);
  const row=page.locator('tr[data-project-id="suite-review-project-pod"]');
  await row.getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
- await expect(detail.getByRole("button",{name:"项目管理"})).toHaveCount(0);
- await expect(detail.getByRole("button",{name:"暂停项目"})).toBeVisible();
- await detail.getByRole("button",{name:"暂停项目"}).click();
- await expect(detail.getByRole("button",{name:"恢复执行"})).toBeVisible();
- await detail.getByRole("button",{name:"恢复执行"}).click();
- await expect(detail.getByRole("button",{name:"暂停项目"})).toBeVisible();
+ const manage=detail.getByRole("button",{name:"项目管理"});
+ await expect(manage).toBeVisible();
+ await expect(detail.getByRole("button",{name:"修改项目"})).toBeVisible();
+ await manage.click();
+ await expect(detail.getByRole("menuitem",{name:"暂停项目"})).toBeVisible();
+ await detail.getByRole("menuitem",{name:"暂停项目"}).click();
+ await manage.click();
+ await expect(detail.getByRole("menuitem",{name:"恢复执行"})).toBeVisible();
+ await detail.getByRole("menuitem",{name:"恢复执行"}).click();
+ await manage.click();
+ await expect(detail.getByRole("menuitem",{name:"暂停项目"})).toBeVisible();
 });
