@@ -387,3 +387,6 @@
 .timeCell{font-variant-numeric:tabular-nums;white-space:nowrap}
 .progressInline{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .progressInline .status{flex:none}
+
+/* Approved My Projects: name, store scope, start time, task number, progress, actions. */
+.table td:first-child strong{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
