@@ -4,7 +4,7 @@ export type ProjectFinalAcceptance={
  confirmedAt:number;confirmedBy:string;conclusion:string;
  taskFingerprint:string;reportIds:string[];
 };
-export type PreviewProject={lifecycle?:"active"|"paused"|"stopped";finalAcceptance?:ProjectFinalAcceptance;id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[];started?:boolean;duration?:string;expectedOutcomes?:string[]};
+export type PreviewProject={lifecycle?:"active"|"paused"|"stopped";finalAcceptance?:ProjectFinalAcceptance;id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[];started?:boolean;sourceProjectId?:string;reuseMode?:"rerun"|"copy";executionRound?:number;duration?:string;expectedOutcomes?:string[]};
 export const PROJECT_ROOT="/workbench/ai/projects";
 const KEY="shuomi-preview-projects-clean-v1";
 const RETIRED_DEMO_IDS=new Set(["demo-project-supplier","demo-project-shein-sync"]);

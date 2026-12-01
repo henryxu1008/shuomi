@@ -183,3 +183,43 @@ test("POD sequence shows completed step, actionable review, and queued downstrea
  await expect(rows.nth(2)).toHaveAttribute("data-step","future");
  await expect(rows.nth(2).getByTestId("project-task-operation")).toBeDisabled();
 });
+
+
+test("completed projects can be copied or rerun without erasing finished results",async({page})=>{
+ await openProjects(page);
+ const original=page.locator('tr[data-project-id="suite26-project-finished"]');
+ await expect(original.locator('[data-status]')).toHaveText("已完成");
+ await original.getByRole("button",{name:"再次执行"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await expect(detail).toContainText("第2次执行");
+ await expect(detail.getByRole("button",{name:"确认计划并启动"})).toBeEnabled();
+ const rerun=await page.evaluate(()=>{
+  const key="shuomi-preview-projects-clean-v1:SM-ENT-000001:admin";
+  const items=JSON.parse(sessionStorage.getItem(key)||"[]");
+  const old=items.find((x:{id:string})=>x.id==="suite26-project-finished");
+  const next=items.find((x:{sourceProjectId?:string;reuseMode?:string})=>x.sourceProjectId===old.id&&x.reuseMode==="rerun");
+  return {oldStatus:old.status,oldAcceptance:!!old.finalAcceptance,newId:next?.id,newStarted:next?.started,newResultCount:next?.reports?.length,newStages:next?.stages?.map((x:{state:string})=>x.state)};
+ });
+ expect(rerun.oldStatus).toBe("已完成");
+ expect(rerun.oldAcceptance).toBe(true);
+ expect(rerun.newId).toBeTruthy();
+ expect(rerun.newStarted).toBe(false);
+ expect(rerun.newResultCount).toBe(0);
+ expect(rerun.newStages).toEqual(["待开始","待开始"]);
+ await detail.getByRole("button",{name:"关闭项目详情"}).click();
+ await original.getByRole("button",{name:"复制项目"}).click();
+ await expect(detail).toContainText("副本");
+ const copy=await page.evaluate(()=>{
+  const projects=JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]");
+  const tasks=JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")||"[]");
+  const old=projects.find((x:{id:string})=>x.id==="suite26-project-finished");
+  const copy=projects.find((x:{sourceProjectId?:string;reuseMode?:string})=>x.sourceProjectId===old.id&&x.reuseMode==="copy");
+  return {oldStatus:old.status,oldTaskCount:tasks.filter((x:{projectId:string})=>x.projectId===old.id).length,copyTasks:tasks.filter((x:{projectId:string})=>x.projectId===copy.id).length,copyStarted:copy.started,copyAcceptance:copy.finalAcceptance,copyStages:copy.stages.length};
+ });
+ expect(copy.oldStatus).toBe("已完成");
+ expect(copy.oldTaskCount).toBe(2);
+ expect(copy.copyTasks).toBe(0);
+ expect(copy.copyStarted).toBe(false);
+ expect(copy.copyAcceptance).toBeUndefined();
+ expect(copy.copyStages).toBe(2);
+});
