@@ -97,6 +97,8 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const [moveSkillKey,setMoveSkillKey]=useState<string|null>(null);
  const [disableOfficialKey,setDisableOfficialKey]=useState<string|null>(null);
  const [moveSkillGroup,setMoveSkillGroup]=useState("");
+ const [newMoveSkillGroup,setNewMoveSkillGroup]=useState("");
+ const [moveSkillError,setMoveSkillError]=useState("");
  const [skillPage,setSkillPage]=useState(1);
  const [groupState,setGroupState]=useState<SkillGroups>(()=>readSkillGroups(organizationId,memberId));
  const [groupFilter,setGroupFilter]=useState("全部分组");
@@ -239,7 +241,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
       {moreSkill===item.key&&<div className={styles.skillMoreMenu} role="menu" aria-label={item.name+"的操作"}>
        <button type="button" role="menuitem" onClick={()=>{item.source==="我的创建"?setDetailSkill(item.name):setIntro(item.name);setMoreSkill(null)}}>查看技能</button>
        {item.source==="我的创建"&&<><button type="button" role="menuitem" onClick={()=>{setMoreSkill(null);openSkillEditor(item.name)}}>编辑技能</button><button type="button" role="menuitem" onClick={()=>{const skill=personal.find(row=>row.name===item.name);if(skill)setHistorySkill(skill.id||skill.name);setMoreSkill(null)}}>版本记录</button></>}
-       <button type="button" role="menuitem" onClick={()=>{setMoveSkillKey(item.key);setMoveSkillGroup(groupState.assignments[item.key]||"");setMoreSkill(null)}}>移动分组</button>
+       <button type="button" role="menuitem" onClick={()=>{setMoveSkillKey(item.key);setMoveSkillGroup(groupState.assignments[item.key]||"");setNewMoveSkillGroup("");setMoveSkillError("");setMoreSkill(null)}}>移动分组</button>
        <div className={styles.skillMoreDivider}/>
        <button type="button" role="menuitem" className={styles.skillMoreDanger} onClick={()=>{if(item.source==="官方技能")setDisableOfficialKey(item.key);else setRemoveSkillKey(item.key);setMoreSkill(null)}}>{item.source==="官方技能"?"停用技能":"移出我的技能"}</button>
       </div>}
@@ -255,6 +257,8 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
    <header><h2>移动分组</h2><button type="button" aria-label="关闭移动技能分组" onClick={()=>setMoveSkillKey(null)}>×</button></header>
    <p>{mySkillRows.find(item=>item.key===moveSkillKey)?.name}</p>
    <label className={styles.groupField}>目标分组<select aria-label="目标技能分组" value={moveSkillGroup} onChange={e=>setMoveSkillGroup(e.target.value)}><option value="">未分组</option>{groupState.groups.map(g=><option key={g} value={g}>{g}</option>)}</select></label>
+    <form className={styles.groupCreate} onSubmit={e=>{e.preventDefault();const name=newMoveSkillGroup.trim();if(!name||name.length>40){setMoveSkillError("请输入1到40字的分组名称");return;}if(groupState.groups.includes(name)){setMoveSkillGroup(name);setMoveSkillError("分组已存在，已为你选中");return;}const next={...groupState,groups:[...groupState.groups,name],assignments:{...groupState.assignments,[moveSkillKey!]:name}};try{saveSkillGroups(organizationId,memberId,next);setGroupState(next);setGroupNotice("分组已创建，技能已移动到「"+name+"」");setMoveSkillKey(null);setNewMoveSkillGroup("");setMoveSkillError("")}catch{setMoveSkillError("保存失败，请检查浏览器存储权限")}}}><input aria-label="新技能分组名称" maxLength={40} placeholder="输入新分组名称" value={newMoveSkillGroup} onChange={e=>{setNewMoveSkillGroup(e.target.value);setMoveSkillError("")}}/><button type="submit" className={styles.primary} disabled={!newMoveSkillGroup.trim()}>创建并移动</button></form>
+    {moveSkillError&&<p role="status">{moveSkillError}</p>
    <footer><button type="button" onClick={()=>setMoveSkillKey(null)}>取消</button><button type="button" className={styles.primary} disabled={moveSkillGroup===(groupState.assignments[moveSkillKey]||"")} onClick={()=>{if(moveSkillGroup&&!groupState.groups.includes(moveSkillGroup)){setGroupNotice("分组已不存在");return;}commitGroups({...groupState,assignments:{...groupState.assignments,[moveSkillKey]:moveSkillGroup}},"所属分组已更新");setMoveSkillKey(null)}}>确认移动</button></footer>
   </section></div>}
   {disableOfficialKey&&<div className={styles.groupOverlay}><section className={styles.groupDialog} role="alertdialog" aria-modal="true" aria-label="停用官方技能确认"><header><h2>停用官方技能？</h2></header><p>停用后从我的技能列表移出，官方模板仍可再次启用。</p><footer><button type="button" onClick={()=>setDisableOfficialKey(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={()=>{const item=mySkillRows.find(x=>x.key===disableOfficialKey);if(item)toggle(item.name);setDisableOfficialKey(null)}}>确认停用</button></footer></section></div>}
