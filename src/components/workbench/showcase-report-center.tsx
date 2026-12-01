@@ -267,7 +267,6 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
         <button type="button" role="menuitem" onClick={()=>{setDownloadType("pdf");setDownloadId(r.id);setMoreId(null)}}>下载报告</button>
         <button type="button" role="menuitem" onClick={()=>{beginReportEdit(r);setMoreId(null)}}>修订报告</button>
         <button type="button" role="menuitem" onClick={()=>{setHistoryReportId(r.id);setMoreId(null)}}>版本记录</button>
-        <button type="button" role="menuitem" onClick={()=>{setMoveReportGroup(r.group);setMoveReportId(r.id);setMoreId(null)}}>移动分组</button>
         <div className={styles.reportMoreDivider}/>
         <button type="button" role="menuitem" className={styles.reportMoreDanger} onClick={()=>{setDeleteId(r.id);setMoreId(null)}}>删除报告</button>
        </div>}
