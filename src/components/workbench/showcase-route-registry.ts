@@ -4,7 +4,6 @@
  */
 export const showcaseRouteAliases:Readonly<Record<string,string>>={
  "/workbench/stores/mine":"/workbench/stores",
- "/workbench/ai/projects/mine":"/workbench/ai/projects/active",
  "/workbench/ai/tasks/waiting":"/workbench/ai/tasks/pending",
  "/workbench/store-center/mine":"/workbench/stores",
 };
@@ -16,7 +15,7 @@ export const showcaseExplicitRoutes=new Set([
  "/workbench","/workbench/notifications",
  "/workbench/store-center","/workbench/stores","/workbench/store-products","/workbench/store-orders","/workbench/store-purchases",
  "/workbench/ai/chat","/workbench/ai/chat/new","/workbench/ai/chat/recent","/workbench/ai/chat/saved","/workbench/ai/chat/archived",
- "/workbench/ai/projects","/workbench/ai/projects/active","/workbench/ai/projects/recent","/workbench/ai/projects/templates","/workbench/ai/projects/archived",
+ "/workbench/ai/projects","/workbench/ai/projects/mine","/workbench/ai/projects/active","/workbench/ai/projects/recent","/workbench/ai/projects/templates","/workbench/ai/projects/archived",
  "/workbench/ai/tasks","/workbench/ai/tasks/pending","/workbench/ai/tasks/running","/workbench/ai/tasks/completed","/workbench/ai/tasks/errors","/workbench/ai/tasks/scheduled",
  "/workbench/ai/knowledge","/workbench/ai/knowledge/mine","/workbench/ai/knowledge/official",
  "/workbench/agents/skills","/workbench/agents/skills/mine","/workbench/agents/skills/official","/workbench/agents/skills/team",
