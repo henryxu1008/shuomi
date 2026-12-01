@@ -52,3 +52,17 @@ test("Opening report More keeps the full report page visible",async({page})=>{
  await expect(backdrop).toHaveCount(0);
  await expect(page.getByRole("dialog",{name:"报告版本记录"})).toBeVisible();
 });
+
+test("Reports includes deleted recycle bin and export is download only",async({page})=>{
+ await page.goto(base+"/ai/reports/all");
+ const more=page.getByRole("button",{name:/的更多操作/}).first();
+ await more.click();
+ await page.getByRole("menuitem",{name:"下载报告"}).click();
+ const download=page.getByRole("dialog",{name:"下载报告"});
+ await expect(download.getByText("PDF（.pdf，直接下载）")).toBeVisible();
+ await expect(download.getByRole("button",{name:"下载 PDF"})).toBeVisible();
+ await expect(download.getByRole("button",{name:/打印/})).toHaveCount(0);
+ await download.getByRole("button",{name:"取消"}).click();
+ await page.getByText("已删除",{exact:true}).first().click();
+ await expect(page.getByText("已删除报告",{exact:true})).toBeVisible();
+});
