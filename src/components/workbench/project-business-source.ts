@@ -58,7 +58,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
   const pct=ratio===null?0:Math.max(0,Math.min(100,Math.round(ratio*100)));
   const name=goal.name;
   return {kind:"goal" as const,id:goal.id||"goal:"+encodeURIComponent(goal.name)+":"+goal.storeIds.join(",")+":"+goal.period,storeId:goal.storeIds[0],name,subtitle:goal.metric+" · "+goal.period+" · "+goal.store,
-   path:"/workbench/overview/goals?goalId="+encodeURIComponent(goal.id||name),state:!(goal.active??Boolean(goal.demoScenario))?"pending" as const:"running" as const,progress:pct,
+   path:"/workbench/overview/goals?goalId="+encodeURIComponent(goal.id||"legacy:"+goal.name+":"+goal.storeIds.join(",")),state:!(goal.active??Boolean(goal.demoScenario))?"pending" as const:"running" as const,progress:pct,
    summary:ratio===null?"经营目标已引用，但当前数据不足以可靠计算完成比例；请到运营驾驶舱核对。":
    "经营目标当前演示完成比例："+Math.round(ratio*100)+"%。达到目标不代表分析任务自动完成，需另行记录复盘结论。"};
  });
