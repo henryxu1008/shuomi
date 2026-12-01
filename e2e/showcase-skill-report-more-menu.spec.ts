@@ -127,7 +127,7 @@ test("Knowledge skill and report references prefill distinct Chat prompts",async
  for(const [params,opening,ending] of cases){
   await page.goto(base+"/ai/chat/new?preview=1&"+params);
   const prompt=page.locator("#chat-new-prompt");
-  await expect(prompt).toContainText(opening);
-  await expect(prompt).toContainText(ending);
+  await expect(prompt).toHaveValue(new RegExp(opening));
+  await expect(prompt).toHaveValue(new RegExp(ending));
  }
 });
