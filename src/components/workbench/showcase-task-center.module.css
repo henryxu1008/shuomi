@@ -230,3 +230,8 @@
 .root .actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap}
 .root .actions>button{min-height:34px;white-space:nowrap}
 .root .actions>button:disabled{opacity:.45;cursor:not-allowed}
+
+/* Task history is a management view; keep the same compact action rhythm. */
+.root .headerActions{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.root .headerActions>button{min-height:36px;white-space:nowrap}
+.root .actions>button{white-space:nowrap}
