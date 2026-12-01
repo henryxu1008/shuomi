@@ -60,7 +60,7 @@ test("POD project displays its actual batch, connected skill and original review
  await expect(skill.getByRole("button",{name:"查看内容"})).toBeEnabled();
  await detail.locator("[data-task-id]").last().click();
  await expect(detail.locator('[class*="projectWorkspaceResource"]').filter({hasText:"美国站POD商品图审核阶段报告（演示）"})).toBeVisible();
- await expect(detail.getByRole("button",{name:"查看最终报告"})).toHaveCount(0);
+ await expect(detail.getByRole("button",{name:"查看报告"})).toHaveCount(0);
  await expect(detail.getByRole("heading",{name:"任务分解与执行"})).toBeVisible();
  await expect(detail.getByText("POD 印花审核（3张）").first()).toBeVisible();
  await expect(detail.getByText("POD 商品图逐SKU审核与刊登准备").first()).toBeVisible();
@@ -110,11 +110,15 @@ test("project completion follows actual task states without a second approval an
  await expect(detail.getByText("2/2 项完成",{exact:false})).toBeVisible();
  await expect(detail.getByText("项目完成验收",{exact:true})).toHaveCount(0);
  await expect(detail.getByRole("button",{name:"确认项目完成",exact:true})).toHaveCount(0);
- const reportTitle="加拿大站商品资料阶段验收报告（模拟）";
+ const reportTitle="最终报告 · 加拿大站商品资料阶段验收报告（模拟）";
  const reportCard=detail.locator('[class*="projectWorkspaceResult"]').filter({has:page.getByText(reportTitle,{exact:true})});
  await expect(reportCard).toHaveCount(1);
  await expect(reportCard.getByText(reportTitle,{exact:true})).toBeVisible();
- await expect(reportCard.getByRole("button",{name:"查看最终报告",exact:true})).toBeEnabled();
+ await expect(reportCard.getByRole("button",{name:"查看报告",exact:true})).toBeEnabled();
+ await reportCard.getByRole("button",{name:"查看报告",exact:true}).click();
+ const reportPreview=page.getByRole("dialog",{name:"项目关联资源具体内容"});
+ await expect(reportPreview).toContainText("加拿大站商品资料阶段验收报告（模拟）");
+ await reportPreview.getByRole("button",{name:"关闭资源内容"}).click();
  await expect(detail.getByLabel("任务分解与执行").getByText(reportTitle,{exact:true})).toHaveCount(0);
  const task=detail.locator('[data-task-id="suite26-task-finished-content"]');
  await task.getByRole("button",{name:"查看结果",exact:true}).click();

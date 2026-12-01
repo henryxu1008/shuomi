@@ -44,7 +44,7 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await expect(detail.getByText("演示增长项目",{exact:true})).toBeVisible();
  await expect(detail.getByRole("heading",{name:"项目成果",exact:true})).toBeVisible();
  await expect(detail.getByText("0/"+startedTasks.length+" 项完成",{exact:false})).toBeVisible();
- await expect(detail.getByRole("button",{name:"查看最终报告",exact:true})).toHaveCount(0);
+ await expect(detail.getByRole("button",{name:"查看报告",exact:true})).toHaveCount(0);
  await expect(detail.getByRole("button",{name:"生成最终报告（可选）",exact:true})).toHaveCount(0);
  await expect(detail.getByRole("textbox",{name:"成果名称"})).toHaveCount(0);
  // Seed an executor-produced report in this isolated browser session, not a manual outcome.
@@ -59,13 +59,15 @@ test("task and project creation produce visible local drafts",async({page})=>{
   window.dispatchEvent(new Event("shuomi-reports-changed"));
  },projectId);
  await expect(detail.getByText("增长计划成果",{exact:true})).toHaveCount(0);
- await expect(detail.getByRole("button",{name:"查看最终报告",exact:true})).toHaveCount(0);
+ await expect(detail.getByRole("button",{name:"查看报告",exact:true})).toHaveCount(0);
  await expect(detail.getByText("独立参考报告",{exact:true})).toHaveCount(0);
  await expect(detail.getByRole("button",{name:"归档项目",exact:true})).toHaveCount(0);
+ await detail.getByText("项目管理",{exact:true}).click();
  await detail.getByRole("button",{name:"停止项目",exact:true}).click();
  await detail.getByRole("button",{name:"确认停止",exact:true}).click();
  await expect(detail.locator('[data-status]')).toHaveText("已停止");
  await expect(detail.getByRole("button",{name:"执行任务",exact:true}).first()).toBeDisabled();
+ await detail.getByText("项目管理",{exact:true}).click();
  await detail.getByRole("button",{name:"归档项目"}).click();
  await detail.getByRole("button",{name:"确认归档"}).click();
  await expect(row).toHaveCount(0);
@@ -74,12 +76,13 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await archived.getByRole("button",{name:"查看详情"}).click();
  await expect(detail.getByRole("heading",{name:"项目成果",exact:true})).toBeVisible();
  await expect(detail.getByText("增长计划成果",{exact:true})).toHaveCount(0);
+ await detail.getByText("项目管理",{exact:true}).click();
  await detail.getByRole("button",{name:"恢复项目"}).click();
  await detail.getByRole("button",{name:"确认恢复"}).click();
  await expect(archived).toHaveCount(0);
  await page.goto(base+"/ai/projects/recent");
  await page.locator("tr").filter({hasText:"演示增长项目"}).getByRole("button",{name:"继续查看"}).click();
- await detail.getByRole("button",{name:"继续会话",exact:true}).click();
+ await detail.getByRole("button",{name:"与AI讨论",exact:true}).click();
  await expect(page).toHaveURL(/projectMode=reference/);
 });
 
