@@ -17,7 +17,7 @@ export function activeResourceUsage(org:string,member:string,kind:ResourceKind,i
    if(!task||typeof task!=="object")continue;
    const row=task as {state?:string;archivedAt?:number;resourceIds?:string[];resourceRefs?:Array<{id:string;kind:string}>};
    if(!(row.resourceIds?.includes(id)||row.resourceRefs?.some(ref=>ref.id===id&&ref.kind===kind)))continue;
-   if(row.state==="completed"||row.archivedAt)completedTasks++;else activeTasks++;
+   if(row.state==="completed")completedTasks++;else activeTasks++;
   }
  }catch{}
  return {projects:activeProjects.length,tasks:activeTasks,total:activeProjects.length+activeTasks,completedProjects:projects.length-activeProjects.length,completedTasks};
