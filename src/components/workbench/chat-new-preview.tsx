@@ -962,7 +962,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           {projectEntry.mode==="rerun"&&<p role="status" className={styles.conversationPlanNeeds}>再次执行：沿用原项目任务及资源，建立新的执行轮次并创建待处理任务。要修改方案请使用「复制项目」。</p>}
           {projectEntry.mode==="copy"&&<p role="status" className={styles.conversationPlanNeeds}>复制项目：新建可编辑的项目草案，不自动启动。</p>}
           {(!existingProjectId||projectEntry.mode==="plan")&&<>
-          {lockedOriginalTasks.length>0&&<p role="status" className={styles.conversationPlanNeeds}>正在修改当前项目：已执行与已关联原业务的任务保持锁定；可修改后续未执行任务、增加新任务及引用资源。确认后更新原项目，不会创建新项目。</p>}
+          {lockedOriginalTasks.length>0&&<p role="status" className={styles.conversationPlanNeeds}>正在修改当前项目：已完成、进行中及有执行结果的任务保持锁定；尚未执行的任务可以修改，允许在末尾新增任务。确认后只更新原项目的未执行部分。</p>}
            <div className={styles.projectPlanColumns} data-compact="true">
            <section className={`${styles.projectPlanBlock} ${styles.projectStagesBlock}`} aria-label="项目执行计划">
             <div className={styles.projectPlanHeading}><div className={styles.projectSectionTitle}><span className={styles.projectSectionIndex}>01</span><strong>项目任务计划</strong></div><div className={styles.planningHeadingActions}><small>共 {editableProjectSteps.length} 项任务</small>{projectEntry.mode!=="rerun"&&<button type="button" className={styles.projectTextButton} onClick={()=>{setProjectEditingStep(editableProjectSteps.length);setProjectSteps(rows=>[...(rows??projectPlan.stages),{title:"",detail:"",period:"按顺序"}])}}>+ 添加任务</button>}</div></div>
@@ -977,7 +977,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
                   <strong>{stage.title||"未命名任务"}</strong>
                   <span>{stage.detail||"尚未填写执行内容"}</span>
                 </div>}
-              <div className={styles.planningTaskActions}>{projectEntry.mode==="rerun"?<small>沿用原计划 · 只读</small>:lockedOriginalTasks[index]&&lockedProjectTask(lockedOriginalTasks[index])?<small title="任务已执行，历史记录不可修改">已执行 · 锁定</small>:<><button type="button" onClick={()=>setProjectEditingStep(projectEditingStep===index?null:index)}>{projectEditingStep===index?"完成":"修改"}</button>{!lockedOriginalTasks.length&&<button type="button" aria-label={"删除任务"+(index+1)} onClick={()=>{setProjectSteps(rows=>(rows??projectPlan.stages).filter((_,i)=>i!==index));setProjectEditingStep(null)}}>删除</button>}</>}</div>
+              <div className={styles.planningTaskActions}>{projectEntry.mode==="rerun"?<small>沿用原计划 · 只读</small>:lockedOriginalTasks[index]&&lockedProjectTask(lockedOriginalTasks[index])?<small title="任务已执行，历史记录不可修改">已开始/已完成 · 锁定</small>:<><button type="button" onClick={()=>setProjectEditingStep(projectEditingStep===index?null:index)}>{projectEditingStep===index?"完成":"修改"}</button>{!lockedOriginalTasks.length&&<button type="button" aria-label={"删除任务"+(index+1)} onClick={()=>{setProjectSteps(rows=>(rows??projectPlan.stages).filter((_,i)=>i!==index));setProjectEditingStep(null)}}>删除</button>}</>}</div>
             </li>)}</ol>
            </section>
            <section className={`${styles.projectPlanBlock} ${styles.projectResourcesBlock}`} aria-label="关联资源">
