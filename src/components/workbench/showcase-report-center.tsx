@@ -198,6 +198,8 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
  const [morePosition,setMorePosition]=useState({top:0,left:0});
  const [moveReportId,setMoveReportId]=useState<string|null>(null);
  const [moveReportGroup,setMoveReportGroup]=useState("");
+ const [newMoveGroup,setNewMoveGroup]=useState("");
+ const [moveGroupError,setMoveGroupError]=useState("");
  const [deleteId,setDeleteId]=useState<string|null>(null);
  const [notice,setNotice]=useState("");
  useEffect(()=>{if(organizationId==="SM-ENT-000001"&&memberId==="admin"&&sessionStorage.getItem(rebuiltSuiteKey(organizationId,memberId))!=="done")ensureGrowthReferenceReport(organizationId,memberId);const sync=()=>setStore(readPreviewReports(organizationId,memberId));sync();window.addEventListener("shuomi-reports-changed",sync);return()=>window.removeEventListener("shuomi-reports-changed",sync)},[organizationId,memberId]);
@@ -235,13 +237,12 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
  const totalPages=Math.max(1,Math.ceil(visible.length/10));
  const safePage=Math.min(page,totalPages);
  const displayed=visible.slice((safePage-1)*10,safePage*10);
- const reportStoreScope=(report:PreviewReport)=>{if(!report.projectId)return "无关联";const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===report.projectId);const linkedIds=new Set((project?.links??[]).filter(link=>link.kind==="store").map(link=>link.id));const stores=readDemoStoreBindings(organizationId).filter(store=>linkedIds.has(store.id));return stores.length?stores[0].name+(stores.length>1?` 等${stores.length}家`:""):"无关联"};
+ const reportStoreScope=(report:PreviewReport)=>{const projects=readPreviewProjects(organizationId,memberId).filter(p=>p.id===report.projectId||p.links?.some(link=>link.kind==="report"&&link.id===report.id));if(!projects.length)return "无关联";const ids=new Set(projects.flatMap(p=>(p.links??[]).filter(link=>link.kind==="store").map(link=>link.id)));const stores=readDemoStoreBindings(organizationId).filter(store=>ids.has(store.id));return stores.length?stores[0].name+(stores.length>1?" 等"+stores.length+"家":""):projects[0].name+(projects.length>1?" 等"+projects.length+"个项目":"")};
  const reset=()=>{setQuery("");setSearch("");setPage(1);setType("全部类型");setGroup("全部分组");setFrom("");setTo("")};
  const removeReport=(id:string)=>{
-  const used=readPreviewProjects(organizationId,memberId).filter(project=>project.links?.some(link=>link.kind==="report"&&link.id===id));
-  if(used.length){setNotice("该报告被 "+used.length+" 个项目引用，请先在项目中解除引用。");setDeleteId(null);return;}
-  save({...store,reports:store.reports.map(r=>r.id===id?{...r,deletedAt:Date.now()}:r)},"报告已移入已删除，可从已删除恢复");
-  setDeleteId(null);setMoreId(null);
+  const usage=activeResourceUsage(organizationId,memberId,"report",id);
+  if(usage.total){setNotice("该报告仍被 "+usage.projects+" 个未完成项目、"+usage.tasks+" 个未完成任务引用，请先完成或解除关联。");setDeleteId(null);return;}
+  if(save({...store,reports:store.reports.map(r=>r.id===id?{...r,deletedAt:Date.now()}:r)},"报告已移入已删除，可从已删除恢复")){setDeleteId(null);setMoreId(null)}
  };
  const downloadReport=store.reports.find(r=>r.id===downloadId&&!r.deletedAt);
  const chosen=store.reports.find(r=>r.id===detail&&!r.deletedAt);
@@ -275,6 +276,7 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
         <button type="button" role="menuitem" onClick={()=>{setDownloadType("pdf");setDownloadId(r.id);setMoreId(null)}}>下载报告</button>
         <button type="button" role="menuitem" onClick={()=>{beginReportEdit(r);setMoreId(null)}}>修订报告</button>
         <button type="button" role="menuitem" onClick={()=>{setHistoryReportId(r.id);setMoreId(null)}}>版本记录</button>
+        <button type="button" role="menuitem" onClick={()=>{setMoveReportId(r.id);setMoveReportGroup(r.group||"");setNewMoveGroup("");setMoveGroupError("");setMoreId(null)}}>移动分组</button>
         <div className={styles.reportMoreDivider}/>
         <button type="button" role="menuitem" className={styles.reportMoreDanger} onClick={()=>{setDeleteId(r.id);setMoreId(null)}}>删除报告</button>
        </div>}
@@ -294,6 +296,8 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
    <header><h2>移动分组</h2><button type="button" aria-label="关闭移动报告分组" onClick={()=>setMoveReportId(null)}>×</button></header>
    <p>{store.reports.find(r=>r.id===moveReportId)?.title}</p>
    <label className={styles.reportMoveField}>目标分组<select aria-label="目标报告分组" value={moveReportGroup} onChange={e=>setMoveReportGroup(e.target.value)}><option value="">未分组</option>{store.groups.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
+   <form className={styles.create} onSubmit={e=>{e.preventDefault();const name=newMoveGroup.trim();if(!name||name.length>40){setMoveGroupError("请输入1到40字的分组名称");return;}if(store.groups.includes(name)){setMoveReportGroup(name);setMoveGroupError("分组已存在，已为你选中");return;}const next={...store,groups:[...store.groups,name],reports:store.reports.map(r=>r.id===moveReportId?{...r,group:name}:r)};if(save(next,"分组已创建，报告已移动到「"+name+"」")){setMoveReportId(null);setNewMoveGroup("");setMoveGroupError("");}}}><input aria-label="新报告分组名称" maxLength={40} placeholder="输入新分组名称" value={newMoveGroup} onChange={e=>{setNewMoveGroup(e.target.value);setMoveGroupError("")}}/><button type="submit" className={styles.primary} disabled={!newMoveGroup.trim()}>创建并移动</button></form>
+   {moveGroupError&&<p role="status">{moveGroupError}</p>
    <footer><button type="button" onClick={()=>setMoveReportId(null)}>取消</button><button type="button" className={styles.primary} disabled={moveReportGroup===store.reports.find(r=>r.id===moveReportId)?.group} onClick={()=>{if(moveReportGroup&&!store.groups.includes(moveReportGroup)){setNotice("分组已不存在");return;}updateReport(moveReportId,{group:moveReportGroup});setMoveReportId(null)}}>确认移动</button></footer>
   </section></div>}
   {deleteId&&<div className={styles.overlay}><section className={styles.dialog} role="alertdialog" aria-modal="true" aria-label="删除报告确认"><header><h2>确认删除报告？</h2></header><p>{kind==="deleted"?"永久删除后无法恢复，请确认不再需要该报告。":"删除后移入「已删除」，可以恢复。未完成的项目或任务仍引用时，需先完成或解除关联。"}</p><footer><button type="button" onClick={()=>setDeleteId(null)}>取消</button><button type="button" className={styles.primary} onClick={()=>{if(kind==="deleted"){const used=activeResourceUsage(organizationId,memberId,"report",deleteId);if(used.total){setNotice("仍有未完成的项目或任务引用，不能永久删除");setDeleteId(null);return;}save({...store,reports:store.reports.filter(report=>report.id!==deleteId)},"报告已永久删除");setDeleteId(null)}else removeReport(deleteId)}}>{kind==="deleted"?"确认永久删除":"确认删除"}</button></footer></section></div>}
