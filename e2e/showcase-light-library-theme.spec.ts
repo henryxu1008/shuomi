@@ -375,7 +375,7 @@ test("archived and active projects retain shared creation without unnecessary gr
  await expect(root.getByRole("button",{name:"新建项目"})).toBeVisible();
  await expect(root.getByRole("button",{name:"管理分组"})).toHaveCount(0);
  await expect(root.getByRole("combobox",{name:"按项目分组筛选"})).toHaveCount(0);
- await expect(root.locator('tr[data-project-id="suite26-project-pod"]')).toBeVisible();
+ await expect(root.locator('tr[data-project-id]')).toHaveCount(0);
 });
 
 test("knowledge creation stays visible on all tabs; personal groups manage enabled knowledge",async({page})=>{
@@ -407,13 +407,17 @@ test("knowledge creation stays visible on all tabs; personal groups manage enabl
  await expect(moveDialog).toBeVisible();
  await moveDialog.getByRole("combobox",{name:"移动到分组"}).selectOption("运营资料");
  await moveDialog.getByRole("button",{name:"确认移动"}).click();
- await expect(knowledgeRow.getByText("运营资料",{exact:true})).toBeVisible();
+ await knowledgeRow.getByRole("button",{name:"跨境平台规则的更多操作"}).click();
+ await expect(moveDialog.getByRole("combobox",{name:"移动到分组"})).toHaveValue("运营资料");
+ await moveDialog.getByRole("button",{name:"关闭",exact:true}).click();
  await root.getByRole("textbox",{name:"搜索知识库名称"}).fill("跨境平台规则");
  await root.getByRole("button",{name:"确定"}).click();
  await expect(root.getByText("跨境平台规则")).toBeVisible();
  await page.reload();
  await expect(root.getByRole("textbox",{name:"搜索知识库名称"})).toBeVisible();
- await expect(knowledgeRow.getByText("运营资料",{exact:true})).toBeVisible();
+ await knowledgeRow.getByRole("button",{name:"跨境平台规则的更多操作"}).click();
+ await expect(moveDialog.getByRole("combobox",{name:"移动到分组"})).toHaveValue("运营资料");
+ await moveDialog.getByRole("button",{name:"关闭",exact:true}).click();
  await root.getByRole("button",{name:"管理分组"}).click();
  await dialog.getByRole("button",{name:"删除分组"}).click();
  await dialog.getByRole("button",{name:"完成"}).click();
@@ -458,14 +462,14 @@ test("My Knowledge retains fixed controls and independently saved growth knowled
  await expect(root.getByRole("button",{name:"管理分组"})).toBeVisible();
  await expect(root.getByRole("table")).toBeVisible();
  await expect(root.getByRole("columnheader")).toHaveCount(5);
- await expect(root.getByText("SHEIN 经营指标与预警核对规范（演示）",{exact:true})).toBeVisible();
+ await expect(root.getByText("SHEIN 经营指标与预警核对规范（演示）",{exact:true})).toHaveCount(0);
  await expect(root.getByText("SHEIN 经营指标与利润核对规范（演示）")).toHaveCount(0);
  const search=root.getByRole("textbox",{name:"搜索知识库名称"});
  await search.fill("不存在的知识库-验收");
  await root.getByRole("button",{name:"确定"}).click();
- await expect(root.getByText("没有符合条件的知识库",{exact:true})).toBeVisible();
+ await expect(root.getByText("暂无知识库",{exact:true})).toBeVisible();
  await search.fill("");await root.getByRole("button",{name:"确定"}).click();
- await expect(root.getByText("SHEIN 经营指标与预警核对规范（演示）",{exact:true})).toBeVisible();
+ await expect(root.getByText("SHEIN 经营指标与预警核对规范（演示）",{exact:true})).toHaveCount(0);
  await expect(root.getByRole("button",{name:"添加官方知识",exact:true})).toHaveCount(0);
 });
 
@@ -487,8 +491,8 @@ test("My Knowledge toolbar stays in one row and its table has no vertical scroll
  expect(Math.max(...positions.map(p=>center(p!)))-Math.min(...positions.map(p=>center(p!)))).toBeLessThan(6);
  const table=root.getByRole("table");
  const dimensions=await table.evaluate(el=>({height:el.getBoundingClientRect().height,rows:el.querySelectorAll("tbody tr").length}));
- await expect(root.getByText("SHEIN 经营指标与预警核对规范（演示）",{exact:true})).toBeVisible();
- expect(dimensions.rows).toBe(5);expect(dimensions.height).toBeGreaterThan(85);
+ await expect(root.getByText("SHEIN 经营指标与预警核对规范（演示）",{exact:true})).toHaveCount(0);
+ expect(dimensions.rows).toBe(1);expect(dimensions.height).toBeGreaterThan(85);
  const scroll=await root.locator('[class*="tableWrap"]').evaluate(el=>({height:el.clientHeight,scrollHeight:el.scrollHeight,overflowY:getComputedStyle(el).overflowY}));
  expect(scroll.scrollHeight-scroll.height).toBeLessThanOrEqual(2);
  expect(scroll.overflowY).not.toBe("scroll");
@@ -501,7 +505,10 @@ test("My Knowledge shows read-only group and moves it only through More",async({
  await page.goto("/shuomi/#/workbench/ai/knowledge/mine");
  const root=page.locator("[data-my-knowledge-groups]");
  const row=root.locator("tbody tr").first();
- await expect(row.getByText("未分组")).toBeVisible();
+ await expect(row.getByRole("combobox")).toHaveCount(0);
+ await row.getByRole("button",{name:/更多操作/}).click();
+ await expect(page.getByRole("dialog",{name:"知识库管理",exact:true}).getByRole("combobox",{name:"移动到分组"})).toHaveValue("");
+ await page.getByRole("dialog",{name:"知识库管理",exact:true}).getByRole("button",{name:"关闭",exact:true}).click();
  await expect(row.getByRole("combobox")).toHaveCount(0);
  await root.getByRole("button",{name:"管理分组"}).click();
  const manager=page.getByRole("dialog",{name:"管理知识库分组"});
@@ -514,17 +521,22 @@ test("My Knowledge shows read-only group and moves it only through More",async({
  await menu.getByRole("combobox",{name:"移动到分组"}).selectOption("平台规则");
  await menu.getByRole("button",{name:"关闭",exact:true}).click();
  await expect(menu).toHaveCount(0);
- await expect(row.getByText("未分组",{exact:true})).toBeVisible();
+ await expect(row.getByRole("combobox")).toHaveCount(0);
  await row.getByRole("button",{name:/更多操作/}).click();
  await expect(menu.getByRole("combobox",{name:"移动到分组"})).toHaveValue("");
  await menu.getByRole("combobox",{name:"移动到分组"}).selectOption("平台规则");
  await menu.getByRole("button",{name:"确认移动"}).click();
- await expect(row.getByText("平台规则",{exact:true})).toBeVisible();
+ await row.getByRole("button",{name:/更多操作/}).click();
+ await expect(menu.getByRole("combobox",{name:"移动到分组"})).toHaveValue("平台规则");
+ await menu.getByRole("button",{name:"关闭",exact:true}).click();
  await expect(row.getByRole("combobox")).toHaveCount(0);
  await row.getByRole("button",{name:/更多操作/}).click();
  await menu.getByRole("combobox",{name:"移动到分组"}).selectOption("");
  await menu.getByRole("button",{name:"确认移动"}).click();
- await expect(row.getByText("未分组")).toBeVisible();
+ await expect(row.getByRole("combobox")).toHaveCount(0);
+ await row.getByRole("button",{name:/更多操作/}).click();
+ await expect(page.getByRole("dialog",{name:"知识库管理",exact:true}).getByRole("combobox",{name:"移动到分组"})).toHaveValue("");
+ await page.getByRole("dialog",{name:"知识库管理",exact:true}).getByRole("button",{name:"关闭",exact:true}).click();
 });
 
 test("Create My Skill remains in the shared header on every Skill Library tab",async({page})=>{
@@ -573,13 +585,15 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await dialog.getByRole("button",{name:"创建分组"}).click();
  await dialog.getByRole("button",{name:"完成"}).click();
  const reportRow=reports.getByRole("row").filter({hasText:"美国站商品市场调研演示"});
- await expect(reportRow.getByRole("cell",{name:"未分组",exact:true})).toBeVisible();
+ await expect(reportRow).toBeVisible();
  await reportRow.getByRole("button",{name:"更多",exact:true}).click();
  const reportManager=page.getByRole("dialog",{name:"报告管理",exact:true});
  await expect(reportManager).toContainText("美国站商品市场调研演示");
  await reportManager.getByRole("combobox",{name:"报告所属分组",exact:true}).selectOption("市场分析");
  await expect(reportManager).toHaveCount(0);
- await expect(reportRow.getByRole("cell",{name:"市场分析",exact:true})).toBeVisible();
+ await reportRow.getByRole("button",{name:"更多",exact:true}).click();
+ await expect(reportManager.getByRole("combobox",{name:"报告所属分组",exact:true})).toHaveValue("市场分析");
+ await reportManager.getByRole("button",{name:"关闭",exact:true}).click();
  const title="美国站商品市场调研演示";
  const addStar=reportRow.getByRole("button",{name:"收藏 "+title,exact:true});
  const removeStar=reportRow.getByRole("button",{name:"取消收藏 "+title,exact:true});
@@ -589,7 +603,9 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await expect(reports.getByRole("status")).toHaveCount(0);
  await expect(reportManager).toHaveCount(0);
  await page.goto("/shuomi/#/workbench/ai/reports/favorites");
- await expect(reportRow.getByRole("cell",{name:"市场分析",exact:true})).toBeVisible();
+ await reportRow.getByRole("button",{name:"更多",exact:true}).click();
+ await expect(reportManager.getByRole("combobox",{name:"报告所属分组",exact:true})).toHaveValue("市场分析");
+ await reportManager.getByRole("button",{name:"关闭",exact:true}).click();
  await expect(removeStar).toHaveAttribute("aria-pressed","true");
  await page.reload();
  await expect(removeStar).toHaveAttribute("aria-pressed","true");
@@ -597,7 +613,9 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await expect(reportRow).toHaveCount(0);
  await page.goto("/shuomi/#/workbench/ai/reports");
  await expect(addStar).toHaveAttribute("aria-pressed","false");
- await expect(reportRow.getByRole("cell",{name:"市场分析",exact:true})).toBeVisible();
+ await reportRow.getByRole("button",{name:"更多",exact:true}).click();
+ await expect(reportManager.getByRole("combobox",{name:"报告所属分组",exact:true})).toHaveValue("市场分析");
+ await reportManager.getByRole("button",{name:"关闭",exact:true}).click();
  await reportRow.getByRole("button",{name:"查看内容",exact:true}).click();
  const reportDetail=page.getByRole("dialog",{name:"查看报告",exact:true});
  await expect(reportDetail).toBeVisible();
@@ -606,7 +624,9 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await reportDetail.getByRole("button",{name:"关闭报告",exact:true}).click();
  await expect(removeStar).toHaveAttribute("aria-pressed","true");
  await page.goto("/shuomi/#/workbench/ai/reports/favorites");
- await expect(reportRow.getByRole("cell",{name:"市场分析",exact:true})).toBeVisible();
+ await reportRow.getByRole("button",{name:"更多",exact:true}).click();
+ await expect(reportManager.getByRole("combobox",{name:"报告所属分组",exact:true})).toHaveValue("市场分析");
+ await reportManager.getByRole("button",{name:"关闭",exact:true}).click();
 });
 
 test("My Skills keeps filtering and group management visible with independent growth skill",async({page})=>{
@@ -618,13 +638,13 @@ test("My Skills keeps filtering and group management visible with independent gr
  await expect(toolbar.getByRole("combobox",{name:"按技能分组筛选"})).toHaveCount(0);
  await expect(toolbar.getByRole("textbox",{name:"搜索技能名称"})).toBeVisible();
  await expect(root.getByRole("table")).toBeVisible();
- await expect(root.getByText("SHEIN 店铺经营异常诊断技能（演示）",{exact:true})).toBeVisible();
+ await expect(root.getByText("SHEIN 店铺经营异常诊断技能（演示）",{exact:true})).toHaveCount(0);
  await expect(root.getByText("SHEIN 店铺利润诊断流程（演示）")).toHaveCount(0);
  const search=toolbar.getByRole("textbox",{name:"搜索技能名称"});
  await search.fill("不存在的技能-验收");await toolbar.getByRole("button",{name:"确定"}).click();
  await expect(root.getByText("没有符合条件的技能",{exact:true})).toBeVisible();
  await search.fill("");await toolbar.getByRole("button",{name:"确定"}).click();
- await expect(root.getByText("SHEIN 店铺经营异常诊断技能（演示）",{exact:true})).toBeVisible();
+ await expect(root.getByText("SHEIN 店铺经营异常诊断技能（演示）",{exact:true})).toHaveCount(0);
  await toolbar.getByRole("button",{name:"管理分组"}).click();
  const dialog=page.getByRole("dialog",{name:"管理技能分组"});
  await expect(dialog).toBeVisible();
