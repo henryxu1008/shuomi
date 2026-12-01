@@ -26,8 +26,8 @@ export function readChatResourceCatalog(org:string,member:string,delivered:Custo
  if(typeof window==="undefined")return [];
  const rows:ChatResource[]=[];
  const add=(type:string,id:string,name:string,tab:ChatResourceTab,kind:ChatResource["kind"],path:string,description:string,capability:ChatResource["capability"]="read",extra:Partial<ChatResource>={})=>rows.push({type,id,name,tab,kind,path,description,capability,available:true,...extra});
- for(const x of readKnowledgeState(org,member).items)add("knowledge",x.id,x.name,"我的知识库","knowledge","/workbench/ai/knowledge/mine",x.description);
- for(const x of readPersonalPreviewSkills(org,member))add("personal-skill",x.id||"personal:"+x.name,x.name,"我的技能","skill","/workbench/agents/skills/mine",x.description,"invoke");
+ for(const x of readKnowledgeState(org,member).items.filter(item=>!item.archivedAt))add("knowledge",x.id,x.name,"我的知识库","knowledge","/workbench/ai/knowledge/mine",x.description);
+ for(const x of readPersonalPreviewSkills(org,member).filter(item=>!item.archivedAt))add("personal-skill",x.id||"personal:"+x.name,x.name,"我的技能","skill","/workbench/agents/skills/mine",x.description,"invoke");
  for(const name of readEnabledPreviewSkills(org,member))add("official-skill","official:"+name,name,"我的技能","skill","/workbench/agents/skills/mine",officialSkills.find(s=>s[0]===name)?.[1]||"已启用官方技能","invoke");
  for(const name of readShowcaseEnabledAgents(org)){
   const id=showcaseAgentId(name);add("agent",id,name,"我的智能体","agent","/workbench/agents/mine","已启用智能体","invoke");
@@ -45,7 +45,7 @@ export function readChatResourceCatalog(org:string,member:string,delivered:Custo
  if(canSeeCustomDelivery(org,member)){const key=customDeliveryDemo.name.trim().toLocaleLowerCase()+"|us";add("dataset",customDeliveryDemo.id,(prefs.names?.[key]||customDeliveryDemo.name)+" · V1","我的数据","data","/workbench/data/mine","已交付 · "+customDeliveryDemo.quantity+" 条 · 演示","read",{version:"V1",category:"数据集",available:!prefs.archived?.includes(key)});}
  const versions=new Map<string,number>();
  for(const x of [...datasets].sort((a,b)=>a.createdAt.localeCompare(b.createdAt))){const key=x.name.trim().toLocaleLowerCase()+"|"+x.site;const v=(versions.get(key)||0)+1;versions.set(key,v);add("dataset",x.id,(prefs.names?.[key]||x.name)+" · V"+v,"我的数据","data","/workbench/data/mine","已交付 · "+x.site,"read",{version:"V"+v,category:"数据集",available:!prefs.archived?.includes(key)});}
- for(const r of readPreviewReports(org,member).reports)add("report",r.id,r.title,"我的报告","report","/workbench/ai/reports/all",r.summary);
+ for(const r of readPreviewReports(org,member).reports.filter(item=>!item.deletedAt))add("report",r.id,r.title,"我的报告","report","/workbench/ai/reports/all",r.summary);
  return rows.filter((x,i)=>rows.findIndex(y=>y.type===x.type&&y.id===x.id)===i);
 }
 const prefix=(r:ChatResource)=>"ref:"+r.type+":"+encodeURIComponent(r.id);
