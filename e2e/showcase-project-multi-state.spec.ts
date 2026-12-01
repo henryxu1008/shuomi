@@ -171,12 +171,12 @@ test("confirmed project shows one ordered execution list and does not allow mid-
 });
 
 
-test("refresh keeps the fresh demo instead of restoring the old six fixtures",async({page})=>{
+test("refresh preserves exactly the rebuilt demo project IDs without restoring legacy fixtures",async({page})=>{
  await openProjects(page);
  await page.reload();
  for(const id of ids.slice(0,4))await expect(page.locator('tr[data-project-id="'+id+'"]')).toBeVisible();
- const count=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]").length);
- expect(count).toBe(5);
+ const persistedIds=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]").map((p:{id:string})=>p.id));
+ expect(persistedIds.sort()).toEqual([...ids].sort());
 });
 
 test("POD sequence shows completed step, actionable review, and queued downstream image workflow",async({page})=>{
