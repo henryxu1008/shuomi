@@ -66,3 +66,25 @@ test("Reports includes deleted recycle bin and export is download only",async({p
  await page.getByText("已删除",{exact:true}).first().click();
  await expect(page.getByText("已删除报告",{exact:true})).toBeVisible();
 });
+
+test("Report More includes move group and inline create group",async({page})=>{
+ await page.goto(base+"/ai/reports/all");
+ const more=page.getByRole("button",{name:/的更多操作/}).first();
+ await more.click();
+ const menu=page.getByRole("menu");
+ await expect(menu.getByRole("menuitem",{name:"移动分组"})).toBeVisible();
+ await menu.getByRole("menuitem",{name:"移动分组"}).click();
+ const dialog=page.getByRole("dialog",{name:"移动报告分组"});
+ await expect(dialog.getByRole("combobox",{name:"目标报告分组"})).toBeVisible();
+ await expect(dialog.getByRole("textbox",{name:"新报告分组名称"})).toBeVisible();
+ await dialog.getByRole("textbox",{name:"新报告分组名称"}).fill("测试报告分组");
+ await dialog.getByRole("button",{name:"创建并移动"}).click();
+ await expect(dialog).toHaveCount(0);
+});
+test("Skills move dialog supports creating a group",async({page})=>{
+ await page.goto(base+"/agents/skills/mine");
+ await page.getByRole("button",{name:/的更多操作/}).first().click();
+ await page.getByRole("menuitem",{name:"移动分组"}).click();
+ const dialog=page.getByRole("dialog",{name:"移动技能分组"});
+ await expect(dialog.getByRole("textbox",{name:"新技能分组名称"})).toBeVisible();
+});
