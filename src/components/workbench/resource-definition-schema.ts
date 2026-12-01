@@ -38,7 +38,7 @@ export function decodeResourceSections(kind:ResourceKind,title:string,sections:r
  const fields=resourceFields[kind].map(descriptor=>({key:descriptor.key,label:descriptor.label,value:""}));
  const unknown:string[]=[];
  for(const section of sections){
-  const value=section.content.trim();
+  const value=section.content.replace(/\\r\\n|\\n/g,"\n").trim();
   if(!value)continue;
   const heading=section.heading.trim().replace(/^【|】$/g,"").replace(/^(?:\d{1,2}[.、．]\s*|[一二三四五六七八九十]+、\s*)/,"");
   // Exact canonical labels take precedence. Fallback aliases are checked in
