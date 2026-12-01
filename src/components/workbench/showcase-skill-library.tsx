@@ -9,6 +9,8 @@ import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,r
 import {ensureFirstGrowthDiagnosisSkill} from "./first-growth-project-demo";
 import {readPreviewProjects} from "./showcase-project-data";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
+import {updateKnowledgeVersion,updateKnowledgeHistory,versionNumber,type KnowledgeRevision} from "./knowledge-version-history";
+import {ResourceVersionDialog} from "./resource-version-dialog";
 type SkillPart={key:string;title:string;body:string};
 function splitSkillDefinition(value:string):SkillPart[]{
  const parts=value.split(/(?=【[^】]+】)/g).filter(x=>x.trim());
@@ -28,7 +30,7 @@ export const officialSkills=[
 ] as const;
 const enabledKey="shuomi-preview-enabled-skills-clean-v1";
 const personalKey="shuomi-preview-personal-skills-clean-v1";
-export type PersonalPreviewSkill={name:string;description:string;definition?:ResourceDefinition;id?:string;projectIds?:string[];demo?:boolean};
+export type PersonalPreviewSkill={name:string;description:string;definition?:ResourceDefinition;id?:string;projectIds?:string[];demo?:boolean;version?:number;versions?:KnowledgeRevision[];updated?:number};
 export const projectDemoSkills:PersonalPreviewSkill[]=[
  {id:"demo-skill-profit",name:"SHEIN 店铺利润诊断流程（演示）",projectIds:["demo-project-shein-growth"],demo:true,description:`【目标】建立店铺经营成本核对与利润诊断步骤，属于方法草案，并不自动读取真实店铺数据。
 【输入】店铺ID、日期范围、站点币种、销售明细、退款、采购成本、物流费用、平台佣金及其他已确认的费用字段。
@@ -84,6 +86,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const [filter,setFilter]=useState("全部"),[query,setQuery]=useState(""),[search,setSearch]=useState("");
  const [intro,setIntro]=useState<string|null>(null);
  const [detailSkill,setDetailSkill]=useState<string|null>(null);
+ const [historySkill,setHistorySkill]=useState<string|null>(null);
  const [editSkillId,setEditSkillId]=useState<string|null>(null);
  const [editSkillName,setEditSkillName]=useState("");
  const [editParts,setEditParts]=useState<SkillPart[]>([]);
@@ -116,11 +119,11 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
   const errors=validateResourceDefinition(normalized);
   if(errors.length){setEditError(errors.join("；"));return}
   if(personal.some(item=>item!==editingSkill&&item.name===name)){setEditError("技能名称重复，请修改后保存");return}
-  const next={...editingSkill,name,description:encodeResourceDefinition(normalized),definition:normalized};
+  const next=updateKnowledgeVersion(editingSkill,{name,description:encodeResourceDefinition(normalized),definition:normalized},readPreviewProjects(organizationId,memberId).filter(p=>p.links?.some(link=>link.kind==="skill"&&(link.id===editingSkill.id||link.label===editingSkill.name))).length);
   try{
    const changed=personal.map(item=>item===editingSkill?next:item);
    sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify(changed));
-   setPersonal(changed);setEditSkillId(null);setGroupNotice("技能内容已保存");
+   setPersonal(changed);setEditSkillId(null);setGroupNotice(versionNumber(next)>versionNumber(editingSkill)?"技能已保存为 V"+versionNumber(next)+"，执行中的任务须继续沿用原技能定义":"技能基本信息已保存");
    window.dispatchEvent(new CustomEvent("shuomi-skills-changed",{detail:{organizationId,memberId}}));
   }catch{setEditError("技能保存失败，请检查浏览器存储权限")}
  };
@@ -270,7 +273,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  </>}
  {detailPreview&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setDetailSkill(null)}}><section className={`${styles.groupDialog} ${styles.skillDetailDialog}`} role="dialog" aria-modal="true" aria-label="完整技能定义">
   <header className={styles.skillDialogHeader}><div><small>我的技能 / 查看内容</small><h2>{detailPreview.name}</h2></div><button type="button" aria-label="关闭技能详情" onClick={()=>setDetailSkill(null)}>×</button></header>
-  <div className={styles.skillMeta}><span>来源：我的</span><span>所属分组：{groupState.assignments["personal:"+detailPreview.name]||"未分组"}</span><span>状态：定义已保存 · 执行待验证</span></div>
+  <div className={styles.skillMeta}><span>来源：我的</span><span>所属分组：{groupState.assignments["personal:"+detailPreview.name]||"未分组"}</span><span>状态：定义已保存 · 执行待验证</span><span>当前 V{versionNumber(detailPreview)}</span><button type="button" onClick={()=>{setDetailSkill(null);setHistorySkill(detailPreview.id||detailPreview.name)}}>版本记录</button></div>
   <div className={`${styles.skillDetailBody} ${styles.skillWorkflowReader}`}>{skillGoalSection&&<section className={styles.skillGoalSummary} aria-label="技能目标"><small>技能目标</small><p>{skillGoalSection.body}</p></section>}
    <div className={styles.skillWorkflowIntro}><strong>执行规范</strong><span>按照输入、处理、输出及验收顺序阅读</span></div>
    {skillProcessSections.map((part,index)=><section className={styles.skillSection} data-section-role={resourceSectionRole("skill",part.title)} key={part.key}><div className={styles.skillWorkflowHeading}><span>{String(index+1).padStart(2,"0")}</span><h3>{cleanResourceHeading(part.title)}</h3></div><div className={styles.skillSectionContent}>{part.body.split(/\n/).map((line,i)=><p key={i}>{line}</p>)}</div></section>)}
@@ -279,6 +282,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
   </div>
   <footer className={styles.skillDialogFooter}><button type="button" onClick={()=>setDetailSkill(null)}>关闭</button><button className={styles.primary} type="button" onClick={()=>{chat("reference",detailPreview.name);setDetailSkill(null)}}>使用技能</button></footer>
  </section></div>}
+ {historySkill&&personal.find(item=>(item.id||item.name)===historySkill)&&<ResourceVersionDialog item={personal.find(item=>(item.id||item.name)===historySkill)!} typeName="技能" resourceName={personal.find(item=>(item.id||item.name)===historySkill)!.name} usage={{projects:readPreviewProjects(organizationId,memberId).filter(p=>p.links?.some(link=>link.kind==="skill"&&(link.id===historySkill||link.label===personal.find(item=>(item.id||item.name)===historySkill)?.name))).length,tasks:0}} onClose={()=>setHistorySkill(null)} onAction={(version,action)=>{const next=personal.map(item=>(item.id||item.name)===historySkill?updateKnowledgeHistory(item,version,action):item);try{sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify(next));setPersonal(next);setGroupNotice(action==="hide"?"历史技能版本已隐藏":"历史技能正文已删除，保留版本记录");window.dispatchEvent(new CustomEvent("shuomi-skills-changed",{detail:{organizationId,memberId}}))}catch{setGroupNotice("版本操作保存失败")}}}/>}
  {editSkillId&&editingSkill&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setEditSkillId(null)}}><form className={`${styles.groupDialog} ${styles.skillEditDialog}`} role="dialog" aria-modal="true" aria-label="编辑技能内容" onSubmit={e=>{e.preventDefault();saveSkillEdit()}}>
   <header className={styles.skillDialogHeader}><div><small>我的技能 / 编辑</small><h2>编辑技能内容</h2><p>逐项维护技能的目标、输入、执行步骤、输出和异常处理。</p></div><button type="button" aria-label="关闭技能编辑" onClick={()=>setEditSkillId(null)}>×</button></header>
   <div className={styles.skillEditBody}>
