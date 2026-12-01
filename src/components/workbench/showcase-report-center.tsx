@@ -307,7 +307,6 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
     <div className={`${styles.reportDetailBody} ${styles.reportReaderContent}`}>
      <div className={styles.reportPaper}>
       
-      {(chosen.source==="demo"||!reportHasProvenance)&&<div className={styles.reportWarning}><strong>{chosen.source==="demo"?"演示样本 · 请勿作为正式经营依据":"数据来源待核验"}</strong><p>{chosen.source==="demo"?"本报告含模拟业务数据，不能代表真实店铺、成交或市场调查结果。":"当前正文未能识别完整的数据来源章节。正式对外使用前，应补充可追溯资料、统计口径和核验记录。"}</p></div>}
       {reportOverview.length>0&&<section className={styles.reportExecutive} aria-label="报告摘要"><div className={styles.reportSectionEyebrow}>摘要</div>{reportOverview.map((line,i)=><p key={i}>{line}</p>)}</section>}
       {chosen.definition&&resourceReadiness(chosen.definition).warnings.length>0&&<div className={styles.reportWarning} role="status"><strong>内容尚待核验</strong><p>{resourceReadiness(chosen.definition).warnings.join("；")}</p></div>}
       <div className={styles.reportBodyHeading}><strong>报告正文</strong><span>{reportReaderSections.length} 个章节</span></div>
