@@ -5,7 +5,7 @@ import {orderedProjectTasks,isFiniteExecutionTask} from "./project-step-order";
 import {suggestStageResourceIds} from "./project-execution-plan";
 
 export type EditableProjectStep={title:string;detail:string;period:string};
-export const lockedProjectTask=(task:Pick<ShowcaseTask,"state"|"result">)=>["completed","running","errors","scheduled"].includes(task.state)||Boolean(task.result?.trim());
+export const lockedProjectTask=(task:Pick<ShowcaseTask,"state"|"result"|"sourceKind"|"sourceId">)=>["completed","running","errors","scheduled"].includes(task.state)||Boolean(task.result?.trim())||Boolean(task.sourceKind||task.sourceId);
 export const editableProjectTasks=(tasks:readonly ShowcaseTask[],projectId:string)=>orderedProjectTasks(tasks.filter(task=>task.projectId===projectId&&isFiniteExecutionTask(task)));
 const normalizedDetail=(detail:string)=>detail.replace(/^按顺序\s*[·•]\s*/,"").trim();
 export function validateProjectRevision(original:readonly ShowcaseTask[],steps:readonly EditableProjectStep[]):string|null{
@@ -28,7 +28,8 @@ export function confirmStartedProjectRevision(org:string,member:string,projectId
  const reason=validateProjectRevision(ordered,steps);
  if(reason)return {ok:false,message:reason};
  // Preserve current resolved links unless confirmed additions have valid matching IDs.
- const links=(candidateLinks?.length?candidateLinks:project.links)??[];
+ const links=[...(project.links??[])];
+ for(const candidate of candidateLinks??[]){if(!links.some(link=>link.kind===candidate.kind&&link.id===candidate.id))links.push(candidate)}
  const now=new Date().toISOString();
  const updated=ordered.map((task,index)=>{
   if(lockedProjectTask(task))return task;
@@ -44,7 +45,7 @@ export function confirmStartedProjectRevision(org:string,member:string,projectId
  });
  const replacements=new Map(updated.map(row=>[row.id,row]));
  const nextAll=all.map(task=>replacements.get(task.id)??task).concat(additions);
- const stages:ProjectStage[]=steps.map((step,index)=>({title:step.title.trim(),detail:normalizedDetail(step.detail),state:index<ordered.length?(ordered[index].state==="completed"?"已完成":ordered[index].state==="running"?"进行中":ordered[index].state==="errors"?"异常":"待确认"):"待开始",resourceIds:suggestStageResourceIds(step,links)}));
+ const stages:ProjectStage[]=steps.map((step,index)=>({title:step.title.trim(),detail:normalizedDetail(step.detail),state:index<ordered.length?(ordered[index].state==="completed"?"已完成":ordered[index].state==="running"?"进行中":ordered[index].state==="errors"?"异常":"待确认"):"待开始",resourceIds:index<ordered.length&&lockedProjectTask(ordered[index])?[...(ordered[index].storeIds??[]),...(ordered[index].resourceIds??[])]:suggestStageResourceIds(step,links)}));
  try{
   saveShowcaseTaskCenterTasks(org,member,nextAll);
   savePreviewProject({...project,stages,links,resources:links.map(link=>link.label),updated:Date.now()},org,member);
