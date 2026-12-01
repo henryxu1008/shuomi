@@ -400,3 +400,11 @@
 
 .projectDirectActions{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap}
 .projectDirectActions button{min-height:34px;padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font-size:13px;cursor:pointer}
+
+
+/* Compact project-level actions; no redundant acceptance or task-detail modal. */
+.projectManageWrap{position:relative;display:inline-flex}
+.projectManageMenu{position:absolute;right:0;bottom:calc(100% + 8px);z-index:100;min-width:164px;display:grid;gap:2px;padding:5px;border:1px solid var(--line);border-radius:8px;background:var(--bg);box-shadow:0 14px 32px #0005}
+.projectManageMenu button{display:flex;justify-content:flex-start;width:100%;min-height:34px;padding:7px 12px!important;border:0;border-radius:6px;background:transparent;color:var(--text);white-space:nowrap;text-align:left;font-size:13px}
+.projectManageMenu button:hover{background:var(--panel)}
+.projectWorkspacePanel:last-child>.projectWorkspaceResult .projectProgressTrack{margin-top:3px}
