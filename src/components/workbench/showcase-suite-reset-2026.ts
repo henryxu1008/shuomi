@@ -41,7 +41,22 @@ function taskFingerprint(tasks:ShowcaseTask[]):string{
  return tasks.filter(t=>t.state!=="scheduled"&&t.sourceKind!=="goal"&&t.sourceKind!=="analysis")
   .map(t=>[t.id,t.sourceKind??"",t.sourceId??"",t.state,t.sourceKind?(t.result??t.description??""):""].join(":")).sort().join("|");
 }
+/** One-time, scoped reset of project and task walkthrough records only.
+ * Keep stores, products, orders, knowledge, skills and reports untouched. */
+export function ensureCleanProjectTaskWorkspace(org:string,member:string):void{
+ if(typeof sessionStorage==="undefined")return;
+ const scope=encodeURIComponent(org)+":"+encodeURIComponent(member);
+ const marker="shuomi-project-task-approved-clean-v1:"+scope;
+ if(sessionStorage.getItem(marker)==="done")return;
+ sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,"[]");
+ sessionStorage.setItem("shuomi-task-center-clean-v1:"+org+":"+member,"[]");
+ sessionStorage.removeItem("shuomi-task-center-clean-v1");
+ sessionStorage.setItem("shuomi-preview-project-groups-clean-v1","[]");
+ sessionStorage.setItem(rebuiltSuiteKey(org,member),"done");
+ sessionStorage.setItem(marker,"done");
+}
 export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
+ ensureCleanProjectTaskWorkspace(org,member);
  if(org!==ORG||member!==MEMBER||typeof sessionStorage==="undefined")return false;
  const marker=rebuiltSuiteKey(org,member);
  if(["done","building"].includes(sessionStorage.getItem(marker)||""))return false;
