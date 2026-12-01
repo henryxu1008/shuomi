@@ -378,3 +378,12 @@
 .projectMoreActions button{width:100%;text-align:left;justify-content:flex-start;white-space:nowrap;min-height:32px;padding:6px 10px;font-size:13px}
 .tableWrap:has(.projectMoreMenu[open]){overflow:visible}
 @media(max-width:950px){.projectMoreActions{position:static;box-shadow:none;margin-top:5px}.tableWrap:has(.projectMoreMenu[open]){overflow-x:auto}}
+
+/* Compact six-column project listing; goal text remains in 项目与目标. */
+.table{min-width:960px}
+.table td{padding:10px 12px;height:54px}
+.table td:first-child{width:24%}.table td:nth-child(2){width:20%}.table td:nth-child(3){width:17%}.table td:nth-child(4){width:12%}.table td:nth-child(5){width:17%}
+.singleLine{display:block;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.timeCell{font-variant-numeric:tabular-nums;white-space:nowrap}
+.progressInline{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.progressInline .status{flex:none}
