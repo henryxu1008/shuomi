@@ -64,6 +64,15 @@ test("POD project displays its actual batch, connected skill and original review
  await expect(detail.getByRole("heading",{name:"任务分解与执行"})).toBeVisible();
  await expect(detail.getByText("POD 印花审核（3张）").first()).toBeVisible();
  await expect(detail.getByText("POD 商品图逐SKU审核与刊登准备").first()).toBeVisible();
+ // A later task can be internally pending, but must appear as "not started"
+ // until the preceding print review has actually completed.
+ const stages=detail.locator('[data-task-id]');
+ await expect(stages).toHaveCount(3);
+ await expect(stages.nth(0).locator('[data-task-state]')).toHaveText("已完成");
+ await expect(stages.nth(1).locator('[data-task-state]')).toHaveText("待确认");
+ await expect(stages.nth(2).locator('[data-task-state]')).toHaveText("待开始");
+ await expect(stages.nth(1).getByTestId("project-task-operation")).toBeEnabled();
+ await expect(stages.nth(2).getByTestId("project-task-operation")).toBeDisabled();
 });
 
 test("project completion follows actual task states without a second approval and retains simulated results",async({page})=>{
