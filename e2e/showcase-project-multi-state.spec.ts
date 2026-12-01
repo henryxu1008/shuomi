@@ -1,39 +1,58 @@
 import {expect,test} from "@playwright/test";
-
-const base="/shuomi/#/workbench";
+const root="/shuomi/#/workbench";
+const ids=["pod","growth","paused","stopped","finished","archived"].map(x=>"suite-review-project-"+x);
 const scope="SM-ENT-000001:admin";
-
-test("project, task, knowledge, skill and report showcase data starts empty after requested reset",async({page})=>{
- await page.goto(base+"/ai/projects/mine");
+const openProjects=async(page:import("@playwright/test").Page)=>{
+ await page.goto(root+"/ai/projects/mine");
  await expect(page.locator('[data-project-showcase="true"]')).toBeVisible();
- const data=await page.evaluate((scope)=>{
-  const projects=JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:"+scope)||"null");
-  const tasks=JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:"+scope)||"null");
-  const knowledge=JSON.parse(sessionStorage.getItem("shuomi-showcase-knowledge-groups-clean-v1:"+scope)||"null");
-  const skills=JSON.parse(sessionStorage.getItem("shuomi-preview-personal-skills-clean-v1")||"null");
-  const reports=JSON.parse(sessionStorage.getItem("shuomi-reports-clean-v1:"+scope)||"null");
-  return {projects,tasks,knowledge,skills,reports};
+};
+test("six freshly rebuilt project cases are connected to real existing demo store IDs",async({page})=>{
+ await openProjects(page);
+ const snapshot=await page.evaluate((scope)=>{
+  const raw=(key:string)=>JSON.parse(sessionStorage.getItem(key)||"null");
+  return {projects:raw("shuomi-preview-projects-clean-v1:"+scope),tasks:raw("shuomi-task-center-clean-v1:"+scope),
+   knowledge:raw("shuomi-showcase-knowledge-groups-clean-v1:"+scope),skills:raw("shuomi-preview-personal-skills-clean-v1"),
+   reports:raw("shuomi-reports-clean-v1:"+scope)};
  },scope);
- expect(data.projects).toEqual([]);
- expect(data.tasks).toEqual([]);
- expect(data.knowledge).toEqual({groups:[],items:[]});
- expect(data.skills).toEqual([]);
- expect(data.reports).toEqual({groups:[],reports:[]});
- await expect(page.locator('tr[data-project-id]')).toHaveCount(0);
+ expect(snapshot.projects.map((p:{id:string})=>p.id).sort()).toEqual([...ids].sort());
+ expect(snapshot.tasks).toHaveLength(15);
+ expect(snapshot.knowledge.items).toHaveLength(4);
+ expect(snapshot.skills).toHaveLength(4);
+ expect(snapshot.reports.reports).toHaveLength(3);
+ expect(new Set(snapshot.projects.map((p:{status:string})=>p.status))).toEqual(new Set(["进行中","待确认","已暂停","已停止","已完成","已归档"]));
+ expect(new Set(snapshot.tasks.map((t:{state:string})=>t.state))).toEqual(new Set(["running","pending","completed","errors","scheduled"]));
+ expect(snapshot.projects.every((p:{links:{kind:string;id:string}[]})=>p.links.some(l=>l.kind==="store"&&/^SIM-ADMIN-/.test(l.id)))).toBe(true);
+ expect(snapshot.reports.reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="final")).toHaveLength(2);
+ expect(snapshot.reports.reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="reference")).toHaveLength(1);
+ for(const id of ids.slice(0,5))await expect(page.locator('tr[data-project-id="'+id+'"]')).toBeVisible();
+ await page.goto(root+"/ai/projects/archived");
+ await expect(page.locator('tr[data-project-id="'+ids[5]+'"]')).toBeVisible();
 });
-
-test("reopening five modules does not automatically recreate old examples",async({page})=>{
- const paths=["/ai/projects/mine","/ai/tasks/pending","/ai/knowledge/mine","/agents/skills/mine","/ai/reports/all"];
- for(const path of paths){
-  await page.goto(base+path);
-  await expect(page.locator('[data-invalid-showcase-route]')).toHaveCount(0);
+test("project detail shows selected-task resources and only final report in completed project",async({page})=>{
+ await openProjects(page);
+ await page.locator('tr[data-project-id="suite-review-project-pod"]').getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await expect(detail.getByRole("heading",{name:"当前任务资源"})).toBeVisible();
+ const taskRows=detail.locator("[data-task-id]");
+ await expect(taskRows).toHaveCount(4);
+ await expect(taskRows.nth(0)).toContainText("已完成");
+ await expect(taskRows.nth(1)).toContainText("进行中");
+ await expect(taskRows.nth(2)).toContainText("待确认");
+ await expect(detail.getByText("POD 印花与产品图审核规范（演示）")).toBeVisible();
+ await expect(detail.getByRole("heading",{name:"项目成果"})).toBeVisible();
+ await expect(detail.getByText(/最终报告 ·/)).toHaveCount(0);
+ await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
+ await page.locator('tr[data-project-id="suite-review-project-finished"]').getByRole("button",{name:"查看详情"}).click();
+ const result=page.getByRole("dialog",{name:"项目详情"});
+ await expect(result.getByText("最终报告 · 加拿大站商品资料最终验收报告（模拟）")).toBeVisible();
+ await expect(result.getByRole("button",{name:"查看报告",exact:true})).toBeVisible();
+});
+test("task center scenario states are reachable without creating unexpected records",async({page})=>{
+ for(const tab of ["running","pending","completed","errors","scheduled"]){
+  await page.goto(root+"/ai/tasks/"+tab);
+  await expect(page.locator("[data-task-center-preview]")).toBeVisible();
+  await expect(page.locator('[class*="taskRow"]').first()).toBeVisible();
  }
- const counts=await page.evaluate((scope)=>({
-  projects:JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:"+scope)||"[]").length,
-  tasks:JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:"+scope)||"[]").length,
-  knowledge:JSON.parse(sessionStorage.getItem("shuomi-showcase-knowledge-groups-clean-v1:"+scope)||'{"items":[]}').items.length,
-  skills:JSON.parse(sessionStorage.getItem("shuomi-preview-personal-skills-clean-v1")||"[]").length,
-  reports:JSON.parse(sessionStorage.getItem("shuomi-reports-clean-v1:"+scope)||'{"reports":[]}').reports.length
- }),scope);
- expect(counts).toEqual({projects:0,tasks:0,knowledge:0,skills:0,reports:0});
+ const retained=await page.evaluate((scope)=>JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:"+scope)||"[]").length,scope);
+ expect(retained).toBe(15);
 });
