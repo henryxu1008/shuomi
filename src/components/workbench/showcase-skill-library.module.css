@@ -497,3 +497,8 @@
 .skillEditDialog .skillEditPart{background:var(--s-panel);padding:17px 20px;border:1px solid var(--s-line);border-radius:11px}
 .skillEditDialog .skillEditPart textarea{background:var(--s-bg);max-height:none;overflow:hidden;resize:none}
 @media(max-width:650px){.skillWorkflowReader .skillSectionContent,.skillWorkflowReader .skillSection[data-section-role="source"] .skillSectionContent{padding-left:0}}
+
+/* Compact skill rows and preserved original update timestamp. */
+.mineTable td{height:54px;box-sizing:border-box;padding-top:9px;padding-bottom:9px}
+.mineTable td:first-child strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.mineTable .timeCell{white-space:nowrap;font-variant-numeric:tabular-nums}
