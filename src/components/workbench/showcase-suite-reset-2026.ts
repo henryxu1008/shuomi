@@ -116,7 +116,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    const store=target[project as keyof typeof target],list=linkMap[project];
    for(const item of items){
     const sequence=rows.filter(t=>t.projectId===pid(project)&&t.state!=="scheduled").length+1;
-    rows.push({...item,id:tid(project+"-"+sequence+(item.state==="scheduled"?"-schedule":"")),projectId:pid(project),sequence,createdAt:nowISO,storeIds:store?[store.id]:[],resourceIds:item.resourceIds??list.filter(x=>["knowledge","skill","batch"].includes(x.kind)).map(x=>x.id)});
+    rows.push({...item,id:tid(project+"-"+sequence+(item.state==="scheduled"?"-schedule":"")),projectId:pid(project),sequence,createdAt:nowISO,startedAt:["running","completed","errors"].includes(item.state)?new Date(now-(sequence+2)*3600000).toISOString():undefined,storeIds:store?[store.id]:[],resourceIds:item.resourceIds??list.filter(x=>["knowledge","skill","batch"].includes(x.kind)).map(x=>x.id)});
    }
   };
   add("pod",[
