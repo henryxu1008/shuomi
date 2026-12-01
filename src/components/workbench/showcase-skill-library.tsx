@@ -93,6 +93,8 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const [editError,setEditError]=useState("");
  const [removeSkillKey,setRemoveSkillKey]=useState<string|null>(null);
  const [moreSkill,setMoreSkill]=useState<string|null>(null);
+ const [moveSkillKey,setMoveSkillKey]=useState<string|null>(null);
+ const [disableOfficialKey,setDisableOfficialKey]=useState<string|null>(null);
  const [moveSkillGroup,setMoveSkillGroup]=useState("");
  const [skillPage,setSkillPage]=useState(1);
  const [groupState,setGroupState]=useState<SkillGroups>(()=>readSkillGroups(organizationId,memberId));
@@ -154,7 +156,6 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const totalSkillPages=Math.max(1,Math.ceil(mySkillRows.length/10));
  const currentSkillPage=Math.min(skillPage,totalSkillPages);
  const displayedSkills=mySkillRows.slice((currentSkillPage-1)*10,currentSkillPage*10);
- const selectedMoreSkill=mySkillRows.find(item=>item.key===moreSkill);
  const editingSkill=personal.find(item=>item.id===editSkillId||(!item.id&&item.name===editSkillId));
  const skillDetailSections=detailPreview?splitSkillDefinition(detailPreview.description):[];
  const skillGoalSection=skillDetailSections.find(part=>/目标|用途|适用场景/.test(cleanResourceHeading(part.title)));
@@ -233,26 +234,30 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
     <td><span className={styles.enabled}>已启用</span></td>
     <td><div className={styles.mineRowActions}>
      <button type="button" className={styles.primary} onClick={()=>chat("reference",item.name)}>使用</button>
-     <button type="button" onClick={()=>{setMoveSkillGroup(groupState.assignments[item.key]||"");setMoreSkill(item.key)}}>更多</button>
+     <div className={styles.skillMoreWrap}>
+      <button type="button" aria-label={item.name+"的更多操作"} aria-haspopup="menu" aria-expanded={moreSkill===item.key} onClick={()=>{setMoveSkillGroup(groupState.assignments[item.key]||"");setMoreSkill(moreSkill===item.key?null:item.key)}}>更多</button>
+      {moreSkill===item.key&&<div className={styles.skillMoreMenu} role="menu" aria-label={item.name+"的操作"}>
+       <button type="button" role="menuitem" onClick={()=>{item.source==="我的创建"?setDetailSkill(item.name):setIntro(item.name);setMoreSkill(null)}}>查看技能</button>
+       {item.source==="我的创建"&&<button type="button" role="menuitem" onClick={()=>openSkillEditor(item.name)}>编辑技能</button>}
+       <button type="button" role="menuitem" onClick={()=>{setMoveSkillKey(item.key);setMoveSkillGroup(groupState.assignments[item.key]||"");setMoreSkill(null)}}>移动分组</button>
+       <div className={styles.skillMoreDivider}/>
+       <button type="button" role="menuitem" className={styles.skillMoreDanger} onClick={()=>{if(item.source==="官方技能")setDisableOfficialKey(item.key);else setRemoveSkillKey(item.key);setMoreSkill(null)}}>{item.source==="官方技能"?"停用技能":"移出我的技能"}</button>
+      </div>}
+     </div>
     </div></td>
    </tr>)}
    {!mySkillRows.length&&<tr><td colSpan={5} className={styles.mineEmpty}>{search?"没有符合条件的技能":"暂无已启用的技能"}</td></tr>}
    </tbody>
   </table></section>
   {mySkillRows.length>10&&<div className={styles.skillPagination}><span>每页10条 · 第 {currentSkillPage} / {totalSkillPages} 页</span><div><button type="button" disabled={currentSkillPage<=1} onClick={()=>setSkillPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={currentSkillPage>=totalSkillPages} onClick={()=>setSkillPage(p=>Math.min(totalSkillPages,p+1))}>下一页</button></div></div>}
-  {selectedMoreSkill&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMoreSkill(null)}}><section className={`${styles.groupDialog} ${styles.skillManageDialog}`} role="dialog" aria-modal="true" aria-label="技能更多操作">
-    <header className={styles.skillDialogHeader}><div><small>我的技能 / 管理</small><h2>技能管理</h2></div><button type="button" onClick={()=>setMoreSkill(null)} aria-label="关闭更多操作">×</button></header>
-    <div className={styles.skillManageBody}><div className={styles.skillSubject}><small>当前技能</small><strong>{selectedMoreSkill.name}</strong><span>{selectedMoreSkill.source==="我的创建"?"我的技能":"官方技能"}</span></div>
-    <section className={styles.skillManageSection}><h3>常用操作</h3><button type="button" onClick={()=>{selectedMoreSkill.source==="我的创建"?setDetailSkill(selectedMoreSkill.name):setIntro(selectedMoreSkill.name);setMoreSkill(null)}}>查看技能内容</button>
-      {selectedMoreSkill.source==="我的创建"&&<button type="button" onClick={()=>openSkillEditor(selectedMoreSkill.name)}>编辑技能内容</button>}
-      <label className={styles.groupField}>移动到分组<select aria-label="移动技能分组" value={moveSkillGroup} onChange={e=>setMoveSkillGroup(e.target.value)}><option value="">未分组</option>{groupState.groups.map(g=><option key={g} value={g}>{g}</option>)}</select></label>
-      <button type="button" className={styles.primary} disabled={moveSkillGroup===(groupState.assignments[selectedMoreSkill.key]||"")} onClick={()=>{commitGroups({...groupState,assignments:{...groupState.assignments,[selectedMoreSkill.key]:moveSkillGroup}},"所属分组已更新");setMoreSkill(null)}}>确认移动</button>
-    </section>
-    <section className={styles.skillDangerSection}><h3>{selectedMoreSkill.source==="官方技能"?"停用官方技能":"危险操作"}</h3><p>{selectedMoreSkill.source==="官方技能"?"停用后将从我的技能列表移出；官方模板仍可再次启用。":"移出后技能不再显示。若项目正在引用，将阻止移出。"}</p>
-      {selectedMoreSkill.source==="官方技能"?<button type="button" className={styles.dangerButton} onClick={()=>{toggle(selectedMoreSkill.name);setMoreSkill(null)}}>停用并移出我的技能</button>:<button type="button" className={styles.dangerButton} onClick={()=>{setRemoveSkillKey(selectedMoreSkill.key);setMoreSkill(null)}}>移出我的技能</button>}
-    </section></div>
-    <footer className={styles.skillDialogFooter}><button type="button" onClick={()=>setMoreSkill(null)}>关闭</button></footer>
-   </section></div>}
+  {moreSkill&&<button className={styles.skillMoreBackdrop} type="button" aria-label="关闭技能操作菜单" onClick={()=>setMoreSkill(null)}/>}
+  {moveSkillKey&&mySkillRows.some(item=>item.key===moveSkillKey)&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMoveSkillKey(null)}}><section className={styles.groupDialog} role="dialog" aria-modal="true" aria-label="移动技能分组">
+   <header><h2>移动分组</h2><button type="button" aria-label="关闭移动技能分组" onClick={()=>setMoveSkillKey(null)}>×</button></header>
+   <p>{mySkillRows.find(item=>item.key===moveSkillKey)?.name}</p>
+   <label className={styles.groupField}>目标分组<select aria-label="目标技能分组" value={moveSkillGroup} onChange={e=>setMoveSkillGroup(e.target.value)}><option value="">未分组</option>{groupState.groups.map(g=><option key={g} value={g}>{g}</option>)}</select></label>
+   <footer><button type="button" onClick={()=>setMoveSkillKey(null)}>取消</button><button type="button" className={styles.primary} disabled={moveSkillGroup===(groupState.assignments[moveSkillKey]||"")} onClick={()=>{if(moveSkillGroup&&!groupState.groups.includes(moveSkillGroup)){setGroupNotice("分组已不存在");return;}commitGroups({...groupState,assignments:{...groupState.assignments,[moveSkillKey]:moveSkillGroup}},"所属分组已更新");setMoveSkillKey(null)}}>确认移动</button></footer>
+  </section></div>}
+  {disableOfficialKey&&<div className={styles.groupOverlay}><section className={styles.groupDialog} role="alertdialog" aria-modal="true" aria-label="停用官方技能确认"><header><h2>停用官方技能？</h2></header><p>停用后从我的技能列表移出，官方模板仍可再次启用。</p><footer><button type="button" onClick={()=>setDisableOfficialKey(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={()=>{const item=mySkillRows.find(x=>x.key===disableOfficialKey);if(item)toggle(item.name);setDisableOfficialKey(null)}}>确认停用</button></footer></section></div>}
   {groupOpen&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setGroupOpen(false)}}>
    <section className={styles.groupDialog} role="dialog" aria-modal="true" aria-label="管理技能分组">
     <header><h2>管理技能分组</h2><button type="button" aria-label="关闭技能分组管理" onClick={()=>setGroupOpen(false)}>×</button></header>
