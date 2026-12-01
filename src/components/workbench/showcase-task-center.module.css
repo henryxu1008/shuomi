@@ -226,3 +226,7 @@
 /* The task execution-status column is exclusively a single status badge. Progress belongs in task detail, not beside the badge. */
 .root .stateCell{display:flex;align-items:center;justify-content:center;min-height:34px;gap:0}
 .root .stateCell>b{white-space:nowrap;margin:0}
+
+.root .actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap}
+.root .actions>button{min-height:34px;white-space:nowrap}
+.root .actions>button:disabled{opacity:.45;cursor:not-allowed}
