@@ -141,8 +141,8 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
   const projectDefs=[
    {key:"pod",name:"POD 服装印花与商品图审核",goal:"核对演示批次印花、SKU 和产品图，完成审核前的业务准备",status:"待确认" as const,lifecycle:"active" as const},
    {key:"growth",name:"SHEIN 美国站经营数据诊断",goal:"确认数据来源并给出有依据的经营改善建议",status:"待确认" as const,lifecycle:"active" as const},
-   {key:"paused",name:"加拿大站流量目标定时复核",goal:"定期核对店铺曝光与点击表现；暂停期间不执行",status:"已暂停" as const,lifecycle:"paused" as const},
-   {key:"stopped",name:"英国站商品刊登异常恢复",goal:"核验异常库存与刊登字段；当前项目已停止",status:"已停止" as const,lifecycle:"stopped" as const},
+   {key:"paused",name:"加拿大站流量目标定时复核",goal:"定期核对店铺曝光与点击表现；暂停期间不执行",status:"进行中" as const,lifecycle:"active" as const},
+   {key:"stopped",name:"英国站商品刊登异常恢复",goal:"核验异常库存与刊登字段；当前项目已停止",status:"进行中" as const,lifecycle:"active" as const},
    {key:"finished",name:"加拿大站商品资料审核与验收",goal:"核对演示商品资料，完成内部验收并生成最终报告",status:"已完成" as const,lifecycle:"active" as const},
    {key:"archived",name:"英国站候选商品调研归档",goal:"比对演示商品供货条件并保存最终研究报告",status:"已归档" as const,lifecycle:"active" as const}
   ];
