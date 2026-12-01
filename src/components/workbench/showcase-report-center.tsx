@@ -221,7 +221,8 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
   const summary=encodeResourceDefinition({...editReportDefinition,title});
   const affected=readPreviewProjects(organizationId,memberId).filter(p=>p.links?.some(link=>link.kind==="report"&&link.id===active.id)).length;
   const versioned=updateKnowledgeVersion({name:active.title,description:active.summary,definition:active.definition,updated:active.updated??active.createdAt,version:active.version,versions:active.versions},{name:title,description:summary,definition:{...editReportDefinition,title}},affected);
-  updateReport(editReportId,{title:versioned.name,summary:versioned.description,definition:versioned.definition,version:versioned.version,versions:versioned.versions,updated:versioned.updated});
+  const revised={...store,reports:store.reports.map(report=>report.id===editReportId?{...report,title:versioned.name,summary:versioned.description,definition:versioned.definition,version:versioned.version,versions:versioned.versions,updated:versioned.updated}:report)};
+  if(!save(revised,"报告修订已保存 · V"+versionNumber(versioned))){setEditReportError("保存失败，请检查浏览器存储权限后重试");return;}
   setEditReportId(null);setEditReportError("");
  };
  const toggleFavorite=(id:string)=>{try{const next={...store,reports:store.reports.map(r=>r.id===id?{...r,favorite:!r.favorite}:r)};writePreviewReports(organizationId,memberId,next);setStore(next);setNotice("");}catch{setNotice("收藏状态保存失败，请检查浏览器存储权限")}};
