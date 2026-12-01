@@ -233,11 +233,11 @@ test("seven work modes persist reviewable records without pretending to run an A
  expect(page.url()).toBe(readerURL);
  await expect(reportReader.getByText("来源与说明",{exact:true})).toBeVisible();
  await expect(reportReader.getByRole("button",{name:"下载报告",exact:true})).toBeVisible();
- await reportReader.getByRole("button",{name:"修改报告"}).click();
+ await reportReader.getByRole("button",{name:"修订报告",exact:true}).click();
  const reportEditor=page.getByRole("dialog",{name:"修改报告"});
  await expect(reportEditor.getByRole("textbox",{name:"编辑报告名称"})).toHaveValue("美国站经营表现分析");
  await reportEditor.getByRole("textbox",{name:"报告章节正文0"}).fill("报告正文经人工补充，尚无真实业务指标。");
- await reportEditor.getByRole("button",{name:"保存修改"}).click();
+ await reportEditor.getByRole("button",{name:"保存修订",exact:true}).click();
  await reportRow.getByRole("button",{name:"查看内容"}).click();
  await expect(page.getByRole("dialog",{name:"查看报告"})).toContainText("报告正文经人工补充");
  await page.getByRole("dialog",{name:"查看报告"}).getByRole("button",{name:"关闭",exact:true}).click();
