@@ -254,7 +254,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  <header className={s.projectDialogHeader}><div><h2>项目详情</h2><p>{detail.name}</p></div><button type="button" aria-label="关闭项目详情" onClick={close}>×</button></header>
  <div className={s.projectWorkspace}>
  <div className={s.projectWorkspaceToolbar}><div><span className={s.status} data-status={projectStatus(detail)}>{detail.lifecycle==="paused"?"已暂停":detail.lifecycle==="stopped"?"已停止":detail.started?derivedStatus:"待启动"}</span>　{executionTasks.filter(t=>t.state==="completed").length}/{detail.started?executionTasks.length:(detail.stages??[]).length} 项完成</div>
- </div></div>
+ </div>
  <div className={s.projectWorkspaceColumns}>
  <aside className={s.projectWorkspacePanel}><h3>项目概况</h3><section><h4>项目目标</h4><p>{detail.goal}</p></section>{detail.scope&&<section><h4>业务范围</h4><p>{detail.scope}</p></section>}
  <section><h4>项目资源（按需）</h4>{resolvedResourceLinks.map(link=><div className={s.projectWorkspaceResource} key={link.kind+link.id}><span><b className={s.projectResourceKind}>{({store:"店铺",batch:"商品批次",product:"商品",data:"数据",knowledge:"知识库",skill:"技能",agent:"智能体",tool:"工具",module:"业务模块",report:"报告"} as Record<string,string>)[link.kind]??"资源"}</b>{link.label}{link.status!=="演示可引用"&&<small> · {link.status}</small>}</span>{["skill","knowledge","report"].includes(link.kind)&&link.status==="演示可引用"&&<button type="button" onClick={()=>previewResource(link.kind,link.id)}>查看内容</button>}{!detail.started&&detail.status!=="已归档"&&<button type="button" onClick={()=>setUnlinkTarget({kind:link.kind,id:link.id,label:link.label})}>移除</button>}</div>)}
