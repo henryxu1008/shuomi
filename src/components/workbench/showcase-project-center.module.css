@@ -390,3 +390,10 @@
 
 /* Approved My Projects: name, store scope, start time, task number, progress, actions. */
 .table td:first-child strong{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
+
+/* Project list pagination remains visible, including single-page data. */
+.projectPagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px;color:var(--muted);font-size:13px}
+.projectPagination>div{display:flex;gap:8px}
+.projectPagination button{min-height:34px;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);cursor:pointer}
+.projectPagination button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:640px){.projectPagination{flex-wrap:wrap}}
