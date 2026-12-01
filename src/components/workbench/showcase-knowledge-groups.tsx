@@ -7,6 +7,8 @@ import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,r
 import {readPreviewProjects} from "./showcase-project-data";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {ensureFirstGrowthKnowledge} from "./first-growth-project-demo";
+import {updateKnowledgeVersion,updateKnowledgeHistory,versionNumber,visibleHistory,type KnowledgeRevision} from "./knowledge-version-history";
+import {readShowcaseTaskCenterTasks} from "./showcase-task-center";
 
 type EditSection={key:string;title:string;body:string};
 function parseEditableKnowledge(content:string):EditSection[]{
@@ -16,7 +18,7 @@ function parseEditableKnowledge(content:string):EditSection[]{
   return {key:String(i),title:match?.[1]??"知识正文",body:match?part.slice(match[0].length).trim():part.trim()};
  });
 }
-export type KnowledgeItem={id:string;name:string;origin:"官方"|"我的";group:string;description:string;definition?:ResourceDefinition;updated?:number};
+export type KnowledgeItem={id:string;name:string;origin:"官方"|"我的";group:string;description:string;definition?:ResourceDefinition;updated?:number;version?:number;versions?:KnowledgeRevision[]};
 type KnowledgeState={groups:string[];items:KnowledgeItem[]};
 const prefix="shuomi-showcase-knowledge-groups-clean-v1";
 export const projectDemoKnowledge:KnowledgeItem[]=[
@@ -88,6 +90,11 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
  const [search,setSearch]=useState("");
  const [appliedSearch,setAppliedSearch]=useState("");
  const [editor,setEditor]=useState<string|null>(null);
+ const [versionPanel,setVersionPanel]=useState<string|null>(null);
+ const [showHiddenVersions,setShowHiddenVersions]=useState(false);
+ const [historyPage,setHistoryPage]=useState(1);
+ const [versionConfirm,setVersionConfirm]=useState<{id:string;version:number;action:"hide"|"delete"}|null>(null);
+ const [versionDetail,setVersionDetail]=useState<{version:number;name:string;description:string}|null>(null);
  const [editName,setEditName]=useState("");
  const [editSections,setEditSections]=useState<EditSection[]>([]);
  const [editGroup,setEditGroup]=useState("");
@@ -118,6 +125,24 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
  }).filter(part=>part.body)||[];
  const editItem=state.items.find(x=>x.id===editor);
  const updateItem=(item:KnowledgeItem,changes:Partial<KnowledgeItem>,message:string)=>save({...state,items:state.items.map(x=>x.id===item.id?{...x,...changes,updated:Date.now()}:x)},message);
+ const countKnowledgeUsers=(id:string)=>{
+  const projects=readPreviewProjects(organizationId,memberId).filter(project=>project.links?.some(link=>link.kind==="knowledge"&&link.id===id));
+  const tasks=readShowcaseTaskCenterTasks(organizationId,memberId).filter(task=>task.resourceIds?.includes(id)||task.resourceRefs?.some(ref=>ref.id===id&&ref.kind==="knowledge"));
+  return {projects:projects.length,tasks:tasks.length,total:projects.length+tasks.length};
+ };
+ const managedVersions=state.items.find(x=>x.id===versionPanel);
+ const availableHistory=managedVersions?visibleHistory(managedVersions,showHiddenVersions):[];
+ const historyTotalPages=Math.max(1,Math.ceil(availableHistory.length/10));
+ const shownHistory=availableHistory.slice((Math.min(historyPage,historyTotalPages)-1)*10,Math.min(historyPage,historyTotalPages)*10);
+ const commitVersionAction=()=>{
+  if(!versionConfirm)return;
+  const item=state.items.find(x=>x.id===versionConfirm.id);if(!item)return;
+  try{
+   const updated=updateKnowledgeHistory(item,versionConfirm.version,versionConfirm.action);
+   save({...state,items:state.items.map(x=>x.id===item.id?updated:x)},versionConfirm.action==="hide"?"历史版本已从常用列表隐藏":"历史版本正文已删除，保留最少版本审计信息");
+   setVersionConfirm(null);
+  }catch(error){setNotice(error instanceof Error?error.message:"版本处理失败")}
+ };
  return <div className={styles.root} data-my-knowledge-groups>
   <section className={styles.toolbar} aria-label="知识库操作">
    <form className={styles.leftFilters} onSubmit={e=>{e.preventDefault();setAppliedSearch(search.trim());setPage(1)}}>
@@ -143,7 +168,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
 {visible.length>10&&<div className={styles.pagination}><span>每页10条 · 第 {currentPage} / {totalPages} 页</span><div><button type="button" disabled={currentPage<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={currentPage>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>下一页</button></div></div>}
   {selectedKnowledge&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setReading(null)}}><section className={`${styles.dialog} ${styles.detailDialog}`} role="dialog" aria-modal="true" aria-label="知识库完整内容">
    <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 查看内容</small><h2>{selectedKnowledge.name}</h2></div><button type="button" aria-label="关闭知识内容" onClick={()=>setReading(null)}>×</button></header>
-   <div className={styles.detailMeta}><span>来源：{selectedKnowledge.origin}</span><span>分组：{selectedKnowledge.group||"未分组"}</span><span>更新：{selectedKnowledge.updated?new Date(selectedKnowledge.updated).toLocaleDateString("zh-CN"):"—"}</span></div>
+   <div className={styles.detailMeta}><span>来源：{selectedKnowledge.origin}</span><span>分组：{selectedKnowledge.group||"未分组"}</span><span>更新：{selectedKnowledge.updated?new Date(selectedKnowledge.updated).toLocaleDateString("zh-CN"):"—"}</span><span>当前 V{versionNumber(selectedKnowledge)}</span><button type="button" onClick={()=>{setReading(null);setVersionPanel(selectedKnowledge.id);setHistoryPage(1);setShowHiddenVersions(false)}}>版本记录</button></div>
    <div className={`${styles.detailContent} ${styles.knowledgeReader}`}>
     {selectedKnowledge?.definition&&resourceReadiness(selectedKnowledge.definition).warnings.length>0&&<p className={styles.knowledgeReaderNotice} role="status">{resourceReadiness(selectedKnowledge.definition).warnings.join("；")}</p>}
     <div className={styles.knowledgeSections}>{knowledgeSections.map((part,index)=><article key={index} data-section-role={resourceSectionRole("knowledge",part.title)} className={styles.knowledgeSection}><h4>{cleanResourceHeading(part.title)}</h4><p>{part.body}</p></article>)}</div>
@@ -177,7 +202,9 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
    const duplicate=state.items.some(item=>item.id!==editItem.id&&item.origin==="我的"&&item.name===name);
    if(duplicate){setEditError("已有同名知识，请使用不同名称");return;}
    const description=encodeResourceDefinition(normalized);
-   updateItem(editItem,{name,group:editGroup,description,definition:normalized},"已保存知识内容");
+   const impact=countKnowledgeUsers(editItem.id);
+   const next=updateKnowledgeVersion(editItem,{name,description,definition:normalized},impact.total);
+   updateItem(editItem,{...next,group:editGroup},versionNumber(next)>versionNumber(editItem)?"已保存 V"+versionNumber(next)+"；请核对已引用项目的规则影响":"已保存知识基本信息");
    setEditor(null);
   }}>
    <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 编辑内容</small><h2>编辑知识条目</h2><p className={styles.editorIntro}>修改知识的名称、分组和各章节内容。保存后更新原知识，现有引用 ID 不变。</p></div><button type="button" aria-label="关闭知识编辑" onClick={()=>setEditor(null)}>×</button></header>
