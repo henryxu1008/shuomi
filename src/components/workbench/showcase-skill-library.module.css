@@ -515,3 +515,6 @@
 .skillMoreDivider{border-top:1px solid var(--s-line);margin:3px 5px}
 .skillMoreMenu .skillMoreDanger{color:#ec797c}
 @media(max-width:1260px){.skillMoreMenu{right:auto;left:0}}
+
+/* Prevent the More popup from being clipped by the skill table scroll container. */
+.mineTableWrap:has(.skillMoreMenu){overflow:visible!important}
