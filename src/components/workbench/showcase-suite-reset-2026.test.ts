@@ -34,6 +34,7 @@ describe("requested five-domain rebuild",()=>{
   expect(skills).toHaveLength(4);
   expect(reports.reports).toHaveLength(5);
   expect(knowledge.items).toHaveLength(4);
+  expect(reports.reports.filter((r:{projectReportRole?:string})=>r.projectReportRole==="final").map((r:{projectId:string})=>r.projectId).sort()).toEqual(["suite26-project-archived","suite26-project-finished"]);
   const resourceIds=new Set([...skills,...knowledge.items,...reports.reports].map((x:{id:string})=>x.id));
   for(const project of projects){
    const resources=project.links.filter((link:{kind:string})=>["knowledge","skill","report"].includes(link.kind));
@@ -44,7 +45,12 @@ describe("requested five-domain rebuild",()=>{
    expect(store?.id).toBeTruthy();
    for(const task of tasks.filter((t:{projectId:string})=>t.projectId===project.id)){
     expect(task.storeIds).toEqual([store.id]);
-    for(const id of task.resourceIds??[])expect(resourceIds.has(id)).toBe(true);
+    const batchIds=project.links.filter((link:{kind:string;id:string})=>link.kind==="batch"&&link.id==="SIM-SDS-POD-TWO-20261126").map((link:{id:string})=>link.id);
+    for(const id of task.resourceIds??[]){
+     expect(resourceIds.has(id)||batchIds.includes(id)).toBe(true);
+     expect(project.links.some((link:{id:string})=>link.id===id)).toBe(true);
+    }
+    if(project.id==="suite26-project-pod")expect(task.resourceIds).toContain("SIM-SDS-POD-TWO-20261126");
    }
   }
   expect(skills.every((skill:{description:string})=>["【技能目标】","【输入参数与资源】","【执行步骤】","【输出结构】","【验收规则】","【执行边界与异常】"].every(section=>skill.description.includes(section)))).toBe(true);
