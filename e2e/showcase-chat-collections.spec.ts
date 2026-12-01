@@ -224,7 +224,13 @@ test("seven work modes persist reviewable records without pretending to run an A
  await expect(reportReader.getByText("报告正文",{exact:true})).toBeVisible();
  await expect(reportReader.getByRole("heading",{name:"结论与建议",exact:true})).toBeVisible();
  await expect(reportReader.getByRole("heading",{name:"美国站经营表现分析",exact:true})).toBeVisible();
- await expect(reportReader.getByRole("navigation",{name:"报告章节目录"}).getByRole("link").first()).toBeVisible();
+ const chapterButtons=reportReader.getByRole("navigation",{name:"报告章节目录"}).getByRole("button");
+ await expect(chapterButtons.first()).toBeVisible();
+ const readerURL=page.url();
+ await chapterButtons.last().click();
+ await expect(reportReader).toBeVisible();
+ await expect(reportReader.locator('section[id^="report-section-"]').last()).toBeInViewport();
+ expect(page.url()).toBe(readerURL);
  await expect(reportReader.getByText("来源与说明",{exact:true})).toBeVisible();
  await expect(reportReader.getByRole("button",{name:"下载报告",exact:true})).toBeVisible();
  await reportReader.getByRole("button",{name:"修改报告"}).click();
