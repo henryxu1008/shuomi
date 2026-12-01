@@ -4,15 +4,13 @@ import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-202
 const org="SM-ENT-000001",member="admin",key="shuomi-preview-projects-clean-v1:"+org+":"+member;
 beforeEach(()=>sessionStorage.clear());
 describe("legacy showcase migration after explicitly requested clean rebuild",()=>{
- it("replaces old projects once and never re-injects the prior fixtures",()=>{
+ it("clears old projects once and never re-injects the prior fixtures",()=>{
   sessionStorage.setItem(key,JSON.stringify([{id:"demo-project-pod-images",name:"旧POD"}]));
   expect(ensureRebuiltDemoSuite(org,member)).toBe(true);
   expect(upgradeLegacyDemoProjects(org,member)).toBe(0);
   expect(ensureProjectDemoWorkspace(org,member)).toBe(false);
   const projects=readPreviewProjects(org,member);
-  expect(projects).toHaveLength(6);
-  expect(projects.map(p=>p.id).sort()).toEqual(["pod","growth","listing","execution","finished","archived"].map(x=>"suite26-project-"+x).sort());
-  expect(projects.every(p=>p.id.startsWith("suite26-project-"))).toBe(true);
+  expect(projects).toEqual([]);
   expect(sessionStorage.getItem(rebuiltSuiteKey(org,member))).toBe("done");
  });
  it("does not delete new user-created projects on subsequent visits",()=>{

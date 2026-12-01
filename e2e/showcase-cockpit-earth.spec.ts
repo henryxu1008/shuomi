@@ -736,7 +736,7 @@ test("cockpit applies store and time scope to task counts and attention rows",as
  };
  await expect(pending).toBeVisible();
  const allBefore=await readPending();
- expect(allBefore).toBeGreaterThan(0);
+ expect(allBefore).toBe(0);
  await selectStore();
  const storeBefore=await readPending();
  await selectToday();
