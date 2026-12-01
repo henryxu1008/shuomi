@@ -275,7 +275,7 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
     </div></td></tr>)}
     {!visible.length&&<tr><td className={styles.empty} colSpan={4}>{kind==="favorites"?"暂无收藏报告":kind==="recent"?"暂无最近报告":"暂无报告"}</td></tr>}
    </tbody></table></div>
-   {visible.length>10&&<div className={styles.pagination}><span>每页10条 · 第 {safePage} / {totalPages} 页</span><div><button type="button" disabled={safePage<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={safePage>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>下一页</button></div></div>}
+   {<div className={styles.pagination}><span>每页10条 · 第 {safePage} / {totalPages} 页</span><div><button type="button" disabled={safePage<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={safePage>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>下一页</button></div></div>}
   </section>
   {showGroups&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setShowGroups(false)}}><section className={styles.dialog} role="dialog" aria-modal="true" aria-label="管理报告分组"><header><h2>管理报告分组</h2><button onClick={()=>setShowGroups(false)} aria-label="关闭分组管理">×</button></header>
    <form className={styles.create} onSubmit={e=>{e.preventDefault();const n=groupName.trim();if(n&&!store.groups.includes(n)&&n.length<=40){save({...store,groups:[...store.groups,n]},"分组已创建");setGroupName("")}}}><input aria-label="新分组名称" maxLength={40} placeholder="输入分组名称" value={groupName} onChange={e=>setGroupName(e.target.value)}/><button className={styles.primary} disabled={!groupName.trim()}>创建分组</button></form>
