@@ -285,8 +285,8 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
   {projectManageOpen&&<div className={s.projectManageMenu} role="menu" aria-label="项目管理操作">
    {detail.status==="已归档"?<button role="menuitem" type="button" onClick={()=>{setProjectManageOpen(false);setConfirm("restore")}}>恢复项目</button>:<>
     {detail.lifecycle==="paused"?<button role="menuitem" type="button" onClick={()=>{save({...detail,lifecycle:"active",updated:Date.now()});setProjectManageOpen(false);setNotice("项目已恢复；任务进度保留")}}>恢复项目</button>:
-     detail.lifecycle!=="stopped"&&projectStatus(detail)!=="已完成"&&<button role="menuitem" type="button" onClick={()=>{save({...detail,lifecycle:"paused",updated:Date.now()});setProjectManageOpen(false);setNotice("项目已暂停，任务记录未删除")}}>暂停项目</button>}
-    {detail.lifecycle!=="stopped"&&projectStatus(detail)!=="已完成"&&<button role="menuitem" type="button" onClick={()=>{save({...detail,lifecycle:"stopped",updated:Date.now()});setProjectManageOpen(false);setNotice("项目已停止，原任务与成果保留")}}>停止项目</button>}
+     projectStatus(detail)!=="已完成"&&<button role="menuitem" type="button" onClick={()=>{save({...detail,lifecycle:"paused",updated:Date.now()});setProjectManageOpen(false);setNotice("项目已暂停，任务记录未删除")}}>暂停项目</button>}
+    {projectStatus(detail)!=="已完成"&&<button role="menuitem" type="button" onClick={()=>{save({...detail,lifecycle:"stopped",updated:Date.now()});setProjectManageOpen(false);setNotice("项目已停止，原任务与成果保留")}}>停止项目</button>}
     {projectStatus(detail)==="已完成"&&<><button role="menuitem" type="button" onClick={()=>{setProjectManageOpen(false);setConfirm("archive")}}>归档项目</button><button role="menuitem" type="button" onClick={()=>reuseProject(detail,"rerun")}>再次执行</button><button role="menuitem" type="button" onClick={()=>reuseProject(detail,"copy")}>复制项目</button></>}
    </>}
   </div>}

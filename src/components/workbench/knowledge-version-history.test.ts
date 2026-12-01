@@ -11,11 +11,10 @@ describe("knowledge revision lifecycle",()=>{
   expect(versionNumber(next)).toBe(2);
   expect(next.versions?.[0]).toMatchObject({version:1,name:base.name,description:base.description,usedBy:2});
  });
- it("hides a used version without destroying the original",()=>{
+ it("retains historical content until explicit deletion",()=>{
   const next=updateKnowledgeVersion(base,{name:"POD",description:"第二版"},3,3000);
-  const hidden=updateKnowledgeHistory(next,1,"hide",4000);
-  expect(visibleHistory(hidden)).toHaveLength(0);
-  expect(visibleHistory(hidden,true)[0].description).toBe(base.description);
+  expect(visibleHistory(next)).toHaveLength(1);
+  expect(visibleHistory(next)[0]).toMatchObject({description:base.description,usedBy:3});
  });
  it("deletes a used version body but retains an auditable tombstone",()=>{
   const next=updateKnowledgeVersion(base,{name:"POD",description:"第二版"},3,3000);
