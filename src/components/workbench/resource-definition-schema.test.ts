@@ -72,3 +72,13 @@ describe("resource integrity and readiness",()=>{
   expect(resourceReadiness(knowledge).status).toBe("needs-review");
  });
 });
+
+
+describe("generated text line breaks",()=>{
+ it("renders literal escaped newlines as separate editing lines",()=>{
+  const draft=decodeResourceSections("skill","图片审核",[
+   {heading:"执行步骤",content:"1. 核对商品图片\\n2. 检查变体\\n3. 提交审核"}
+  ]);
+  expect(draft.fields.find(field=>field.key==="steps")?.value).toBe("1. 核对商品图片\n2. 检查变体\n3. 提交审核");
+ });
+});
