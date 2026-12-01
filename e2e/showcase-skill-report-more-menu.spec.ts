@@ -36,3 +36,19 @@ test("My Reports More uses a compact menu and a focused delete dialog",async({pa
  await removal.getByRole("button",{name:"取消"}).click();
  await expect(page.getByRole("alertdialog",{name:"删除报告确认"})).toHaveCount(0);
 });
+
+test("Opening report More keeps the full report page visible",async({page})=>{
+ await page.goto(base+"/ai/reports/all");
+ const heading=page.getByText("全部报告",{exact:true}).first();
+ await expect(heading).toBeVisible();
+ const more=page.getByRole("button",{name:/的更多操作/}).first();
+ await more.click();
+ const backdrop=page.getByRole("button",{name:"关闭报告操作菜单"});
+ await expect(backdrop).toBeVisible();
+ await expect(backdrop).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+ await expect(heading).toBeVisible();
+ await expect(page.getByRole("columnheader",{name:"报告名称"})).toBeVisible();
+ await page.getByRole("menuitem",{name:"版本记录"}).click();
+ await expect(backdrop).toHaveCount(0);
+ await expect(page.getByRole("dialog",{name:"报告版本记录"})).toBeVisible();
+});
