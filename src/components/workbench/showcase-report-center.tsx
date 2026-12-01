@@ -7,7 +7,7 @@ import {cleanResourceHeading,resourceSectionRole} from "./resource-reader-format
 import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,resourceReadiness,type ResourceDefinition} from "./resource-definition-schema";
 import {WorkbenchDateRange} from "./workbench-date-picker";
 import {readPreviewProjects} from "./showcase-project-data";
-import {ensureRebuiltDemoSuite} from "./showcase-suite-reset-2026";
+import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {downloadReportDocx,printReportPdf} from "./report-download";
 
 export type PreviewReport={id:string;title:string;type:string;createdAt:number;favorite:boolean;group:string;summary:string;definition?:ResourceDefinition;projectId?:string;documentPath?:string;source?:"chat"|"demo"|"task"};
@@ -192,7 +192,7 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
  const [moreId,setMoreId]=useState<string|null>(null);
  const [deleteId,setDeleteId]=useState<string|null>(null);
  const [notice,setNotice]=useState("");
- useEffect(()=>{if(organizationId==="SM-ENT-000001"&&memberId==="admin")ensureGrowthReferenceReport(organizationId,memberId);const sync=()=>setStore(readPreviewReports(organizationId,memberId));sync();window.addEventListener("shuomi-reports-changed",sync);return()=>window.removeEventListener("shuomi-reports-changed",sync)},[organizationId,memberId]);
+ useEffect(()=>{if(organizationId==="SM-ENT-000001"&&memberId==="admin"&&sessionStorage.getItem(rebuiltSuiteKey(organizationId,memberId))!=="done")ensureGrowthReferenceReport(organizationId,memberId);const sync=()=>setStore(readPreviewReports(organizationId,memberId));sync();window.addEventListener("shuomi-reports-changed",sync);return()=>window.removeEventListener("shuomi-reports-changed",sync)},[organizationId,memberId]);
  const save=(next:ReportStore,message:string)=>{try{writePreviewReports(organizationId,memberId,next);setStore(next);setNotice(message)}catch{setNotice("演示数据保存失败，请检查浏览器存储权限")}};
  const updateReport=(id:string,changes:Partial<PreviewReport>)=>save({...store,reports:store.reports.map(r=>r.id===id?{...r,...changes}:r)},"已更新报告");
  const beginReportEdit=(report:PreviewReport)=>{
