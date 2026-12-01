@@ -110,11 +110,14 @@ export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly P
  const current=executable.find(task=>task.state!=="completed");
  const currentNeedsConfirmation=Boolean(current&&["pending","revision","errors"].includes(current.state));
  const fingerprint=projectTaskFingerprint(tasks);
- const readyForAcceptance=total>0&&completed===total&&!needsAttention;
- // Task and business-module completion are the acceptance facts; a second manual project gate is unnecessary.
- const acceptanceValid=readyForAcceptance||Boolean(project.finalAcceptance&&project.finalAcceptance.taskFingerprint===fingerprint&&project.finalAcceptance.conclusion.trim());
- const status:ProjectStatus=project.status==="已归档"?"已归档":currentNeedsConfirmation?"待确认":
-  !total&&!acceptanceValid?(project.status==="已完成"?"待确认":project.status):!readyForAcceptance?"进行中":acceptanceValid?"已完成":"待确认";
+ // Completion is derived from actual task/business records. No project-level acceptance.
+ const allTasksCompleted=total>0&&completed===total;
+ const readyForAcceptance=allTasksCompleted; // Compatibility for remaining consumers.
+ const acceptanceValid=allTasksCompleted;
+ const status:ProjectStatus=project.status==="已归档"?"已归档":
+  project.lifecycle==="paused"||project.lifecycle==="stopped"?project.status:
+  allTasksCompleted?"已完成":currentNeedsConfirmation?"待确认":
+  total?"进行中":project.status==="已完成"?"待确认":project.status;
  return {status,total,completed,needsAttention,progress:total?Math.round(completed/total*100):null,readyForAcceptance,acceptanceValid,fingerprint};
 }
 export const demoProjectTasks:DemoProjectTask[]=[
@@ -196,13 +199,9 @@ export function upgradeLegacyDemoProjects(org="SM-ENT-000001",member="admin"){
    // These are planning steps, not actual business approval states.
    state:stage.state
   }));
-  // A fixture that was previously marked completed but had no signed review
-  // must go through explicit final acceptance. Archived historical examples stay archived.
-  const isCompletedFixture=p.id===completedProjectScenario.id&&p.status==="已完成"&&!p.finalAcceptance;
-  const finalAcceptance=isCompletedFixture?{confirmedAt:p.updated,confirmedBy:"admin（演示）",
-   conclusion:"旧版演示商品检查与内容优化任务已标记完成；此为模拟验收记录，不代表真实平台刊登或真实授权。",
-   taskFingerprint:projectTaskFingerprint(demoProjectTasks.filter(t=>t.projectId===p.id)),reportIds:[]}:p.finalAcceptance;
-  const status:ProjectStatus=p.status==="已归档"?"已归档":p.status==="已完成"&&!finalAcceptance?"待确认":p.status;
+  // Legacy signed acceptance remains readable, but no longer controls status.
+  const finalAcceptance=p.finalAcceptance;
+  const status:ProjectStatus=p.status;
   const linksChanged=JSON.stringify(links)!==JSON.stringify(prior);
   const upgraded={...p,links,resources:linksChanged?links.map(link=>link.label):p.resources,stages:normalizeStages,status,finalAcceptance};
   if(JSON.stringify(upgraded)!==JSON.stringify(p))changed++;
