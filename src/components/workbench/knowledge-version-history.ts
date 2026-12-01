@@ -2,12 +2,15 @@ import type {ResourceDefinition} from "./resource-definition-schema";
 export type KnowledgeRevision={version:number;name:string;description?:string;definition?:ResourceDefinition;createdAt:number;hidden?:boolean;deletedAt?:number;usedBy?:number;deletedNote?:string};
 export type VersionedKnowledge={name:string;description:string;definition?:ResourceDefinition;updated?:number;version?:number;versions?:KnowledgeRevision[]};
 export const versionNumber=(k:VersionedKnowledge)=>Math.max(1,k.version??1);
-export function updateKnowledgeVersion<T extends VersionedKnowledge>(item:T,next:Pick<T,"name"|"description"|"definition">,usedBy=0,now=Date.now()):T{
+export function updateKnowledgeVersion<T extends VersionedKnowledge>(item:T,next:Pick<VersionedKnowledge,"name"|"description"|"definition">,usedBy=0,now=Date.now()):T{
  const semanticChanged=item.description!==next.description||JSON.stringify(item.definition??null)!==JSON.stringify(next.definition??null);
  if(!semanticChanged)return {...item,name:next.name,updated:now};
  const current=versionNumber(item);
  const snapshot:KnowledgeRevision={version:current,name:item.name,description:item.description,definition:item.definition,createdAt:item.updated??now,usedBy};
- return {...item,...next,version:current+1,versions:[...(item.versions??[]),snapshot],updated:now};
+ const revisions=[...(item.versions??[]),snapshot];
+ const eligible=revisions.filter(v=>!v.deletedAt&&!v.hidden&&!v.usedBy).sort((a,b)=>b.version-a.version);
+ const stale=new Set(eligible.slice(10).map(v=>v.version));
+ return {...item,...next,version:current+1,versions:revisions.map(v=>stale.has(v.version)?{...v,hidden:true}:v),updated:now};
 }
 export function updateKnowledgeHistory<T extends VersionedKnowledge>(item:T,version:number,action:"hide"|"delete",now=Date.now()):T{
  if(version===versionNumber(item))throw Error("当前版本不可删除");
