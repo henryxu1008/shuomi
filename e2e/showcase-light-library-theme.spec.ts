@@ -458,14 +458,14 @@ test("My Knowledge retains fixed controls and independently saved growth knowled
  await expect(root.getByRole("button",{name:"管理分组"})).toBeVisible();
  await expect(root.getByRole("table")).toBeVisible();
  await expect(root.getByRole("columnheader")).toHaveCount(5);
- await expect(root.getByText("SHEIN 店铺经营数据核对与预警规范（重建演示）",{exact:true})).toBeVisible();
+ await expect(root.getByText("SHEIN 经营指标与预警核对规范（演示）",{exact:true})).toBeVisible();
  await expect(root.getByText("SHEIN 经营指标与利润核对规范（演示）")).toHaveCount(0);
  const search=root.getByRole("textbox",{name:"搜索知识库名称"});
  await search.fill("不存在的知识库-验收");
  await root.getByRole("button",{name:"确定"}).click();
  await expect(root.getByText("没有符合条件的知识库",{exact:true})).toBeVisible();
  await search.fill("");await root.getByRole("button",{name:"确定"}).click();
- await expect(root.getByText("SHEIN 店铺经营数据核对与预警规范（重建演示）",{exact:true})).toBeVisible();
+ await expect(root.getByText("SHEIN 经营指标与预警核对规范（演示）",{exact:true})).toBeVisible();
  await expect(root.getByRole("button",{name:"添加官方知识",exact:true})).toHaveCount(0);
 });
 
@@ -487,7 +487,7 @@ test("My Knowledge toolbar stays in one row and its table has no vertical scroll
  expect(Math.max(...positions.map(p=>center(p!)))-Math.min(...positions.map(p=>center(p!)))).toBeLessThan(6);
  const table=root.getByRole("table");
  const dimensions=await table.evaluate(el=>({height:el.getBoundingClientRect().height,rows:el.querySelectorAll("tbody tr").length}));
- await expect(root.getByText("SHEIN 店铺经营数据核对与预警规范（重建演示）",{exact:true})).toBeVisible();
+ await expect(root.getByText("SHEIN 经营指标与预警核对规范（演示）",{exact:true})).toBeVisible();
  expect(dimensions.rows).toBe(5);expect(dimensions.height).toBeGreaterThan(85);
  const scroll=await root.locator('[class*="tableWrap"]').evaluate(el=>({height:el.clientHeight,scrollHeight:el.scrollHeight,overflowY:getComputedStyle(el).overflowY}));
  expect(scroll.scrollHeight-scroll.height).toBeLessThanOrEqual(2);
@@ -618,13 +618,13 @@ test("My Skills keeps filtering and group management visible with independent gr
  await expect(toolbar.getByRole("combobox",{name:"按技能分组筛选"})).toHaveCount(0);
  await expect(toolbar.getByRole("textbox",{name:"搜索技能名称"})).toBeVisible();
  await expect(root.getByRole("table")).toBeVisible();
- await expect(root.getByText("店铺经营异常分析技能（重建演示）",{exact:true})).toBeVisible();
+ await expect(root.getByText("SHEIN 店铺经营异常诊断技能（演示）",{exact:true})).toBeVisible();
  await expect(root.getByText("SHEIN 店铺利润诊断流程（演示）")).toHaveCount(0);
  const search=toolbar.getByRole("textbox",{name:"搜索技能名称"});
  await search.fill("不存在的技能-验收");await toolbar.getByRole("button",{name:"确定"}).click();
  await expect(root.getByText("没有符合条件的技能",{exact:true})).toBeVisible();
  await search.fill("");await toolbar.getByRole("button",{name:"确定"}).click();
- await expect(root.getByText("店铺经营异常分析技能（重建演示）",{exact:true})).toBeVisible();
+ await expect(root.getByText("SHEIN 店铺经营异常诊断技能（演示）",{exact:true})).toBeVisible();
  await toolbar.getByRole("button",{name:"管理分组"}).click();
  const dialog=page.getByRole("dialog",{name:"管理技能分组"});
  await expect(dialog).toBeVisible();

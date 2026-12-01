@@ -37,7 +37,8 @@ test("new projects have different states while existing store IDs are reused",as
  expect(values.tasks).toHaveLength(11);
  expect(values.skills).toHaveLength(4);
  expect(values.knowledge.items).toHaveLength(4);
- expect(values.reports.reports).toHaveLength(3);
+ expect(values.reports.reports).toHaveLength(5);
+ expect(values.reports.reports.map((r:{projectId:string})=>r.projectId).sort()).toEqual([...ids].sort());
  expect(values.projects.find((x:{id:string})=>x.id===ids[0])?.links.some((x:{id:string})=>x.id==="SIM-ADMIN-01")).toBeTruthy();
  expect(values.projects.find((x:{id:string})=>x.id===ids[2])?.links.some((x:{id:string})=>x.id==="SIM-ADMIN-03")).toBeTruthy();
  expect(values.projects.find((x:{id:string})=>x.id===ids[0])?.links.some((x:{id:string})=>x.id==="SIM-SDS-POD-TWO-20261126")).toBeTruthy();
@@ -53,7 +54,7 @@ test("POD project displays its actual batch, connected skill and original review
  await expect(batch).toBeVisible();
  await expect(batch.getByText("商品批次",{exact:true})).toBeVisible();
  await expect(batch.getByRole("button",{name:"查看内容"})).toHaveCount(0);
- const skill=detail.locator('[class*="projectWorkspaceResource"]').filter({hasText:"POD 印花与SKU关联检查技能（重建演示）"});
+ const skill=detail.locator('[class*="projectWorkspaceResource"]').filter({hasText:"POD 印花与SKU关联审核技能（演示）"});
  await expect(skill).toBeVisible();
  await expect(skill.getByText("技能",{exact:true})).toBeVisible();
  await expect(skill.getByRole("button",{name:"查看内容"})).toBeEnabled();
@@ -76,7 +77,7 @@ test("project completion follows actual task states without a second approval an
  await expect(detail.getByRole("button",{name:"确认项目完成",exact:true})).toHaveCount(0);
  // Rehearse task-center state transitions in this isolated browser session.
  // The project itself is not edited and no final acceptance is injected.
- const setTaskState=async(id:string,state:"completed"|"revision")=>page.evaluate(({id,state})=>{
+ const setTaskState=async(id:string,state:"completed"|"revision"|"running")=>page.evaluate(({id,state})=>{
   const key="shuomi-task-center-clean-v1:SM-ENT-000001:admin";
   const rows=JSON.parse(sessionStorage.getItem(key)||"[]");
   if(!rows.some((t:{id:string})=>t.id===id))throw new Error("Missing task "+id);
@@ -84,6 +85,8 @@ test("project completion follows actual task states without a second approval an
   window.dispatchEvent(new Event("shuomi-project-tasks-changed"));
  },{id,state});
  await setTaskState("suite26-task-growth-authorize","completed");
+ await expect(detail.locator('[data-status]')).toHaveText("待确认");
+ await setTaskState("suite26-task-growth-diagnose","running");
  await expect(detail.locator('[data-status]')).toHaveText("进行中");
  await expect(detail.getByText("1/2 项完成",{exact:false})).toBeVisible();
  await expect(detail.getByRole("button",{name:"生成报告",exact:true})).toBeEnabled();
@@ -103,7 +106,7 @@ test("project completion follows actual task states without a second approval an
  await expect(detail.getByText("2/2 项完成",{exact:false})).toBeVisible();
  await expect(detail.getByText("项目完成验收",{exact:true})).toHaveCount(0);
  await expect(detail.getByRole("button",{name:"确认项目完成",exact:true})).toHaveCount(0);
- const reportTitle="报告 · 加拿大站商品资料核对阶段验收（模拟）";
+ const reportTitle="报告 · 加拿大站商品资料阶段验收报告（模拟）";
  const reportCard=detail.locator('[class*="projectWorkspaceResult"]').filter({has:page.getByText(reportTitle,{exact:true})});
  await expect(reportCard).toHaveCount(1);
  await expect(reportCard.getByText(reportTitle,{exact:true})).toBeVisible();
