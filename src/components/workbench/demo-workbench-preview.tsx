@@ -197,6 +197,15 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
   const goalOrders=(g:DemoGoal)=>{const [from,to]=goalWindow(g);return scenarioOrders.filter(o=>g.storeIds.includes(o.storeId)&&o.created.slice(0,10)>=from&&o.created.slice(0,10)<=to)};
   const goalProgressFor=(g:DemoGoal)=>{if(!isActiveGoal(g))return null;const rows=goalOrders(g);if(!rows.length)return null;if(g.metric==="订单量")return Math.round(rows.length/Number(g.value)*100);const targets=Object.entries(g.currencyTargets??{});if(targets.length!==1)return null;const [currency,value]=targets[0];const prefix:Record<string,string>={USD:"US$",CAD:"CA$",GBP:"£"};if(!prefix[currency]||rows.some(o=>!o.amount.startsWith(prefix[currency])))return null;return Math.round(rows.reduce((n,o)=>n+Number(o.amount.replace(/[^0-9.]/g,"")),0)/Number(value)*100)};
   const activeGoalFor=(id:string)=>effectiveGoals.find(g=>isActiveGoal(g)&&g.storeIds.length===1&&g.storeIds.includes(id));
+  // Task-center goal links open the verified goal's real editing view, not a generic landing page.
+  useEffect(()=>{if(pathname!=="/workbench/overview/goals")return;
+   const params=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));
+   const targetId=params.get("goalId");if(!targetId)return;
+   const goal=effectiveGoals.find(item=>goalIdentity(item)===targetId&&isActiveGoal(item));
+   if(!goal)return;
+   setGoalTab("全部目标");setGoalApplied({platform:"",site:"",type:"",query:""});
+   setGoalEdit(goal);setSelectedDetail(null);setActiveAction("调整目标");
+  },[pathname,goalKey,effectiveGoals.map(g=>goalIdentity(g)).join(",")]);
   useEffect(()=>{if(pathname!=="/workbench/overview/goals")return;try{const id=sessionStorage.getItem(goalKey+":adjust");if(!id)return;const goal=effectiveGoals.find(g=>goalIdentity(g)===id&&isActiveGoal(g));if(goal){setGoalTab("全部目标");setGoalFilters({platform:"",site:"",type:""});setGoalApplied({platform:"",site:"",type:"",query:""});setGoalEdit(goal);setSelectedDetail(null);setActiveAction("调整目标");sessionStorage.removeItem(goalKey+":adjust")}}catch{}},[pathname,goalKey,effectiveGoals.map(g=>goalIdentity(g)).join(",")]);
 
 
