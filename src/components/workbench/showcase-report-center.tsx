@@ -169,7 +169,7 @@ function parseReportSections(summary:string):ReportSection[]{
  push();
  return sections.length?sections:[{heading:"报告正文",body:summary}];
 }
-const format=(n:number)=>new Date(n).toLocaleDateString("zh-CN");
+const format=(n:number)=>n&&Number.isFinite(new Date(n).getTime())?new Date(n).toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,"-"):"—";
 export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNavigation}:{pathname:string;organizationId:string;memberId:string;tabNavigation?:ReactNode}){
  const router=useRouter();
  const [store,setStore]=useState<ReportStore>({groups:[],reports:[]});
@@ -248,7 +248,6 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
   <section className={styles.toolbar} aria-label="报告筛选">
    <form className={styles.searchForm} onSubmit={e=>{e.preventDefault();setSearch(query);setPage(1)}}><input aria-label="搜索报告" placeholder="搜索报告名称或关键词" value={query} onChange={e=>setQuery(e.target.value)}/><button type="submit" className={styles.primary}>确定</button></form>
    <div className={styles.controls}>
-    <div className={styles.reportTypeChips} role="group" aria-label="报告类型">{["全部类型","调研报告","经营报告","其他报告"].map(label=><button key={label} type="button" aria-pressed={type===label} onClick={()=>{setType(label);setPage(1)}}>{label}</button>)}</div>
     <WorkbenchDateRange label="选择报告日期" from={from} to={to} onChange={(start,end)=>{setFrom(start);setTo(end);setPage(1)}}/>
         <button type="button" onClick={()=>setShowGroups(true)}>管理分组</button>
     <button type="button" onClick={reset}>重置</button>
@@ -256,13 +255,12 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
   </section>
   {notice&&<p className={styles.notice} role="status">{notice}</p>}
   <section className={styles.results}><div className={styles.resultsHead}><strong>{kind==="favorites"?"收藏报告":kind==="recent"?"最近报告":"全部报告"}</strong><span>共 {visible.length} 项</span></div>
-   <div className={styles.tableWrap}><table><thead><tr><th>报告名称</th><th>类型</th><th>所属分组</th><th>生成日期</th><th>操作</th></tr></thead><tbody>
-    {displayed.map(r=><tr key={r.id}><td><div className={styles.reportName}><button type="button" className={styles.starButton} data-favorite={r.favorite} aria-label={r.favorite?"取消收藏 "+r.title:"收藏 "+r.title} aria-pressed={r.favorite} title={r.favorite?"取消收藏":"收藏报告"} onClick={()=>toggleFavorite(r.id)}>{r.favorite?"★":"☆"}</button><strong>{r.title}</strong></div></td><td>{r.type}</td><td>{r.group||"未分组"}</td><td>{format(r.createdAt)}</td><td><div className={styles.rowActions}>
+   <div className={styles.tableWrap}><table><thead><tr><th>报告名称</th><th>生成时间</th><th>操作</th></tr></thead><tbody>
+    {displayed.map(r=><tr key={r.id}><td><div className={styles.reportName}><button type="button" className={styles.starButton} data-favorite={r.favorite} aria-label={r.favorite?"取消收藏 "+r.title:"收藏 "+r.title} aria-pressed={r.favorite} title={r.favorite?"取消收藏":"收藏报告"} onClick={()=>toggleFavorite(r.id)}>{r.favorite?"★":"☆"}</button><strong title={r.title}>{r.title}</strong></div></td><td className={styles.compactTime}>{format(r.createdAt)}</td><td><div className={styles.rowActions}>
       <button type="button" className={styles.primary} onClick={()=>setDetail(r.id)}>查看内容</button>
-      <button type="button" onClick={()=>{setDownloadType("pdf");setDownloadId(r.id)}}>下载</button>
       <button type="button" onClick={()=>setMoreId(r.id)}>更多</button>
     </div></td></tr>)}
-    {!visible.length&&<tr><td className={styles.empty} colSpan={5}>{kind==="favorites"?"暂无收藏报告":kind==="recent"?"暂无最近报告":"暂无报告"}</td></tr>}
+    {!visible.length&&<tr><td className={styles.empty} colSpan={3}>{kind==="favorites"?"暂无收藏报告":kind==="recent"?"暂无最近报告":"暂无报告"}</td></tr>}
    </tbody></table></div>
    {visible.length>10&&<div className={styles.pagination}><span>每页10条 · 第 {safePage} / {totalPages} 页</span><div><button type="button" disabled={safePage<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={safePage>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>下一页</button></div></div>}
   </section>
