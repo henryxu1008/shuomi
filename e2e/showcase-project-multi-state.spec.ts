@@ -5,9 +5,9 @@ async function openProjects(page:import("@playwright/test").Page){
  await expect(page.locator('[data-project-showcase="true"]')).toBeVisible();
  await expect(page.locator('tr[data-project-id="suite26-project-pod"]')).toBeVisible();
 }
-const ids=["pod","growth","listing","finished","archived"].map(x=>"suite26-project-"+x);
+const ids=["pod","growth","listing","finished","archived","execution"].map(x=>"suite26-project-"+x);
 
-test("clean rebuild retains only five newly related demo projects",async({page})=>{
+test("clean rebuild retains only six newly related demo projects",async({page})=>{
  await openProjects(page);
  for(const id of ids.slice(0,4))await expect(page.locator('tr[data-project-id="'+id+'"]')).toBeVisible();
  for(const old of ["demo-project-shein-growth","demo-project-pod-images","demo-project-selected-sales","demo-project-completed-review","shuomi-growth-shein-us-30d-v1"])
@@ -34,11 +34,15 @@ test("new projects have different states while existing store IDs are reused",as
  expect(values.projects.find((x:{id:string})=>x.id===ids[2])?.status).toBe("待确认");
  expect(values.projects.find((x:{id:string})=>x.id===ids[3])?.status).toBe("已完成");
  expect(values.projects.find((x:{id:string})=>x.id===ids[4])?.status).toBe("已归档");
- expect(values.tasks).toHaveLength(11);
+ expect(values.projects.find((x:{id:string})=>x.id===ids[5])?.status).toBe("进行中");
+ expect(values.tasks).toHaveLength(13);
+ expect(values.tasks.find((t:{id:string})=>t.id==="suite26-task-execution-check")?.state).toBe("running");
+ expect(values.tasks.filter((t:{projectId:string})=>t.projectId==="suite26-project-execution").map((t:{state:string})=>t.state)).toEqual(["running","pending"]);
  expect(values.skills).toHaveLength(4);
  expect(values.knowledge.items).toHaveLength(4);
  expect(values.reports.reports).toHaveLength(5);
- expect(values.reports.reports.map((r:{projectId:string})=>r.projectId).sort()).toEqual([...ids].sort());
+ expect(values.reports.reports.filter((r:{projectReportRole?:string})=>r.projectReportRole==="final").map((r:{projectId:string})=>r.projectId).sort()).toEqual(["suite26-project-archived","suite26-project-finished"]);
+ expect(values.reports.reports.filter((r:{projectReportRole?:string})=>r.projectReportRole==="reference")).toHaveLength(3);
  expect(values.projects.find((x:{id:string})=>x.id===ids[0])?.links.some((x:{id:string})=>x.id==="SIM-ADMIN-01")).toBeTruthy();
  expect(values.projects.find((x:{id:string})=>x.id===ids[2])?.links.some((x:{id:string})=>x.id==="SIM-ADMIN-03")).toBeTruthy();
  expect(values.projects.find((x:{id:string})=>x.id===ids[0])?.links.some((x:{id:string})=>x.id==="SIM-SDS-POD-TWO-20261126")).toBeTruthy();
@@ -59,7 +63,7 @@ test("POD project displays its actual batch, connected skill and original review
  await expect(skill.getByText("技能",{exact:true})).toBeVisible();
  await expect(skill.getByRole("button",{name:"查看内容"})).toBeEnabled();
  await detail.locator("[data-task-id]").last().click();
- await expect(detail.locator('[class*="projectWorkspaceResource"]').filter({hasText:"美国站POD商品图审核阶段报告（演示）"})).toBeVisible();
+ await expect(detail.locator('[class*="projectWorkspaceResource"]').filter({hasText:"POD 商品图与印花审核参考资料（历史演示）"})).toBeVisible();
  await expect(detail.getByRole("button",{name:"查看报告"})).toHaveCount(0);
  await expect(detail.getByRole("heading",{name:"任务分解与执行"})).toBeVisible();
  await expect(detail.getByText("POD 印花审核（3张）").first()).toBeVisible();
@@ -119,14 +123,14 @@ test("project completion follows actual task states without a second approval an
  await expect(detail.getByText("2/2 项完成",{exact:false})).toBeVisible();
  await expect(detail.getByText("项目完成验收",{exact:true})).toHaveCount(0);
  await expect(detail.getByRole("button",{name:"确认项目完成",exact:true})).toHaveCount(0);
- const reportTitle="最终报告 · 加拿大站商品资料阶段验收报告（模拟）";
+ const reportTitle="最终报告 · 加拿大站商品资料最终验收报告（模拟）";
  const reportCard=detail.locator('[class*="projectWorkspaceResult"]').filter({has:page.getByText(reportTitle,{exact:true})});
  await expect(reportCard).toHaveCount(1);
  await expect(reportCard.getByText(reportTitle,{exact:true})).toBeVisible();
  await expect(reportCard.getByRole("button",{name:"查看报告",exact:true})).toBeEnabled();
  await reportCard.getByRole("button",{name:"查看报告",exact:true}).click();
  const reportPreview=page.getByRole("dialog",{name:"项目关联资源具体内容"});
- await expect(reportPreview).toContainText("加拿大站商品资料阶段验收报告（模拟）");
+ await expect(reportPreview).toContainText("加拿大站商品资料最终验收报告（模拟）");
  await reportPreview.getByRole("button",{name:"关闭资源内容"}).click();
  await expect(detail.getByLabel("任务分解与执行").getByText(reportTitle,{exact:true})).toHaveCount(0);
  const task=detail.locator('[data-task-id="suite26-task-finished-content"]');
