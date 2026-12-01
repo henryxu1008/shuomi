@@ -236,3 +236,17 @@
 .table th:nth-child(2),.table td:nth-child(2){width:18%!important}
 .table th:nth-child(3),.table td:nth-child(3){width:20%!important}
 .table th:nth-child(4),.table td:nth-child(4){width:20%!important}
+
+
+/* Row-level More menu; do not open the old full-height knowledge-management dialog. */
+.knowledgeMoreWrap{position:relative;display:inline-flex;align-items:center}
+.root button.knowledgeMoreBackdrop{position:fixed;inset:0;z-index:1500;min-height:0;width:100%;border:0;border-radius:0;background:transparent;padding:0;cursor:default}
+.table tbody tr:has(.knowledgeMoreMenu){position:relative;z-index:1502}
+.knowledgeMoreWrap:has(.knowledgeMoreMenu){z-index:1503}
+.knowledgeMoreMenu{position:absolute;right:0;top:calc(100% + 6px);z-index:1504;min-width:164px;padding:5px;display:grid;gap:2px;border:1px solid var(--kg-line);border-radius:8px;background:var(--kg-surface);box-shadow:0 14px 32px #0005}
+.root .knowledgeMoreMenu button{width:100%;min-height:34px;display:flex;justify-content:flex-start;white-space:nowrap;text-align:left;border:0;background:transparent;padding:7px 11px;font-size:13px}
+.root .knowledgeMoreMenu button:hover{background:var(--kg-raised)}
+.knowledgeMenuDivider{border-top:1px solid var(--kg-line);margin:3px 5px}
+.root .knowledgeMoreMenu .knowledgeMenuDanger{color:#ef777a}
+.knowledgeImpact{padding:10px 12px;border:1px solid var(--kg-line);border-radius:7px;background:var(--kg-raised)}
+@media(max-width:1050px){.knowledgeMoreMenu{right:auto;left:0}}
