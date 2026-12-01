@@ -2,7 +2,7 @@ import type {ResourceDefinition} from "./resource-definition-schema";
 export type KnowledgeRevision={version:number;name:string;description?:string;definition?:ResourceDefinition;createdAt:number;hidden?:boolean;deletedAt?:number;usedBy?:number;deletedNote?:string};
 export type VersionedKnowledge={name:string;description:string;definition?:ResourceDefinition;updated?:number;version?:number;versions?:KnowledgeRevision[]};
 export const versionNumber=(k:VersionedKnowledge)=>Math.max(1,k.version??1);
-export function updateKnowledgeVersion<T extends VersionedKnowledge>(item:T,next:Pick<VersionedKnowledge,"name"|"description"|"definition">,usedBy=0,now=Date.now()):T{
+export function updateKnowledgeVersion<T extends VersionedKnowledge>(item:T,next:Pick<VersionedKnowledge,"name"|"description"|"definition">,usedBy=0,now=Date.now()):T & VersionedKnowledge{
  const semanticChanged=item.description!==next.description||JSON.stringify(item.definition??null)!==JSON.stringify(next.definition??null);
  if(!semanticChanged)return {...item,name:next.name,updated:now};
  const current=versionNumber(item);
@@ -12,7 +12,7 @@ export function updateKnowledgeVersion<T extends VersionedKnowledge>(item:T,next
  const stale=new Set(eligible.slice(10).map(v=>v.version));
  return {...item,...next,version:current+1,versions:revisions.map(v=>stale.has(v.version)?{...v,hidden:true}:v),updated:now};
 }
-export function updateKnowledgeHistory<T extends VersionedKnowledge>(item:T,version:number,action:"hide"|"delete",now=Date.now()):T{
+export function updateKnowledgeHistory<T extends VersionedKnowledge>(item:T,version:number,action:"hide"|"delete",now=Date.now()):T & VersionedKnowledge{
  if(version===versionNumber(item))throw Error("当前版本不可删除");
  const current=item.versions?.find(v=>v.version===version);
  if(!current||current.deletedAt)throw Error("历史版本不存在");
