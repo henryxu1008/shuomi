@@ -1502,3 +1502,15 @@
 .outcomeDialog>footer{padding:15px 28px}
 @media(max-width:780px){.outcomeDialog .artifactReportLayout{grid-template-columns:1fr;gap:12px}.outcomeDialog .artifactReportOutline{position:static;padding:10px}.outcomeDialog .artifactReportOutline nav{display:flex;gap:5px;overflow-x:auto}.outcomeDialog .artifactReportOutline a{flex:0 0 auto;max-width:175px}.outcomeDialog .artifactSkillStep textarea,.outcomeDialog .artifactReportChapter textarea{margin-left:0;width:100%}}
 @media(max-width:650px){.outcomeDialog .outcomeBody{padding:12px}.outcomeDialog .artifactSections>section{padding:15px}.outcomeDialog .artifactReaderHeader,.outcomeDialog .artifactReaderMeta,.outcomeDialog>footer{padding-left:16px;padding-right:16px}.outcomeDialog .artifactReaderTitleInput{font-size:20px}}
+
+
+/* 2026-12: Long generated titles wrap instead of covering the close control. */
+.outcomeDialog .artifactReaderHeader{min-width:0;align-items:flex-start}
+.outcomeDialog .artifactReaderIdentity{min-width:0;flex:1 1 auto;max-width:calc(100% - 56px)}
+.outcomeDialog .artifactReaderTitleInput{display:block;width:100%;box-sizing:border-box;height:auto;min-height:40px;max-height:none;padding:4px 0;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;line-height:1.5}
+.outcomeDialog .artifactReaderIdentity h2{overflow-wrap:anywhere;word-break:break-word;white-space:normal}
+.outcomeDialog .artifactReportOutline button{display:flex;align-items:baseline;gap:9px;width:100%;max-width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.55;font-size:13px;padding:9px 8px;border:0;border-radius:8px;color:var(--cn-text);background:transparent;cursor:pointer;font-family:inherit}
+.outcomeDialog .artifactReportOutline button:hover,.outcomeDialog .artifactReportOutline button:focus-visible{background:var(--cn-inset)}
+.outcomeDialog .artifactReportOutline button span{color:var(--cn-muted);font-variant-numeric:tabular-nums;flex:none}
+.outcomeDialog .artifactReportChapter{scroll-margin-top:16px}
+@media(max-width:780px){.outcomeDialog .artifactReportOutline button{flex:0 0 auto;max-width:180px}}
