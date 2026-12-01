@@ -45,13 +45,20 @@ export function confirmPlannedProject(org:string,member:string,id:string):{ok:bo
  const skills=readPersonalPreviewSkills(org,member);
  const reports=readPreviewReports(org,member).reports;
  const snapshots:ProjectResourceSnapshot[]=(project.links??[]).flatMap(link=>{
-  if(link.kind==="knowledge"){const x=knowledge.find(item=>item.id===link.id);return x?[{kind:"knowledge" as const,id:x.id,name:x.name,version:x.version??1,description:x.description,definition:x.definition}]:[];}
-  if(link.kind==="skill"){const x=skills.find(item=>item.id===link.id||item.name===link.id);return x?[{kind:"skill" as const,id:link.id,name:x.name,version:x.version??1,description:x.description,definition:x.definition}]:[];}
-  if(link.kind==="report"){const x=reports.find(item=>item.id===link.id);return x?[{kind:"report" as const,id:x.id,name:x.title,version:x.version??1,description:x.summary,definition:x.definition}]:[];}
+  const version=link.version?.match(/^V?(\d+)$/i);const pinnedVersion=version?Number(version[1]):null;
+  const freeze=(kind:ProjectResourceSnapshot["kind"],name:string,currentVersion:number,description:string,definition:ProjectResourceSnapshot["definition"],versions?:{version:number;name:string;description?:string;definition?:ProjectResourceSnapshot["definition"];deletedAt?:number}[]):ProjectResourceSnapshot[]=>{
+   if(pinnedVersion!==null&&pinnedVersion!==currentVersion){const previous=versions?.find(v=>v.version===pinnedVersion&&!v.deletedAt);return previous?[{kind,id:link.id,name:previous.name,version:pinnedVersion,description:previous.description??"",definition:previous.definition}]:[];}
+   return [{kind,id:link.id,name,version:currentVersion,description,definition}];
+  };
+  if(link.kind==="knowledge"){const x=knowledge.find(item=>item.id===link.id);return x?freeze("knowledge",x.name,x.version??1,x.description,x.definition,x.versions):[];}
+  if(link.kind==="skill"){const x=skills.find(item=>item.id===link.id||item.name===link.id);return x?freeze("skill",x.name,x.version??1,x.description,x.definition,x.versions):[];}
+  if(link.kind==="report"){const x=reports.find(item=>item.id===link.id);return x?freeze("report",x.title,x.version??1,x.summary,x.definition,x.versions):[];}
   return [];
  });
  const prior=all.filter(task=>task.projectId===id);
  // Do not overwrite or duplicate an existing task, including a task with an in-flight result.
+ const brokenPinned=(project.links??[]).filter(link=>["knowledge","skill","report"].includes(link.kind)&&!snapshots.some(snapshot=>snapshot.id===link.id&&snapshot.kind===link.kind));
+ if(brokenPinned.length)return {ok:false,message:"引用版本已失效或无法读取："+brokenPinned.map(link=>link.label+(link.version?" · "+link.version:"")).join("、")+"。请先在资源库核对，不能自动改用最新版。"};
  const inserted=stages.map<ShowcaseTask>((stage,index)=>({
   id:"project-step:"+id+":"+(index+1),projectId:id,sequence:index+1,
   demoScenario:/杯子选品|杯子品牌/.test(project.goal||project.name)?"cups-project":/亚马逊.*T恤商品优化/.test(project.goal||project.name)?"amazon-project":undefined,
