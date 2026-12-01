@@ -8,7 +8,7 @@ import type {PersonalPreviewSkill} from "./showcase-skill-library";
 import type {PreviewReport} from "./showcase-report-center";
 
 /** One-time, admin-only six-project acceptance fixture after the requested empty reset. */
-export const REBUILT_SUITE_PREFIX="shuomi:five-module-six-project-acceptance-v5:";
+export const REBUILT_SUITE_PREFIX="shuomi:five-module-six-project-approved-v6:";
 export const rebuiltSuiteKey=(org:string,member:string)=>REBUILT_SUITE_PREFIX+org+":"+member;
 const ORG="SM-ENT-000001",MEMBER="admin";
 const pid=(key:string)=>"suite-review-project-"+key;
@@ -41,18 +41,26 @@ function taskFingerprint(tasks:ShowcaseTask[]):string{
  return tasks.filter(t=>t.state!=="scheduled"&&t.sourceKind!=="goal"&&t.sourceKind!=="analysis")
   .map(t=>[t.id,t.sourceKind??"",t.sourceId??"",t.state,t.sourceKind?(t.result??t.description??""):""].join(":")).sort().join("|");
 }
-/** One-time, scoped reset of project and task walkthrough records only.
- * Keep stores, products, orders, knowledge, skills and reports untouched. */
+/** Versioned browser-session reset of the five requested showcase modules.
+ * Real store, product, and order records are intentionally preserved. */
 export function ensureCleanProjectTaskWorkspace(org:string,member:string):void{
  if(typeof sessionStorage==="undefined")return;
  const scope=encodeURIComponent(org)+":"+encodeURIComponent(member);
- const marker="shuomi-project-task-approved-clean-v1:"+scope;
+ const suffix=org==="SM-ENT-000001"&&member==="admin"?"":":"+scope;
+ const marker="shuomi-five-module-approved-clean-v6:"+scope;
  if(sessionStorage.getItem(marker)==="done")return;
  sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,"[]");
  sessionStorage.setItem("shuomi-task-center-clean-v1:"+org+":"+member,"[]");
  sessionStorage.removeItem("shuomi-task-center-clean-v1");
+ sessionStorage.setItem("shuomi-showcase-knowledge-groups-clean-v1:"+org+":"+member,JSON.stringify({groups:[],items:[]}));
+ sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1"+suffix,"[]");
+ sessionStorage.setItem("shuomi-preview-enabled-skills-clean-v1"+suffix,"[]");
+ sessionStorage.setItem("shuomi-preview-skill-groups-clean-v1:"+scope,JSON.stringify({groups:[],assignments:{}}));
+ sessionStorage.setItem("shuomi-reports-clean-v1:"+scope,JSON.stringify({groups:[],reports:[]}));
  sessionStorage.setItem("shuomi-preview-project-groups-clean-v1","[]");
- sessionStorage.setItem(rebuiltSuiteKey(org,member),"done");
+ sessionStorage.setItem("shuomi-project-multi-state-fixtures-v1:"+org+":"+member,"done");
+ sessionStorage.setItem("shuomi-project-final-acceptance-fixtures-v3:"+org+":"+member,"done");
+ if(org!==ORG||member!==MEMBER)sessionStorage.setItem(rebuiltSuiteKey(org,member),"done");
  sessionStorage.setItem(marker,"done");
 }
 export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
@@ -123,12 +131,12 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
   ]);
   add("paused",[
    {name:"核对加拿大站商品流量目标",description:"保存目标核对草稿，未对商品进行修改。",scope:ca?.name??"加拿大站待配置",state:"completed",progress:100,time:"模拟已完成",result:"已形成目标核对清单，未进行真实投放。"},
-   {name:"按周期检查曝光与点击表现",description:"这是已暂停项目的定时任务示例；未接入真实后台调度。",scope:ca?.name??"加拿大站",state:"scheduled",paused:true,frequency:"每天 09:00",time:"已暂停 · 模拟定时计划"},
-   {name:"复核商品流量异常",description:"项目暂停期间不允许继续执行，恢复后再核验。",scope:"加拿大站经营分析",state:"pending",time:"项目已暂停"}
+   {name:"按周期检查曝光与点击表现",description:"周期计划只提供演示调度设置，不代表已连接实际后台。",scope:ca?.name??"加拿大站",state:"scheduled",paused:false,frequency:"每天 09:00",time:"等待下次执行"},
+   {name:"复核商品流量异常",description:"正在核验经营数据来源与异常指标，待有依据后再输出结论。",scope:"加拿大站经营分析",state:"running",progress:40,time:"演示进行中"}
   ]);
   add("stopped",[
    {name:"核查英国站商品库存异常",description:"模拟 SKU 库存检查遇到异常；原商品库存不会被改动。",scope:uk?.name??"英国站待配置",state:"errors",progress:25,time:"演示异常",businessPath:"/workbench/store-products",businessLabel:"店铺商品"},
-   {name:"重新确认刊登字段",description:"项目已经停止，此任务仅保留历史待处理记录。",scope:"英国站商品刊登",state:"pending",time:"项目已停止",businessPath:"/workbench/listing/missing",businessLabel:"刊登管理"}
+   {name:"重新确认刊登字段",description:"先修复库存异常，再由刊登管理核对缺失字段。",scope:"英国站商品刊登",state:"pending",time:"前序任务异常",businessPath:"/workbench/listing/missing",businessLabel:"刊登管理"}
   ]);
   add("finished",[
    {name:"核对加拿大站商品标题及属性",description:"完成模拟商品资料检查，未连接真实平台。",scope:ca?.name??"加拿大站演示店铺",state:"completed",progress:100,time:"模拟完成",result:"已核对标题、属性、SKU 和图片清单。"},
@@ -141,8 +149,8 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
   const projectDefs=[
    {key:"pod",name:"POD 服装印花与商品图审核",goal:"核对演示批次印花、SKU 和产品图，完成审核前的业务准备",status:"待确认" as const,lifecycle:"active" as const},
    {key:"growth",name:"SHEIN 美国站经营数据诊断",goal:"确认数据来源并给出有依据的经营改善建议",status:"待确认" as const,lifecycle:"active" as const},
-   {key:"paused",name:"加拿大站流量目标定时复核",goal:"定期核对店铺曝光与点击表现；暂停期间不执行",status:"进行中" as const,lifecycle:"active" as const},
-   {key:"stopped",name:"英国站商品刊登异常恢复",goal:"核验异常库存与刊登字段；当前项目已停止",status:"进行中" as const,lifecycle:"active" as const},
+   {key:"paused",name:"加拿大站流量与点击趋势分析",goal:"核对加拿大站曝光和点击表现，按任务顺序复核异常",status:"进行中" as const,lifecycle:"active" as const},
+   {key:"stopped",name:"英国站商品刊登异常排查",goal:"核验异常库存与刊登字段并追踪处理结果",status:"进行中" as const,lifecycle:"active" as const},
    {key:"finished",name:"加拿大站商品资料审核与验收",goal:"核对演示商品资料，完成内部验收并生成最终报告",status:"已完成" as const,lifecycle:"active" as const},
    {key:"archived",name:"英国站候选商品调研归档",goal:"比对演示商品供货条件并保存最终研究报告",status:"已归档" as const,lifecycle:"active" as const}
   ];
