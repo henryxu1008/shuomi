@@ -25,6 +25,8 @@ test("My Reports More uses a compact menu and a focused delete dialog",async({pa
  await expect(more).toBeVisible();
  await more.click();
  const menu=page.getByRole("menu");
+ await expect(page.getByRole("button",{name:"引用"}).first()).toBeVisible();
+ await expect(menu.getByRole("menuitem",{name:"查看报告"})).toBeVisible();
  await expect(menu.getByRole("menuitem",{name:"下载报告"})).toBeVisible();
  await expect(menu.getByRole("menuitem",{name:"修订报告"})).toBeVisible();
  await expect(menu.getByRole("menuitem",{name:"版本记录"})).toBeVisible();
@@ -108,4 +110,24 @@ test("Report archive can be restored from archived tab",async({page})=>{
  await expect(archived).toBeVisible();
  await archived.getByRole("button",{name:"恢复"}).click();
  await expect(archived).toHaveCount(0);
+});
+
+test("Report primary reference opens Chat with an editable prompt",async({page})=>{
+ await page.goto(base+"/ai/reports/all");
+ await page.getByRole("button",{name:"引用"}).first().click();
+ await expect(page.locator("#chat-new-prompt")).toHaveValue(/请引用我的报告《/);
+ await expect(page.locator("#chat-new-prompt")).toHaveValue(/我希望你接下来完成：/);
+});
+test("Knowledge skill and report references prefill distinct Chat prompts",async({page})=>{
+ const cases=[
+  ["knowledgeMode=reference&knowledgeId=missing&knowledgeName="+encodeURIComponent("美国市场杯子品牌"),"请引用我的知识库《","我的具体需求："],
+  ["skillMode=reference&skillName="+encodeURIComponent("亚马逊高质量标题技能"),"请使用我的技能《","我要执行的具体任务："],
+  ["reportMode=reference&reportName="+encodeURIComponent("美国热门印花元素报告"),"请引用我的报告《","我希望你接下来完成："]
+ ];
+ for(const [params,opening,ending] of cases){
+  await page.goto(base+"/ai/chat/new?preview=1&"+params);
+  const prompt=page.locator("#chat-new-prompt");
+  await expect(prompt).toContainText(opening);
+  await expect(prompt).toContainText(ending);
+ }
 });
