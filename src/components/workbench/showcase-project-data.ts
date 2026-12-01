@@ -215,6 +215,23 @@ export function writePreviewProjects(p:PreviewProject[],org="SM-ENT-000001",memb
  sessionStorage.setItem(projectKey(org,member),JSON.stringify(p));
  window.dispatchEvent(new CustomEvent("shuomi-projects-changed",{detail:{organizationId:org,memberId:member}}));
 }
+/** Persist the task-driven status so project, Chat and reporting read the same state. */
+export function syncProjectCompletionFromTasks(org:string,member:string,tasks:readonly DemoProjectTask[]):number{
+ const projects=readPreviewProjects(org,member);
+ let changes=0;
+ const next=projects.map(project=>{
+  if(!project.started||project.status==="已归档")return project;
+  const own=tasks.filter(task=>task.projectId===project.id);
+  const summary=summarizeProjectWorkflow(project,own);
+  if(!summary.total)return project;
+  const progress=summary.progress??project.progress;
+  if(project.status===summary.status&&project.progress===progress)return project;
+  changes++;
+  return {...project,status:summary.status,progress,updated:Date.now()};
+ });
+ if(changes)writePreviewProjects(next,org,member);
+ return changes;
+}
 export function savePreviewProject(p:PreviewProject,org="SM-ENT-000001",member="admin"){
  const records=readPreviewProjects(org,member);
  writePreviewProjects(records.some(x=>x.id===p.id)?records.map(x=>x.id===p.id?p:x):[p,...records],org,member);return p;
