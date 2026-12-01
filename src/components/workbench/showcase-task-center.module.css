@@ -210,3 +210,10 @@
 .root .moreItems{position:absolute;right:0;top:calc(100% + 4px);z-index:30;display:grid;gap:5px;min-width:125px;padding:8px;background:var(--task-surface);border:1px solid var(--task-line);box-shadow:0 8px 20px #0003;border-radius:7px}
 .root .moreItems>button{width:100%;justify-self:stretch;white-space:nowrap}
 .root .table:has(.moreMenu[open]){overflow:visible}
+
+/* Task pagination always shows the current page, even for one page. */
+.root .taskPagination{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;color:var(--task-muted);font-size:13px;border:1px solid var(--task-line);border-top:0;border-radius:0 0 8px 8px}
+.root .taskPagination>div{display:flex;gap:8px}
+.root .taskPagination button{border:1px solid var(--task-line);border-radius:6px;background:var(--task-surface);color:inherit;padding:6px 12px;min-height:34px;cursor:pointer}
+.root .taskPagination button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:640px){.root .taskPagination{flex-wrap:wrap}}
