@@ -1,7 +1,8 @@
 import {expect,test} from "@playwright/test";
 
 async function projectAction(row:import("@playwright/test").Locator,name:string){
- await row.locator("summary").filter({hasText:"更多"}).click();
+ const menu=row.locator("details").filter({hasText:"更多"});
+ if(await menu.getAttribute("open")===null)await menu.locator("summary").click();
  await row.getByRole("button",{name,exact:true}).click();
 }
 async function openProjects(page:import("@playwright/test").Page){

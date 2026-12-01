@@ -1,5 +1,10 @@
 import {expect,test} from "@playwright/test";
 const base="/shuomi/#/workbench";
+async function projectAction(row:import("@playwright/test").Locator,name:string){
+ const menu=row.locator("details").filter({hasText:"更多"});
+ if(await menu.getAttribute("open")===null)await menu.locator("summary").click();
+ await menu.getByRole("button",{name,exact:true}).click();
+}
 
 test("task and project creation produce visible local drafts",async({page})=>{
  await page.goto(base+"/ai/tasks");
@@ -39,7 +44,7 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await page.goto(base+"/ai/projects/active");
  const row=page.locator("tr").filter({hasText:"演示增长项目"});
  await expect(row).toBeVisible();
- await row.getByRole("button",{name:"查看详情"}).click();
+ await projectAction(row,"查看详情");
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail.getByText("演示增长项目",{exact:true})).toBeVisible();
  await expect(detail.getByRole("heading",{name:"项目成果",exact:true})).toBeVisible();
@@ -66,7 +71,7 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await expect(page).toHaveURL(/projectMode=plan/);
  expect(new URLSearchParams(page.url().split("?")[1]).get("projectId")).toBe(projectId);
  await page.goto(base+"/ai/projects/active");
- await row.getByRole("button",{name:"查看详情"}).click();
+ await projectAction(row,"查看详情");
  await detail.getByText("项目管理",{exact:true}).click();
  await detail.getByRole("button",{name:"停止项目",exact:true}).click();
  await detail.getByRole("button",{name:"确认停止",exact:true}).click();
@@ -78,7 +83,7 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await expect(row).toHaveCount(0);
  await page.goto(base+"/ai/projects/archived");
  const archived=page.locator("tr").filter({hasText:"演示增长项目"});
- await archived.getByRole("button",{name:"查看详情"}).click();
+ await projectAction(archived,"查看详情");
  await expect(detail.getByRole("heading",{name:"项目成果",exact:true})).toBeVisible();
  await expect(detail.getByText("增长计划成果",{exact:true})).toHaveCount(0);
  await detail.getByText("项目管理",{exact:true}).click();
@@ -86,7 +91,7 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await detail.getByRole("button",{name:"确认恢复"}).click();
  await expect(archived).toHaveCount(0);
  await page.goto(base+"/ai/projects/recent");
- await page.locator("tr").filter({hasText:"演示增长项目"}).getByRole("button",{name:"继续查看"}).click();
+ await projectAction(page.locator("tr").filter({hasText:"演示增长项目"}),"继续查看");
  await expect(detail.locator('[data-status]')).toHaveText("已停止");
  await expect(detail.getByRole("button",{name:"修改项目",exact:true})).toHaveCount(0);
  await expect(detail.locator("[data-task-id]").first().getByTestId("project-task-operation")).toBeDisabled();
