@@ -116,3 +116,16 @@ test("deleting an archived and fully completed project preserves standalone repo
  expect(state.tasks.some((task:{projectId:string})=>task.projectId==="suite-review-project-archived")).toBe(false);
  expect(prior.every((id:string)=>state.reports.reports.some((report:{id:string;projectId?:string})=>report.id===id&&!report.projectId))).toBe(true);
 });
+
+test("project detail keeps lifecycle controls without redundant management menu",async({page})=>{
+ await openProjects(page);
+ const row=page.locator('tr[data-project-id="suite-review-project-pod"]');
+ await row.getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await expect(detail.getByRole("button",{name:"项目管理"})).toHaveCount(0);
+ await expect(detail.getByRole("button",{name:"暂停项目"})).toBeVisible();
+ await detail.getByRole("button",{name:"暂停项目"}).click();
+ await expect(detail.getByRole("button",{name:"恢复执行"})).toBeVisible();
+ await detail.getByRole("button",{name:"恢复执行"}).click();
+ await expect(detail.getByRole("button",{name:"暂停项目"})).toBeVisible();
+});
