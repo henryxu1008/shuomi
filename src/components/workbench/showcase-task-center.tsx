@@ -30,6 +30,11 @@ const labels:Record<Mode,string>={all:"任务中心",pending:"待确认",running
 const subtitles:Record<Mode,string>={all:"统一查看 AI 发起的任务、处理待确认事项，并追踪执行结果。",pending:"只显示需要人工决定或补充信息的事项，避免误执行。",running:"按当前执行阶段查看任务进度与预计完成时间。",completed:"查看执行结果、报告和同步记录；完成任务保持只读。",errors:"集中查看失败原因、权限问题及恢复建议。",scheduled:"按设定时间自动运行；统一管理频率、授权范围与执行结果。",archived:"存放已完成的历史任务，支持恢复和有条件地清理无引用记录。"};
 const key="shuomi-task-center-clean-v1";
 const scopedKey=(organizationId:string,memberId:string)=>key+":"+organizationId+":"+memberId;
+/** Historical six-scenario fixtures had a creation timestamp but no execution start.
+ * Their simulated execution starts at that existing fixture timestamp; user-authored
+ * pending tasks are not assigned an invented start time.
+ */
+const normalizeDemoStart=(tasks:ShowcaseTask[]):ShowcaseTask[]=>tasks.map(task=>!task.startedAt&&task.id.startsWith("suite-review-task-")&&task.createdAt&&["running","completed","errors"].includes(task.state)?{...task,startedAt:task.createdAt}:task);
 const mainScope=(organizationId:string,memberId:string)=>organizationId==="SM-ENT-000001"&&memberId==="admin";
 function stateLabel(t:ShowcaseTask){return t.state==="revision"?"待确认":t.state==="errors"?"异常":t.state==="scheduled"?"定时任务":labels[t.state]}
 /** The source POD review records own the approval status; project and task screens only read it. */
@@ -76,7 +81,7 @@ export function readShowcaseTaskCenterTasks(organizationId="SM-ENT-000001",membe
   const scopedBase=mainScope(organizationId,memberId)&&!fresh?base:[];
  try{
   const raw=sessionStorage.getItem(scopedKey(organizationId,memberId))??(mainScope(organizationId,memberId)?sessionStorage.getItem(key):null);
-  if(raw){const x:unknown=JSON.parse(raw);if(Array.isArray(x)){const list=x.filter((t):t is ShowcaseTask=>Boolean(t&&typeof t.id==="string"&&typeof t.name==="string"&&[...modes.filter(mode=>mode!=="archived"),"revision"].includes(t.state)));if(fresh)return applySourceStatus(list,organizationId,memberId);const custom=list.filter(t=>!t.id.startsWith("demo-task-"));const prior=new Map(list.filter(t=>t.id.startsWith("demo-task-")).map(t=>[t.id,t]));return applySourceStatus([...custom,...scopedBase.map(t=>{const old=prior.get(t.id);return old?{...t,state:old.state,progress:old.progress,history:old.history,conversation:old.conversation,result:old.result,time:old.time,paused:old.paused}:t})],organizationId,memberId)}}}catch{}return applySourceStatus(scopedBase,organizationId,memberId)}
+  if(raw){const x:unknown=JSON.parse(raw);if(Array.isArray(x)){const list=x.filter((t):t is ShowcaseTask=>Boolean(t&&typeof t.id==="string"&&typeof t.name==="string"&&[...modes.filter(mode=>mode!=="archived"),"revision"].includes(t.state)));if(fresh)return applySourceStatus(normalizeDemoStart(list),organizationId,memberId);const custom=list.filter(t=>!t.id.startsWith("demo-task-"));const prior=new Map(list.filter(t=>t.id.startsWith("demo-task-")).map(t=>[t.id,t]));return applySourceStatus([...custom,...scopedBase.map(t=>{const old=prior.get(t.id);return old?{...t,state:old.state,progress:old.progress,history:old.history,conversation:old.conversation,result:old.result,time:old.time,paused:old.paused}:t})],organizationId,memberId)}}}catch{}return applySourceStatus(scopedBase,organizationId,memberId)}
 export function saveShowcaseTaskCenterTasks(organizationId:string,memberId:string,tasks:ShowcaseTask[]){
  sessionStorage.setItem(scopedKey(organizationId,memberId),JSON.stringify(tasks));
  syncProjectCompletionFromTasks(organizationId,memberId,tasks);
