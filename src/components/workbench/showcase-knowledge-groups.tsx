@@ -163,14 +163,14 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
     <td className={styles.timeCell}>{item.updated?new Date(item.updated).toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,"-"):"—"}</td>
     <td><div className={styles.rowActions}>
      <button type="button" onClick={()=>setReading(item.id)}>查看</button>
-     <div className={styles.knowledgeMoreWrap}>
+     {item.origin!=="我的"?<button type="button" onClick={()=>{setMoveTarget(item.group);setMoveKnowledgeId(item.id);setMore(null)}}>移动分组</button>:<div className={styles.knowledgeMoreWrap}>
       <button type="button" aria-label={item.name+"的更多操作"} aria-expanded={more===item.id} aria-haspopup="menu" onClick={()=>{setMore(more===item.id?null:item.id);setMoveTarget(item.group)}}>更多</button>
       {more===item.id&&<div role="menu" aria-label={item.name+"的操作"} className={styles.knowledgeMoreMenu}>
        {item.origin==="我的"&&<button type="button" role="menuitem" onClick={()=>{setEditor(item.id);setEditName(item.name);setEditSections((item.definition?.kind==="knowledge"?item.definition:decodeResourceText("knowledge",item.name,item.description)).fields.map(field=>({key:field.key,title:field.label,body:field.value})));setEditGroup(item.group);setEditError("");setMore(null)}}>编辑知识</button>}
        <button type="button" role="menuitem" onClick={()=>{setMoveTarget(item.group);setMoveKnowledgeId(item.id);setMore(null)}}>移动分组</button>
        {item.origin==="我的"&&<><div className={styles.knowledgeMenuDivider}/><button type="button" role="menuitem" className={styles.knowledgeMenuDanger} onClick={()=>{setRemoveKnowledgeId(item.id);setMore(null)}}>移出知识库</button></>}
       </div>}
-     </div>
+     </div>}
     </div></td>
    </tr>)}
    {!visible.length&&<tr><td colSpan={4} className={styles.emptyCell}>{hasKnowledge?"没有符合条件的知识库":"暂无知识库"}</td></tr>}
