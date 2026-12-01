@@ -5,7 +5,7 @@ import {orderedProjectTasks,isFiniteExecutionTask} from "./project-step-order";
 import {suggestStageResourceIds} from "./project-execution-plan";
 
 export type EditableProjectStep={title:string;detail:string;period:string};
-export const lockedProjectTask=(task:Pick<ShowcaseTask,"state"|"result"|"sourceKind"|"sourceId">)=>["completed","running","errors","scheduled"].includes(task.state)||Boolean(task.result?.trim())||Boolean(task.sourceKind||task.sourceId);
+export const lockedProjectTask=(task:Pick<ShowcaseTask,"state"|"result"|"sourceKind"|"sourceId"|"businessPath">)=>["completed","running","errors","scheduled"].includes(task.state)||Boolean(task.result?.trim())||Boolean(task.sourceKind||task.sourceId||task.businessPath);
 export const editableProjectTasks=(tasks:readonly ShowcaseTask[],projectId:string)=>orderedProjectTasks(tasks.filter(task=>task.projectId===projectId&&isFiniteExecutionTask(task)));
 const normalizedDetail=(detail:string)=>detail.replace(/^按顺序\s*[·•]\s*/,"").trim();
 export function validateProjectRevision(original:readonly ShowcaseTask[],steps:readonly EditableProjectStep[]):string|null{
