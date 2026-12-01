@@ -243,7 +243,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
   {selectedMoreSkill&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMoreSkill(null)}}><section className={`${styles.groupDialog} ${styles.skillManageDialog}`} role="dialog" aria-modal="true" aria-label="技能更多操作">
     <header className={styles.skillDialogHeader}><div><small>我的技能 / 管理</small><h2>技能管理</h2></div><button type="button" onClick={()=>setMoreSkill(null)} aria-label="关闭更多操作">×</button></header>
     <div className={styles.skillManageBody}><div className={styles.skillSubject}><small>当前技能</small><strong>{selectedMoreSkill.name}</strong><span>{selectedMoreSkill.source==="我的创建"?"我的技能":"官方技能"}</span></div>
-    <section className={styles.skillManageSection}><h3>常用操作</h3>
+    <section className={styles.skillManageSection}><h3>常用操作</h3><button type="button" onClick={()=>{selectedMoreSkill.source==="我的创建"?setDetailSkill(selectedMoreSkill.name):setIntro(selectedMoreSkill.name);setMoreSkill(null)}}>查看技能内容</button>
       {selectedMoreSkill.source==="我的创建"&&<button type="button" onClick={()=>openSkillEditor(selectedMoreSkill.name)}>编辑技能内容</button>}
       <label className={styles.groupField}>移动到分组<select aria-label="移动技能分组" value={moveSkillGroup} onChange={e=>setMoveSkillGroup(e.target.value)}><option value="">未分组</option>{groupState.groups.map(g=><option key={g} value={g}>{g}</option>)}</select></label>
       <button type="button" className={styles.primary} disabled={moveSkillGroup===(groupState.assignments[selectedMoreSkill.key]||"")} onClick={()=>{commitGroups({...groupState,assignments:{...groupState.assignments,[selectedMoreSkill.key]:moveSkillGroup}},"所属分组已更新");setMoreSkill(null)}}>确认移动</button>
