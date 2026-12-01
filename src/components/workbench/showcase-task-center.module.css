@@ -202,3 +202,11 @@
 .root .columns:has(>b:nth-child(6)),.root .taskRow:has(>span:nth-child(5)){grid-template-columns:minmax(180px,2.4fr) minmax(130px,1.2fr) minmax(150px,1.2fr) minmax(115px,1fr) minmax(130px,1fr) minmax(100px,.8fr)!important}
 .root .taskRow>span:first-child strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .root .stateCell{display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+
+/* Preserve task execution operations under the approved single More entry. */
+.root .moreMenu{position:relative;min-width:78px;text-align:center}
+.root .moreMenu>summary{list-style:none;cursor:pointer;padding:6px 10px;border:1px solid var(--task-line);border-radius:6px;white-space:nowrap}
+.root .moreMenu>summary::-webkit-details-marker{display:none}
+.root .moreItems{position:absolute;right:0;top:calc(100% + 4px);z-index:30;display:grid;gap:5px;min-width:125px;padding:8px;background:var(--task-surface);border:1px solid var(--task-line);box-shadow:0 8px 20px #0003;border-radius:7px}
+.root .moreItems>button{width:100%;justify-self:stretch;white-space:nowrap}
+.root .table:has(.moreMenu[open]){overflow:visible}
