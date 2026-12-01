@@ -839,7 +839,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       }
       if(["copy","rerun"].includes(projectEntry.mode??"")){
         const source=projectEntry.project;
-        if(!source||source.status!=="已完成"||!source.finalAcceptance){onAction("原项目尚未完成验收，不能复制或再次执行");return;}
+        if(!source||source.status!=="已完成"){onAction("只有全部任务完成的项目才能再次执行或复制");return;}
         if(!editableProjectSteps.length||editableProjectSteps.some(step=>!step.title.trim()||!step.detail.trim())){onAction("请先确认至少一项有效任务");return;}
         try{
           const previous=readPreviewProjects(organizationId,memberId);
@@ -847,14 +847,16 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           const mode=projectEntry.mode as "copy"|"rerun";
           const next=prepareProjectReuse(source,originalTasks,previous,mode,crypto.randomUUID(),Date.now());
           const links=resolveSelectedLinks(matchingNames);
-          const chosenLinks=links.length?links:(source.links??[]).filter(link=>link.status==="演示可引用");
-          const stages=editableProjectSteps.map(step=>({title:step.title.trim(),detail:step.period+" · "+step.detail.trim(),state:"待开始" as const,resourceIds:suggestStageResourceIds({title:step.title,detail:step.detail},chosenLinks)}));
-          const name=projectName.trim()||next.name;
-          savePreviewProject({...next,name,goal:request,scope:validSelectedStores.join("、")||source.scope,links:chosenLinks,resources:chosenLinks.map(link=>link.label),stages,milestone:stages[0].title,started:false,updated:Date.now()},organizationId,memberId);
+          const chosenLinks=mode==="rerun"?(source.links??[]).filter(link=>link.status==="演示可引用"):links.length?links:(source.links??[]).filter(link=>link.status==="演示可引用");
+          const stages=mode==="rerun"?next.stages??[]:editableProjectSteps.map(step=>({title:step.title.trim(),detail:step.period+" · "+step.detail.trim(),state:"待开始" as const,resourceIds:suggestStageResourceIds({title:step.title,detail:step.detail},chosenLinks)}));
+          const name=mode==="rerun"?next.name:projectName.trim()||next.name;
+          savePreviewProject({...next,name,goal:mode==="rerun"?source.goal:request,scope:mode==="rerun"?source.scope:validSelectedStores.join("、")||source.scope,links:chosenLinks,resources:chosenLinks.map(link=>link.label),stages,milestone:stages[0].title,started:false,updated:Date.now()},organizationId,memberId);
+          const launched=mode==="rerun"?confirmPlannedProject(organizationId,memberId,next.id):null;
+          if(mode==="rerun"&&!launched?.ok){onAction(launched?.message||"启动新一轮任务失败");return;}
           setLinkedProjectId(next.id);
           setExistingProjectId(next.id);
-          setMessages(old=>[...old,{id:Date.now(),role:"assistant",createdProjectId:next.id,text:(mode==="copy"?"已按确认的方案创建独立项目":"已按确认的方案建立新一轮项目")+"「"+name+"」。原项目历史与任务结果保持不变，请在新项目中检查并启动。"}]);
-          setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");onAction("新项目计划已保存，尚未启动执行");return;
+          setMessages(old=>[...old,{id:Date.now(),role:"assistant",createdProjectId:next.id,text:mode==="copy"?"已创建独立可编辑的项目副本「"+name+"」，尚未启动；原项目历史与结果不变。":"已按原计划建立第"+next.executionRound+"次执行「"+name+"」，新任务按顺序进入待确认；不会自动宣称执行成功。"}]);
+          setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");onAction(mode==="rerun"?"新一轮任务已启动，等待真实业务处理":"项目副本已保存，尚未启动");return;
         }catch{onAction("保存复用项目计划失败，请检查资源与存储权限");return;}
       }
       if(linkedProjectId){onAction("当前会话已经关联项目，请继续描述工作或新建会话。");setConfirmation(false);return;}
@@ -911,7 +913,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         {modeIndex===2&&planDetailExpanded&&<div className={styles.projectPlan}>
           <section className={styles.projectGoalCompact}>
             <div className={styles.projectGoalCompactTop}>
-              <div className={styles.projectGoalCompactTitle}><strong>{projectName.trim()||"新建项目"}</strong>{!lockedOriginalTasks.length&&<button type="button" onClick={()=>setProjectNameEditing(value=>!value)}>{projectNameEditing?"完成":"修改名称"}</button>}</div>
+              <div className={styles.projectGoalCompactTitle}><strong>{projectName.trim()||"新建项目"}</strong>{!lockedOriginalTasks.length&&projectEntry.mode!=="rerun"&&<button type="button" onClick={()=>setProjectNameEditing(value=>!value)}>{projectNameEditing?"完成":"修改名称"}</button>}</div>
               <button type="button" className={styles.projectTextButton} onClick={()=>setPlanDetailExpanded(false)}>返回摘要</button>
             </div>
             {projectNameEditing&&<input className={styles.projectGoalCompactInput} aria-label="项目名称" value={projectName} onChange={event=>{setProjectName(event.target.value);setProjectPlanCheck(null)}} placeholder={planningText.split(/[，。；\n]/)[0].slice(0,32)||"输入项目名称"}/>}
@@ -927,6 +929,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
               <button type="button" onClick={()=>setProjectPlanCheck(null)}>关闭</button>
             </div>}
           </section>
+          {projectEntry.mode==="rerun"&&<p role="status" className={styles.conversationPlanNeeds}>再次执行：沿用原项目任务及资源，建立新的执行轮次并创建待处理任务。要修改方案请使用「复制项目」。</p>}
+          {projectEntry.mode==="copy"&&<p role="status" className={styles.conversationPlanNeeds}>复制项目：新建可编辑的项目草案，不自动启动。</p>}
           {(!existingProjectId||projectEntry.mode==="plan")&&<>
           {lockedOriginalTasks.length>0&&<p role="status" className={styles.conversationPlanNeeds}>正在修改当前项目：已执行与已关联原业务的任务保持锁定；可修改后续未执行任务、增加新任务及引用资源。确认后更新原项目，不会创建新项目。</p>}
            <div className={styles.projectPlanColumns} data-compact="true">
