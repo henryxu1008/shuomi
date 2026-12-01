@@ -76,7 +76,8 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
   return link;
  })??[];
 
- const projectCompleted=summary.total>0&&summary.completed===summary.total;
+ const projectCompleted=summary.status==="已完成"||(detail?.status==="已归档"&&summary.total>0&&summary.completed===summary.total);
+ const mayGenerateFinalReport=summary.status==="已完成"&&detail?.status!=="已归档"&&detail?.lifecycle!=="stopped"&&detail?.lifecycle!=="paused";
   const availableProjectResources=resourcePicker==="store"?readDemoStoreBindings(organizationId).filter(store=>(memberId==="admin"||store.ownerMemberId===memberId)&&!store.archived&&!!store.platformStoreId&&!store.connectionIssue&&demoStoreServiceActive(store)).map(store=>({kind:"store" as const,id:store.id,label:store.name+" · "+store.region,path:"/workbench/stores?storeId="+encodeURIComponent(store.id)})):resourcePicker==="batch"?readDemoCollectionBatches(organizationId,memberId).map(batch=>({kind:"batch" as const,id:batch.id,label:batch.name+" · "+batch.products.length+"款商品",path:"/workbench/data/mine"})):resourcePicker==="skill"?readPersonalPreviewSkills(organizationId,memberId).filter(x=>x.id).map(x=>({kind:"skill" as const,id:x.id!,label:x.name,path:"/workbench/agents/skills/mine"})):resourcePicker==="knowledge"?readKnowledgeState(organizationId,memberId).items.map(x=>({kind:"knowledge" as const,id:x.id,label:x.name,path:"/workbench/ai/knowledge/mine"})):resourcePicker==="report"?readPreviewReports(organizationId,memberId).reports.map(x=>({kind:"report" as const,id:x.id,label:x.title,path:"/workbench/ai/reports/all"})):[];
  const visibleProjectResources=availableProjectResources.filter(x=>x.label.toLocaleLowerCase().includes(resourceQuery.toLocaleLowerCase())&&(!detail?.links?.some(link=>link.kind===x.kind&&link.id===x.id)));
  const attachResource=(item:(typeof availableProjectResources)[number])=>{
@@ -273,8 +274,8 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  <section className={s.projectWorkspacePanel}><h3>项目成果</h3>
  <div className={s.projectWorkspaceResult}><strong>{projectCompleted?"已完成":"执行进度"}</strong><p className={s.projectTaskResourceHint}>{summary.completed}/{summary.total} 项任务完成 · {derivedProgress??0}%</p><div className={s.projectProgressTrack}><span style={{width:(derivedProgress??0)+"%"}}/></div></div>
  {linkedReports.length>0?<section aria-label="最终报告">{linkedReports.map(r=><div className={s.projectWorkspaceResult} key={r.id}><strong>最终报告 · {r.title}</strong><button type="button" onClick={()=>previewResource("report",r.id)}>查看报告</button></div>)}</section>:
- projectCompleted?<div className={s.projectWorkspaceResult}><strong>最终报告</strong><p className={s.projectTaskResourceHint}>全部任务已完成，可自行选择是否生成最终报告，不影响项目完成状态。</p><button type="button" className={s.primary} onClick={()=>{close();router.push("/workbench/ai/chat/new?preview=1&reportMode=create&projectId="+encodeURIComponent(detail.id))}}>生成最终报告</button></div>:
- <p className={s.projectTaskResourceHint}>项目完成后可选择生成最终报告。</p>}
+ mayGenerateFinalReport?<div className={s.projectWorkspaceResult}><strong>最终报告</strong><p className={s.projectTaskResourceHint}>全部任务已完成，可自行选择是否生成最终报告，不影响项目完成状态。</p><button type="button" className={s.primary} onClick={()=>{close();router.push("/workbench/ai/chat/new?preview=1&reportMode=create&projectId="+encodeURIComponent(detail.id))}}>生成最终报告</button></div>:
+ <p className={s.projectTaskResourceHint}>{detail.status==="已归档"?"当前项目已归档，暂无最终报告。":"项目完成后可选择生成最终报告。"}</p>}
  </section>
  </div></div>
  <footer className={s.projectDialogFooter}>{confirm?<><span>{confirm==="archive"?"确认归档项目？全部任务完成后可以归档，成果与历史记录保留。":"确认恢复项目？原有执行记录与报告保留，不自动执行任务。"}</span><button type="button" onClick={()=>setConfirm(null)}>取消</button><button type="button" className={s.primary} onClick={archive}>确认{confirm==="archive"?"归档":"恢复"}</button></>:<>
