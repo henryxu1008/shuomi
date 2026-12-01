@@ -160,7 +160,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
     <td><strong title={item.name}>{item.name}</strong></td><td>{item.origin==="我的"?"自主创建":"官方提供"}</td>
     <td className={styles.timeCell}>{item.updated?new Date(item.updated).toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,"-"):"—"}</td>
     <td><div className={styles.rowActions}>
-     <button type="button" onClick={()=>setReading(item.id)}>查看内容</button>
+     <button type="button" onClick={()=>setReading(item.id)}>查看</button>
      <button type="button" aria-label={item.name+"的更多操作"} onClick={()=>{setMore(more===item.id?null:item.id);setMoveTarget(item.group)}}>更多</button>
     </div></td>
    </tr>)}
@@ -180,7 +180,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
   {more&&state.items.some(x=>x.id===more)&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMore(null)}}><section className={`${styles.dialog} ${styles.manageDialog}`} role="dialog" aria-modal="true" aria-label="知识库管理">
    <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 管理</small><h2>知识管理</h2></div><button type="button" aria-label="关闭更多操作" onClick={()=>setMore(null)}>×</button></header>
    <div className={styles.manageSubject}><small>当前知识库</small><strong>{state.items.find(x=>x.id===more)?.name}</strong></div>
-   <section className={styles.manageSection}><h3>常用操作</h3>
+   <section className={styles.manageSection}><h3>常用操作</h3><button type="button" onClick={()=>{const item=state.items.find(x=>x.id===more);if(!item)return;setMore(null);router.push("/workbench/ai/chat/new?preview=1&knowledgeMode=reference&knowledgeId="+encodeURIComponent(item.id)+"&knowledgeName="+encodeURIComponent(item.name))}}>使用知识库</button>
     {state.items.find(x=>x.id===more)?.origin==="我的"&&<button type="button" onClick={()=>{const item=state.items.find(x=>x.id===more);if(!item)return;setEditor(item.id);setEditName(item.name);setEditSections((item.definition?.kind==="knowledge"?item.definition:decodeResourceText("knowledge",item.name,item.description)).fields.map(field=>({key:field.key,title:field.label,body:field.value})));setEditGroup(item.group);setEditError("");setMore(null)}}>编辑知识内容</button>}
     <label className={styles.editField}>移动到分组<select aria-label="移动到分组" value={moveTarget} onChange={e=>setMoveTarget(e.target.value)}><option value="">未分组</option>{state.groups.map(g=><option key={g} value={g}>{g}</option>)}</select></label>
     <button type="button" className={styles.primary} disabled={state.items.find(x=>x.id===more)?.group===moveTarget} onClick={()=>{
