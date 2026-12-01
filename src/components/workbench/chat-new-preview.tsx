@@ -814,7 +814,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         if(!existing){onAction("所选项目不存在或已归档，请重新选择");return;}
         if(projectEntry.mode==="plan"){
           if(existing.started){
-            const outcome=confirmStartedProjectRevision(organizationId,memberId,existing.id,editableProjectSteps,existing.links);
+            const outcome=confirmStartedProjectRevision(organizationId,memberId,existing.id,editableProjectSteps,resolveSelectedLinks(matchingNames));
             onAction(outcome.message);
             if(!outcome.ok)return;
             setMessages(current=>[...current,{id:Date.now(),role:"assistant",createdProjectId:existing.id,text:outcome.message+" 请返回原项目查看新的待确认任务。"}]);
@@ -907,7 +907,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
             </div>}
           </section>
           {(!existingProjectId||projectEntry.mode==="plan")&&<>
-          {lockedOriginalTasks.length>0&&<p role="status" className={styles.conversationPlanNeeds}>正在修改当前项目：已执行任务保持锁定，只允许调整后续任务或添加任务。确认后更新原项目，不会创建新项目。</p>}
+          {lockedOriginalTasks.length>0&&<p role="status" className={styles.conversationPlanNeeds}>正在修改当前项目：已执行与已关联原业务的任务保持锁定；可修改后续未执行任务、增加新任务及引用资源。确认后更新原项目，不会创建新项目。</p>}
            <div className={styles.projectPlanColumns} data-compact="true">
            <section className={`${styles.projectPlanBlock} ${styles.projectStagesBlock}`} aria-label="项目执行计划">
             <div className={styles.projectPlanHeading}><div className={styles.projectSectionTitle}><span className={styles.projectSectionIndex}>01</span><strong>项目任务计划</strong></div><div className={styles.planningHeadingActions}><small>共 {editableProjectSteps.length} 项任务</small><button type="button" className={styles.projectTextButton} onClick={()=>{setProjectEditingStep(editableProjectSteps.length);setProjectSteps(rows=>[...(rows??projectPlan.stages),{title:"",detail:"",period:"按顺序"}])}}>+ 添加任务</button></div></div>
