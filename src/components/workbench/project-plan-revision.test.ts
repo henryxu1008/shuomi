@@ -17,5 +17,7 @@ describe("running-project plan revision protections",()=>{
   expect(lockedProjectTask(base("errors","异常","保留证据"))).toBe(true);
   expect(lockedProjectTask({...base("pending","待确认","旧结果"),result:"已有业务回执"})).toBe(true);
   expect(lockedProjectTask(base("pending","待确认","待处理"))).toBe(false);
+  expect(lockedProjectTask(base("scheduled","未开始","后续计划"))).toBe(false);
+  expect(lockedProjectTask({...base("pending","待执行","已有资源关联"),sourceKind:"listing",sourceId:"test-listing"})).toBe(false);
  });
 });
