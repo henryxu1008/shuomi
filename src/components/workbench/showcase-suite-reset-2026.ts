@@ -98,6 +98,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
   };
   add("pod",[
    {name:"核对POD演示批次和颜色尺码",description:"已核对现有演示批次，不代表印花或产品图审核通过。",scope:batch?.name??"POD 批次待选择",state:"completed",progress:100,time:"模拟完成",result:"仅完成已有批次及颜色尺码资料核对。"+(batch?" 批次："+batch.id:" 当前缺少既有演示批次。")},
+   {name:"核对POD审核来源记录",description:"模拟正在核对已有印花与SKU关联数据，不自动批准审核，也不会修改原POD素材。",scope:"POD 资料检查",state:"running",progress:45,time:"演示执行中"},
    {name:"POD 印花审核及 SKU 关联确认",description:"需到现有 POD 素材管理工具逐图检查审核结果，不能由项目直接批准。",scope:"POD 图片审核",state:"pending",progress:0,time:"需人工确认",businessPath:"/workbench/tools/mine?tool=pod&tab=review",businessLabel:"POD 素材管理工具"},
    {name:"逐 SKU 产品图检查与刊登准备",description:"前置审核通过后核对各 SKU 商品图，缺少真实平台回执时不显示已刊登。",scope:"POD 商品图",state:"pending",progress:0,time:"前置任务未完成",businessPath:"/workbench/tools/mine?tool=pod&tab=review",businessLabel:"POD 素材管理工具"}
   ]);
@@ -133,7 +134,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
   // The POD example is already partly completed; add a separately running flow
   // by using a genuine running task rather than introducing a seventh project.
   // Project growth remains pending to exercise the review gate.
-  const projects:PreviewProject[]=projectDefs.map((definition,index)=>{
+  const projects:PreviewProject[]=projectDefs.map((definition,index):PreviewProject=>{
    const related=rows.filter(task=>task.projectId===pid(definition.key)&&task.state!=="scheduled");
    const completed=related.filter(task=>task.state==="completed").length;
    const store=target[definition.key as keyof typeof target];
@@ -161,11 +162,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
      resourceIds:task.resourceIds,state:task.state==="completed"?"已完成":task.state==="running"?"进行中":task.state==="errors"?"异常":"待确认"}))
    };
   });
-  // The screenshots show a running-project tab. Keep one active task in the POD
-  // workflow only if it cannot skip the pending print review: instead use a
-  // separate scheduled plan's execution state on a running project.
-  const active=projects.find(p=>p.id===pid("pod"));
-  if(active){active.status="进行中";active.progress=Math.round(100/3);}
+
   // Strict referential checks prevent broken resource names and foreign store IDs.
   const ids=new Set([...knowledge.map(k=>k.id),...skills.map(sk=>sk.id),...reports.map(r=>r.id),...(batch?[batch.id]:[])]);
   for(const row of rows){
