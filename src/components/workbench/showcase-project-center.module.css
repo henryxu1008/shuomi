@@ -358,3 +358,10 @@
 .projectWorkspacePanel:last-child>.projectPlanNotice{margin-top:13px}
 .projectWorkspacePanel:last-child>.projectWorkspaceResult strong{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .projectWorkspacePanel:last-child>button{margin-top:14px;min-height:38px}
+
+
+.projectManageMenu{position:relative;display:inline-flex;align-items:center}
+.projectManageMenu summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:7px;padding:8px 14px;min-height:34px;display:flex;align-items:center;color:var(--text);font-size:13px}
+.projectManageMenu summary::-webkit-details-marker{display:none}
+.projectManageActions{position:absolute;bottom:calc(100% + 9px);right:0;z-index:30;min-width:154px;display:grid;gap:4px;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--panel);box-shadow:0 10px 26px rgba(0,0,0,.17)}
+.projectManageActions button{width:100%;text-align:left;justify-content:flex-start;white-space:nowrap}
