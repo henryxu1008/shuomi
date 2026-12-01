@@ -222,3 +222,7 @@
 .root .table:has(.moreMenu[open]){overflow:visible!important}
 .root .taskRow:has(.moreMenu[open]){position:relative;z-index:55}
 .root .moreItems{z-index:60}
+
+/* The task execution-status column is exclusively a single status badge. Progress belongs in task detail, not beside the badge. */
+.root .stateCell{display:flex;align-items:center;justify-content:center;min-height:34px;gap:0}
+.root .stateCell>b{white-space:nowrap;margin:0}
