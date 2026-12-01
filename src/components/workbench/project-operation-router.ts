@@ -10,8 +10,8 @@ export type ProjectRoute={operation:ProjectOperation;mode:"inline"|"business"|"b
 const rules:Record<Exclude<ProjectOperation,"project.inspect"|"store.check">,{prefixes:readonly string[];label:string}>={
  "listing.review":{prefixes:["/workbench/listing","/workbench/listing/missing","/workbench/listing/review"],label:"前往刊登管理"},
  "order.fulfill":{prefixes:["/workbench/store-orders"],label:"前往订单履约"},
- "goal.review":{prefixes:["/workbench/cockpit"],label:"前往经营目标"},
- "analysis.review":{prefixes:["/workbench/cockpit"],label:"前往经营预警"},
+ "goal.review":{prefixes:["/workbench/overview/goals"],label:"前往目标管理"},
+ "analysis.review":{prefixes:["/workbench/overview/alerts"],label:"前往经营预警"},
  "pod.review":{prefixes:["/workbench/tools/mine"],label:"前往 POD 管理工具"},
  "product.review":{prefixes:["/workbench/store-products"],label:"前往店铺商品"}
 };
@@ -23,7 +23,7 @@ function knownPath(raw:string,operation:Exclude<ProjectOperation,"project.inspec
   if(url.origin!=="https://example.invalid")return;
   if(!rules[operation].prefixes.includes(url.pathname))return;
   // Permit only record-specific selection parameters; ignore any arbitrary query data.
-  const allowed=new Set(["storeId","orderId","taskId","tool","tab","printId","version"]);
+  const allowed=new Set(["storeId","orderId","taskId","goalId","tool","tab","printId","version"]);
   const clean=new URLSearchParams();
   url.searchParams.forEach((value,key)=>{if(allowed.has(key)&&value.length<=180)clean.set(key,value)});
   return url.pathname+(clean.size?"?"+clean.toString():"");
