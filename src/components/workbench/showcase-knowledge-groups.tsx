@@ -154,17 +154,17 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
    <div className={styles.actions}><button type="button" onClick={()=>setOpen(true)}>管理分组</button></div>
   </section>
   {notice&&<p className={styles.notice} role="status">{notice}</p>}
-  <div className={styles.tableWrap}><table className={styles.table}><colgroup><col style={{width:"28%"}}/><col style={{width:"12%"}}/><col style={{width:"17%"}}/><col style={{width:"16%"}}/><col style={{width:"27%"}}/></colgroup>
-   <thead><tr><th>知识库名称</th><th>来源</th><th>内容章节</th><th>最近更新</th><th>操作</th></tr></thead>
+  <div className={styles.tableWrap}><table className={styles.table}><colgroup><col style={{width:"42%"}}/><col style={{width:"18%"}}/><col style={{width:"20%"}}/><col style={{width:"20%"}}/></colgroup>
+   <thead><tr><th>知识库名称</th><th>创建来源</th><th>最近更新</th><th>操作</th></tr></thead>
    <tbody>{displayed.map(item=><tr key={item.id}>
-    <td><strong title={item.name}>{item.name}</strong></td><td>{item.origin}</td><td>{(item.definition?.kind==="knowledge"?item.definition:decodeResourceText("knowledge",item.name,item.description)).fields.filter(field=>field.value.trim()).length} 节</td>
+    <td><strong title={item.name}>{item.name}</strong></td><td>{item.origin==="我的"?"自主创建":"官方提供"}</td>
     <td className={styles.timeCell}>{item.updated?new Date(item.updated).toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,"-"):"—"}</td>
     <td><div className={styles.rowActions}>
      <button type="button" onClick={()=>setReading(item.id)}>查看内容</button>
      <button type="button" aria-label={item.name+"的更多操作"} onClick={()=>{setMore(more===item.id?null:item.id);setMoveTarget(item.group)}}>更多</button>
     </div></td>
    </tr>)}
-   {!visible.length&&<tr><td colSpan={5} className={styles.emptyCell}>{hasKnowledge?"没有符合条件的知识库":"暂无知识库"}</td></tr>}
+   {!visible.length&&<tr><td colSpan={4} className={styles.emptyCell}>{hasKnowledge?"没有符合条件的知识库":"暂无知识库"}</td></tr>}
   </tbody></table></div>
 {visible.length>10&&<div className={styles.pagination}><span>每页10条 · 第 {currentPage} / {totalPages} 页</span><div><button type="button" disabled={currentPage<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={currentPage>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>下一页</button></div></div>}
   {selectedKnowledge&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setReading(null)}}><section className={`${styles.dialog} ${styles.detailDialog}`} role="dialog" aria-modal="true" aria-label="知识库完整内容">
