@@ -181,7 +181,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
       title:task.name,
       detail:task.description,
       resourceIds:task.resourceIds,
-      state:task.state==="completed"?"已完成":task.state==="running"?"进行中":task.state==="errors"||task.state==="revision"?"异常":"待确认"
+      state:(task.state==="completed"?"已完成":task.state==="running"?"进行中":task.state==="errors"||task.state==="revision"?"异常":"待确认") as "已完成"|"进行中"|"异常"|"待确认"
     }))
    }));
   // Refuse to replace the suite if a linked resource is missing or belongs to another scenario.
