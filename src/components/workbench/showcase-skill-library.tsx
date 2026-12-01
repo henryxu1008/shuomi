@@ -11,6 +11,7 @@ import {readPreviewProjects} from "./showcase-project-data";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {updateKnowledgeVersion,updateKnowledgeHistory,versionNumber,type KnowledgeRevision} from "./knowledge-version-history";
 import {ResourceVersionDialog} from "./resource-version-dialog";
+import {activeResourceUsage} from "./resource-removal-usage";
 type SkillPart={key:string;title:string;body:string};
 function splitSkillDefinition(value:string):SkillPart[]{
  const parts=value.split(/(?=【[^】]+】)/g).filter(x=>x.trim());
@@ -132,9 +133,8 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const removeSkill=()=>{
   const skill=personal.find(item=>"personal:"+item.name===removeSkillKey);
   if(!skill){setRemoveSkillKey(null);return}
-  // Keep links in existing projects valid.
-  const links=readPreviewProjects(organizationId,memberId).filter(project=>project.links?.some(link=>link.kind==="skill"&&(link.id===skill.id||link.label===skill.name)));
-  if(links.length){setGroupNotice("该技能被 "+links.length+" 个项目引用，请先从项目解除引用");setRemoveSkillKey(null);return}
+  const usage=activeResourceUsage(organizationId,memberId,"skill",skill.id||skill.name,skill.name);
+  if(usage.total){setGroupNotice("该技能仍被 "+usage.projects+" 个未完成项目、"+usage.tasks+" 个未完成任务引用，请完成或解除关联后移除");setRemoveSkillKey(null);return}
   const next=personal.filter(item=>item!==skill);
   try{sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify(next));setPersonal(next);setGroupNotice("技能已移出我的技能");setRemoveSkillKey(null);window.dispatchEvent(new CustomEvent("shuomi-skills-changed",{detail:{organizationId,memberId}}));}catch{setGroupNotice("移出技能失败")}
  };
@@ -298,7 +298,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
   </div>{editError&&<p className={styles.skillEditError} role="alert">{editError}</p>}
   <footer className={styles.skillDialogFooter}><button type="button" onClick={()=>setEditSkillId(null)}>取消</button><button type="submit" className={styles.primary}>保存修改</button></footer>
  </form></div>}
- {removeSkillKey&&<div className={styles.groupOverlay}><section className={styles.groupDialog} role="alertdialog" aria-modal="true" aria-label="移出技能确认"><header><h2>移出我的技能？</h2></header><p>移出后此技能将不再出现在我的技能中。若有项目引用，系统将阻止删除。</p><footer><button type="button" onClick={()=>setRemoveSkillKey(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={removeSkill}>确认移出</button></footer></section></div>}
+ {removeSkillKey&&<div className={styles.groupOverlay}><section className={styles.groupDialog} role="alertdialog" aria-modal="true" aria-label="移出技能确认"><header><h2>移出我的技能？</h2></header><p>移出后此技能将不再出现在我的技能中。已完成项目及任务不阻止移出；未完成的关联需要先完成或解除。</p><footer><button type="button" onClick={()=>setRemoveSkillKey(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={removeSkill}>确认移出</button></footer></section></div>}
  <dialog ref={dialog} className={styles.introDialog} onClose={()=>setIntro(null)} aria-label="官方技能介绍">{selected&&<><header><div><small>我的技能 / 官方技能</small><h2>{selected[0]}</h2></div><button type="button" onClick={()=>setIntro(null)} aria-label="关闭官方技能介绍">×</button></header><div className={styles.officialDialogBody}><section><h3>技能简介</h3><p>{selected[1]}</p></section><section><h3>适用范围</h3><p>{selected[2]}</p></section><section><h3>使用提醒与限制</h3><p>{selected[4]}</p></section><p className={styles.skillCaution}>技能已启用不代表已接入真实业务执行服务。</p></div><footer className={styles.skillDialogFooter}><button type="button" onClick={()=>setIntro(null)}>关闭</button><button type="button" className={styles.primary} onClick={()=>{chat("reference",selected[0]);setIntro(null)}}>使用技能</button></footer></>}</dialog>
  </main>
 }
