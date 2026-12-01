@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {orderedProjectTasks,firstIncompleteTaskIndex,isFiniteExecutionTask} from "./project-step-order";
+import {orderedProjectTasks,firstIncompleteTaskIndex,isFiniteExecutionTask,projectTaskPositionLabel} from "./project-step-order";
 import {summarizeProjectWorkflow,type PreviewProject} from "./showcase-project-data";
 
 describe("project tasks follow a single confirmed sequence",()=>{
@@ -28,5 +28,17 @@ describe("project tasks follow a single confirmed sequence",()=>{
   expect(result.total).toBe(3);
   expect(result.completed).toBe(1);
   expect(result.progress).toBe(33);
+ });
+});
+
+describe("uniform current-task label",()=>{
+ it("uses the earliest unfinished sequential task instead of arbitrary milestone text",()=>{
+  expect(projectTaskPositionLabel([{sequence:3,state:"pending"},{sequence:1,state:"completed"},{sequence:2,state:"pending"}],true,3)).toBe("正在执行任务二");
+  expect(projectTaskPositionLabel([{state:"completed"},{state:"completed"}],true,2)).toBe("全部任务已完成");
+  expect(projectTaskPositionLabel([],false,3)).toBe("待启动任务一");
+  expect(projectTaskPositionLabel([],false,0)).toBe("尚未规划任务");
+ });
+ it("does not use scheduled monitoring tasks as execution steps",()=>{
+  expect(projectTaskPositionLabel([{state:"scheduled"},{state:"completed",sequence:1},{state:"running",sequence:2}],true,2)).toBe("正在执行任务二");
  });
 });

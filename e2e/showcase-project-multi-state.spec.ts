@@ -1,5 +1,9 @@
 import {expect,test} from "@playwright/test";
 
+async function projectAction(row:import("@playwright/test").Locator,name:string){
+ await row.locator("summary").filter({hasText:"更多"}).click();
+ await row.getByRole("button",{name,exact:true}).click();
+}
 async function openProjects(page:import("@playwright/test").Page){
  await page.goto("/shuomi/#/workbench/ai/projects/mine");
  await expect(page.locator('[data-project-showcase="true"]')).toBeVisible();
@@ -51,7 +55,7 @@ test("new projects have different states while existing store IDs are reused",as
 
 test("POD project displays its actual batch, connected skill and original review task",async({page})=>{
  await openProjects(page);
- await page.locator('tr[data-project-id="suite26-project-pod"]').getByRole("button",{name:"查看详情"}).click();
+ await projectAction(page.locator('tr[data-project-id="suite26-project-pod"]'),"查看详情");
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail.getByRole("heading",{name:"当前任务资源"})).toBeVisible();
  const batch=detail.locator('[class*="projectWorkspaceResource"]').filter({hasText:"SDS POD · 2款公开目录商品（演示）"});
@@ -83,7 +87,7 @@ test("project completion follows actual task states without a second approval an
  await openProjects(page);
  const growth=page.locator('tr[data-project-id="suite26-project-growth"]');
  await expect(growth.locator('[data-status]')).toHaveText("待确认");
- await growth.getByRole("button",{name:"查看详情"}).click();
+ await projectAction(growth,"查看详情");
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail.getByRole("heading",{name:"项目成果"})).toBeVisible();
  await expect(detail.locator('[data-status]')).toHaveText("待确认");
@@ -117,7 +121,7 @@ test("project completion follows actual task states without a second approval an
  await detail.getByRole("button",{name:"关闭项目详情"}).click();
  const finished=page.locator('tr[data-project-id="suite26-project-finished"]');
  await expect(finished.locator('[data-status]')).toHaveText("已完成");
- await finished.getByRole("button",{name:"查看详情"}).click();
+ await projectAction(finished,"查看详情");
  await expect(detail.getByRole("heading",{name:"项目成果"})).toBeVisible();
  await expect(detail.locator('[data-status]')).toHaveText("已完成");
  await expect(detail.getByText("2/2 项完成",{exact:false})).toBeVisible();
@@ -146,7 +150,7 @@ test("project completion follows actual task states without a second approval an
 
 test("confirmed project shows one ordered execution list and does not allow mid-flight changes",async({page})=>{
  await openProjects(page);
- await page.locator('tr[data-project-id="suite26-project-listing"]').getByRole("button",{name:"查看详情"}).click();
+ await projectAction(page.locator('tr[data-project-id="suite26-project-listing"]'),"查看详情");
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail.getByRole("heading",{name:"任务分解与执行"})).toBeVisible();
  const steps=detail.locator("section[aria-label=\"任务分解与执行\"]");
@@ -177,7 +181,7 @@ test("refresh keeps the fresh demo instead of restoring the old six fixtures",as
 
 test("POD sequence shows completed step, actionable review, and queued downstream image workflow",async({page})=>{
  await openProjects(page);
- await page.locator('tr[data-project-id="suite26-project-pod"]').getByRole("button",{name:"查看详情"}).click();
+ await projectAction(page.locator('tr[data-project-id="suite26-project-pod"]'),"查看详情");
  const detail=page.getByRole("dialog",{name:"项目详情"});
  const rows=detail.locator("[data-task-id]");
  await expect(rows).toHaveCount(3);
@@ -193,7 +197,8 @@ test("completed projects can be copied or rerun without erasing finished results
  await openProjects(page);
  const original=page.locator('tr[data-project-id="suite26-project-finished"]');
  await expect(original.locator('[data-status]')).toHaveText("已完成");
- await original.getByRole("button",{name:"再次执行"}).click();
+ await expect(original.locator("td").nth(2)).toHaveText("全部任务已完成");
+ await projectAction(original,"再次执行");
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail).toContainText("第2次执行");
  await expect(detail.getByRole("button",{name:"确认计划并启动"})).toBeEnabled();
@@ -211,7 +216,7 @@ test("completed projects can be copied or rerun without erasing finished results
  expect(rerun.newResultCount).toBe(0);
  expect(rerun.newStages).toEqual(["待开始","待开始"]);
  await detail.getByRole("button",{name:"关闭项目详情"}).click();
- await original.getByRole("button",{name:"复制项目"}).click();
+ await projectAction(original,"复制项目");
  await expect(detail).toContainText("副本");
  const copy=await page.evaluate(()=>{
   const projects=JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]");

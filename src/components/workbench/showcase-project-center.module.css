@@ -368,3 +368,13 @@
 
 /* Completed projects can be reused without crowding the action column. */
 .projectListActions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.projectListActions button{white-space:nowrap;min-height:31px;padding:5px 9px;font-size:12px}.projectDialogFooter{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+
+/* Compact project row actions; the action menu must not expand each row. */
+.projectMoreMenu{position:relative;display:inline-flex;align-items:center}
+.projectMoreMenu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-width:68px;min-height:34px;border:1px solid var(--line);border-radius:7px;padding:6px 12px;color:var(--text);font-size:13px;white-space:nowrap}
+.projectMoreMenu>summary::-webkit-details-marker{display:none}
+.projectMoreActions{position:absolute;right:0;top:calc(100% + 5px);z-index:40;min-width:138px;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.projectMoreMenu:not([open]) .projectMoreActions{display:none}
+.projectMoreActions button{width:100%;text-align:left;justify-content:flex-start;white-space:nowrap;min-height:32px;padding:6px 10px;font-size:13px}
+.tableWrap:has(.projectMoreMenu[open]){overflow:visible}
+@media(max-width:950px){.projectMoreActions{position:static;box-shadow:none;margin-top:5px}.tableWrap:has(.projectMoreMenu[open]){overflow-x:auto}}

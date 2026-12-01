@@ -9,3 +9,21 @@ export function isFiniteExecutionTask(task:{state:string;sourceKind?:string}){
 export function firstIncompleteTaskIndex<T extends {state:string;sourceKind?:string}>(tasks:readonly T[]):number{
  return tasks.findIndex(task=>isFiniteExecutionTask(task)&&task.state!=="completed");
 }
+
+/** One predictable task-position label instead of free-form milestone names. */
+export function projectTaskPositionLabel(
+ tasks:readonly {sequence?:number;state:string;sourceKind?:string}[],
+ started:boolean,
+ plannedSteps:number,
+ archived=false
+):string{
+ const executable=orderedProjectTasks(tasks.filter(isFiniteExecutionTask));
+ const total=executable.length||plannedSteps;
+ if(!total)return archived?"已归档":"尚未规划任务";
+ if(!started)return "待启动任务一";
+ if(executable.length&&executable.every(task=>task.state==="completed"))return "全部任务已完成";
+ const current=firstIncompleteTaskIndex(executable);
+ const index=current>=0?current:0;
+ const number=["一","二","三","四","五","六","七","八","九","十"][index]??String(index+1);
+ return "正在执行任务"+number;
+}
