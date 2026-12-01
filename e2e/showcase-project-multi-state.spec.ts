@@ -30,7 +30,7 @@ test("six freshly rebuilt project cases are connected to real existing demo stor
 });
 test("project detail shows selected-task resources and only final report in completed project",async({page})=>{
  await openProjects(page);
- await page.locator('tr[data-project-id="suite-review-project-pod"]').locator("summary").click();
+ await expect(page.locator('tr[data-project-id="suite-review-project-pod"]').locator("summary")).toHaveCount(0);
  await page.locator('tr[data-project-id="suite-review-project-pod"]').getByRole("button",{name:"查看详情",exact:true}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail.getByRole("heading",{name:"当前任务资源"})).toBeVisible();

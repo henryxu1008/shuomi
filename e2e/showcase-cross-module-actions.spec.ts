@@ -2,8 +2,8 @@ import {expect,test} from "@playwright/test";
 const base="/shuomi/#/workbench";
 async function projectAction(row:import("@playwright/test").Locator,name:string){
  const menu=row.locator("details").filter({hasText:"更多"});
- if(await menu.getAttribute("open")===null)await menu.locator("summary").click();
- await menu.getByRole("button",{name,exact:true}).click();
+ if(await menu.count()&&await menu.getAttribute("open")===null)await menu.locator("summary").click();
+ await row.getByRole("button",{name,exact:true}).click();
 }
 
 test("task and project creation produce visible local drafts",async({page})=>{
@@ -73,8 +73,9 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await expect(taskRows.first().getByTestId("project-task-operation")).toBeEnabled();
  for(const future of await detail.locator('[data-step="future"]').all())await expect(future.getByTestId("project-task-operation")).toBeDisabled();
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
- await row.locator("summary").click();
- await expect(row.getByRole("button",{name:"复制项目",exact:true})).toBeEnabled();
+ await expect(row.locator("summary")).toHaveCount(0);
+ await expect(row.getByRole("button",{name:"查看详情",exact:true})).toBeEnabled();
+ await expect(row.getByRole("button",{name:"复制项目",exact:true})).toHaveCount(0);
  await expect(row.getByRole("button",{name:"归档项目",exact:true})).toHaveCount(0);
  await page.goto(base+"/ai/projects/archived");
  const archived=page.locator('tr[data-project-id="suite-review-project-archived"]');

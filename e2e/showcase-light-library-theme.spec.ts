@@ -564,7 +564,7 @@ test("Create My Skill remains in the shared header on every Skill Library tab",a
  await expect(page).toHaveURL(/\/workbench\/ai\/chat\/new/);
 });
 
-test("Generate research report opens selected Chat mode, saves an approved demo draft, and groups it",async({page})=>{
+test("Generate research report opens selected Chat mode, saves an approved demo draft, and retains favorites",async({page})=>{
  await mockOutcomeService(page);
  await page.goto("/shuomi/#/workbench/ai/reports");
  const reports=page.locator("[data-report-center]");
@@ -590,24 +590,12 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await expect(page.getByLabel("聊天记录")).toContainText("已在本次演示中确认加入报告");
  await page.goto("/shuomi/#/workbench/ai/reports");
  await expect(reports.getByText("美国站商品市场调研演示")).toBeVisible();
- await reports.getByRole("button",{name:"管理分组"}).click();
- const dialog=page.getByRole("dialog",{name:"管理报告分组"});
- await dialog.getByRole("textbox",{name:"新分组名称"}).fill("市场分析");
- await dialog.getByRole("button",{name:"创建分组"}).click();
- await dialog.getByRole("button",{name:"完成"}).click();
  const reportRow=reports.getByRole("row").filter({hasText:"美国站商品市场调研演示"});
  await expect(reportRow).toBeVisible();
  await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
- await page.getByRole("menuitem",{name:"移动分组",exact:true}).click();
- const reportManager=page.getByRole("dialog",{name:"移动报告分组",exact:true});
- await expect(reportManager).toContainText("美国站商品市场调研演示");
- await reportManager.getByRole("combobox",{name:"目标报告分组",exact:true}).selectOption("市场分析");
- await reportManager.getByRole("button",{name:"确认移动",exact:true}).click();
- await expect(reportManager).toHaveCount(0);
+ await expect(page.getByRole("menuitem",{name:"移动分组",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("menuitem",{name:"版本记录",exact:true})).toBeVisible();
  await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
- await page.getByRole("menuitem",{name:"移动分组",exact:true}).click();
- await expect(reportManager.getByRole("combobox",{name:"目标报告分组",exact:true})).toHaveValue("市场分析");
- await reportManager.getByRole("button",{name:"取消",exact:true}).click();
  const title="美国站商品市场调研演示";
  const addStar=reportRow.getByRole("button",{name:"收藏 "+title,exact:true});
  const removeStar=reportRow.getByRole("button",{name:"取消收藏 "+title,exact:true});
@@ -615,12 +603,12 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await addStar.click();
  await expect(removeStar).toHaveAttribute("aria-pressed","true");
  await expect(reports.getByRole("status")).toHaveCount(0);
- await expect(reportManager).toHaveCount(0);
+ await expect(page.getByRole("dialog",{name:"移动报告分组"})).toHaveCount(0);
  await page.goto("/shuomi/#/workbench/ai/reports/favorites");
  await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
- await page.getByRole("menuitem",{name:"移动分组",exact:true}).click();
- await expect(reportManager.getByRole("combobox",{name:"目标报告分组",exact:true})).toHaveValue("市场分析");
- await reportManager.getByRole("button",{name:"取消",exact:true}).click();
+ await expect(page.getByRole("menuitem",{name:"移动分组",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("menuitem",{name:"版本记录",exact:true})).toBeVisible();
+ await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
  await expect(removeStar).toHaveAttribute("aria-pressed","true");
  await page.reload();
  await expect(removeStar).toHaveAttribute("aria-pressed","true");
@@ -629,9 +617,9 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await page.goto("/shuomi/#/workbench/ai/reports");
  await expect(addStar).toHaveAttribute("aria-pressed","false");
  await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
- await page.getByRole("menuitem",{name:"移动分组",exact:true}).click();
- await expect(reportManager.getByRole("combobox",{name:"目标报告分组",exact:true})).toHaveValue("市场分析");
- await reportManager.getByRole("button",{name:"取消",exact:true}).click();
+ await expect(page.getByRole("menuitem",{name:"移动分组",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("menuitem",{name:"版本记录",exact:true})).toBeVisible();
+ await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
  await reportRow.getByRole("button",{name:"查看",exact:true}).click();
  const reportDetail=page.getByRole("dialog",{name:"查看报告",exact:true});
  await expect(reportDetail).toBeVisible();
@@ -641,9 +629,9 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await expect(removeStar).toHaveAttribute("aria-pressed","true");
  await page.goto("/shuomi/#/workbench/ai/reports/favorites");
  await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
- await page.getByRole("menuitem",{name:"移动分组",exact:true}).click();
- await expect(reportManager.getByRole("combobox",{name:"目标报告分组",exact:true})).toHaveValue("市场分析");
- await reportManager.getByRole("button",{name:"取消",exact:true}).click();
+ await expect(page.getByRole("menuitem",{name:"移动分组",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("menuitem",{name:"版本记录",exact:true})).toBeVisible();
+ await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
 });
 
 test("My Skills keeps filtering and group management visible with independent growth skill",async({page})=>{

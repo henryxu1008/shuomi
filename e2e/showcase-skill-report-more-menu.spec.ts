@@ -19,7 +19,7 @@ test("My Skills More uses a compact menu and a separate group dialog",async({pag
  await page.getByRole("button",{name:"关闭技能操作菜单"}).click();
  await expect(page.getByRole("menu")).toHaveCount(0);
 });
-test("My Reports More uses a compact menu and a focused move/delete dialog",async({page})=>{
+test("My Reports More uses a compact menu and a focused delete dialog",async({page})=>{
  await page.goto(base+"/ai/reports/all");
  const more=page.getByRole("button",{name:/的更多操作/}).first();
  await expect(more).toBeVisible();
@@ -29,11 +29,7 @@ test("My Reports More uses a compact menu and a focused move/delete dialog",asyn
  await expect(menu.getByRole("menuitem",{name:"修订报告"})).toBeVisible();
  await expect(menu.getByRole("menuitem",{name:"版本记录"})).toBeVisible();
  await expect(page.getByRole("dialog",{name:"报告管理"})).toHaveCount(0);
- await menu.getByRole("menuitem",{name:"移动分组"}).click();
- const move=page.getByRole("dialog",{name:"移动报告分组"});
- await expect(move).toBeVisible();
- await move.getByRole("button",{name:"取消"}).click();
- await more.click();
+ await expect(menu.getByRole("menuitem",{name:"移动分组"})).toHaveCount(0);
  await page.getByRole("menuitem",{name:"删除报告"}).click();
  const removal=page.getByRole("alertdialog",{name:"删除报告确认"});
  await expect(removal).toBeVisible();
