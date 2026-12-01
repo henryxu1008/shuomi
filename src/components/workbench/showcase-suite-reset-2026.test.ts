@@ -32,8 +32,24 @@ describe("requested five-domain rebuild",()=>{
   expect(new Set(projects.map((p:{status:string})=>p.status))).toEqual(new Set(["进行中","待确认","已完成","已归档"]));
   expect(tasks.length).toBeGreaterThanOrEqual(10);
   expect(skills).toHaveLength(4);
-  expect(reports.reports).toHaveLength(3);
+  expect(reports.reports).toHaveLength(5);
   expect(knowledge.items).toHaveLength(4);
+  const resourceIds=new Set([...skills,...knowledge.items,...reports.reports].map((x:{id:string})=>x.id));
+  for(const project of projects){
+   const resources=project.links.filter((link:{kind:string})=>["knowledge","skill","report"].includes(link.kind));
+   expect(resources).toHaveLength(3);
+   expect(resources.every((link:{id:string})=>resourceIds.has(link.id))).toBe(true);
+   expect(project.stages.length).toBeGreaterThan(0);
+   const store=project.links.find((link:{kind:string})=>link.kind==="store");
+   expect(store?.id).toBeTruthy();
+   for(const task of tasks.filter((t:{projectId:string})=>t.projectId===project.id)){
+    expect(task.storeIds).toEqual([store.id]);
+    for(const id of task.resourceIds??[])expect(resourceIds.has(id)).toBe(true);
+   }
+  }
+  expect(skills.every((skill:{description:string})=>["【技能目标】","【输入参数与资源】","【执行步骤】","【输出结构】","【验收规则】","【执行边界与异常】"].every(section=>skill.description.includes(section)))).toBe(true);
+  expect(reports.reports.every((report:{summary:string})=>["【研究范围与口径】","【数据来源与核验】","【分析结果与证据】","【结论与建议】","【局限与待确认】"].every(section=>report.summary.includes(section)))).toBe(true);
+
   expect(projects.flatMap((p:{links:Array<{kind:string;id:string}>})=>p.links.filter(l=>l.kind==="store").map(l=>l.id)).every((id:string)=>stores.some(s=>s.id===id))).toBe(true);
   expect(projects.flatMap((p:{links:Array<{kind:string;id:string}>})=>p.links.filter(l=>l.kind==="batch").map(l=>l.id))).toContain("SIM-SDS-POD-TWO-20261126");
   expect(sessionStorage.getItem("shuomi:store-product-snapshot-demo:v1:"+org+":SIM-ADMIN-01")).toBe("unaltered");
