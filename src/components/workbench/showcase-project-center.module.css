@@ -348,3 +348,13 @@
  .projectWorkspaceToolbar{flex-wrap:wrap;align-items:flex-start}
  .projectWorkspaceTaskHeader{flex-wrap:wrap}
 }
+
+
+/* Project workspace: a selected task drives the reference column. Final reports only live on the result side. */
+.projectTaskResourceHint{margin:8px 0 15px;font-size:13px;line-height:1.65;color:var(--muted);overflow-wrap:anywhere}
+.projectWorkspaceTask{cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}
+.projectWorkspaceTask[data-selected="true"]{border-color:var(--primary);box-shadow:0 0 0 1px color-mix(in srgb,var(--primary) 40%,transparent);background:color-mix(in srgb,var(--primary) 5%,var(--panel))}
+.projectWorkspaceTask:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.projectWorkspacePanel:last-child>.projectPlanNotice{margin-top:13px}
+.projectWorkspacePanel:last-child>.projectWorkspaceResult strong{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.projectWorkspacePanel:last-child>button{margin-top:14px;min-height:38px}
