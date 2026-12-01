@@ -34,6 +34,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const [groups,setGroups]=useState<string[]>(readPreviewProjectGroups);const [groupFilter,setGroupFilter]=useState("全部分组");const [groupManager,setGroupManager]=useState(false);const [groupDraft,setGroupDraft]=useState("");const [groupRename,setGroupRename]=useState("");const [editingGroup,setEditingGroup]=useState("");
  const [resourcePreview,setResourcePreview]=useState<{kind:"skill"|"knowledge"|"report";title:string;content:string;fields:{key:string;label:string;value:string}[];version:number}|null>(null);
  const [deleteArchivedId,setDeleteArchivedId]=useState<string|null>(null);
+ const [projectManageOpen,setProjectManageOpen]=useState(false);
  const [resultPreview,setResultPreview]=useState<DemoProjectTask|null>(null);
  const [checkTask,setCheckTask]=useState<DemoProjectTask|null>(null);
  const [routeChoice,setRouteChoice]=useState<{task:DemoProjectTask;route:ProjectRoute}|null>(null);
@@ -191,7 +192,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  useEffect(()=>{if((detailId||templateName)&&!dialog.current?.open)dialog.current?.showModal();else if(!detailId&&!templateName&&dialog.current?.open)dialog.current.close()},[detailId,templateName]);
  const go=(suffix="",state="")=>{setDetailId("");setTemplateName("");const target=PROJECT_ROOT+(suffix?"/"+suffix:"");if(onSectionSelect)onSectionSelect(target);else router.push(target+"?preview=1"+(state?"&status="+encodeURIComponent(state):""));if(state||suffix===tab)setFilter(state||"全部")};
  const save=(p:PreviewProject)=>{try{const previous=readPreviewProjects(organizationId,memberId).find(row=>row.id===p.id);if(p.started&&!p.startedAt&&!previous?.started)p={...p,startedAt:Date.now()};savePreviewProject(p,organizationId,memberId);refresh();return true}catch{setNotice("无法保存本地演示记录，请检查浏览器存储权限。");return false}};
- const open=(p:PreviewProject)=>{setSelectedWorkspaceTask(null);setShowProgressEditor(false);save({...p,visited:Date.now()});setDetailId(p.id);setMilestone(p.milestone);setProgress(p.progress);setStatus(p.status==="已归档"?p.previousStatus||"进行中":p.status);setReport("");setConfirm(null)};
+ const open=(p:PreviewProject)=>{setProjectManageOpen(false);setSelectedWorkspaceTask(null);setShowProgressEditor(false);save({...p,visited:Date.now()});setDetailId(p.id);setMilestone(p.milestone);setProgress(p.progress);setStatus(p.status==="已归档"?p.previousStatus||"进行中":p.status);setReport("");setConfirm(null)};
  const reuseProject=(source:PreviewProject,mode:"rerun"|"copy")=>{
   if(source.status==="已归档"||projectStatus(source)!=="已完成"){setNotice("项目全部任务完成后才能复制或再次执行；归档项目请先恢复。");return;}
   const tasks=readShowcaseTaskCenterTasks(organizationId,memberId).filter(t=>t.projectId===source.id&&t.state!=="scheduled");
@@ -199,7 +200,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
   close();
   router.push("/workbench/ai/chat/new?preview=1&projectMode="+mode+"&projectId="+encodeURIComponent(source.id));
  };
- const close=()=>{setSelectedWorkspaceTask(null);setEditingStep(null);setEditingTaskId(null);setShowProgressEditor(false);setDetailId("");setTemplateName("");setConfirm(null);setTaskPicker(false);setTaskPickerQuery("");setTaskUnlink(null);setBusinessPicker(null);setBusinessQuery("");setResourcePicker(null);setUnlinkTarget(null);setResourcePreview(null);setResultPreview(null)};
+ const close=()=>{setProjectManageOpen(false);setSelectedWorkspaceTask(null);setEditingStep(null);setEditingTaskId(null);setShowProgressEditor(false);setDetailId("");setTemplateName("");setConfirm(null);setTaskPicker(false);setTaskPickerQuery("");setTaskUnlink(null);setBusinessPicker(null);setBusinessQuery("");setResourcePicker(null);setUnlinkTarget(null);setResourcePreview(null);setResultPreview(null)};
  const update=()=>{if(!detail||detail.status==="已归档"||!milestone.trim())return;const resolved=executionTasks.length?derivedStatus:status==="已完成"?"待确认":status;const next={...detail,milestone:milestone.trim(),progress:executionTasks.length?(derivedProgress??0):Math.min(progress,99),status:resolved,updated:Date.now()};if(save(next))setNotice("项目进展已保存")};
  const archive=()=>{if(!detail||!confirm)return;const now=Date.now();
   if(confirm==="archive"&&!projectCompleted){setNotice("项目仍有未完成任务，无法归档");setConfirm(null);return;}
@@ -297,11 +298,16 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  </div></div>
  <footer className={s.projectDialogFooter}>{confirm?<><span>{confirm==="archive"?"确认归档项目？全部任务完成后可以归档，成果与历史记录保留。":"确认恢复项目？原有执行记录与报告保留，不自动执行任务。"}</span><button type="button" onClick={()=>setConfirm(null)}>取消</button><button type="button" className={s.primary} onClick={archive}>确认{confirm==="archive"?"归档":"恢复"}</button></>:<>
  <button type="button" onClick={close}>关闭</button>
- {detail.status==="已归档"&&<button type="button" onClick={()=>setConfirm("restore")}>恢复项目</button>}
- {detail.status!=="已归档"&&detail.lifecycle==="paused"&&<button type="button" onClick={()=>{if(save({...detail,lifecycle:"active",updated:Date.now()}))setNotice("项目已恢复执行状态，原任务进度保留")}}>恢复执行</button>}
- {detail.status!=="已归档"&&detail.lifecycle!=="paused"&&detail.lifecycle!=="stopped"&&!projectCompleted&&<button type="button" onClick={()=>{if(save({...detail,lifecycle:"paused",updated:Date.now()}))setNotice("项目已暂停，任务记录未删除")}}>暂停项目</button>}
- {detail.status!=="已归档"&&detail.lifecycle!=="stopped"&&!projectCompleted&&<button type="button" onClick={()=>{if(save({...detail,lifecycle:"stopped",updated:Date.now()}))setNotice("项目已停止，历史结果保留")}}>停止项目</button>}
- {detail.status!=="已归档"&&projectCompleted&&<button type="button" onClick={()=>setConfirm("archive")}>归档项目</button>}
+ <div className={s.projectManageWrap}>
+ <button type="button" aria-expanded={projectManageOpen} aria-haspopup="menu" onClick={()=>setProjectManageOpen(value=>!value)}>项目管理</button>
+ {projectManageOpen&&<div className={s.projectManageMenu} role="menu" aria-label="项目管理操作">
+ {detail.status==="已归档"?<button type="button" role="menuitem" onClick={()=>{setProjectManageOpen(false);setConfirm("restore")}}>恢复项目</button>:<>
+ {detail.lifecycle==="paused"?<button type="button" role="menuitem" onClick={()=>{setProjectManageOpen(false);if(save({...detail,lifecycle:"active",updated:Date.now()}))setNotice("项目已恢复执行状态，原任务进度保留")}}>恢复执行</button>:detail.lifecycle!=="stopped"&&!projectCompleted&&<button type="button" role="menuitem" onClick={()=>{setProjectManageOpen(false);if(save({...detail,lifecycle:"paused",updated:Date.now()}))setNotice("项目已暂停，任务记录未删除")}}>暂停项目</button>}
+ {detail.lifecycle!=="stopped"&&!projectCompleted&&<button type="button" role="menuitem" onClick={()=>{setProjectManageOpen(false);if(save({...detail,lifecycle:"stopped",updated:Date.now()}))setNotice("项目已停止，历史结果保留")}}>停止项目</button>}
+ {projectCompleted&&<><button type="button" role="menuitem" onClick={()=>{setProjectManageOpen(false);setConfirm("archive")}}>归档项目</button><button type="button" role="menuitem" onClick={()=>{setProjectManageOpen(false);reuseProject(detail,"rerun")}}>再次执行</button><button type="button" role="menuitem" onClick={()=>{setProjectManageOpen(false);reuseProject(detail,"copy")}}>复制项目</button></>}
+ </>}
+ </div>}
+ </div>
  {detail.status!=="已归档"&&detail.lifecycle!=="stopped"&&projectStatus(detail)!=="已完成"&&<button type="button" className={s.primary} onClick={()=>{const id=detail.id;close();router.push("/workbench/ai/chat/new?preview=1&projectMode=plan&projectId="+encodeURIComponent(id))}}>修改项目</button>}
  </>}</footer>
  </>:null}
