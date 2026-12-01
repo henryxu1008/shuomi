@@ -29,8 +29,8 @@ test("My Reports More uses a compact menu and a focused delete dialog",async({pa
  await expect(menu.getByRole("menuitem",{name:"修订报告"})).toBeVisible();
  await expect(menu.getByRole("menuitem",{name:"版本记录"})).toBeVisible();
  await expect(page.getByRole("dialog",{name:"报告管理"})).toHaveCount(0);
- await expect(menu.getByRole("menuitem",{name:"移动分组"})).toHaveCount(0);
- await page.getByRole("menuitem",{name:"删除报告"}).click();
+ await expect(menu.getByRole("menuitem",{name:"移动分组"})).toBeVisible();
+ await page.getByRole("menuitem",{name:"归档报告"}).click();
  const removal=page.getByRole("alertdialog",{name:"删除报告确认"});
  await expect(removal).toBeVisible();
  await removal.getByRole("button",{name:"取消"}).click();
@@ -63,8 +63,8 @@ test("Reports includes deleted recycle bin and export is download only",async({p
  await expect(download.getByRole("button",{name:"下载 PDF"})).toBeVisible();
  await expect(download.getByRole("button",{name:/打印/})).toHaveCount(0);
  await download.getByRole("button",{name:"取消"}).click();
- await page.getByText("已删除",{exact:true}).first().click();
- await expect(page.getByText("已删除报告",{exact:true})).toBeVisible();
+ await page.getByText("已归档",{exact:true}).first().click();
+ await expect(page.getByText("已归档报告",{exact:true})).toBeVisible();
 });
 
 test("Report More includes move group and inline create group",async({page})=>{
@@ -87,4 +87,25 @@ test("Skills move dialog supports creating a group",async({page})=>{
  await page.getByRole("menuitem",{name:"移动分组"}).click();
  const dialog=page.getByRole("dialog",{name:"移动技能分组"});
  await expect(dialog.getByRole("textbox",{name:"新技能分组名称"})).toBeVisible();
+});
+
+test("All three resource areas expose archived as the final tab",async({page})=>{
+ for(const [route,tab] of [["/ai/knowledge/mine","已归档"],["/agents/skills/mine","已归档"],["/ai/reports","已归档"]] as const){
+  await page.goto(base+route);
+  const navigation=page.getByRole("navigation",{name:/分类/});
+  await expect(navigation.getByText(tab,{exact:true})).toBeVisible();
+ }
+});
+test("Report archive can be restored from archived tab",async({page})=>{
+ await page.goto(base+"/ai/reports");
+ const row=page.getByRole("row").filter({has:page.getByRole("button",{name:/的更多操作/})}).first();
+ const label=await row.locator("td").first().innerText();
+ await row.getByRole("button",{name:/的更多操作/}).click();
+ await page.getByRole("menuitem",{name:"归档报告"}).click();
+ await page.getByRole("alertdialog").getByRole("button",{name:"确认归档"}).click();
+ await page.getByText("已归档",{exact:true}).first().click();
+ const archived=page.getByRole("row").filter({hasText:label.trim()});
+ await expect(archived).toBeVisible();
+ await archived.getByRole("button",{name:"恢复"}).click();
+ await expect(archived).toHaveCount(0);
 });
