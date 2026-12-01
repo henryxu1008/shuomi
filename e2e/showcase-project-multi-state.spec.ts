@@ -38,7 +38,15 @@ test("project detail shows selected-task resources and only final report in comp
  await expect(taskRows).toHaveCount(4);
  await expect(taskRows.nth(0)).toContainText("已完成");
  await expect(taskRows.nth(1)).toContainText("进行中");
- await expect(taskRows.nth(2)).toContainText("待确认");
+ await expect(taskRows.nth(1)).toHaveAttribute("data-step","current");
+ await expect(taskRows.nth(1).getByTestId("project-task-operation")).toBeEnabled();
+ for(const index of [2,3]){
+  await expect(taskRows.nth(index)).toContainText("待开始");
+  await expect(taskRows.nth(index)).toHaveAttribute("data-step","future");
+  await expect(taskRows.nth(index).getByTestId("project-task-operation")).toBeDisabled();
+ }
+ await taskRows.nth(2).click();
+ await expect(taskRows.nth(2)).toHaveAttribute("data-selected","true");
  await expect(detail.getByText("POD 印花与产品图审核规范（演示）")).toBeVisible();
  await expect(detail.getByRole("heading",{name:"项目成果"})).toBeVisible();
  await expect(detail.getByText(/最终报告 ·/)).toHaveCount(0);
