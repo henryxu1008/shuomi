@@ -5,6 +5,7 @@ import styles from "./showcase-knowledge-groups.module.css";
 import {cleanResourceHeading,resourceSectionRole} from "./resource-reader-format";
 import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,resourceReadiness,type ResourceDefinition} from "./resource-definition-schema";
 import {readPreviewProjects} from "./showcase-project-data";
+import {activeResourceUsage} from "./resource-removal-usage";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {ensureFirstGrowthKnowledge} from "./first-growth-project-demo";
 import {updateKnowledgeVersion,updateKnowledgeHistory,versionNumber,visibleHistory,type KnowledgeRevision} from "./knowledge-version-history";
@@ -126,13 +127,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
  }).filter(part=>part.body)||[];
  const editItem=state.items.find(x=>x.id===editor);
  const updateItem=(item:KnowledgeItem,changes:Partial<KnowledgeItem>,message:string)=>save({...state,items:state.items.map(x=>x.id===item.id?{...x,...changes,updated:Date.now()}:x)},message);
- const countKnowledgeUsers=(id:string)=>{
-  const projects=readPreviewProjects(organizationId,memberId).filter(project=>project.links?.some(link=>link.kind==="knowledge"&&link.id===id));
-  const key="shuomi-task-center-clean-v1:"+organizationId+":"+memberId;
-  let tasks:{resourceIds?:string[];resourceRefs?:{id:string;kind:string}[]}[]=[];
-  try{const rows=JSON.parse(sessionStorage.getItem(key)||"[]");if(Array.isArray(rows))tasks=rows.filter(task=>task.resourceIds?.includes(id)||task.resourceRefs?.some((ref:{id:string;kind:string})=>ref.id===id&&ref.kind==="knowledge"))}catch{}
-  return {projects:projects.length,tasks:tasks.length,total:projects.length+tasks.length};
- };
+ const countKnowledgeUsers=(id:string)=>activeResourceUsage(organizationId,memberId,"knowledge",id);
  const managedVersions=state.items.find(x=>x.id===versionPanel);
  const availableHistory=managedVersions?visibleHistory(managedVersions,true).filter(v=>!v.deletedAt):[];
  const historyTotalPages=Math.max(1,Math.ceil(availableHistory.length/10));
@@ -196,8 +191,8 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
   {removeKnowledgeId&&state.items.some(x=>x.id===removeKnowledgeId)&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setRemoveKnowledgeId(null)}}><section className={`${styles.dialog} ${styles.manageDialog}`} role="alertdialog" aria-modal="true" aria-label="确认移出知识库">
    <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 移除</small><h2>确认移出知识库</h2></div><button type="button" onClick={()=>setRemoveKnowledgeId(null)} aria-label="取消移除">×</button></header>
    <div className={styles.manageSubject}><strong>{state.items.find(x=>x.id===removeKnowledgeId)?.name}</strong></div>
-   <section className={styles.manageSection}><p>移出后该知识不再可供新任务引用。正在被项目或任务引用的内容必须先解除关联，避免影响历史执行记录。</p><p className={styles.knowledgeImpact}>当前关联：{countKnowledgeUsers(removeKnowledgeId).projects} 个项目、{countKnowledgeUsers(removeKnowledgeId).tasks} 个任务</p></section>
-   <footer className={styles.dialogFooter}><button type="button" onClick={()=>setRemoveKnowledgeId(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={()=>{const usage=countKnowledgeUsers(removeKnowledgeId);if(usage.total){setNotice("该知识仍被 "+usage.projects+" 个项目、"+usage.tasks+" 个任务引用，请先解除关联");setRemoveKnowledgeId(null);return;}save({...state,items:state.items.filter(x=>x.id!==removeKnowledgeId)},"已移出我的知识库");setRemoveKnowledgeId(null)}}>确认移出</button></footer>
+   <section className={styles.manageSection}><p>移出后该知识不再可供新任务引用。已完成的项目及任务不阻止移出；未完成的关联须先完成或解除。</p><p className={styles.knowledgeImpact}>未完成关联：{countKnowledgeUsers(removeKnowledgeId).projects} 个项目、{countKnowledgeUsers(removeKnowledgeId).tasks} 个任务</p></section>
+   <footer className={styles.dialogFooter}><button type="button" onClick={()=>setRemoveKnowledgeId(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={()=>{const usage=countKnowledgeUsers(removeKnowledgeId);if(usage.total){setNotice("该知识仍被 "+usage.projects+" 个未完成项目、"+usage.tasks+" 个未完成任务引用，请先完成或解除关联");setRemoveKnowledgeId(null);return;}save({...state,items:state.items.filter(x=>x.id!==removeKnowledgeId)},"已移出我的知识库");setRemoveKnowledgeId(null)}}>确认移出</button></footer>
   </section></div>}
   {managedVersions&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget){setVersionPanel(null);setVersionDetail(null);setVersionConfirm(null)}}}><section className={`${styles.dialog} ${styles.detailDialog}`} role="dialog" aria-modal="true" aria-label="知识版本记录">
    <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 历史版本</small><h2>{managedVersions.name}</h2></div><button type="button" aria-label="关闭版本记录" onClick={()=>{setVersionPanel(null);setVersionDetail(null);setVersionConfirm(null)}}>×</button></header>
