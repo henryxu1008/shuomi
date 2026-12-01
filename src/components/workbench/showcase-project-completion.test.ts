@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {summarizeProjectWorkflow,type PreviewProject} from "./showcase-project-data";
+import {summarizeProjectWorkflow,syncProjectCompletionFromTasks,writePreviewProjects,readPreviewProjects,type PreviewProject} from "./showcase-project-data";
 import type {ShowcaseTask} from "./showcase-task-center";
 const project=(extra:Partial<PreviewProject>={}):PreviewProject=>({
  id:"p1",name:"项目",goal:"核查业务",scope:"美国站",category:"运营",milestone:"业务检查",progress:0,
@@ -29,6 +29,15 @@ describe("project completion without final acceptance",()=>{
   expect(summarizeProjectWorkflow(project(),[task("one","completed"),task("cron","scheduled")])).toMatchObject({
    status:"已完成",total:1,completed:1
   });
+ });
+ it("persists automatic completion for all project consumers without requiring a report",()=>{
+  const org="completion-test-org",member="member";
+  writePreviewProjects([project()],org,member);
+  expect(syncProjectCompletionFromTasks(org,member,[task("one","completed"),task("two","completed")])).toBe(1);
+  expect(readPreviewProjects(org,member)[0]).toMatchObject({status:"已完成",progress:100});
+  expect(syncProjectCompletionFromTasks(org,member,[task("one","completed"),task("two","completed")])).toBe(0);
+  expect(syncProjectCompletionFromTasks(org,member,[task("one","completed"),task("two","pending")])).toBe(1);
+  expect(readPreviewProjects(org,member)[0]).toMatchObject({status:"待确认",progress:50});
  });
  it("does not auto-complete a project that has no execution tasks",()=>{
   expect(summarizeProjectWorkflow(project(),[]).status).not.toBe("已完成");
