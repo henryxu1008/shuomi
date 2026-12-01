@@ -196,3 +196,9 @@
 .root .startCell{white-space:nowrap;font-variant-numeric:tabular-nums}
 .root .columns,.root .taskRow{min-width:850px}
 .root .table{overflow-x:auto}
+
+/* Approved five-column ordinary task list; plans keep schedule information. */
+.root .columns,.root .taskRow{grid-template-columns:minmax(180px,2.5fr) minmax(130px,1.4fr) minmax(150px,1.3fr) minmax(115px,1fr) minmax(100px,.8fr)!important}
+.root .columns:has(>b:nth-child(6)),.root .taskRow:has(>span:nth-child(5)){grid-template-columns:minmax(180px,2.4fr) minmax(130px,1.2fr) minmax(150px,1.2fr) minmax(115px,1fr) minmax(130px,1fr) minmax(100px,.8fr)!important}
+.root .taskRow>span:first-child strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.root .stateCell{display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
