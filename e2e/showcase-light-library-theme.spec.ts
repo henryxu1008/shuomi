@@ -375,7 +375,7 @@ test("archived and active projects retain shared creation without unnecessary gr
  await expect(root.getByRole("button",{name:"新建项目"})).toBeVisible();
  await expect(root.getByRole("button",{name:"管理分组"})).toHaveCount(0);
  await expect(root.getByRole("combobox",{name:"按项目分组筛选"})).toHaveCount(0);
- await expect(root.locator('tr[data-project-id]')).toHaveCount(0);
+ await expect(root.locator('tr[data-project-id]')).toHaveCount(5);
 });
 
 test("knowledge creation stays visible on all tabs; personal groups manage enabled knowledge",async({page})=>{
@@ -461,15 +461,15 @@ test("My Knowledge retains fixed controls and independently saved growth knowled
  await expect(root.getByRole("textbox",{name:"搜索知识库名称"})).toBeVisible();
  await expect(root.getByRole("button",{name:"管理分组"})).toBeVisible();
  await expect(root.getByRole("table")).toBeVisible();
- await expect(root.getByRole("columnheader")).toHaveCount(5);
- await expect(root.getByText("SHEIN 经营指标与预警核对规范（演示）",{exact:true})).toHaveCount(0);
+ await expect(root.getByRole("columnheader")).toHaveText(["知识库名称","创建来源","最近更新","操作"]);
+ await expect(root.getByText("SHEIN 美国站经营数据核验规范（演示）",{exact:true})).toBeVisible();
  await expect(root.getByText("SHEIN 经营指标与利润核对规范（演示）")).toHaveCount(0);
  const search=root.getByRole("textbox",{name:"搜索知识库名称"});
  await search.fill("不存在的知识库-验收");
  await root.getByRole("button",{name:"确定"}).click();
- await expect(root.getByText("暂无知识库",{exact:true})).toBeVisible();
+ await expect(root.getByText("没有符合条件的知识库",{exact:true})).toBeVisible();
  await search.fill("");await root.getByRole("button",{name:"确定"}).click();
- await expect(root.getByText("SHEIN 经营指标与预警核对规范（演示）",{exact:true})).toHaveCount(0);
+ await expect(root.getByText("SHEIN 美国站经营数据核验规范（演示）",{exact:true})).toBeVisible();
  await expect(root.getByRole("button",{name:"添加官方知识",exact:true})).toHaveCount(0);
 });
 
@@ -491,8 +491,8 @@ test("My Knowledge toolbar stays in one row and its table has no vertical scroll
  expect(Math.max(...positions.map(p=>center(p!)))-Math.min(...positions.map(p=>center(p!)))).toBeLessThan(6);
  const table=root.getByRole("table");
  const dimensions=await table.evaluate(el=>({height:el.getBoundingClientRect().height,rows:el.querySelectorAll("tbody tr").length}));
- await expect(root.getByText("SHEIN 经营指标与预警核对规范（演示）",{exact:true})).toHaveCount(0);
- expect(dimensions.rows).toBe(1);expect(dimensions.height).toBeGreaterThan(85);
+ await expect(root.getByText("SHEIN 美国站经营数据核验规范（演示）",{exact:true})).toBeVisible();
+ expect(dimensions.rows).toBe(5);expect(dimensions.height).toBeGreaterThan(85);
  const scroll=await root.locator('[class*="tableWrap"]').evaluate(el=>({height:el.clientHeight,scrollHeight:el.scrollHeight,overflowY:getComputedStyle(el).overflowY}));
  expect(scroll.scrollHeight-scroll.height).toBeLessThanOrEqual(2);
  expect(scroll.overflowY).not.toBe("scroll");

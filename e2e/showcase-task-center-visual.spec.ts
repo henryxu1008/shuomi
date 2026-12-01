@@ -1,4 +1,11 @@
 import {expect,test} from "@playwright/test";
+async function taskAction(row:import("@playwright/test").Locator,name?:string){
+ const menu=row.locator("details");
+ if(await menu.getAttribute("open")===null)await menu.locator("summary").click();
+ const action=name?menu.getByRole("button",{name,exact:true}):menu.getByRole("button").first();
+ await expect(action).toBeEnabled();
+ await action.click();
+}
 const routes=["","/running","/pending","/completed","/errors","/scheduled"];
 // Seed only the isolated Playwright browser session. Real user data remains empty.
 async function seedTaskTestData(page:import("@playwright/test").Page){
@@ -53,7 +60,7 @@ test("task center dual theme surfaces, grid alignment and modal visibility",asyn
    const controls=root.locator('form[class*="taskSearch"] input,form[class*="taskSearch"] select,form[class*="taskSearch"] button');
    const heights=await controls.evaluateAll(nodes=>nodes.map(n=>Math.round(n.getBoundingClientRect().height)));
    expect(Math.max(...heights)-Math.min(...heights)).toBeLessThanOrEqual(1);
-   await row.getByRole("button").first().click();
+   await taskAction(row);
    const modal=page.getByRole("dialog");await expect(modal).toBeVisible();
    const uncovered=await modal.evaluate(el=>{const r=el.getBoundingClientRect();const top=document.elementFromPoint(r.x+r.width/2,r.y+20);return !!top&&el.contains(top)});
    expect(uncovered).toBeTruthy();
@@ -82,12 +89,12 @@ test("task lifecycle preserves review conversation, handles retry and retains co
  await seedTaskTestData(page);
  const base="/shuomi/#/workbench/ai/tasks";
  await page.goto(base+"/pending");
- await page.locator('[class*="taskRow"]').filter({hasText:"美国站潜力商品分析"}).getByRole("button",{name:"去确认",exact:true}).click();
+ await taskAction(page.locator('[class*="taskRow"]').filter({hasText:"美国站潜力商品分析"}),"去确认");
  let dialog=page.getByRole("dialog");
  await dialog.getByRole("textbox",{name:"处理说明"}).fill("演示：先核对商品筛选规则");
  await dialog.getByRole("button",{name:"发送消息",exact:true}).click();
  await dialog.getByRole("button",{name:"关闭弹窗"}).click();
- await page.locator('[class*="taskRow"]').filter({hasText:"美国站潜力商品分析"}).getByRole("button",{name:"去确认",exact:true}).click();
+ await taskAction(page.locator('[class*="taskRow"]').filter({hasText:"美国站潜力商品分析"}),"去确认");
  await expect(page.getByRole("log").getByText("演示：先核对商品筛选规则",{exact:true})).toBeVisible();
  await dialog.getByRole("button",{name:"核查并申请执行",exact:true}).click();
  await expect(dialog.getByLabel("执行前核查记录")).toContainText("尚不可真实执行");
@@ -98,7 +105,7 @@ test("task lifecycle preserves review conversation, handles retry and retains co
  await executorEvent(page,"e2e-pending",{state:"errors",description:"演示授权异常"},"执行器报告异常");
  await page.goto(base+"/errors");
  const failed=page.locator('[class*="taskRow"]').filter({hasText:"美国站潜力商品分析"});
- await failed.getByRole("button").first().click();
+ await taskAction(failed);
  const retry=dialog.getByRole("button",{name:"核查并申请重试",exact:true});
  await expect(retry).toBeDisabled();
  await dialog.getByRole("textbox",{name:"处理说明"}).fill("演示：核对阻塞解除");
@@ -111,7 +118,7 @@ test("task lifecycle preserves review conversation, handles retry and retains co
  // Only a separate synthetic execution result may complete the task in this fixture.
  await executorEvent(page,"e2e-pending",{state:"completed",progress:100,result:"演示分析结果"},"执行器报告完成");
  await page.goto(base+"/completed");
- await task.getByRole("button").first().click();
+ await taskAction(task);
  await expect(dialog.getByText("执行结果",{exact:true})).toBeVisible();
  await expect(dialog.getByText("处理记录",{exact:true})).toBeVisible();
 });
@@ -120,7 +127,7 @@ test("schedule exposes an independent executor record in plan history",async({pa
  const base="/shuomi/#/workbench/ai/tasks";
  await page.goto(base+"/scheduled");
  const plan=page.locator('[class*="taskRow"]').filter({hasText:"每日店铺经营简报"});
- await plan.getByRole("button",{name:"详情",exact:true}).click();
+ await taskAction(plan,"详情");
  const dialog=page.getByRole("dialog");
  await expect(dialog.getByRole("button",{name:"发起一次演示执行",exact:true})).toHaveCount(0);
  // The scheduler, not the plan detail UI, originates execution records.
@@ -137,11 +144,11 @@ test("schedule exposes an independent executor record in plan history",async({pa
  await page.goto(base+"/running");
  const run=page.locator('[class*="taskRow"]').filter({hasText:"每日店铺经营简报 · 本次执行"});
  await expect(run).toBeVisible();
- await run.getByRole("button").first().click();
+ await taskAction(run);
  await expect(dialog.getByRole("button",{name:"模拟执行完成",exact:true})).toHaveCount(0);
  await executorEvent(page,"e2e-plan-run",{state:"completed",progress:100,result:"演示经营简报"},"执行器报告完成");
  await page.goto(base+"/scheduled");
- await plan.getByRole("button",{name:"详情",exact:true}).click();
+ await taskAction(plan,"详情");
  await dialog.getByRole("button",{name:/每日店铺经营简报 · 本次执行 · 已完成/}).click();
  await expect(dialog.getByText("执行结果",{exact:true})).toBeVisible();
 });

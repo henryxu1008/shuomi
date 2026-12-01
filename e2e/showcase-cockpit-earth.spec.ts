@@ -744,7 +744,7 @@ test("cockpit applies store and time scope to task counts and attention rows",as
  await selectToday();
  const todayBefore=await readPending();
  await attention.getByRole("combobox",{name:"关注事项分类"}).selectOption("任务待办");
- const attentionBefore=await attention.locator('button[class*="attentionRow"]').count();
+ const attentionBefore=Number((await attention.getByRole("combobox",{name:"关注事项分类"}).locator('option[value="任务待办"]').innerText()).match(/\d+/)?.[0]);
  await root.getByRole("button",{name:"重置",exact:true}).click();
  await expect(pending).toHaveAccessibleName(allBefore+" 待确认");
  await page.evaluate(name=>{
@@ -760,7 +760,9 @@ test("cockpit applies store and time scope to task counts and attention rows",as
  await selectToday();
  await expect(pending).toHaveAccessibleName((todayBefore+1)+" 待确认");
  await attention.getByRole("combobox",{name:"关注事项分类"}).selectOption("任务待办");
- await expect(attention.locator('button[class*="attentionRow"]')).toHaveCount(attentionBefore+1);
+ await expect(attention.getByRole("combobox",{name:"关注事项分类"}).locator('option[value="任务待办"]')).toHaveText(`任务待办（${attentionBefore+1}）`);
+ await expect(attention.locator('button[class*="attentionRow"]')).toHaveCount(Math.min(4,attentionBefore+1));
+ await attention.getByRole("button",{name:"查看全部"}).click();
  await expect(attention).toContainText("筛选匹配任务");
  await expect(attention).not.toContainText("筛选历史任务");
  await expect(attention).not.toContainText("无关联店铺任务");

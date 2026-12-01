@@ -30,7 +30,8 @@ test("six freshly rebuilt project cases are connected to real existing demo stor
 });
 test("project detail shows selected-task resources and only final report in completed project",async({page})=>{
  await openProjects(page);
- await page.locator('tr[data-project-id="suite-review-project-pod"]').getByRole("button",{name:"查看详情"}).click();
+ await page.locator('tr[data-project-id="suite-review-project-pod"]').locator("summary").click();
+ await page.locator('tr[data-project-id="suite-review-project-pod"]').getByRole("button",{name:"查看详情",exact:true}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail.getByRole("heading",{name:"当前任务资源"})).toBeVisible();
  const taskRows=detail.locator("[data-task-id]");
@@ -42,7 +43,8 @@ test("project detail shows selected-task resources and only final report in comp
  await expect(detail.getByRole("heading",{name:"项目成果"})).toBeVisible();
  await expect(detail.getByText(/最终报告 ·/)).toHaveCount(0);
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
- await page.locator('tr[data-project-id="suite-review-project-finished"]').getByRole("button",{name:"查看详情"}).click();
+ await page.locator('tr[data-project-id="suite-review-project-finished"]').locator("summary").click();
+ await page.locator('tr[data-project-id="suite-review-project-finished"]').getByRole("button",{name:"查看详情",exact:true}).click();
  const result=page.getByRole("dialog",{name:"项目详情"});
  await expect(result.getByText("最终报告 · 加拿大站商品资料最终验收报告（模拟）")).toBeVisible();
  await expect(result.getByRole("button",{name:"查看报告",exact:true})).toBeVisible();
