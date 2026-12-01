@@ -13,7 +13,7 @@ export function prepareProjectReuse(source:PreviewProject,tasks:readonly DemoPro
    resourceIds:[...new Set([...(task.storeIds??[]),...(task.resourceIds??[])])]
   }))
   :(source.stages??[]).map(stage=>({title:stage.title,detail:stage.detail,state:"待开始" as const,resourceIds:[...(stage.resourceIds??[])]}));
- const stages:ProjectStage[]=priorStages.length?priorStages:(source.stages??[]).map(stage=>({...stage,state:"待开始",resourceIds:[...(stage.resourceIds??[])]}));
+ const stages:ProjectStage[]=priorStages.length?priorStages:(source.stages??[]).map(stage=>({...stage,state:"待开始" as const,resourceIds:[...(stage.resourceIds??[])]}));
  return {
   id:newId,sourceProjectId:sameOrigin,reuseMode:mode,executionRound:mode==="rerun"?round:undefined,
   name:mode==="rerun"?source.name+" · 第"+round+"次执行":source.name+"（副本）",
