@@ -58,7 +58,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
   const pct=ratio===null?0:Math.max(0,Math.min(100,Math.round(ratio*100)));
   const name=goal.name;
   return {kind:"goal" as const,id:goal.id||"goal:"+encodeURIComponent(goal.name)+":"+goal.storeIds.join(",")+":"+goal.period,storeId:goal.storeIds[0],name,subtitle:goal.metric+" · "+goal.period+" · "+goal.store,
-   path:"/workbench/cockpit",state:!(goal.active??Boolean(goal.demoScenario))?"pending" as const:"running" as const,progress:pct,
+   path:"/workbench/overview/goals?goalId="+encodeURIComponent(goal.id||name),state:!(goal.active??Boolean(goal.demoScenario))?"pending" as const:"running" as const,progress:pct,
    summary:ratio===null?"经营目标已引用，但当前数据不足以可靠计算完成比例；请到运营驾驶舱核对。":
    "经营目标当前演示完成比例："+Math.round(ratio*100)+"%。达到目标不代表分析任务自动完成，需另行记录复盘结论。"};
  });
@@ -74,7 +74,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
   const gmv=amounts.every((value):value is number=>value!==null)?formatDemoGmv(amounts.reduce((total,value)=>total+(value??0),0)):"金额待核对";
   const attention=risks.filter(r=>r.storeId===store.id);
   return {kind:"analysis" as const,id:"store-analysis:"+store.id,storeId:store.id,name:store.name+" · 最近7天经营分析",
-   subtitle:"运营驾驶舱 · "+store.region,path:"/workbench/cockpit?storeId="+encodeURIComponent(store.id),
+   subtitle:"运营驾驶舱 · "+store.region,path:"/workbench/overview/alerts?storeId="+encodeURIComponent(store.id),
    state:attention.length?"pending" as const:"running" as const,progress:0,
    summary:"演示经营指标（近7天）：曝光 "+activity.impressions+"、点击 "+activity.clicks+"、订单 "+recentOrders.length+"、GMV "+gmv+"；经营预警 "+attention.length+" 项。数据为模拟展示，不代表实时平台统计；经营分析任务须经人工确认报告或复盘结果后才能完成。"};
  });
