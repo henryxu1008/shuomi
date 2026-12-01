@@ -238,7 +238,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
       <button type="button" aria-label={item.name+"的更多操作"} aria-haspopup="menu" aria-expanded={moreSkill===item.key} onClick={()=>{setMoveSkillGroup(groupState.assignments[item.key]||"");setMoreSkill(moreSkill===item.key?null:item.key)}}>更多</button>
       {moreSkill===item.key&&<div className={styles.skillMoreMenu} role="menu" aria-label={item.name+"的操作"}>
        <button type="button" role="menuitem" onClick={()=>{item.source==="我的创建"?setDetailSkill(item.name):setIntro(item.name);setMoreSkill(null)}}>查看技能</button>
-       {item.source==="我的创建"&&<button type="button" role="menuitem" onClick={()=>openSkillEditor(item.name)}>编辑技能</button>}
+       {item.source==="我的创建"&&<button type="button" role="menuitem" onClick={()=>{setMoreSkill(null);openSkillEditor(item.name)}}>编辑技能</button>}
        <button type="button" role="menuitem" onClick={()=>{setMoveSkillKey(item.key);setMoveSkillGroup(groupState.assignments[item.key]||"");setMoreSkill(null)}}>移动分组</button>
        <div className={styles.skillMoreDivider}/>
        <button type="button" role="menuitem" className={styles.skillMoreDanger} onClick={()=>{if(item.source==="官方技能")setDisableOfficialKey(item.key);else setRemoveSkillKey(item.key);setMoreSkill(null)}}>{item.source==="官方技能"?"停用技能":"移出我的技能"}</button>
@@ -249,7 +249,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
    {!mySkillRows.length&&<tr><td colSpan={5} className={styles.mineEmpty}>{search?"没有符合条件的技能":"暂无已启用的技能"}</td></tr>}
    </tbody>
   </table></section>
-  {mySkillRows.length>10&&<div className={styles.skillPagination}><span>每页10条 · 第 {currentSkillPage} / {totalSkillPages} 页</span><div><button type="button" disabled={currentSkillPage<=1} onClick={()=>setSkillPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={currentSkillPage>=totalSkillPages} onClick={()=>setSkillPage(p=>Math.min(totalSkillPages,p+1))}>下一页</button></div></div>}
+  {<div className={styles.skillPagination}><span>每页10条 · 第 {currentSkillPage} / {totalSkillPages} 页</span><div><button type="button" disabled={currentSkillPage<=1} onClick={()=>setSkillPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={currentSkillPage>=totalSkillPages} onClick={()=>setSkillPage(p=>Math.min(totalSkillPages,p+1))}>下一页</button></div></div>}
   {moreSkill&&<button className={styles.skillMoreBackdrop} type="button" aria-label="关闭技能操作菜单" onClick={()=>setMoreSkill(null)}/>}
   {moveSkillKey&&mySkillRows.some(item=>item.key===moveSkillKey)&&<div className={styles.groupOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setMoveSkillKey(null)}}><section className={styles.groupDialog} role="dialog" aria-modal="true" aria-label="移动技能分组">
    <header><h2>移动分组</h2><button type="button" aria-label="关闭移动技能分组" onClick={()=>setMoveSkillKey(null)}>×</button></header>
