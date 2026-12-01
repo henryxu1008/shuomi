@@ -96,3 +96,23 @@ test("project resource viewer renders structured knowledge or skill sections",as
  await expect(reader.locator('[class*="projectResourceReaderSection"]').first()).toBeVisible();
  await expect(reader.getByText(/当前 V\d/)).toBeVisible();
 });
+
+test("deleting an archived and fully completed project preserves standalone reports",async({page})=>{
+ await page.goto(root+"/ai/projects/archived");
+ const project=page.locator('tr[data-project-id="suite-review-project-archived"]');
+ await expect(project).toBeVisible();
+ const prior=await page.evaluate((scope)=>{
+  const reports=JSON.parse(sessionStorage.getItem("shuomi-reports-clean-v1:"+scope)||'{"reports":[]}');
+  return reports.reports.filter((report:{projectId?:string})=>report.projectId==="suite-review-project-archived").map((report:{id:string})=>report.id);
+ },scope);
+ await project.getByRole("button",{name:"删除",exact:true}).click();
+ await page.getByRole("alertdialog",{name:"删除归档项目确认"}).getByRole("button",{name:"确认删除"}).click();
+ await expect(project).toHaveCount(0);
+ const state=await page.evaluate((scope)=>{
+  const read=(prefix:string)=>JSON.parse(sessionStorage.getItem(prefix+scope)||"[]");
+  return {projects:read("shuomi-preview-projects-clean-v1:"),tasks:read("shuomi-task-center-clean-v1:"),reports:read("shuomi-reports-clean-v1:")};
+ },scope);
+ expect(state.projects.some((p:{id:string})=>p.id==="suite-review-project-archived")).toBe(false);
+ expect(state.tasks.some((task:{projectId:string})=>task.projectId==="suite-review-project-archived")).toBe(false);
+ expect(prior.every((id:string)=>state.reports.reports.some((report:{id:string;projectId?:string})=>report.id===id&&!report.projectId))).toBe(true);
+});
