@@ -217,3 +217,8 @@
 .root .taskPagination button{border:1px solid var(--task-line);border-radius:6px;background:var(--task-surface);color:inherit;padding:6px 12px;min-height:34px;cursor:pointer}
 .root .taskPagination button:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:640px){.root .taskPagination{flex-wrap:wrap}}
+
+/* A task More menu must stay fully visible above the table row and pagination. */
+.root .table:has(.moreMenu[open]){overflow:visible!important}
+.root .taskRow:has(.moreMenu[open]){position:relative;z-index:55}
+.root .moreItems{z-index:60}
