@@ -261,3 +261,7 @@
 .tableWrap .reportName{min-width:0}
 .tableWrap .reportName strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .compactTime{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Four-column report list. */
+.tableWrap th:first-child{width:42%}.tableWrap th:nth-child(2){width:23%}.tableWrap th:nth-child(3){width:21%}.tableWrap th:last-child{width:14%}
+.reportScope{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0}
