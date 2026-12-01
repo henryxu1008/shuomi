@@ -66,7 +66,7 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await detail.getByRole("button",{name:"停止项目",exact:true}).click();
  await detail.getByRole("button",{name:"确认停止",exact:true}).click();
  await expect(detail.locator('[data-status]')).toHaveText("已停止");
- await expect(detail.locator("[data-task-id]").first().getByRole("button",{name:/^(去处理|查看任务情况|查看检查结果)$/})).toBeDisabled();
+ await expect(detail.locator("[data-task-id]").first().getByTestId("project-task-operation")).toBeDisabled();
  await detail.getByText("项目管理",{exact:true}).click();
  await detail.getByRole("button",{name:"归档项目"}).click();
  await detail.getByRole("button",{name:"确认归档"}).click();

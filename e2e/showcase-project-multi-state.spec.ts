@@ -142,10 +142,10 @@ test("confirmed project shows one ordered execution list and does not allow mid-
  await expect(rows).toHaveCount(2);
  await expect(rows.nth(0).getByText("英国站商品价格库存异常核对")).toBeVisible();
  await expect(rows.nth(0)).toHaveAttribute("data-step","current");
- await expect(rows.nth(0).getByRole("button",{name:/^(去处理|查看任务情况|查看检查结果)$/})).toBeEnabled();
+ await expect(rows.nth(0).getByTestId("project-task-operation")).toBeEnabled();
  await expect(rows.nth(1).getByText("商品字段与刊登规则退回补全")).toBeVisible();
  await expect(rows.nth(1)).toHaveAttribute("data-step","future");
- await expect(rows.nth(1).getByRole("button",{name:/^(去处理|查看任务情况|查看检查结果)$/})).toBeDisabled();
+ await expect(rows.nth(1).getByTestId("project-task-operation")).toBeDisabled();
  for(const label of ["当前需要处理","新建关联任务","引用已有任务","关联业务记录","解除关联"])
   await expect(detail.getByText(label,{exact:true})).toHaveCount(0);
  await expect(detail.getByRole("heading",{name:"当前任务资源"})).toBeVisible();
@@ -170,7 +170,7 @@ test("POD sequence shows completed step, actionable review, and queued downstrea
  await expect(rows).toHaveCount(3);
  await expect(rows.nth(0)).toHaveAttribute("data-step","done");
  await expect(rows.nth(1)).toHaveAttribute("data-step","current");
- await expect(rows.nth(1).getByRole("button",{name:/^(去处理|查看任务情况|查看检查结果)$/})).toBeEnabled();
+ await expect(rows.nth(1).getByTestId("project-task-operation")).toBeEnabled();
  await expect(rows.nth(2)).toHaveAttribute("data-step","future");
- await expect(rows.nth(2).getByRole("button",{name:/^(去处理|查看任务情况|查看检查结果)$/})).toBeDisabled();
+ await expect(rows.nth(2).getByTestId("project-task-operation")).toBeDisabled();
 });
