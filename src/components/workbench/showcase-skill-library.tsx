@@ -238,7 +238,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
       <button type="button" aria-label={item.name+"的更多操作"} aria-haspopup="menu" aria-expanded={moreSkill===item.key} onClick={()=>{setMoveSkillGroup(groupState.assignments[item.key]||"");setMoreSkill(moreSkill===item.key?null:item.key)}}>更多</button>
       {moreSkill===item.key&&<div className={styles.skillMoreMenu} role="menu" aria-label={item.name+"的操作"}>
        <button type="button" role="menuitem" onClick={()=>{item.source==="我的创建"?setDetailSkill(item.name):setIntro(item.name);setMoreSkill(null)}}>查看技能</button>
-       {item.source==="我的创建"&&<button type="button" role="menuitem" onClick={()=>{setMoreSkill(null);openSkillEditor(item.name)}}>编辑技能</button>}
+       {item.source==="我的创建"&&<><button type="button" role="menuitem" onClick={()=>{setMoreSkill(null);openSkillEditor(item.name)}}>编辑技能</button><button type="button" role="menuitem" onClick={()=>{const skill=personal.find(row=>row.name===item.name);if(skill)setHistorySkill(skill.id||skill.name);setMoreSkill(null)}}>版本记录</button></>}
        <button type="button" role="menuitem" onClick={()=>{setMoveSkillKey(item.key);setMoveSkillGroup(groupState.assignments[item.key]||"");setMoreSkill(null)}}>移动分组</button>
        <div className={styles.skillMoreDivider}/>
        <button type="button" role="menuitem" className={styles.skillMoreDanger} onClick={()=>{if(item.source==="官方技能")setDisableOfficialKey(item.key);else setRemoveSkillKey(item.key);setMoreSkill(null)}}>{item.source==="官方技能"?"停用技能":"移出我的技能"}</button>
