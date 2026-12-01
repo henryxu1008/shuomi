@@ -42,9 +42,9 @@ export function resolveProjectOperation(task:ProjectRouteInput,sources:readonly 
  // Legacy store-check task: evaluate inside project even when an old store URL exists.
  if(/^\/workbench\/stores(?:\/|\?|$)/.test(raw)&&/经营数据|权限|店铺.*检查/.test(task.name??""))
   return {operation:"store.check",mode:"inline",label:"检查店铺数据"};
- if(raw.startsWith("/workbench/tools/mine?tool=pod")){const path=knownPath(raw,"pod.review");if(path)return {operation:"pod.review",mode:"business",label:"去 POD 审核",path};}
- if(raw.startsWith("/workbench/store-products")){const path=knownPath(raw,"product.review");if(path)return {operation:"product.review",mode:"business",label:"去店铺商品",path};}
- if(raw.startsWith("/workbench/listing")){const path=knownPath(raw,"listing.review");if(path)return {operation:"listing.review",mode:"business",label:"去刊登管理",path};}
+ if(raw.startsWith("/workbench/tools/mine?tool=pod")){const path=knownPath(raw,"pod.review");if(path){const query=new URLSearchParams(path.split("?")[1]??"");if(query.get("tab")==="review"&&query.get("printId")&&query.get("version"))return {operation:"pod.review",mode:"business",label:"去 POD 印花审核",path};}return {operation:"pod.review",mode:"inline",label:"核对 POD 审核来源",reason:"尚未关联具体印花及审核版本，不能直接跳转到不确定的审核记录"};}
+ if(raw.startsWith("/workbench/store-products"))return {operation:"product.review",mode:"inline",label:"核对商品来源",reason:"缺少具体商品或SKU来源记录，不能跳转到店铺商品首页冒充处理入口"};
+ if(raw.startsWith("/workbench/listing"))return {operation:"listing.review",mode:"inline",label:"核对刊登来源",reason:"尚未绑定具体刊登审核记录；请在任务详情核对来源，不能直接跳到通用刊登列表"};
  if(raw.startsWith("/workbench/cockpit"))return {operation:"analysis.review",mode:"inline",label:"查看处理建议",reason:"无可核实的业务来源记录，先确认经营数据和业务范围"};
  if(raw)return {operation:"project.inspect",mode:"blocked",label:"检查处理入口",reason:"原任务关联了未登记的业务入口，请先确认业务模块"};
  return {operation:"project.inspect",mode:"inline",label:"查看任务条件",reason:"暂未关联可执行的业务操作；不要跳转到独立执行页面"};
