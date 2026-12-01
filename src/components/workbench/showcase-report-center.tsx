@@ -7,6 +7,7 @@ import {cleanResourceHeading,resourceSectionRole} from "./resource-reader-format
 import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,resourceReadiness,type ResourceDefinition} from "./resource-definition-schema";
 import {WorkbenchDateRange} from "./workbench-date-picker";
 import {readPreviewProjects} from "./showcase-project-data";
+import {readDemoStoreBindings} from "./store-binding-demo";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {downloadReportDocx,printReportPdf} from "./report-download";
 import {updateKnowledgeVersion,updateKnowledgeHistory,versionNumber,type KnowledgeRevision} from "./knowledge-version-history";
@@ -224,6 +225,7 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
  const totalPages=Math.max(1,Math.ceil(visible.length/10));
  const safePage=Math.min(page,totalPages);
  const displayed=visible.slice((safePage-1)*10,safePage*10);
+ const reportStoreScope=(report:PreviewReport)=>{if(!report.projectId)return "无关联";const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===report.projectId);const linkedIds=new Set((project?.links??[]).filter(link=>link.kind==="store").map(link=>link.id));const stores=readDemoStoreBindings(organizationId).filter(store=>linkedIds.has(store.id));return stores.length?stores[0].name+(stores.length>1?` 等${stores.length}家`:""):"无关联"};
  const reset=()=>{setQuery("");setSearch("");setPage(1);setType("全部类型");setGroup("全部分组");setFrom("");setTo("")};
  const removeReport=(id:string)=>{
   const used=readPreviewProjects(organizationId,memberId).filter(project=>project.links?.some(link=>link.kind==="report"&&link.id===id));
@@ -255,12 +257,12 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
   </section>
   {notice&&<p className={styles.notice} role="status">{notice}</p>}
   <section className={styles.results}><div className={styles.resultsHead}><strong>{kind==="favorites"?"收藏报告":kind==="recent"?"最近报告":"全部报告"}</strong><span>共 {visible.length} 项</span></div>
-   <div className={styles.tableWrap}><table><thead><tr><th>报告名称</th><th>生成时间</th><th>操作</th></tr></thead><tbody>
-    {displayed.map(r=><tr key={r.id}><td><div className={styles.reportName}><button type="button" className={styles.starButton} data-favorite={r.favorite} aria-label={r.favorite?"取消收藏 "+r.title:"收藏 "+r.title} aria-pressed={r.favorite} title={r.favorite?"取消收藏":"收藏报告"} onClick={()=>toggleFavorite(r.id)}>{r.favorite?"★":"☆"}</button><strong title={r.title}>{r.title}</strong></div></td><td className={styles.compactTime}>{format(r.createdAt)}</td><td><div className={styles.rowActions}>
+   <div className={styles.tableWrap}><table><thead><tr><th>报告名称</th><th>关联范围</th><th>生成时间</th><th>操作</th></tr></thead><tbody>
+    {displayed.map(r=><tr key={r.id}><td><div className={styles.reportName}><button type="button" className={styles.starButton} data-favorite={r.favorite} aria-label={r.favorite?"取消收藏 "+r.title:"收藏 "+r.title} aria-pressed={r.favorite} title={r.favorite?"取消收藏":"收藏报告"} onClick={()=>toggleFavorite(r.id)}>{r.favorite?"★":"☆"}</button><strong title={r.title}>{r.title}</strong></div></td><td className={styles.reportScope} title={reportStoreScope(r)}>{reportStoreScope(r)}</td><td className={styles.compactTime}>{format(r.createdAt)}</td><td><div className={styles.rowActions}>
       <button type="button" className={styles.primary} onClick={()=>setDetail(r.id)}>查看内容</button>
       <button type="button" onClick={()=>setMoreId(r.id)}>更多</button>
     </div></td></tr>)}
-    {!visible.length&&<tr><td className={styles.empty} colSpan={3}>{kind==="favorites"?"暂无收藏报告":kind==="recent"?"暂无最近报告":"暂无报告"}</td></tr>}
+    {!visible.length&&<tr><td className={styles.empty} colSpan={4}>{kind==="favorites"?"暂无收藏报告":kind==="recent"?"暂无最近报告":"暂无报告"}</td></tr>}
    </tbody></table></div>
    {visible.length>10&&<div className={styles.pagination}><span>每页10条 · 第 {safePage} / {totalPages} 页</span><div><button type="button" disabled={safePage<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={safePage>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>下一页</button></div></div>}
   </section>
