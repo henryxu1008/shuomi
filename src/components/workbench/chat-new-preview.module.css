@@ -1514,3 +1514,7 @@
 .outcomeDialog .artifactReportOutline button span{color:var(--cn-muted);font-variant-numeric:tabular-nums;flex:none}
 .outcomeDialog .artifactReportChapter{scroll-margin-top:16px}
 @media(max-width:780px){.outcomeDialog .artifactReportOutline button{flex:0 0 auto;max-width:180px}}
+
+/* Keep editable long titles typographically identical to saved reader headings. */
+.outcomeDialog textarea.artifactReaderTitleInput{font-family:inherit;font-size:23px;font-weight:730;letter-spacing:-.015em;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+@media(max-width:650px){.outcomeDialog textarea.artifactReaderTitleInput{font-size:20px}}
