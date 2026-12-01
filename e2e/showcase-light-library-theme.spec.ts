@@ -112,11 +112,11 @@ test("linked Figma home, official catalog, enabled skills and closed team",async
  await page.goto("/shuomi/#/workbench/agents/skills/mine");
  const enabledRow=root.locator('[data-skill-name="商品标题整理"]');
  await enabledRow.getByRole("button",{name:"商品标题整理的更多操作",exact:true}).click();
- await page.getByRole("menuitem",{name:"停用技能",exact:true}).click();
- const skillManager=page.getByRole("alertdialog",{name:"停用官方技能确认"});
- await expect(skillManager).toContainText("停用后从我的技能列表移出");
- await expect(skillManager.getByRole("heading",{name:"停用官方技能？",exact:true})).toBeVisible();
- await skillManager.getByRole("button",{name:"确认停用",exact:true}).click();
+ await page.getByRole("menuitem",{name:"归档",exact:true}).click();
+ const skillManager=page.getByRole("alertdialog",{name:"移出技能确认"});
+ await expect(skillManager).toContainText("归档后可从");
+ await expect(skillManager.getByRole("heading",{name:"归档技能？",exact:true})).toBeVisible();
+ await skillManager.getByRole("button",{name:"确认归档",exact:true}).click();
  await expect(skillManager).not.toBeVisible();
  await expect(enabledRow).toHaveCount(0);
  await page.goto("/shuomi/#/workbench/agents/skills/official");
@@ -127,8 +127,8 @@ test("linked Figma home, official catalog, enabled skills and closed team",async
  await page.goto("/shuomi/#/workbench/agents/skills/mine");
  await expect(enabledRow).toBeVisible();
  await enabledRow.getByRole("button",{name:"商品标题整理的更多操作",exact:true}).click();
- await page.getByRole("menuitem",{name:"停用技能",exact:true}).click();
- await skillManager.getByRole("button",{name:"确认停用",exact:true}).click();
+ await page.getByRole("menuitem",{name:"归档",exact:true}).click();
+ await skillManager.getByRole("button",{name:"确认归档",exact:true}).click();
  await expect(enabledRow).toHaveCount(0);
  await page.reload();
  await expect(root.getByRole("table")).toBeVisible();
@@ -352,7 +352,8 @@ test("knowledge landing navigation aligns with cards and opens Chat new conversa
  const root=page.locator('[data-library-hub="knowledge"]');
  const nav=root.getByRole("navigation",{name:"知识库分类"});
  const tabs=nav.getByRole("button");
- await expect(tabs).toHaveCount(3);
+ await expect(tabs).toHaveCount(4);
+ await expect(nav.getByText("已归档",{exact:true})).toBeVisible();
  const bounds=await Promise.all([
   root.locator('header').first().boundingBox(),
   nav.boundingBox(),
@@ -593,7 +594,7 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  const reportRow=reports.getByRole("row").filter({hasText:"美国站商品市场调研演示"});
  await expect(reportRow).toBeVisible();
  await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
- await expect(page.getByRole("menuitem",{name:"移动分组",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("menuitem",{name:"移动分组",exact:true})).toBeVisible();
  await expect(page.getByRole("menuitem",{name:"版本记录",exact:true})).toBeVisible();
  await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
  const title="美国站商品市场调研演示";
@@ -606,7 +607,7 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await expect(page.getByRole("dialog",{name:"移动报告分组"})).toHaveCount(0);
  await page.goto("/shuomi/#/workbench/ai/reports/favorites");
  await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
- await expect(page.getByRole("menuitem",{name:"移动分组",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("menuitem",{name:"移动分组",exact:true})).toBeVisible();
  await expect(page.getByRole("menuitem",{name:"版本记录",exact:true})).toBeVisible();
  await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
  await expect(removeStar).toHaveAttribute("aria-pressed","true");
@@ -617,7 +618,7 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await page.goto("/shuomi/#/workbench/ai/reports");
  await expect(addStar).toHaveAttribute("aria-pressed","false");
  await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
- await expect(page.getByRole("menuitem",{name:"移动分组",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("menuitem",{name:"移动分组",exact:true})).toBeVisible();
  await expect(page.getByRole("menuitem",{name:"版本记录",exact:true})).toBeVisible();
  await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
  await reportRow.getByRole("button",{name:"查看",exact:true}).click();
@@ -629,7 +630,7 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await expect(removeStar).toHaveAttribute("aria-pressed","true");
  await page.goto("/shuomi/#/workbench/ai/reports/favorites");
  await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
- await expect(page.getByRole("menuitem",{name:"移动分组",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("menuitem",{name:"移动分组",exact:true})).toBeVisible();
  await expect(page.getByRole("menuitem",{name:"版本记录",exact:true})).toBeVisible();
  await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
 });
