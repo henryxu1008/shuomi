@@ -150,7 +150,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const mine=category==="mine"&&filter!=="官方技能"?personal.filter(s=>match(s.name+" "+s.description)):[];
  const detailPreview=personal.find(item=>item.name===detailSkill);
 
- const mySkillRows=[...officialSkills.filter(item=>enabled.includes(item[0])).map(item=>({key:"official:"+item[0],name:item[0],description:item[1],source:"官方技能",enabled:true})),...personal.map(item=>({key:"personal:"+item.name,name:item.name,description:item.description,source:"我的创建",enabled:true}))].filter(item=>(item.name+" "+item.description).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+ const mySkillRows=[...officialSkills.filter(item=>enabled.includes(item[0])).map(item=>({key:"official:"+item[0],name:item[0],description:item[1],source:"官方技能",enabled:true})),...personal.map(item=>({key:"personal:"+item.name,name:item.name,description:item.description,source:"我的创建",enabled:true,updated:item.updated}))].filter(item=>(item.name+" "+item.description).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
  const totalSkillPages=Math.max(1,Math.ceil(mySkillRows.length/10));
  const currentSkillPage=Math.min(skillPage,totalSkillPages);
  const displayedSkills=mySkillRows.slice((currentSkillPage-1)*10,currentSkillPage*10);
@@ -225,15 +225,14 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
    </form>
    <div className={styles.mineActions}><button type="button" onClick={()=>{setGroupNotice("");setGroupOpen(true)}}>管理分组</button></div>
   </section>
-  <section className={styles.mineTableWrap}><table className={styles.mineTable}><colgroup><col style={{width:"34%"}}/><col style={{width:"12%"}}/><col style={{width:"17%"}}/><col style={{width:"12%"}}/><col style={{width:"25%"}}/></colgroup>
-   <thead><tr><th>技能名称</th><th>来源</th><th>所属分组</th><th>状态</th><th>操作</th></tr></thead>
+  <section className={styles.mineTableWrap}><table className={styles.mineTable}><colgroup><col style={{width:"32%"}}/><col style={{width:"12%"}}/><col style={{width:"18%"}}/><col style={{width:"12%"}}/><col style={{width:"26%"}}/></colgroup>
+   <thead><tr><th>技能名称</th><th>来源</th><th>更新时间</th><th>状态</th><th>操作</th></tr></thead>
    <tbody>{displayedSkills.map(item=><tr key={item.key} data-skill-name={item.name}>
-    <td><strong>{item.name}</strong></td><td>{item.source==="我的创建"?"我的":"官方"}</td>
-    <td>{groupState.assignments[item.key]||"未分组"}</td>
+    <td><strong title={item.name}>{item.name}</strong></td><td>{item.source==="我的创建"?"我的":"官方"}</td>
+    <td className={styles.timeCell}>{item.updated?new Date(item.updated).toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,"-"):"—"}</td>
     <td><span className={styles.enabled}>已启用</span></td>
     <td><div className={styles.mineRowActions}>
      <button type="button" className={styles.primary} onClick={()=>chat("reference",item.name)}>使用</button>
-     <button type="button" onClick={()=>item.source==="我的创建"?setDetailSkill(item.name):setIntro(item.name)}>查看内容</button>
      <button type="button" onClick={()=>{setMoveSkillGroup(groupState.assignments[item.key]||"");setMoreSkill(item.key)}}>更多</button>
     </div></td>
    </tr>)}
