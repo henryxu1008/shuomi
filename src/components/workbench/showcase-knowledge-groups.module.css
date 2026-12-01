@@ -230,3 +230,9 @@
 .table td{height:54px;box-sizing:border-box;padding-top:9px;padding-bottom:9px}
 .table td:first-child strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 .table .timeCell{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Four-column knowledge list. */
+.table th:nth-child(1),.table td:nth-child(1){width:42%!important}
+.table th:nth-child(2),.table td:nth-child(2){width:18%!important}
+.table th:nth-child(3),.table td:nth-child(3){width:20%!important}
+.table th:nth-child(4),.table td:nth-child(4){width:20%!important}
