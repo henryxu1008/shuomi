@@ -197,7 +197,8 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
   }
   for(const task of tasks){
    if(!projects.some(project=>project.id===task.projectId))throw Error("找不到任务对应项目："+task.id);
-   if(task.resourceIds?.some(id=>!ids.has(id)))throw Error("任务资源不存在："+task.id);
+   const ownerProject=projects.find(project=>project.id===task.projectId);
+   if(task.resourceIds?.some(id=>!ids.has(id)&&!(batch?.id===id&&ownerProject?.links?.some(link=>link.kind==="batch"&&link.id===id))))throw Error("任务资源不存在："+task.id);
    if(task.storeIds?.length&&task.storeIds[0]!==storeForProject[task.projectId||""])throw Error("任务店铺关联不一致："+task.id);
   }
   // Only replace the five demo domains in this account. Nothing else is cleared.
