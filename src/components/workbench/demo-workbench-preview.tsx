@@ -342,11 +342,7 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
   });
   const spec = pages[pathname];
   const [subTitle, subDescription] = subpageCopy[pathname] ?? [titleFromPath(pathname), "查看当前业务内容、处理进度及关联信息。"];
-  const page: PageSpec = spec ?? { section: pathname.split("/")[2] ?? "工作台", title: subTitle, description: subDescription, filters: ["全部时间", "全部状态"], rows: [
-    { title: `${subTitle} · 示例项目`, detail: "页面展示演示数据与可操作控件；实际业务数据需在正式工作台连接后查看。", value: "查看详情", state: "待处理" },
-    { title: "资料核对与处理", detail: "检查当前业务资料、服务范围和后续步骤，确认后再继续。", value: "打开", state: "进行中" },
-    { title: "最近更新", detail: "保留近期处理记录，方便继续跟进。", value: "查看记录", state: "已更新" },
-  ] };
+  const page: PageSpec = spec ?? {section: "未登记入口",title: "不可用",description: "页面未登记"};
   const rows = useMemo(() => [...(page.rows ?? []), ...demoDrafts.filter(d => (d.kind === "project" && pathname.startsWith("/workbench/ai/projects")) || (d.kind === "knowledge" && pathname.startsWith("/workbench/ai/knowledge")) || (d.kind === "skill" && pathname.startsWith("/workbench/agents/skills"))).map(d => ({title:d.name,detail:d.description || `关联店铺：${d.store} · 当前演示草稿`,state:"草稿",value:"本次演示新增"}))].filter(row => `${row.title} ${row.detail} ${row.state ?? ""}`.toLowerCase().includes(query.toLowerCase())), [page.rows, query, demoDrafts, pathname]);
   const chooseAction = (label: string) => {
     if (label.startsWith("筛选") || label.startsWith("搜索")) return;
@@ -408,6 +404,13 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
     <ChatNewPreview key={organizationId+"::"+memberId} organizationId={organizationId} memberId={memberId}/>
   </div>;
 
+  // Never invent a generic page for a route that no longer has a supported showcase screen.
+  // Dedicated business components are dispatched above; the generic renderer below
+  // is reserved exclusively for explicitly maintained PageSpec entries.
+  if (!spec) return <section className={styles.page} role="status" aria-label="无效业务入口" data-invalid-showcase-route={pathname}>
+    <header className={styles.header}><div><div className={styles.breadcrumb}>硕米智能引擎 / 入口核验</div><h1>当前入口未接入演示业务页面</h1><p>该地址可能来自旧版本或已经迁移的业务入口。系统不会自动生成替代页面，以免误导操作。</p></div></header>
+    <section className={styles.unavailable}><strong>未登记的页面：{pathname}</strong><p>请从左侧已确认的菜单重新进入；如果由项目或任务跳转到这里，请返回并检查该任务的业务来源。</p><button className={styles.primary} type="button" onClick={()=>router.push("/workbench")}>返回运营驾驶舱</button></section>
+  </section>;
   const cockpitLayouts = ["goals", "storeMatrix", "alerts", "advice"];
   const isCockpitPreview = cockpitLayouts.includes(page.layout ?? "");
   const aiWorkbenchLayouts = ["ai"];
