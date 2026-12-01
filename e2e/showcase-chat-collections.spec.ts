@@ -218,7 +218,7 @@ test("seven work modes persist reviewable records without pretending to run an A
  await expect(thread).toContainText("当前为本地演示");
  await page.goto("/shuomi/#/workbench/ai/reports/all");
  const reportRow=page.getByRole("row").filter({hasText:"美国站经营表现分析"}).first();
- await reportRow.getByRole("button",{name:"查看内容"}).click();
+ await reportRow.getByRole("button",{name:"查看",exact:true}).click();
  const reportReader=page.getByRole("dialog",{name:"查看报告"});
  await expect(reportReader.getByRole("navigation",{name:"报告章节目录"})).toBeVisible();
  await expect(reportReader.getByText("报告正文",{exact:true})).toBeVisible();
@@ -238,7 +238,7 @@ test("seven work modes persist reviewable records without pretending to run an A
  await expect(reportEditor.getByRole("textbox",{name:"编辑报告名称"})).toHaveValue("美国站经营表现分析");
  await reportEditor.getByRole("textbox",{name:"报告章节正文0"}).fill("报告正文经人工补充，尚无真实业务指标。");
  await reportEditor.getByRole("button",{name:"保存修订",exact:true}).click();
- await reportRow.getByRole("button",{name:"查看内容"}).click();
+ await reportRow.getByRole("button",{name:"查看",exact:true}).click();
  await expect(page.getByRole("dialog",{name:"查看报告"})).toContainText("报告正文经人工补充");
  await page.getByRole("dialog",{name:"查看报告"}).getByRole("button",{name:"关闭",exact:true}).click();
  await page.goto("/shuomi/#/workbench/ai/chat/new");

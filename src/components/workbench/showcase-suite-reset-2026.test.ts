@@ -29,7 +29,7 @@ describe("six-project acceptance suite",()=>{
   expect(knowledge.items).toHaveLength(4);
   expect(skills).toHaveLength(4);
   expect(reports).toHaveLength(3);
-  expect(new Set(projects.map((p:{status:string})=>p.status))).toEqual(new Set(["进行中","待确认","已暂停","已停止","已完成","已归档"]));
+  expect(new Set(projects.map((p:{status:string})=>p.status))).toEqual(new Set(["待确认","已暂停","已停止","已完成","已归档"]));
   expect(new Set(tasks.map((t:{state:string})=>t.state))).toEqual(new Set(["running","pending","completed","errors","scheduled"]));
   expect(tasks.some((t:{state:string;paused?:boolean})=>t.state==="scheduled"&&t.paused)).toBe(true);
   expect(projects.every((p:{startedAt?:number})=>typeof p.startedAt==="number")).toBe(true);

@@ -10,7 +10,7 @@ describe("legacy showcase migration after explicitly requested clean rebuild",()
   expect(upgradeLegacyDemoProjects(org,member)).toBe(0);
   expect(ensureProjectDemoWorkspace(org,member)).toBe(false);
   const projects=readPreviewProjects(org,member);
-  expect(projects).toEqual([]);
+  expect(projects.map(p=>p.id).sort()).toEqual(["pod","growth","paused","stopped","finished","archived"].map(x=>"suite-review-project-"+x).sort());
   expect(sessionStorage.getItem(rebuiltSuiteKey(org,member))).toBe("done");
  });
  it("does not delete new user-created projects on subsequent visits",()=>{
