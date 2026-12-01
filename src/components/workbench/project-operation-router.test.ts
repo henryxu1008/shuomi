@@ -20,6 +20,12 @@ describe("registered project operations",()=>{
   expect(resolveProjectOperation({name:"经营诊断",businessPath:"/workbench/cockpit"},sources).mode).toBe("inline");
   expect(resolveProjectOperation({name:"AI任务"},sources).mode).toBe("inline");
  });
+ it("does not send a task to a generic business page without its actual record",()=>{
+  expect(resolveProjectOperation({businessPath:"/workbench/store-products"},sources).mode).toBe("inline");
+  expect(resolveProjectOperation({businessPath:"/workbench/listing/missing"},sources).mode).toBe("inline");
+  expect(resolveProjectOperation({businessPath:"/workbench/tools/mine?tool=pod&tab=review"},sources).mode).toBe("inline");
+  expect(resolveProjectOperation({businessPath:"/workbench/tools/mine?tool=pod&tab=review&printId=POD-A&version=1"},sources)).toMatchObject({mode:"business",operation:"pod.review"});
+ });
  it("uses current business-source destination for analysis",()=>{
   expect(resolveProjectOperation({sourceKind:"analysis",sourceId:"a-1"},sources)).toMatchObject({mode:"business",path:"/workbench/cockpit?storeId=s-1"});
  });
