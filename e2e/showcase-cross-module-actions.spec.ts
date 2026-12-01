@@ -71,7 +71,9 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await expect(detail.getByRole("button",{name:"归档项目",exact:true})).toHaveCount(0);
  const taskRows=detail.locator("[data-task-id]");
  await expect(taskRows.first().getByTestId("project-task-operation")).toBeEnabled();
- for(const future of await detail.locator('[data-step="future"]').all())await expect(future.getByTestId("project-task-operation")).toBeDisabled();
+ const futureRows=detail.locator('[data-step="future"]');
+ await expect(futureRows).not.toHaveCount(0);
+ for(const future of await futureRows.all())await expect(future.getByTestId("project-task-operation")).toHaveCount(0);
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
  await expect(row.locator("summary")).toHaveCount(0);
  await expect(row.getByRole("button",{name:"查看详情",exact:true})).toBeEnabled();
