@@ -204,6 +204,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse,archived
    <div className={styles.detailMeta}><strong>当前版本 V{versionNumber(managedVersions)}</strong><span>历史 {availableHistory.length} 条</span></div>
    <div className={styles.versionHistoryList}>
     <p className={styles.knowledgeReaderNotice}>每页 10 条历史版本。支持归档和恢复，不清除历史正文。</p>
+     <div className={styles.versionHistoryActions}><button type="button" aria-pressed={!historyArchived} onClick={()=>{setHistoryArchived(false);setHistoryPage(1)}}>历史版本</button><button type="button" aria-pressed={historyArchived} onClick={()=>{setHistoryArchived(true);setHistoryPage(1)}}>已归档版本（{(managedVersions.versions??[]).filter(v=>v.archivedAt&&!v.deletedAt).length}）</button></div>
     {shownHistory.map(v=><div key={v.version} className={styles.versionHistoryRow}><div><strong>V{v.version}</strong><small>{new Date(v.createdAt).toLocaleDateString("zh-CN")} · {v.deletedAt?"正文已删除":v.usedBy?"创建时存在关联引用":"历史版本"}</small></div><div className={styles.versionHistoryActions}>
      {!v.deletedAt&&<button type="button" onClick={()=>setVersionDetail({version:v.version,name:v.name,description:v.description||"",definition:v.definition})}>查看</button>}
      
