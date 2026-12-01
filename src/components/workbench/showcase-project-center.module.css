@@ -365,4 +365,6 @@
 .projectManageMenu summary::-webkit-details-marker{display:none}
 .projectManageActions{position:absolute;bottom:calc(100% + 9px);right:0;z-index:30;min-width:154px;display:grid;gap:4px;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--panel);box-shadow:0 10px 26px rgba(0,0,0,.17)}
 .projectManageActions button{width:100%;text-align:left;justify-content:flex-start;white-space:nowrap}
-\n/* Completed projects can be reused without crowding the action column. */\n.projectListActions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.projectListActions button{white-space:nowrap;min-height:31px;padding:5px 9px;font-size:12px}.projectDialogFooter{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}\n
+
+/* Completed projects can be reused without crowding the action column. */
+.projectListActions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.projectListActions button{white-space:nowrap;min-height:31px;padding:5px 9px;font-size:12px}.projectDialogFooter{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
