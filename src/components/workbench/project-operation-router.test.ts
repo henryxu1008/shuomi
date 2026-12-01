@@ -1,6 +1,6 @@
 import {describe,it,expect} from "vitest";
 import {resolveProjectOperation} from "./project-operation-router";
-const sources=[{kind:"order",id:"o-1",storeId:"s-1",path:"/workbench/store-orders?orderId=o-1&storeId=s-1",state:"pending"},{kind:"listing",id:"l-1",storeId:"s-1",path:"/workbench/listing/missing?taskId=l-1",state:"revision"},{kind:"analysis",id:"a-1",storeId:"s-1",path:"/workbench/cockpit?storeId=s-1",state:"pending"}];
+const sources=[{kind:"order",id:"o-1",storeId:"s-1",path:"/workbench/store-orders?orderId=o-1&storeId=s-1",state:"pending"},{kind:"listing",id:"l-1",storeId:"s-1",path:"/workbench/listing/missing?taskId=l-1",state:"revision"},{kind:"analysis",id:"a-1",storeId:"s-1",path:"/workbench/overview/alerts?storeId=s-1",state:"pending"}];
 describe("registered project operations",()=>{
  it("resolves live source records rather than stale task paths",()=>{
   const result=resolveProjectOperation({sourceKind:"listing",sourceId:"l-1",sourceStoreId:"s-1",businessPath:"/wrong"},sources);
@@ -27,6 +27,6 @@ describe("registered project operations",()=>{
   expect(resolveProjectOperation({businessPath:"/workbench/tools/mine?tool=pod&tab=review&printId=POD-A&version=1"},sources)).toMatchObject({mode:"business",operation:"pod.review"});
  });
  it("uses current business-source destination for analysis",()=>{
-  expect(resolveProjectOperation({sourceKind:"analysis",sourceId:"a-1"},sources)).toMatchObject({mode:"business",path:"/workbench/cockpit?storeId=s-1"});
+  expect(resolveProjectOperation({sourceKind:"analysis",sourceId:"a-1"},sources)).toMatchObject({mode:"business",path:"/workbench/overview/alerts?storeId=s-1"});
  });
 });
