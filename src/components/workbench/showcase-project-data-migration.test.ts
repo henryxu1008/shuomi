@@ -10,7 +10,8 @@ describe("legacy showcase migration after explicitly requested clean rebuild",()
   expect(upgradeLegacyDemoProjects(org,member)).toBe(0);
   expect(ensureProjectDemoWorkspace(org,member)).toBe(false);
   const projects=readPreviewProjects(org,member);
-  expect(projects).toHaveLength(5);
+  expect(projects).toHaveLength(6);
+  expect(projects.map(p=>p.id).sort()).toEqual(["pod","growth","listing","execution","finished","archived"].map(x=>"suite26-project-"+x).sort());
   expect(projects.every(p=>p.id.startsWith("suite26-project-"))).toBe(true);
   expect(sessionStorage.getItem(rebuiltSuiteKey(org,member))).toBe("done");
  });
