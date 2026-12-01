@@ -62,6 +62,11 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await expect(detail.getByRole("button",{name:"查看报告",exact:true})).toHaveCount(0);
  await expect(detail.getByText("独立参考报告",{exact:true})).toHaveCount(0);
  await expect(detail.getByRole("button",{name:"归档项目",exact:true})).toHaveCount(0);
+ await detail.getByRole("button",{name:"修改项目",exact:true}).click();
+ await expect(page).toHaveURL(/projectMode=plan/);
+ expect(new URLSearchParams(page.url().split("?")[1]).get("projectId")).toBe(projectId);
+ await page.goto(base+"/ai/projects/active");
+ await row.getByRole("button",{name:"查看详情"}).click();
  await detail.getByText("项目管理",{exact:true}).click();
  await detail.getByRole("button",{name:"停止项目",exact:true}).click();
  await detail.getByRole("button",{name:"确认停止",exact:true}).click();
@@ -82,8 +87,9 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await expect(archived).toHaveCount(0);
  await page.goto(base+"/ai/projects/recent");
  await page.locator("tr").filter({hasText:"演示增长项目"}).getByRole("button",{name:"继续查看"}).click();
- await detail.getByRole("button",{name:"与AI讨论",exact:true}).click();
- await expect(page).toHaveURL(/projectMode=reference/);
+ await expect(detail.locator('[data-status]')).toHaveText("已停止");
+ await expect(detail.getByRole("button",{name:"修改项目",exact:true})).toHaveCount(0);
+ await expect(detail.locator("[data-task-id]").first().getByTestId("project-task-operation")).toBeDisabled();
 });
 
 test("uploaded products preserve seeded listings through filtering, reset, and reload",async({page})=>{
