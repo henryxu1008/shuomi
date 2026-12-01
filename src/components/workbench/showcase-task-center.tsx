@@ -7,7 +7,7 @@ import styles from "./demo-workbench-preview.module.css";
 import extra from "./showcase-task-center.module.css";
 import chat from "./chat-new-preview.module.css";
 import {demoProjectTasks,readPreviewProjects} from "./showcase-project-data";
-import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
+import {ensureCleanProjectTaskWorkspace,ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {readPodPrintLineage} from "./pod-print-lineage";
 import {isShowcasePODScope,showcasePODReviewPrints,SHOWCASE_SDS_POD_BATCH_ID} from "./pod-showcase-print-demo";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
@@ -69,6 +69,7 @@ function applySourceStatus(list:ShowcaseTask[],org:string,member:string):Showcas
  return withBusinessSourceState(withSelectedSourceStatus(withPodSourceStatus(list,org,member),org,member),org,member);
 }
 export function readShowcaseTaskCenterTasks(organizationId="SM-ENT-000001",memberId="admin"):ShowcaseTask[]{
+ ensureCleanProjectTaskWorkspace(organizationId,memberId);
  ensureRebuiltDemoSuite(organizationId,memberId);
  const fresh=sessionStorage.getItem(rebuiltSuiteKey(organizationId,memberId))==="done";
   const scopedBase=mainScope(organizationId,memberId)&&!fresh?base:[];
