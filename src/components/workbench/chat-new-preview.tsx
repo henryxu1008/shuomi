@@ -12,7 +12,7 @@ import {activeChatKey,recordChatHistory} from "./showcase-chat-history";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
 import {readPreviewProjects, createPreviewProject, savePreviewProject, projectTemplates, type ProjectResourceLink} from "./showcase-project-data";
 import {prepareProjectReuse} from "./project-reuse";
-import {readEnabledPreviewSkills,readPersonalPreviewSkills,savePersonalPreviewSkill} from "./showcase-skill-library";
+import {readEnabledPreviewSkills,readPersonalPreviewSkills,savePersonalPreviewSkill,officialSkills} from "./showcase-skill-library";
 import {savePersonalKnowledge,readKnowledgeState} from "./showcase-knowledge-groups";
 import {savePreviewReport,readPreviewReports} from "./showcase-report-center";
 import {decodeResourceSections,validateResourceDefinition,prepareGeneratedArtifact,resourceReadiness,resourceFields,type ResourceDefinition} from "./resource-definition-schema";
@@ -249,7 +249,7 @@ function referencedResourceDraft(organizationId:string,memberId:string):string {
   const definition=revision?.definition||item?.definition;
   const summary=revision?.description||(item&&("description" in item?item.description:item.summary))||"";
   const content=definition?.fields?.length?definition.fields.map(field=>field.label+"：\n"+field.value).join("\n\n"):summary;
-  const preview=content.trim().slice(0,4000);
+  const preview=(content.trim()||(source.kind==="skill"?officialSkills.find(skill=>skill[0]===title)?.[1]||"":"")).slice(0,1200);
   if(source.kind==="knowledge")return "请引用我的知识库《"+title+"》（V"+version+"），以其中适用的规则和资料为依据，帮助我解决接下来的业务问题。引用前先核对适用范围、来源和版本，不能把演示数据当作真实数据。\n\n已选知识内容：\n"+(preview||"尚无内容，请先核对知识库。")+"\n\n我的具体需求：";
   if(source.kind==="skill")return "请使用我的技能《"+title+"》（V"+version+"）来处理接下来的业务需求。请按照技能的输入要求、执行步骤和输出格式工作，缺少必要商品、店铺或数据时先列出需补充的信息，不要自动声称任务已执行。\n\n已选技能定义：\n"+(preview||"尚无技能定义，请先核对技能库。")+"\n\n我要执行的具体任务：";
   return "请引用我的报告《"+title+"》（V"+version+"），基于报告现有结论继续分析、复盘或修订。区分已核验事实、模拟数据及待补充证据，保留报告来源和版本信息。\n\n报告摘要与内容：\n"+(preview||"尚无报告正文，请先核对报告。")+"\n\n我希望你接下来完成：";
