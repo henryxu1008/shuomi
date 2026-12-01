@@ -50,9 +50,9 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const summary=summarizeProjectWorkflow(detail??{status:"进行中"} as PreviewProject,linkedTasks);
  const derivedProgress=summary.progress;
  let derivedStatus=summary.status;
- const linkedReports=detail?readPreviewReports(organizationId,memberId).reports.filter(r=>r.projectId===detail.id&&(r.projectReportRole==="final"||r.source==="chat")):[];
+ const linkedReports=detail?readPreviewReports(organizationId,memberId).reports.filter(r=>r.projectId===detail.id&&r.projectReportRole==="final"):[];
  const selectedWorkspaceIndex=detail?.started?executionTasks.findIndex(task=>task.id===selectedWorkspaceTask):Number(selectedWorkspaceTask?.replace(/^stage:/,"")??"-1");
- const selectedIndex=selectedWorkspaceIndex>=0?selectedWorkspaceIndex:detail?.started?Math.max(currentStepIndex,0):0;
+ const selectedIndex=selectedWorkspaceIndex>=0?selectedWorkspaceIndex:detail?.started?currentStepIndex>=0?currentStepIndex:Math.max(executionTasks.length-1,0):0;
  const selectedExecutionTask=detail?.started?executionTasks[selectedIndex]:null;
  const selectedPlannedStage=!detail?.started?detail?.stages?.[selectedIndex]:null;
  const selectedResourceIds=selectedExecutionTask?[...(selectedExecutionTask.storeIds??[]),...(selectedExecutionTask.resourceIds??[])]:selectedPlannedStage?.resourceIds??detail?.links?.map(link=>link.id)??[];
