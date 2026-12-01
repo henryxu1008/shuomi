@@ -14,8 +14,9 @@ export function ShowcaseNavigation({ children }: { children: ReactNode }) {
     return canonicalShowcasePath(withoutBase && withoutBase !== "/" ? withoutBase : "/workbench");
   };
   const [pathname, setPathname] = useState(readPath);
+  const [routeHash,setRouteHash]=useState(()=>window.location.hash);
   useEffect(() => {
-    const sync = () => setPathname(readPath());
+    const sync = () => {setPathname(readPath());setRouteHash(window.location.hash);};
     window.addEventListener("popstate", sync);
     window.addEventListener("hashchange", sync);
     return () => { window.removeEventListener("popstate", sync); window.removeEventListener("hashchange", sync); };
@@ -27,9 +28,10 @@ export function ShowcaseNavigation({ children }: { children: ReactNode }) {
       const clean = canonicalShowcasePath(path?.startsWith("/") ? path : `/${path}`);
       window.location.hash = `${clean}${search ? `?${search}` : ""}`;
       setPathname(clean);
+      setRouteHash(window.location.hash);
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
-  }), [pathname]);
+  }), [pathname,routeHash]);
   return <Context.Provider value={navigation}>{children}</Context.Provider>;
 }
 

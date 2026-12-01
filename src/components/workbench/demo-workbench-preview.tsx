@@ -364,7 +364,7 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
   if (pathname === "/workbench/ai/chat") return <div data-chat-page className={`${styles.page} ${styles.chatLandingPreview}`}>
     {notice ? <div className={styles.notice} role="status"><span>{notice}</span><button onClick={() => setNotice("")}>×</button></div> : null}
     <header data-chat-page-intro className={styles.header}><div><div className={styles.breadcrumb}>AI工作台 / 硕米Chat</div><h1>硕米Chat</h1><p>发起新会话、继续历史工作、收藏重要成果，协同业务资料与智能执行。</p></div></header>
-    <ChatNewPreview key={organizationId+"::"+memberId} organizationId={organizationId} memberId={memberId}/>
+    <ChatNewPreview key={organizationId+"::"+memberId+"::"+(typeof window==="undefined"?"":window.location.hash)} organizationId={organizationId} memberId={memberId}/>
   </div>;
 
   // Never invent a generic page for a route that no longer has a supported showcase screen.

@@ -621,7 +621,8 @@ test("Generate research report opens selected Chat mode, saves an approved demo 
  await expect(page.getByRole("menuitem",{name:"移动分组",exact:true})).toBeVisible();
  await expect(page.getByRole("menuitem",{name:"版本记录",exact:true})).toBeVisible();
  await reportRow.getByRole("button",{name:"美国站商品市场调研演示的更多操作",exact:true}).click();
- await reportRow.getByRole("button",{name:"查看",exact:true}).click();
+ await reportRow.getByRole("button",{name:/的更多操作/}).click();
+ await page.getByRole("menuitem",{name:"查看报告",exact:true}).click();
  const reportDetail=page.getByRole("dialog",{name:"查看报告",exact:true});
  await expect(reportDetail).toBeVisible();
  await reportDetail.getByRole("button",{name:"收藏 "+title,exact:true}).click();
