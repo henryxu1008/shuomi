@@ -225,3 +225,8 @@
 .detailMeta button{font-size:12px!important}
 .detailMeta label{display:inline-flex;align-items:center;gap:6px}
 @media(max-width:650px){.versionHistoryList{padding:14px 16px}.versionHistoryRow{align-items:start;flex-direction:column}.versionHistoryPagination{padding:8px 16px}.versionHistoryActions{justify-content:start}}
+
+/* Structured knowledge section counts and compact row layout. */
+.table td{height:54px;box-sizing:border-box;padding-top:9px;padding-bottom:9px}
+.table td:first-child strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.table .timeCell{white-space:nowrap;font-variant-numeric:tabular-nums}
