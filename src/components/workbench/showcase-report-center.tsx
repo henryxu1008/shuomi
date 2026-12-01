@@ -10,7 +10,7 @@ import {readPreviewProjects} from "./showcase-project-data";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {downloadReportDocx,printReportPdf} from "./report-download";
 
-export type PreviewReport={id:string;title:string;type:string;createdAt:number;favorite:boolean;group:string;summary:string;definition?:ResourceDefinition;projectId?:string;documentPath?:string;source?:"chat"|"demo"|"task"};
+export type PreviewReport={id:string;title:string;type:string;createdAt:number;favorite:boolean;group:string;summary:string;definition?:ResourceDefinition;projectId?:string;documentPath?:string;source?:"chat"|"demo"|"task";projectReportRole?:"reference"|"final"};
 type ReportStore={groups:string[];reports:PreviewReport[]};
 export const projectDemoReports:PreviewReport[]=[
  {id:"demo-report-growth",title:"SHEIN 美国站利润诊断准备报告（演示）",type:"经营报告",projectId:"demo-project-shein-growth",createdAt:Date.now()-7200000,favorite:false,group:"",summary:`一、报告定位
@@ -93,7 +93,7 @@ export function readPreviewReports(org:string,member:string):ReportStore{
 }
 export function writePreviewReports(org:string,member:string,data:ReportStore){sessionStorage.setItem(key(org,member),JSON.stringify(data));window.dispatchEvent(new CustomEvent("shuomi-reports-changed"))}
 export function savePreviewReport(org:string,member:string,title:string,summary:string,projectId?:string,definition?:ResourceDefinition){
- const previous=readPreviewReports(org,member);const report:PreviewReport={id:crypto.randomUUID(),title:title.trim().slice(0,100),type:"调研报告",createdAt:Date.now(),favorite:false,group:"",summary,definition:definition??decodeResourceText("report",title,summary),projectId,source:projectId?"task":"chat"};
+ const previous=readPreviewReports(org,member);const report:PreviewReport={id:crypto.randomUUID(),title:title.trim().slice(0,100),type:"调研报告",createdAt:Date.now(),favorite:false,group:"",summary,definition:definition??decodeResourceText("report",title,summary),projectId,source:projectId?"task":"chat",projectReportRole:projectId&&readPreviewProjects(org,member).some(p=>p.id===projectId&&p.status==="已完成"&&!!p.finalAcceptance)?"final":"reference"};
  if(!report.title)return null;
  writePreviewReports(org,member,{...previous,reports:[report,...previous.reports]});return report;
 }
