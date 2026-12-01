@@ -69,3 +69,96 @@ export function printReportPdf(report:ExportableReport):boolean{
  frame.onload=()=>{try{frame.contentWindow?.focus();frame.contentWindow?.print();}finally{window.setTimeout(()=>frame.remove(),60000)}};
  return true;
 }
+
+/** Download a real PDF document directly, without opening the browser print dialog.
+ * Canvas rendering preserves Chinese glyphs using the user's installed browser fonts.
+ * The resulting PDF contains JPEG page images (so text is not selectable).
+ */
+export function downloadReportPdf(report:ExportableReport){
+ const W=1240,H=1754,margin=90,bottom=1650;
+ const canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;
+ const ctx=canvas.getContext("2d");
+ if(!ctx)throw new Error("当前浏览器不支持 PDF 导出");
+ const images:Uint8Array[]=[];
+ let y=0;
+ const begin=()=>{
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="#182536";ctx.textBaseline="top";
+  y=margin;
+ };
+ const finish=()=>{
+  const data=canvas.toDataURL("image/jpeg",.88).split(",")[1];
+  const raw=atob(data),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  images.push(bytes);
+ };
+ const font=(size:number,bold=false)=>{
+  ctx.font=(bold?"700 ":"400 ")+size+'px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif';
+ };
+ const line=(value:string,size=27,bold=false,indent=0)=>{
+  const lineHeight=size*1.7;
+  font(size,bold);
+  const width=W-margin*2-indent;
+  let current="";
+  const flush=()=>{
+   if(y+lineHeight>bottom){finish();begin();font(size,bold)}
+   ctx.fillText(current||" ",margin+indent,y);
+   y+=lineHeight;
+   current="";
+  };
+  for(const char of value){
+   if(ctx.measureText(current+char).width>width&&current)flush();
+   current+=char;
+  }
+  flush();
+ };
+ begin();
+ line(report.title,42,true);y+=12;
+ ctx.fillStyle="#56657a";
+ line("硕米智能引擎 · "+report.type+" · "+day(report.createdAt),21);
+ ctx.fillStyle="#182536";y+=35;
+ if(report.source==="demo"){
+  line("模拟数据声明：本报告为演示材料，不代表真实经营结果。",20);
+  y+=24;
+ }
+ for(const raw of report.summary.replace(/\r\n/g,"\n").split("\n")){
+  if(!raw.trim()){y+=15;continue}
+  const isHeading=/^(?:[一二三四五六七八九十]+、|【[^】]+】|第[一二三四五六七八九十0-9]+[章节部分])/.test(raw.trim());
+  if(isHeading)y+=16;
+  line(raw.trim().replace(/^【|】$/g,""),isHeading?32:26,isHeading);
+  if(isHeading)y+=5;
+ }
+ finish();
+ const encoder=new TextEncoder();
+ const output:Uint8Array[]=[];
+ let total=0;
+ const offsets:number[]=[0];
+ const add=(bytes:Uint8Array)=>{output.push(bytes);total+=bytes.byteLength};
+ const txt=(value:string)=>add(encoder.encode(value));
+ txt("%PDF-1.4\n");
+ const objectCount=2+images.length*3;
+ const object=(n:number,body:string)=>{
+  offsets[n]=total;
+  txt(n+" 0 obj\n"+body+"\nendobj\n");
+ };
+ object(1,"<< /Type /Catalog /Pages 2 0 R >>");
+ const kids=images.map((_,i)=>(3+i*3)+" 0 R").join(" ");
+ object(2,"<< /Type /Pages /Kids ["+kids+"] /Count "+images.length+" >>");
+ for(let i=0;i<images.length;i++){
+  const n=3+i*3,img=images[i];
+  object(n,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 "+(n+1)+" 0 R >> >> /Contents "+(n+2)+" 0 R >>");
+  offsets[n+1]=total;
+  txt((n+1)+" 0 obj\n<< /Type /XObject /Subtype /Image /Width "+W+" /Height "+H+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+img.length+" >>\nstream\n");
+  add(img);txt("\nendstream\nendobj\n");
+  const commands="q\n595 0 0 842 0 0 cm\n/Im0 Do\nQ\n";
+  object(n+2,"<< /Length "+encoder.encode(commands).length+" >>\nstream\n"+commands+"endstream");
+ }
+ const xref=total;
+ txt("xref\n0 "+(objectCount+1)+"\n0000000000 65535 f \n");
+ for(let i=1;i<=objectCount;i++)txt(String(offsets[i]).padStart(10,"0")+" 00000 n \n");
+ txt("trailer\n<< /Size "+(objectCount+1)+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");
+ const blob=new Blob(output as BlobPart[],{type:"application/pdf"});
+ const url=URL.createObjectURL(blob),anchor=document.createElement("a");
+ anchor.href=url;anchor.download=cleanName(report.title)+".pdf";document.body.appendChild(anchor);anchor.click();anchor.remove();
+ window.setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
