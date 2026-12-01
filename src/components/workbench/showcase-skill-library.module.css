@@ -502,3 +502,16 @@
 .mineTable td{height:54px;box-sizing:border-box;padding-top:9px;padding-bottom:9px}
 .mineTable td:first-child strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 .mineTable .timeCell{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+
+/* Compact row-actions menu: management operations open only their focused dialogs. */
+.skillMoreWrap{position:relative;display:inline-flex;align-items:center}
+.skillMoreBackdrop{position:fixed;inset:0;z-index:1500;border:0;background:transparent;cursor:default}
+.mineTable tbody tr:has(.skillMoreMenu){position:relative;z-index:1502}
+.skillMoreWrap:has(.skillMoreMenu){z-index:1503}
+.skillMoreMenu{position:absolute;right:0;top:calc(100% + 6px);z-index:1504;min-width:172px;display:grid;gap:2px;padding:5px;border:1px solid var(--s-line);border-radius:8px;background:var(--s-bg);box-shadow:0 14px 32px #0005}
+.skillMoreMenu button{width:100%;min-height:35px;justify-content:flex-start;text-align:left;white-space:nowrap;padding:7px 11px;background:transparent;border:0;border-radius:6px;font-size:13px}
+.skillMoreMenu button:hover{background:var(--s-panel)}
+.skillMoreDivider{border-top:1px solid var(--s-line);margin:3px 5px}
+.skillMoreMenu .skillMoreDanger{color:#ec797c}
+@media(max-width:1260px){.skillMoreMenu{right:auto;left:0}}
