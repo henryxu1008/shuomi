@@ -1,5 +1,5 @@
-import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
-export type ProjectStatus="进行中"|"待确认"|"已暂停"|"已停止"|"已完成"|"已归档";
+import {ensureCleanProjectTaskWorkspace,ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
+export type ProjectStatus="进行中"|"待确认"|"已完成"|"已归档";
 export type ProjectFinalAcceptance={
  confirmedAt:number;confirmedBy:string;conclusion:string;
  taskFingerprint:string;reportIds:string[];
@@ -113,7 +113,7 @@ export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly P
  const readyForAcceptance=total>0&&completed===total&&!needsAttention;
  // Task and business-module completion are the acceptance facts; a second manual project gate is unnecessary.
  const acceptanceValid=readyForAcceptance||Boolean(project.finalAcceptance&&project.finalAcceptance.taskFingerprint===fingerprint&&project.finalAcceptance.conclusion.trim());
- const status:ProjectStatus=project.status==="已归档"?"已归档":project.lifecycle==="stopped"?"已停止":project.lifecycle==="paused"?"已暂停":currentNeedsConfirmation?"待确认":
+ const status:ProjectStatus=project.status==="已归档"?"已归档":currentNeedsConfirmation?"待确认":
   !total&&!acceptanceValid?(project.status==="已完成"?"待确认":project.status):!readyForAcceptance?"进行中":acceptanceValid?"已完成":"待确认";
  return {status,total,completed,needsAttention,progress:total?Math.round(completed/total*100):null,readyForAcceptance,acceptanceValid,fingerprint};
 }
@@ -141,6 +141,7 @@ export const projectTemplates=[
 const seed:PreviewProject[]=[];
 const projectKey=(org:string,member:string)=>KEY+":"+encodeURIComponent(org)+":"+encodeURIComponent(member);
 export function readPreviewProjects(org="SM-ENT-000001",member="admin"):PreviewProject[]{
+ ensureCleanProjectTaskWorkspace(org,member);
  ensureRebuiltDemoSuite(org,member);
  try{const raw=sessionStorage.getItem(projectKey(org,member));if(!raw)return seed.map(p=>({...p}));
  const parsed:unknown=JSON.parse(raw);
