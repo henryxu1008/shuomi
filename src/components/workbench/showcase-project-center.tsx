@@ -280,7 +280,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  </div></div>
  <footer className={s.projectDialogFooter}>{confirm?<><span>{confirm==="archive"?"确认归档项目？全部任务完成后可以归档，成果与历史记录保留。":"确认恢复项目？原有执行记录与报告保留，不自动执行任务。"}</span><button type="button" onClick={()=>setConfirm(null)}>取消</button><button type="button" className={s.primary} onClick={archive}>确认{confirm==="archive"?"归档":"恢复"}</button></>:<>
  <button type="button" onClick={close}>关闭</button>
- <div className={s.projectManageWrap}>
+ {detail.lifecycle!=="stopped"&&<div className={s.projectManageWrap}>
   <button type="button" aria-expanded={projectManageOpen} aria-haspopup="menu" onClick={()=>setProjectManageOpen(old=>!old)}>项目管理</button>
   {projectManageOpen&&<div className={s.projectManageMenu} role="menu" aria-label="项目管理操作">
    {detail.status==="已归档"?<button role="menuitem" type="button" onClick={()=>{setProjectManageOpen(false);setConfirm("restore")}}>恢复项目</button>:<>
@@ -290,7 +290,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
     {projectStatus(detail)==="已完成"&&<><button role="menuitem" type="button" onClick={()=>{setProjectManageOpen(false);setConfirm("archive")}}>归档项目</button><button role="menuitem" type="button" onClick={()=>reuseProject(detail,"rerun")}>再次执行</button><button role="menuitem" type="button" onClick={()=>reuseProject(detail,"copy")}>复制项目</button></>}
    </>}
   </div>}
- </div>
+ </div>}
  {detail.status!=="已归档"&&detail.lifecycle!=="stopped"&&projectStatus(detail)!=="已完成"&&<button type="button" className={s.primary} onClick={()=>{const id=detail.id;close();router.push("/workbench/ai/chat/new?preview=1&projectMode=plan&projectId="+encodeURIComponent(id))}}>修改项目</button>}
  </>}</footer>
  </>:null}
