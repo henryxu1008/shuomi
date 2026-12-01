@@ -7,7 +7,7 @@ import type {KnowledgeItem} from "./showcase-knowledge-groups";
 import type {PersonalPreviewSkill} from "./showcase-skill-library";
 import type {PreviewReport} from "./showcase-report-center";
 
-export const REBUILT_SUITE_PREFIX="shuomi:five-module-rebuild-v1:";
+export const REBUILT_SUITE_PREFIX="shuomi:five-module-rebuild-v2:";
 export const rebuiltSuiteKey=(org:string,member:string)=>REBUILT_SUITE_PREFIX+org+":"+member;
 const ORG="SM-ENT-000001",MEMBER="admin";
 const projectId=(code:string)=>"suite26-project-"+code;
@@ -35,7 +35,7 @@ function fingerprint(tasks:ShowcaseTask[]):string{
 export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
  if(org!==ORG||member!==MEMBER||typeof window==="undefined")return false;
  const marker=rebuiltSuiteKey(org,member);
- if(sessionStorage.getItem(marker)==="done")return false;
+ if(["done","building"].includes(sessionStorage.getItem(marker)||""))return false;
  // Set before any dependency reads, so re-entrant UI reads cannot run the reset twice.
  sessionStorage.setItem(marker,"building");
  try{
@@ -53,11 +53,39 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    {id:knowledgeId("listing"),name:"商品价格库存与刊登审核规范（重建演示）",origin:"我的",group:"",updated:now,description:"【操作规则】修改售价与库存必须定位具体店铺、商品ID和SKU；保持币种一致，库存为非负整数。\n【校验】商品待补全、待审核、平台提交与上架状态不可混用；平台接口未接入时只做模拟操作。"},
    {id:knowledgeId("research"),name:"新品选品与证据来源规范（重建演示）",origin:"我的",group:"",updated:now,description:"【研究目标】按候选SKU、供货条件、站点和数据来源进行比较。\n【成果】保留可核实事实和待核实假设；不能从演示货盘推断真实市场销量。"}
   ];
+  const skillDefinition=(goal:string,input:string,steps:string,output:string,validation:string,limits:string)=>[
+   ["技能目标",goal],["输入参数与资源",input],["执行步骤",steps],["输出结构",output],
+   ["验收规则",validation],["执行边界与异常",limits]
+  ].map(([heading,body])=>"【"+heading+"】\n"+body).join("\n\n");
   const skills:PersonalPreviewSkill[]=[
-   {id:skillId("pod"),name:"POD 印花与SKU关联检查技能（重建演示）",description:"【输入】商品批次、变体SKU、印花审核记录。\n【执行】核对原始印花及绑定情况，输出缺失SKU与待审核清单。\n【约束】不自动审核通过或调用真实生成服务。",projectIds:[projectId("pod")],demo:true},
-   {id:skillId("growth"),name:"店铺经营异常分析技能（重建演示）",description:"【输入】授权店铺及运营驾驶舱现有指标。\n【执行】检查曝光点击、订单、费用来源与预警，形成待确认建议。\n【约束】无可靠成本时不计算利润。",projectIds:[projectId("growth")],demo:true},
-   {id:skillId("listing"),name:"价格库存及商品适配复核技能（重建演示）",description:"【输入】店铺商品ID、SKU、售价、库存及刊登状态。\n【执行】校验币种、库存、图片和平台字段，记录差异。\n【约束】模拟编辑不等于SHEIN平台修改成功。",projectIds:[projectId("listing"),projectId("finished")],demo:true},
-   {id:skillId("research"),name:"候选商品对比与报告整理技能（重建演示）",description:"【输入】已有商品批次和可验证供货信息。\n【执行】归并来源，列示可证实事实和待补证据。\n【约束】不虚构市场需求或销量。",projectIds:[projectId("archived")],demo:true}
+   {id:skillId("pod"),name:"POD 印花与SKU关联审核技能（演示）",demo:true,projectIds:[projectId("pod")],
+    description:skillDefinition("核对POD印花及其商品SKU绑定，输出待人工审核的明细。",
+      "当前组织POD演示批次ID、产品ID、颜色尺码SKU、印花ID及原业务模块审核记录。",
+      "1. 检查批次与素材是否存在。\n2. 比对印花审核状态和SKU关联。\n3. 逐SKU列出图片缺失、颜色不一致、待确认事项。\n4. 将需审核的记录指向POD素材管理工具。",
+      "按产品和SKU的核对清单、缺失项、原模块操作入口。",
+      "每条结果必须关联实际可读的批次、SKU或素材ID；未审核素材绝不可显示为审核通过。",
+      "仅演示检查定义，图片生成、商品审核和上架以原业务模块状态为准；不自动通过。")},
+   {id:skillId("growth"),name:"SHEIN 店铺经营异常诊断技能（演示）",demo:true,projectIds:[projectId("growth")],
+    description:skillDefinition("核对已有店铺指标的口径并提出可验证的经营建议。",
+      "已绑定店铺ID、站点、日期范围、可核验曝光点击订单数据、费用与退款明细。",
+      "1. 检查店铺所属组织及授权状态。\n2. 核实站点、币种、时间范围。\n3. 对齐曝光、点击、订单来源。\n4. 缺失成本则标记净利润不可计算。\n5. 将异常项移交对应经营预警与任务。",
+      "指标核对表、缺失字段清单、待确认经营建议。",
+      "指标与来源可追溯；仅在必要费用完整时核算利润，不能从演示数值推断改善效果。",
+      "不调用真实SHEIN接口，不替代运营人员确认商品调整。")},
+   {id:skillId("listing"),name:"商品刊登价格库存复核技能（演示）",demo:true,projectIds:[projectId("listing"),projectId("finished")],
+    description:skillDefinition("识别商品刊登前价格、库存、图片和站点必填字段的问题。",
+      "目标店铺ID、商品ID、具体SKU、币种、售价、库存、图片和刊登状态。",
+      "1. 核对店铺及SKU。\n2. 检查库存为非负整数。\n3. 校验价格币种与图片变体映射。\n4. 输出待补全、待审核和异常事项并跳转原模块。",
+      "逐SKU异常清单、补全字段说明、人工复核记录。",
+      "仅符合站点必填字段的商品进入待审核；平台无回执不得认为已经上架。",
+      "当前是模拟数据检查，不执行真实价格库存修改或平台刊登。")},
+   {id:skillId("research"),name:"候选商品对比与调研报告整理技能（演示）",demo:true,projectIds:[projectId("archived")],
+    description:skillDefinition("比较已有候选商品可证实的供货条件并整理调研报告。",
+      "货盘SKU、报价币种、MOQ、发货地、配送范围、来源日期和可用证据。",
+      "1. 读取当前组织候选SKU。\n2. 对齐币种、物流及MOQ口径。\n3. 区分可证实字段与待核验假设。\n4. 形成比较表及研究限制。",
+      "候选商品对照表、来源清单、风险与待补证据、阶段报告。",
+      "所有市场需求与销量判断需外部有效数据；不得直接从货盘样本推算。",
+      "只整理示例，不进行真实市场数据采集或收益预测。")}
   ];
   const reports:PreviewReport[]=[
    {id:reportId("growth"),title:"美国站经营数据准备与预警清单（演示）",projectId:projectId("growth"),type:"经营报告",createdAt:now-3600000,group:"",favorite:false,source:"demo",summary:"一、关联店铺：以店铺中心现有店铺ID为准。\n二、数据准备：检查授权、曝光、点击及订单口径。\n三、待确认：缺少真实平台成本与利润明细，不能确认利润改善。\n四、下一步：核对异常、形成改善建议并进行阶段复盘。"},
@@ -77,6 +105,17 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    {id:taskId("archive-compare"),name:"英国站候选商品信息比对",projectId:projectId("archived"),description:"历史演示调研，未调取真实英国站销量。",scope:"英国站选品研究",state:"completed",progress:100,time:"历史演示结果",result:"供货条件对比清单已保存。",resourceIds:[skillId("research")]},
    {id:taskId("archive-report"),name:"候选商品调研报告归档",projectId:projectId("archived"),description:"模拟报告已保存归档，不包含真实平台市场预测。",scope:"英国站历史调研",state:"completed",progress:100,time:"已归档",result:"阶段报告已归档。",resourceIds:[reportId("research")]}
   ];
+  // Tasks retain direct tenant-scoped store ID bindings, not only a display name.
+  const storeForProject:Record<string,string|undefined>={
+   [projectId("pod")]:us?.id,[projectId("growth")]:us?.id,
+   [projectId("listing")]:uk?.id,[projectId("finished")]:ca?.id,
+   [projectId("archived")]:uk?.id
+  };
+  for(const task of tasks){
+   const bound=task.projectId?storeForProject[task.projectId]:undefined;
+   if(bound)task.storeIds=[bound];
+   task.sequence=tasks.filter(other=>other.projectId===task.projectId).indexOf(task)+1;
+  }
   const links=(store:ReturnType<typeof readDemoStoreBindings>[number]|undefined,extra:ProjectResourceLink[])=>[...storeLink(store),...extra];
   const batchLink:ProjectResourceLink[]=batch?[{kind:"batch",id:batch.id,label:batch.name,status:"演示可引用",path:"/workbench/data/mine",note:"我的数据中已有的POD演示批次"}]:[];
   const projects:PreviewProject[]=([
@@ -86,7 +125,15 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    {id:projectId("finished"),name:"加拿大站商品内容质量阶段复盘",goal:"模拟完成商品资料与SKU字段校对并形成内部阶段验收",scope:ca?.name??"加拿大站目标店铺待选择",category:"商品优化",milestone:"阶段验收完成",progress:100,status:"已完成",updated:now-7200000,visited:now-7200000,reports:[],links:links(ca,[skillLink("listing",skills[2].name),reportLink("finished",reports[1].title)]),resources:[],started:true,
     finalAcceptance:{confirmedAt:now-7200000,confirmedBy:"admin（模拟）",conclusion:"已完成人工演示资料核对和阶段复盘，不代表商品已在真实平台发布。",taskFingerprint:fingerprint(tasks.filter(t=>t.projectId===projectId("finished"))),reportIds:[reportId("finished")]}},
    {id:projectId("archived"),name:"英国站候选商品调研归档",goal:"整理候选产品的可证实供货信息，保存阶段研究报告",scope:uk?.name??"英国站候选商品",category:"新品调研",milestone:"已归档",progress:100,status:"已归档",archivedAt:now-86400000,previousStatus:"已完成",updated:now-86400000,visited:now-86400000,reports:[],links:links(uk,[knowledgeLink("research",knowledge[3].name),skillLink("research",skills[3].name),reportLink("research",reports[2].title)]),resources:[],started:true}
-   ] as PreviewProject[]).map(p=>({...p,resources:(p.links??[]).map(link=>link.label)}));
+   ] as PreviewProject[]).map(p=>({...p,
+    resources:(p.links??[]).map(link=>link.label),
+    stages:tasks.filter(task=>task.projectId===p.id).sort((a,b)=>(a.sequence||0)-(b.sequence||0)).map(task=>({
+      title:task.name,
+      detail:task.description,
+      resourceIds:task.resourceIds,
+      state:task.state==="completed"?"已完成":task.state==="running"?"进行中":task.state==="errors"||task.state==="revision"?"异常":"待确认"
+    }))
+   }));
   // Only replace the five demo domains in this account. Nothing else is cleared.
   const scope=encodeURIComponent(org)+":"+encodeURIComponent(member);
   sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,JSON.stringify(projects));
