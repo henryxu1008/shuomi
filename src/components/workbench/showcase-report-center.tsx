@@ -194,6 +194,7 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
  const [downloadId,setDownloadId]=useState<string|null>(null);
  const [downloadType,setDownloadType]=useState<"pdf"|"docx">("pdf");
  const [moreId,setMoreId]=useState<string|null>(null);
+ const [morePosition,setMorePosition]=useState({top:0,left:0});
  const [moveReportId,setMoveReportId]=useState<string|null>(null);
  const [moveReportGroup,setMoveReportGroup]=useState("");
  const [deleteId,setDeleteId]=useState<string|null>(null);
@@ -209,7 +210,12 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
   const title=editReportTitle.trim().slice(0,100);
   if(!editReportDefinition){setEditReportError("报告内容未加载，无法保存");return;}
   const errors=validateResourceDefinition({...editReportDefinition,title});
-  if(errors.length){setEditReportError(errors.join("；"));return;}
+   // Existing reports may predate the full structured schema: editing must not block on previously absent sections.
+   const baseline=store.reports.find(report=>report.id===editReportId);
+   const previous=baseline?.definition?.kind==="report"?baseline.definition:baseline?decodeResourceText("report",baseline.title,baseline.summary):null;
+   const priorErrors=previous?validateResourceDefinition(previous):[];
+   const introduced=errors.filter(error=>error==="请填写资源名称"||!priorErrors.includes(error));
+  if(introduced.length){setEditReportError(introduced.join("；"));return;}
   const active=store.reports.find(report=>report.id===editReportId);
   if(!active){setEditReportError("报告不存在，请重新打开");return;}
   const summary=encodeResourceDefinition({...editReportDefinition,title});
@@ -262,8 +268,8 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
     {displayed.map(r=><tr key={r.id}><td><div className={styles.reportName}><button type="button" className={styles.starButton} data-favorite={r.favorite} aria-label={r.favorite?"取消收藏 "+r.title:"收藏 "+r.title} aria-pressed={r.favorite} title={r.favorite?"取消收藏":"收藏报告"} onClick={()=>toggleFavorite(r.id)}>{r.favorite?"★":"☆"}</button><strong title={r.title}>{r.title}</strong></div></td><td className={styles.reportScope} title={reportStoreScope(r)}>{reportStoreScope(r)}</td><td className={styles.compactTime}>{format(r.createdAt)}</td><td><div className={styles.rowActions}>
       <button type="button" className={styles.primary} onClick={()=>setDetail(r.id)}>查看</button>
       <div className={styles.reportMoreWrap}>
-       <button type="button" aria-label={r.title+"的更多操作"} aria-expanded={moreId===r.id} aria-haspopup="menu" onClick={()=>setMoreId(moreId===r.id?null:r.id)}>更多</button>
-       {moreId===r.id&&<div role="menu" aria-label={r.title+"的操作"} className={styles.reportMoreMenu}>
+       <button type="button" aria-label={r.title+"的更多操作"} aria-expanded={moreId===r.id} aria-haspopup="menu" onClick={e=>{const rect=e.currentTarget.getBoundingClientRect();setMorePosition({top:Math.min(rect.bottom+6,window.innerHeight-185),left:Math.max(8,Math.min(rect.right-180,window.innerWidth-188))});setMoreId(moreId===r.id?null:r.id)}}>更多</button>
+       {moreId===r.id&&<div role="menu" aria-label={r.title+"的操作"} className={styles.reportMoreMenu} style={{top:morePosition.top,left:morePosition.left}}>
         <button type="button" role="menuitem" onClick={()=>{setDownloadType("pdf");setDownloadId(r.id);setMoreId(null)}}>下载报告</button>
         <button type="button" role="menuitem" onClick={()=>{beginReportEdit(r);setMoreId(null)}}>修订报告</button>
         <button type="button" role="menuitem" onClick={()=>{setHistoryReportId(r.id);setMoreId(null)}}>版本记录</button>
