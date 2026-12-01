@@ -19,7 +19,7 @@ function parseEditableKnowledge(content:string):EditSection[]{
   return {key:String(i),title:match?.[1]??"知识正文",body:match?part.slice(match[0].length).trim():part.trim()};
  });
 }
-export type KnowledgeItem={id:string;name:string;origin:"官方"|"我的";group:string;description:string;definition?:ResourceDefinition;updated?:number;version?:number;versions?:KnowledgeRevision[]};
+export type KnowledgeItem={id:string;name:string;origin:"官方"|"我的";group:string;description:string;definition?:ResourceDefinition;updated?:number;version?:number;versions?:KnowledgeRevision[];archivedAt?:number};
 type KnowledgeState={groups:string[];items:KnowledgeItem[]};
 const prefix="shuomi-showcase-knowledge-groups-clean-v1";
 export const projectDemoKnowledge:KnowledgeItem[]=[
@@ -79,7 +79,7 @@ export function savePersonalKnowledge(org:string,member:string,name:string,descr
  writeKnowledgeState(org,member,{...value,items:[...value.items,{id:"personal:"+crypto.randomUUID(),name:cleaned,description,definition:definition??decodeResourceText("knowledge",cleaned,description),origin:"我的",group:"",updated:Date.now()}]});
  return true;
 }
-export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organizationId:string;memberId:string;onBrowse:()=>void}){
+export function KnowledgeGroupManager({organizationId,memberId,onBrowse,archived=false}:{organizationId:string;memberId:string;onBrowse:()=>void;archived?:boolean}){
  const router=useRouter();
  const [state,setState]=useState<KnowledgeState>(blank);
  const [filter,setFilter]=useState("全部分组");
@@ -117,8 +117,8 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
  const create=()=>{const name=draft.trim();if(!name||name.length>40||state.groups.includes(name))return;save({...state,groups:[...state.groups,name]},"分组已创建");setDraft("")};
  const changeName=(old:string)=>{const next=rename.trim();if(!next||next.length>40||(next!==old&&state.groups.includes(next)))return;save({groups:state.groups.map(g=>g===old?next:g),items:state.items.map(i=>i.group===old?{...i,group:next}:i)},"分组已重命名");if(filter===old)setFilter(next);setEditing("");setRename("")};
  const removeGroup=(name:string)=>{save({groups:state.groups.filter(g=>g!==name),items:state.items.map(i=>i.group===name?{...i,group:""}:i)},"已删除分组；知识库内容保留为未分组");if(filter===name)setFilter("全部分组")};
- const visible=state.items.filter(x=>(x.name+" "+x.description).toLocaleLowerCase().includes(appliedSearch.toLocaleLowerCase()));
- const hasKnowledge=state.items.length>0;
+ const visible=state.items.filter(x=>archived?Boolean(x.archivedAt):!x.archivedAt).filter(x=>(x.name+" "+x.description).toLocaleLowerCase().includes(appliedSearch.toLocaleLowerCase()));
+ const hasKnowledge=state.items.some(item=>archived?Boolean(item.archivedAt):!item.archivedAt);
  const totalPages=Math.max(1,Math.ceil(visible.length/10));
  const currentPage=Math.min(page,totalPages);
  const displayed=visible.slice((currentPage-1)*10,currentPage*10);
@@ -149,7 +149,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
     <input aria-label="搜索知识库名称" placeholder="搜索知识库名称" value={search} onChange={e=>setSearch(e.target.value)}/>
     <button type="submit" className={styles.primary}>确定</button>
    </form>
-   <div className={styles.actions}><button type="button" onClick={()=>setOpen(true)}>管理分组</button></div>
+   {!archived&&<div className={styles.actions}><button type="button" onClick={()=>setOpen(true)}>管理分组</button></div>}
   </section>
   {notice&&<p className={styles.notice} role="status">{notice}</p>}
   <div className={styles.tableWrap}><table className={styles.table}><colgroup><col style={{width:"42%"}}/><col style={{width:"18%"}}/><col style={{width:"20%"}}/><col style={{width:"20%"}}/></colgroup>
@@ -158,16 +158,16 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
     <td><strong title={item.name}>{item.name}</strong></td><td>{item.origin==="我的"?"自主创建":"官方提供"}</td>
     <td className={styles.timeCell}>{item.updated?new Date(item.updated).toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,"-"):"—"}</td>
     <td><div className={styles.rowActions}>
-     {item.origin==="我的"&&<button type="button" onClick={()=>setReading(item.id)}>查看</button>}
-     {item.origin!=="我的"?<div className={styles.knowledgeMoreWrap}><button type="button" aria-label={item.name+"的更多操作"} aria-expanded={more===item.id} aria-haspopup="menu" onClick={()=>setMore(more===item.id?null:item.id)}>更多</button>{more===item.id&&<div role="menu" aria-label={item.name+"的操作"} className={styles.knowledgeMoreMenu}><button type="button" role="menuitem" onClick={()=>{setReading(item.id);setMore(null)}}>查看</button><button type="button" role="menuitem" onClick={()=>{setMoveTarget(item.group);setNewMoveKnowledgeGroup("");setMoveKnowledgeError("");setMoveKnowledgeId(item.id);setMore(null)}}>移动分组</button><button type="button" role="menuitem" onClick={()=>{setVersionPanel(item.id);setHistoryPage(1);setMore(null)}}>版本记录</button><button type="button" role="menuitem" className={styles.knowledgeMenuDanger} onClick={()=>{setRemoveKnowledgeId(item.id);setMore(null)}}>移出我的知识库</button></div>}</div>:<div className={styles.knowledgeMoreWrap}>
+     {archived?<><button type="button" onClick={()=>save({...state,items:state.items.map(x=>x.id===item.id?{...x,archivedAt:undefined}:x)},"知识已恢复")}>恢复</button><button type="button" className={styles.dangerButton} onClick={()=>setRemoveKnowledgeId(item.id)}>删除</button></>:item.origin==="我的"&&<button type="button" onClick={()=>setReading(item.id)}>查看</button>}
+     {!archived&&(item.origin!=="我的"?<div className={styles.knowledgeMoreWrap}><button type="button" aria-label={item.name+"的更多操作"} aria-expanded={more===item.id} aria-haspopup="menu" onClick={()=>setMore(more===item.id?null:item.id)}>更多</button>{more===item.id&&<div role="menu" aria-label={item.name+"的操作"} className={styles.knowledgeMoreMenu}><button type="button" role="menuitem" onClick={()=>{setReading(item.id);setMore(null)}}>查看</button><button type="button" role="menuitem" onClick={()=>{setMoveTarget(item.group);setNewMoveKnowledgeGroup("");setMoveKnowledgeError("");setMoveKnowledgeId(item.id);setMore(null)}}>移动分组</button><button type="button" role="menuitem" onClick={()=>{setVersionPanel(item.id);setHistoryPage(1);setMore(null)}}>版本记录</button><button type="button" role="menuitem" className={styles.knowledgeMenuDanger} onClick={()=>{setRemoveKnowledgeId(item.id);setMore(null)}}>归档</button></div>}</div>:<div className={styles.knowledgeMoreWrap}>
       <button type="button" aria-label={item.name+"的更多操作"} aria-expanded={more===item.id} aria-haspopup="menu" onClick={()=>{setMore(more===item.id?null:item.id);setMoveTarget(item.group)}}>更多</button>
       {more===item.id&&<div role="menu" aria-label={item.name+"的操作"} className={styles.knowledgeMoreMenu}>
        {item.origin==="我的"&&<button type="button" role="menuitem" onClick={()=>{setEditor(item.id);setEditName(item.name);setEditSections((item.definition?.kind==="knowledge"?item.definition:decodeResourceText("knowledge",item.name,item.description)).fields.map(field=>({key:field.key,title:field.label,body:field.value})));setEditGroup(item.group);setEditError("");setMore(null)}}>编辑知识</button>}
        <button type="button" role="menuitem" onClick={()=>{setVersionPanel(item.id);setHistoryPage(1);setMore(null)}}>版本记录</button>
        <button type="button" role="menuitem" onClick={()=>{setMoveTarget(item.group);setNewMoveKnowledgeGroup("");setMoveKnowledgeError("");setMoveKnowledgeId(item.id);setMore(null)}}>移动分组</button>
-       {item.origin==="我的"&&<><div className={styles.knowledgeMenuDivider}/><button type="button" role="menuitem" className={styles.knowledgeMenuDanger} onClick={()=>{setRemoveKnowledgeId(item.id);setMore(null)}}>移出知识库</button></>}
+       {item.origin==="我的"&&<><div className={styles.knowledgeMenuDivider}/><button type="button" role="menuitem" className={styles.knowledgeMenuDanger} onClick={()=>{setRemoveKnowledgeId(item.id);setMore(null)}}>归档</button></>}
       </div>}
-     </div>}
+     </div>)}
     </div></td>
    </tr>)}
    {!visible.length&&<tr><td colSpan={4} className={styles.emptyCell}>{hasKnowledge?"没有符合条件的知识库":"暂无知识库"}</td></tr>}
@@ -192,11 +192,11 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
     {moveKnowledgeError&&<p role="status">{moveKnowledgeError}</p>}
    <footer className={styles.dialogFooter}><button type="button" onClick={()=>setMoveKnowledgeId(null)}>取消</button><button type="button" className={styles.primary} disabled={state.items.find(x=>x.id===moveKnowledgeId)?.group===moveTarget} onClick={()=>{if(moveTarget&&!state.groups.includes(moveTarget)){setNotice("分组已不存在，请重新选择");return;}const item=state.items.find(x=>x.id===moveKnowledgeId);if(!item)return;updateItem(item,{group:moveTarget},"已移动到"+(moveTarget||"未分组"));setMoveKnowledgeId(null)}}>确认移动</button></footer>
   </section></div>}
-  {removeKnowledgeId&&state.items.some(x=>x.id===removeKnowledgeId)&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setRemoveKnowledgeId(null)}}><section className={`${styles.dialog} ${styles.manageDialog}`} role="alertdialog" aria-modal="true" aria-label="确认移出知识库">
-   <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 移除</small><h2>确认移出知识库</h2></div><button type="button" onClick={()=>setRemoveKnowledgeId(null)} aria-label="取消移除">×</button></header>
+  {removeKnowledgeId&&state.items.some(x=>x.id===removeKnowledgeId)&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setRemoveKnowledgeId(null)}}><section className={`${styles.dialog} ${styles.manageDialog}`} role="alertdialog" aria-modal="true" aria-label={archived?"确认删除知识库":"确认归档知识库"}>
+   <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 移除</small><h2>确认{archived?"删除":"归档"}知识库</h2></div><button type="button" onClick={()=>setRemoveKnowledgeId(null)} aria-label="取消移除">×</button></header>
    <div className={styles.manageSubject}><strong>{state.items.find(x=>x.id===removeKnowledgeId)?.name}</strong></div>
-   <section className={styles.manageSection}><p>移出后该知识不再可供新任务引用。已完成的项目及任务不阻止移出；未完成的关联须先完成或解除。</p><p className={styles.knowledgeImpact}>未完成关联：{countKnowledgeUsers(removeKnowledgeId).projects} 个项目、{countKnowledgeUsers(removeKnowledgeId).tasks} 个任务</p></section>
-   <footer className={styles.dialogFooter}><button type="button" onClick={()=>setRemoveKnowledgeId(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={()=>{const usage=countKnowledgeUsers(removeKnowledgeId);if(usage.total){setNotice("该知识仍被 "+usage.projects+" 个未完成项目、"+usage.tasks+" 个未完成任务引用，请先完成或解除关联");setRemoveKnowledgeId(null);return;}save({...state,items:state.items.filter(x=>x.id!==removeKnowledgeId)},"已移出我的知识库");setRemoveKnowledgeId(null)}}>确认移出</button></footer>
+   <section className={styles.manageSection}><p>{archived?"永久删除后无法恢复；只有关联项目和任务均已完成，才允许删除。":"归档后不再显示于我的知识库，可以在已归档中恢复。"}</p>{archived&&<p className={styles.knowledgeImpact}>未完成关联：{countKnowledgeUsers(removeKnowledgeId).projects} 个项目、{countKnowledgeUsers(removeKnowledgeId).tasks} 个任务</p>}</section>
+   <footer className={styles.dialogFooter}><button type="button" onClick={()=>setRemoveKnowledgeId(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={()=>{if(archived){const usage=countKnowledgeUsers(removeKnowledgeId);if(usage.total){setNotice("该知识仍被 "+usage.projects+" 个未完成项目、"+usage.tasks+" 个未完成任务引用，不能删除");setRemoveKnowledgeId(null);return;}save({...state,items:state.items.filter(x=>x.id!==removeKnowledgeId)},"知识已永久删除")}else{save({...state,items:state.items.map(x=>x.id===removeKnowledgeId?{...x,archivedAt:Date.now()}:x)},"知识已归档")}setRemoveKnowledgeId(null)}}>确认{archived?"删除":"归档"}</button></footer>
   </section></div>}
   {managedVersions&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget){setVersionPanel(null);setVersionDetail(null);setVersionConfirm(null)}}}><section className={`${styles.dialog} ${styles.detailDialog}`} role="dialog" aria-modal="true" aria-label="知识版本记录">
    <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 历史版本</small><h2>{managedVersions.name}</h2></div><button type="button" aria-label="关闭版本记录" onClick={()=>{setVersionPanel(null);setVersionDetail(null);setVersionConfirm(null)}}>×</button></header>
