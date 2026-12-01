@@ -155,12 +155,11 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
   </section>
   {notice&&<p className={styles.notice} role="status">{notice}</p>}
   <div className={styles.tableWrap}><table className={styles.table}><colgroup><col style={{width:"28%"}}/><col style={{width:"12%"}}/><col style={{width:"17%"}}/><col style={{width:"16%"}}/><col style={{width:"27%"}}/></colgroup>
-   <thead><tr><th>知识库名称</th><th>来源</th><th>所属分组</th><th>最近更新</th><th>操作</th></tr></thead>
+   <thead><tr><th>知识库名称</th><th>来源</th><th>内容章节</th><th>最近更新</th><th>操作</th></tr></thead>
    <tbody>{displayed.map(item=><tr key={item.id}>
-    <td><strong>{item.name}</strong></td><td>{item.origin}</td><td><span className={styles.groupLabel}>{item.group||"未分组"}</span></td>
-    <td>{item.updated?new Date(item.updated).toLocaleDateString("zh-CN"):"—"}</td>
+    <td><strong title={item.name}>{item.name}</strong></td><td>{item.origin}</td><td>{(item.definition?.kind==="knowledge"?item.definition:decodeResourceText("knowledge",item.name,item.description)).fields.filter(field=>field.value.trim()).length} 节</td>
+    <td className={styles.timeCell}>{item.updated?new Date(item.updated).toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,"-"):"—"}</td>
     <td><div className={styles.rowActions}>
-     <button type="button" onClick={()=>router.push("/workbench/ai/chat/new?preview=1&knowledgeMode=reference&knowledgeId="+encodeURIComponent(item.id)+"&knowledgeName="+encodeURIComponent(item.name))}>使用</button>
      <button type="button" onClick={()=>setReading(item.id)}>查看内容</button>
      <button type="button" aria-label={item.name+"的更多操作"} onClick={()=>{setMore(more===item.id?null:item.id);setMoveTarget(item.group)}}>更多</button>
     </div></td>
