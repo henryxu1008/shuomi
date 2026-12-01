@@ -1,32 +1,192 @@
 "use client";
+import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
+import {readDemoCollectionBatches} from "./showcase-collection-batches";
+import type {PreviewProject,ProjectResourceLink,ProjectFinalAcceptance} from "./showcase-project-data";
+import type {ShowcaseTask} from "./showcase-task-center";
+import type {KnowledgeItem} from "./showcase-knowledge-groups";
+import type {PersonalPreviewSkill} from "./showcase-skill-library";
+import type {PreviewReport} from "./showcase-report-center";
 
-/**
- * Explicit one-time empty reset for the five administrator showcase domains.
- * Never touches stores, orders, products, batches, POD assets, accounts or billing.
- * Official knowledge/skill catalogs remain product templates, not user records.
- */
-export const REBUILT_SUITE_PREFIX="shuomi:five-module-empty-reset-v4:";
+/** One-time, admin-only six-project acceptance fixture after the requested empty reset. */
+export const REBUILT_SUITE_PREFIX="shuomi:five-module-six-project-acceptance-v5:";
 export const rebuiltSuiteKey=(org:string,member:string)=>REBUILT_SUITE_PREFIX+org+":"+member;
 const ORG="SM-ENT-000001",MEMBER="admin";
+const pid=(key:string)=>"suite-review-project-"+key;
+const tid=(key:string)=>"suite-review-task-"+key;
+const kid=(key:string)=>"suite-review-knowledge-"+key;
+const sid=(key:string)=>"suite-review-skill-"+key;
+const rid=(key:string)=>"suite-review-report-"+key;
+const sections=(names:string[],values:string[])=>names.map((heading,i)=>"【"+heading+"】\n"+values[i]).join("\n\n");
+const makeKnowledge=(key:string,name:string,scope:string,rules:string,source:string,now:number):KnowledgeItem=>({
+ id:kid(key),name,origin:"我的",group:"",updated:now,version:1,
+ description:sections(["适用范围","知识正文","来源与核验","版本与更新"],[scope,rules,source,"演示 V1；变更时应检查对任务执行的影响。"])
+});
+const makeSkill=(key:string,name:string,goal:string,input:string,process:string,output:string,now:number):PersonalPreviewSkill=>({
+ id:sid(key),name,demo:true,updated:now,version:1,
+ description:sections(["技能目标","输入参数与资源","执行步骤","输出结构","验收规则","执行边界与异常"],[
+  goal,input,process,output,"所有输出须能追溯到输入对象；待确认事项不得伪装成审核通过。",
+  "仅为演示技能，真实执行器及第三方平台授权尚需连接；不可凭演示记录直接上架或发货。"])
+});
+const makeReport=(key:string,title:string,projectId:string|undefined,role:"reference"|"final",now:number):PreviewReport=>({
+ id:rid(key),title,projectId,projectReportRole:role,source:"demo",createdAt:now,group:"",favorite:false,
+ type:key==="research"?"调研报告":"经营报告",version:1,
+ summary:sections(["研究范围与口径","数据来源与核验","分析结果与证据","结论与建议","局限与待确认"],[
+  role==="reference"?"历史美国站经营分析资料，供新项目作为参考。":"本项目已完成的内部演示任务及其验收范围。",
+  "来源为硕米演示数据和任务记录，未取得真实 SHEIN 经营接口回执。",
+  role==="reference"?"整理历史曝光、点击与订单的数据口径和缺失项，不作为当前项目的产出。":"记录已完成的内部检查步骤、模拟结果与人工验收结论，不代表真实刊登或交易。",
+  "报告供查看、下载和交叉验证；业务动作以原有店铺、订单及商品模块为准。",
+  "全部结论仅为测试样例。任何真实运营决策须重新核验平台数据及当前授权。"])
+});
+function taskFingerprint(tasks:ShowcaseTask[]):string{
+ return tasks.filter(t=>t.state!=="scheduled"&&t.sourceKind!=="goal"&&t.sourceKind!=="analysis")
+  .map(t=>[t.id,t.sourceKind??"",t.sourceId??"",t.state,t.sourceKind?(t.result??t.description??""):""].join(":")).sort().join("|");
+}
 export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
  if(org!==ORG||member!==MEMBER||typeof sessionStorage==="undefined")return false;
  const marker=rebuiltSuiteKey(org,member);
  if(["done","building"].includes(sessionStorage.getItem(marker)||""))return false;
  sessionStorage.setItem(marker,"building");
  try{
+  const now=Date.now(),nowISO=new Date(now).toISOString();
   const scope=encodeURIComponent(org)+":"+encodeURIComponent(member);
-  // Each scope is overwritten with a real empty value, not merely removed,
-  // so old seeders and unscoped fallbacks cannot repopulate a cleared page.
-  sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,"[]");
-  sessionStorage.setItem("shuomi-task-center-clean-v1:"+org+":"+member,"[]");
+  const stores=readDemoStoreBindings(org).filter(s=>s.ownerMemberId===member&&s.platform==="SHEIN"&&!s.archived&&!!s.platformStoreId&&!s.connectionIssue&&demoStoreServiceActive(s));
+  const us=stores.find(s=>s.region==="美国站");
+  const uk=stores.find(s=>s.region==="英国站");
+  const ca=stores.find(s=>s.region==="加拿大站");
+  const target={pod:us,growth:us,paused:ca,stopped:uk,finished:ca,archived:uk};
+  const batch=readDemoCollectionBatches(org,member).find(b=>b.id==="SIM-SDS-POD-TWO-20261126");
+  const knowledge:KnowledgeItem[]=[
+   makeKnowledge("pod","POD 印花与产品图审核规范（演示）","POD 演示服装印花、颜色尺码及商品图","先审核印花，再检查 SKU 对应关系和图片；缺图或不一致进入待补全。审核状态只能从原 POD 管理模块读取。","硕米 POD 演示批次与现有素材管理工具，非平台官方规则。",now),
+   makeKnowledge("growth","SHEIN 美国站经营数据核验规范（演示）","已绑定的 SHEIN 美国站演示店铺","按站点、日期和币种核对曝光、点击及订单；缺少采购物流佣金明细不得计算真实利润。","店铺中心与运营驾驶舱演示数据，非真实接口授权。",now),
+   makeKnowledge("listing","商品价格库存与刊登补全规范（演示）","英国站和加拿大站商品 SKU、刊登前字段","库存须为非负整数；价格确认站点币种；图片、资质、规格未齐全时进入待补全，无平台回执不可标记已上架。","商品刊登与店铺商品原模块。",now),
+   makeKnowledge("research","候选商品供货条件调研规范（演示）","历史英国站候选商品与货盘资料","比较 SKU、MOQ、发货地、配送范围、报价币种和来源日期；未知销量不得虚构市场结论。","硕米演示供应市场、已有货盘样例。",now)
+  ];
+  const skills:PersonalPreviewSkill[]=[
+   makeSkill("pod","POD 印花与SKU核验技能（演示）","核验印花审核及 SKU 图片关联。","POD 批次、素材、印花及 SKU ID。","1. 检查批次存在。\n2. 读取印花审核状态。\n3. 核对 SKU 与产品图。\n4. 指出未完成的原模块操作。","逐图审核清单与待处理 SKU。",now),
+   makeSkill("growth","SHEIN 经营数据诊断技能（演示）","检查店铺经营数据口径及异常。","已绑定店铺、日期、曝光点击订单数据。","1. 检查店铺可见性。\n2. 核对数据来源。\n3. 标记缺失指标。\n4. 生成待人工确认建议。","数据可用性表与改善建议草稿。",now),
+   makeSkill("listing","SKU 价格库存与刊登复核技能（演示）","检查商品价格库存和缺失字段。","店铺、商品 ID、SKU、站点、图片。","1. 读取 SKU。\n2. 核对币种和库存。\n3. 列出必填字段。\n4. 将需处理项交回刊登模块。","逐 SKU 待补全字段和异常说明。",now),
+   makeSkill("research","候选商品调研整理技能（演示）","整理可核实的候选商品供应条件。","货盘样例 SKU、MOQ、价格、配送范围。","1. 按来源读取候选商品。\n2. 统一字段。\n3. 区分证据与假设。\n4. 输出调研结论。","候选商品对比表及来源说明。",now)
+  ];
+  const reports:PreviewReport[]=[
+   makeReport("reference","美国站10月经营分析参考报告（历史演示）",undefined,"reference",now-86400000*30),
+   makeReport("finished","加拿大站商品资料最终验收报告（模拟）",pid("finished"),"final",now-7200000),
+   makeReport("research","英国站候选商品研究最终报告（模拟）",pid("archived"),"final",now-86400000)
+  ];
+  const linksFor=(code:keyof typeof target):ProjectResourceLink[]=>{
+   const store=target[code];
+   return store?[{kind:"store",id:store.id,label:store.name+" · "+store.region,status:"演示可引用",path:"/workbench/stores?storeId="+encodeURIComponent(store.id),note:"基于现有绑定记录，不代表真实平台授权"}]:[];
+  };
+  const K=(key:string,name:string):ProjectResourceLink=>({kind:"knowledge",id:kid(key),label:name,status:"演示可引用",path:"/workbench/ai/knowledge/mine"});
+  const S=(key:string,name:string):ProjectResourceLink=>({kind:"skill",id:sid(key),label:name,status:"演示可引用",path:"/workbench/agents/skills/mine"});
+  const R=(key:string,name:string):ProjectResourceLink=>({kind:"report",id:rid(key),label:name,status:"演示可引用",path:"/workbench/ai/reports/all",note:key==="reference"?"历史输入资料，不是本项目产出":"已完成项目的最终报告"});
+  const batchLink:ProjectResourceLink[]=batch?[{kind:"batch",id:batch.id,label:batch.name,status:"演示可引用",path:"/workbench/data/mine"}]:[];
+  const linkMap:Record<string,ProjectResourceLink[]>={
+   pod:[...linksFor("pod"),...batchLink,K("pod",knowledge[0].name),S("pod",skills[0].name)],
+   growth:[...linksFor("growth"),K("growth",knowledge[1].name),S("growth",skills[1].name),R("reference",reports[0].title)],
+   paused:[...linksFor("paused"),K("growth",knowledge[1].name),S("growth",skills[1].name)],
+   stopped:[...linksFor("stopped"),K("listing",knowledge[2].name),S("listing",skills[2].name)],
+   finished:[...linksFor("finished"),K("listing",knowledge[2].name),S("listing",skills[2].name)],
+   archived:[...linksFor("archived"),K("research",knowledge[3].name),S("research",skills[3].name)]
+  };
+  const rows:ShowcaseTask[]=[];
+  const add=(project:string,items:Array<Omit<ShowcaseTask,"id"|"projectId"|"sequence"|"createdAt"|"storeIds">>)=>{
+   const store=target[project as keyof typeof target],list=linkMap[project];
+   for(const item of items){
+    const sequence=rows.filter(t=>t.projectId===pid(project)&&t.state!=="scheduled").length+1;
+    rows.push({...item,id:tid(project+"-"+sequence+(item.state==="scheduled"?"-schedule":"")),projectId:pid(project),sequence,createdAt:nowISO,storeIds:store?[store.id]:[],resourceIds:item.resourceIds??list.filter(x=>["knowledge","skill","batch"].includes(x.kind)).map(x=>x.id)});
+   }
+  };
+  add("pod",[
+   {name:"核对POD演示批次和颜色尺码",description:"已核对现有演示批次，不代表印花或产品图审核通过。",scope:batch?.name??"POD 批次待选择",state:"completed",progress:100,time:"模拟完成",result:"仅完成已有批次及颜色尺码资料核对。"+(batch?" 批次："+batch.id:" 当前缺少既有演示批次。")},
+   {name:"POD 印花审核及 SKU 关联确认",description:"需到现有 POD 素材管理工具逐图检查审核结果，不能由项目直接批准。",scope:"POD 图片审核",state:"pending",progress:0,time:"需人工确认",businessPath:"/workbench/tools/mine?tool=pod&tab=review",businessLabel:"POD 素材管理工具"},
+   {name:"逐 SKU 产品图检查与刊登准备",description:"前置审核通过后核对各 SKU 商品图，缺少真实平台回执时不显示已刊登。",scope:"POD 商品图",state:"pending",progress:0,time:"前置任务未完成",businessPath:"/workbench/tools/mine?tool=pod&tab=review",businessLabel:"POD 素材管理工具"}
+  ]);
+  add("growth",[
+   {name:"确认美国站经营数据是否可读取",description:"核对已绑定店铺、服务有效期与指标来源；演示绑定不代表真实接口授权。",scope:us?.name??"美国站演示店铺待配置",state:"pending",time:"等待确认",resourceIds:[kid("growth"),sid("growth"),rid("reference")],businessPath:"/workbench/stores"+(us?"?storeId="+encodeURIComponent(us.id):""),businessLabel:"店铺中心"},
+   {name:"经营异常诊断与改善建议",description:"待数据权限与字段核实后再分析，缺失数据不得推断利润。",scope:"美国站经营诊断",state:"pending",time:"前置任务未完成",resourceIds:[kid("growth"),sid("growth"),rid("reference")]}
+  ]);
+  add("paused",[
+   {name:"核对加拿大站商品流量目标",description:"保存目标核对草稿，未对商品进行修改。",scope:ca?.name??"加拿大站待配置",state:"completed",progress:100,time:"模拟已完成",result:"已形成目标核对清单，未进行真实投放。"},
+   {name:"按周期检查曝光与点击表现",description:"这是已暂停项目的定时任务示例；未接入真实后台调度。",scope:ca?.name??"加拿大站",state:"scheduled",paused:true,frequency:"每天 09:00",time:"已暂停 · 模拟定时计划"},
+   {name:"复核商品流量异常",description:"项目暂停期间不允许继续执行，恢复后再核验。",scope:"加拿大站经营分析",state:"pending",time:"项目已暂停"}
+  ]);
+  add("stopped",[
+   {name:"核查英国站商品库存异常",description:"模拟 SKU 库存检查遇到异常；原商品库存不会被改动。",scope:uk?.name??"英国站待配置",state:"errors",progress:25,time:"演示异常",businessPath:"/workbench/store-products",businessLabel:"店铺商品"},
+   {name:"重新确认刊登字段",description:"项目已经停止，此任务仅保留历史待处理记录。",scope:"英国站商品刊登",state:"pending",time:"项目已停止",businessPath:"/workbench/listing/missing",businessLabel:"刊登管理"}
+  ]);
+  add("finished",[
+   {name:"核对加拿大站商品标题及属性",description:"完成模拟商品资料检查，未连接真实平台。",scope:ca?.name??"加拿大站演示店铺",state:"completed",progress:100,time:"模拟完成",result:"已核对标题、属性、SKU 和图片清单。"},
+   {name:"商品资料最终确认",description:"内部模拟确认，不表示 SHEIN 审核通过。",scope:"加拿大站内部审核",state:"completed",progress:100,time:"模拟完成",result:"资料检查全部通过内部演示验收，已保存最终报告。"}
+  ]);
+  add("archived",[
+   {name:"整理英国站候选商品条件",description:"历史样例只对比 MOQ、报价、可配送国家等可核验字段。",scope:uk?.name??"英国站供货调研",state:"completed",progress:100,time:"历史模拟已完成",result:"已整理候选 SKU 供货字段对照表。"},
+   {name:"最终研究报告归档",description:"完成历史内部调研演示并归档。",scope:"英国站商品调研",state:"completed",progress:100,time:"模拟归档",result:"已归档候选商品最终调研报告。"}
+  ]);
+  const projectDefs=[
+   {key:"pod",name:"POD 服装印花与商品图审核",goal:"核对演示批次印花、SKU 和产品图，完成审核前的业务准备",status:"待确认" as const,lifecycle:"active" as const},
+   {key:"growth",name:"SHEIN 美国站经营数据诊断",goal:"确认数据来源并给出有依据的经营改善建议",status:"待确认" as const,lifecycle:"active" as const},
+   {key:"paused",name:"加拿大站流量目标定时复核",goal:"定期核对店铺曝光与点击表现；暂停期间不执行",status:"已暂停" as const,lifecycle:"paused" as const},
+   {key:"stopped",name:"英国站商品刊登异常恢复",goal:"核验异常库存与刊登字段；当前项目已停止",status:"已停止" as const,lifecycle:"stopped" as const},
+   {key:"finished",name:"加拿大站商品资料审核与验收",goal:"核对演示商品资料，完成内部验收并生成最终报告",status:"已完成" as const,lifecycle:"active" as const},
+   {key:"archived",name:"英国站候选商品调研归档",goal:"比对演示商品供货条件并保存最终研究报告",status:"已归档" as const,lifecycle:"active" as const}
+  ];
+  // The POD example is already partly completed; add a separately running flow
+  // by using a genuine running task rather than introducing a seventh project.
+  // Project growth remains pending to exercise the review gate.
+  const projects:PreviewProject[]=projectDefs.map((definition,index)=>{
+   const related=rows.filter(task=>task.projectId===pid(definition.key)&&task.state!=="scheduled");
+   const completed=related.filter(task=>task.state==="completed").length;
+   const store=target[definition.key as keyof typeof target];
+   const isFinal=definition.key==="finished"||definition.key==="archived";
+   const finalReport=isFinal?reports.find(r=>r.projectId===pid(definition.key)):undefined;
+   const acceptance:ProjectFinalAcceptance|undefined=isFinal?{
+    confirmedAt:now-(index+1)*3600000,confirmedBy:"admin（模拟验收）",
+    conclusion:"项目内部演示任务已全部完成；不代表平台真实审核或商品发布。",
+    taskFingerprint:taskFingerprint(related),reportIds:finalReport?[finalReport.id]:[]
+   }:undefined;
+   const links=[...linkMap[definition.key],...(finalReport?[R(definition.key==="finished"?"finished":"research",finalReport.title)]:[])];
+   return {
+    id:pid(definition.key),name:definition.name,goal:definition.goal,
+    scope:store?store.name+" · "+store.region:"尚未匹配到可用演示店铺",
+    category:definition.key==="pod"?"POD 商品":definition.key==="growth"||definition.key==="paused"?"店铺经营":definition.key==="archived"?"商品调研":"商品管理",
+    milestone:"任务 "+Math.min(completed+1,related.length)+"/"+related.length,
+    progress:related.length?Math.round(completed/related.length*100):0,
+    status:definition.status,lifecycle:definition.lifecycle,
+    updated:now-index*3600000,visited:now-index*3600000,startedAt:now-86400000*(index+1),
+    started:true,archivedAt:definition.key==="archived"?now-86400000:undefined,
+    previousStatus:definition.key==="archived"?"已完成":undefined,
+    links,resources:links.map(link=>link.label),reports:finalReport?[finalReport.id]:[],
+    finalAcceptance:acceptance,
+    stages:related.map(task=>({title:task.name,detail:task.description,
+     resourceIds:task.resourceIds,state:task.state==="completed"?"已完成":task.state==="running"?"进行中":task.state==="errors"?"异常":"待确认"}))
+   };
+  });
+  // The screenshots show a running-project tab. Keep one active task in the POD
+  // workflow only if it cannot skip the pending print review: instead use a
+  // separate scheduled plan's execution state on a running project.
+  const active=projects.find(p=>p.id===pid("pod"));
+  if(active){active.status="进行中";active.progress=Math.round(100/3);}
+  // Strict referential checks prevent broken resource names and foreign store IDs.
+  const ids=new Set([...knowledge.map(k=>k.id),...skills.map(sk=>sk.id),...reports.map(r=>r.id),...(batch?[batch.id]:[])]);
+  for(const row of rows){
+   if(!projects.some(p=>p.id===row.projectId))throw new Error("找不到演示任务归属项目："+row.id);
+   if(row.resourceIds?.some(id=>!ids.has(id)))throw new Error("演示任务资源缺失："+row.id);
+  }
+  for(const project of projects){
+   if(project.links?.some(link=>link.kind!=="store"&&!ids.has(link.id)))throw new Error("演示项目资源缺失："+project.id);
+   const store=project.links?.find(link=>link.kind==="store");
+   if(store&&!stores.some(s=>s.id===store.id))throw new Error("演示店铺不属于当前账号："+store.id);
+  }
+  sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,JSON.stringify(projects));
+  sessionStorage.setItem("shuomi-task-center-clean-v1:"+org+":"+member,JSON.stringify(rows));
   sessionStorage.removeItem("shuomi-task-center-clean-v1");
-  sessionStorage.setItem("shuomi-showcase-knowledge-groups-clean-v1:"+org+":"+member,JSON.stringify({groups:[],items:[]}));
-  sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1","[]");
+  sessionStorage.setItem("shuomi-showcase-knowledge-groups-clean-v1:"+org+":"+member,JSON.stringify({groups:[],items:knowledge}));
+  sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1",JSON.stringify(skills));
   sessionStorage.setItem("shuomi-preview-enabled-skills-clean-v1","[]");
   sessionStorage.setItem("shuomi-preview-skill-groups-clean-v1:"+scope,JSON.stringify({groups:[],assignments:{}}));
-  sessionStorage.setItem("shuomi-reports-clean-v1:"+scope,JSON.stringify({groups:[],reports:[]}));
+  sessionStorage.setItem("shuomi-reports-clean-v1:"+scope,JSON.stringify({groups:[],reports}));
   sessionStorage.setItem("shuomi-preview-project-groups-clean-v1","[]");
-  // Legacy demo initialization markers: keep them satisfied to avoid reseeding.
+  // Stop all older automatic fixture paths from repopulating the five modules.
   sessionStorage.setItem("shuomi-project-multi-state-fixtures-v1:"+org+":"+member,"done");
   sessionStorage.setItem("shuomi-project-final-acceptance-fixtures-v3:"+org+":"+member,"done");
   sessionStorage.setItem(marker,"done");
