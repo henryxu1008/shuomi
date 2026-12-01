@@ -252,6 +252,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [projectEditingStep,setProjectEditingStep]=useState<number|null>(null);
   const [projectNameEditing,setProjectNameEditing]=useState(false);
   const [projectPlanCheck,setProjectPlanCheck]=useState<{fingerprint:string;issues:string[];suggestion:string|null}|null>(null);
+ const lockedOriginalTasks=projectEntry.mode==="plan"&&projectEntry.project?.started?editableProjectTasks(readShowcaseTaskCenterTasks(organizationId,memberId),projectEntry.project.id):[];
   const [projectSteps,setProjectSteps]=useState<{title:string;detail:string;period:string}[]|null>(()=>projectEntry.mode==="plan"&&projectEntry.project?(projectEntry.project.started?editableProjectTasks(readShowcaseTaskCenterTasks(organizationId,memberId),projectEntry.project.id).map(task=>({title:task.name,detail:task.description,period:"按顺序"})):(projectEntry.project.stages??[]).map(stage=>({title:stage.title,detail:stage.detail,period:"按顺序"}))):resumed?.projectSteps??null);
   const [taskProjectChoice,setTaskProjectChoice]=useState(projectEntry.project?.id||"");
   const [taskStepOverrides,setTaskStepOverrides]=useState<Record<number,string[]>>({});
@@ -283,8 +284,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [pendingResources, setPendingResources] = useState<string[]>([]);
   const [pendingStores, setPendingStores] = useState<string[]>([]);
   const [files, setFiles] = useState<string[]>([]);
-  const [confirmation, setConfirmation] = useState(Boolean(resumed?.confirmation&&(resumed?.planningGoal||resumed?.draft)));
-  const [planDetailExpanded,setPlanDetailExpanded]=useState(false);
+  const [confirmation, setConfirmation] = useState(projectEntry.mode==="plan"&&!!projectEntry.project||Boolean(resumed?.confirmation&&(resumed?.planningGoal||resumed?.draft)));
+  const [planDetailExpanded,setPlanDetailExpanded]=useState(projectEntry.mode==="plan"&&!!projectEntry.project);
   const lastPlanningPrompt=useRef("");
   const [chatActive, setChatActive] = useState(()=>Boolean(readChatState(chatStorageKey(organizationId,memberId))?.chatActive));
   
@@ -635,6 +636,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const suggestion=needsReview&&!hasReview?"核对执行成果并提交人工确认":null;
     if(suggestion)issues.push("目标要求审核或确认，建议补充最终确认任务");
     if(!projectName.trim()&&!planningText.trim())issues.push("项目目标不能为空");
+    if(lockedOriginalTasks.length){const error=validateProjectRevision(lockedOriginalTasks,editableProjectSteps);if(error)issues.push(error);}
     setProjectPlanCheck({fingerprint:projectCheckFingerprint,issues,suggestion});
   };
   const visibleProjectKinds=(["knowledge","skill","report"] as const).filter(kind=>
@@ -812,7 +814,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         if(!existing){onAction("所选项目不存在或已归档，请重新选择");return;}
         if(projectEntry.mode==="plan"){
           if(existing.started){
-            const outcome=confirmStartedProjectRevision(organizationId,memberId,existing.id,editableProjectSteps,resolveSelectedLinks(matchingNames));
+            const outcome=confirmStartedProjectRevision(organizationId,memberId,existing.id,editableProjectSteps,existing.links);
             onAction(outcome.message);
             if(!outcome.ok)return;
             setMessages(current=>[...current,{id:Date.now(),role:"assistant",createdProjectId:existing.id,text:outcome.message+" 请返回原项目查看新的待确认任务。"}]);
@@ -888,7 +890,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         {modeIndex===2&&planDetailExpanded&&<div className={styles.projectPlan}>
           <section className={styles.projectGoalCompact}>
             <div className={styles.projectGoalCompactTop}>
-              <div className={styles.projectGoalCompactTitle}><strong>{projectName.trim()||"新建项目"}</strong><button type="button" onClick={()=>setProjectNameEditing(value=>!value)}>{projectNameEditing?"完成":"修改名称"}</button></div>
+              <div className={styles.projectGoalCompactTitle}><strong>{projectName.trim()||"新建项目"}</strong>{!lockedOriginalTasks.length&&<button type="button" onClick={()=>setProjectNameEditing(value=>!value)}>{projectNameEditing?"完成":"修改名称"}</button>}</div>
               <button type="button" className={styles.projectTextButton} onClick={()=>setPlanDetailExpanded(false)}>返回摘要</button>
             </div>
             {projectNameEditing&&<input className={styles.projectGoalCompactInput} aria-label="项目名称" value={projectName} onChange={event=>{setProjectName(event.target.value);setProjectPlanCheck(null)}} placeholder={planningText.split(/[，。；\n]/)[0].slice(0,32)||"输入项目名称"}/>}
@@ -905,7 +907,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
             </div>}
           </section>
           {(!existingProjectId||projectEntry.mode==="plan")&&<>
-          <div className={styles.projectPlanColumns} data-compact="true">
+          {lockedOriginalTasks.length>0&&<p role="status" className={styles.conversationPlanNeeds}>正在修改当前项目：已执行任务保持锁定，只允许调整后续任务或添加任务。确认后更新原项目，不会创建新项目。</p>}
+           <div className={styles.projectPlanColumns} data-compact="true">
            <section className={`${styles.projectPlanBlock} ${styles.projectStagesBlock}`} aria-label="项目执行计划">
             <div className={styles.projectPlanHeading}><div className={styles.projectSectionTitle}><span className={styles.projectSectionIndex}>01</span><strong>项目任务计划</strong></div><div className={styles.planningHeadingActions}><small>共 {editableProjectSteps.length} 项任务</small><button type="button" className={styles.projectTextButton} onClick={()=>{setProjectEditingStep(editableProjectSteps.length);setProjectSteps(rows=>[...(rows??projectPlan.stages),{title:"",detail:"",period:"按顺序"}])}}>+ 添加任务</button></div></div>
             <ol className={styles.projectPhases}>{editableProjectSteps.map((stage,index)=><li key={index} className={styles.projectPhaseCard}>
@@ -919,7 +922,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
                   <strong>{stage.title||"未命名任务"}</strong>
                   <span>{stage.detail||"尚未填写执行内容"}</span>
                 </div>}
-              <div className={styles.planningTaskActions}><button type="button" onClick={()=>setProjectEditingStep(projectEditingStep===index?null:index)}>{projectEditingStep===index?"完成":"修改"}</button><button type="button" aria-label={"删除任务"+(index+1)} onClick={()=>{setProjectSteps(rows=>(rows??projectPlan.stages).filter((_,i)=>i!==index));setProjectEditingStep(null)}}>删除</button></div>
+              <div className={styles.planningTaskActions}>{lockedOriginalTasks[index]&&lockedProjectTask(lockedOriginalTasks[index])?<small title="任务已执行，历史记录不可修改">已执行 · 锁定</small>:<><button type="button" onClick={()=>setProjectEditingStep(projectEditingStep===index?null:index)}>{projectEditingStep===index?"完成":"修改"}</button>{!lockedOriginalTasks.length&&<button type="button" aria-label={"删除任务"+(index+1)} onClick={()=>{setProjectSteps(rows=>(rows??projectPlan.stages).filter((_,i)=>i!==index));setProjectEditingStep(null)}}>删除</button>}</>}</div>
             </li>)}</ol>
            </section>
            <section className={`${styles.projectPlanBlock} ${styles.projectResourcesBlock}`} aria-label="关联资源">
