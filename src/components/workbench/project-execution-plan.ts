@@ -1,6 +1,9 @@
 "use client";
 import {readPreviewProjects,savePreviewProject,type PreviewProject} from "./showcase-project-data";
-import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
+import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask,type ProjectResourceSnapshot} from "./showcase-task-center";
+import {readKnowledgeState} from "./showcase-knowledge-groups";
+import {readPersonalPreviewSkills} from "./showcase-skill-library";
+import {readPreviewReports} from "./showcase-report-center";
 
 export {orderedProjectTasks,isFiniteExecutionTask,firstIncompleteTaskIndex} from "./project-step-order";
 
@@ -38,6 +41,15 @@ export function confirmPlannedProject(org:string,member:string,id:string):{ok:bo
  const stages=project.stages??[];
  if(!stages.length)return {ok:false,message:"请先让硕米 AI 规划任务步骤，再确认启动"};
  const all=readShowcaseTaskCenterTasks(org,member);
+ const knowledge=readKnowledgeState(org,member).items;
+ const skills=readPersonalPreviewSkills(org,member);
+ const reports=readPreviewReports(org,member).reports;
+ const snapshots:ProjectResourceSnapshot[]=(project.links??[]).flatMap(link=>{
+  if(link.kind==="knowledge"){const x=knowledge.find(item=>item.id===link.id);return x?[{kind:"knowledge" as const,id:x.id,name:x.name,version:x.version??1,description:x.description,definition:x.definition}]:[];}
+  if(link.kind==="skill"){const x=skills.find(item=>item.id===link.id||item.name===link.id);return x?[{kind:"skill" as const,id:link.id,name:x.name,version:x.version??1,description:x.description,definition:x.definition}]:[];}
+  if(link.kind==="report"){const x=reports.find(item=>item.id===link.id);return x?[{kind:"report" as const,id:x.id,name:x.title,version:x.version??1,description:x.summary,definition:x.definition}]:[];}
+  return [];
+ });
  const prior=all.filter(task=>task.projectId===id);
  // Do not overwrite or duplicate an existing task, including a task with an in-flight result.
  const inserted=stages.map<ShowcaseTask>((stage,index)=>({
@@ -49,7 +61,8 @@ export function confirmPlannedProject(org:string,member:string,id:string):{ok:bo
   createdAt:new Date().toISOString(),
   storeIds:(project.links??[]).filter(x=>x.kind==="store"&&(!stage.resourceIds||stage.resourceIds.includes(x.id))).map(x=>x.id),
   resourceIds:(project.links??[]).filter(x=>x.kind!=="store"&&(!stage.resourceIds||stage.resourceIds.includes(x.id))).map(x=>x.id),
-  resourceRefs:(project.links??[]).filter(x=>x.kind!=="store"&&(!stage.resourceIds||stage.resourceIds.includes(x.id))).map(x=>({id:x.id,kind:x.kind}))
+  resourceRefs:(project.links??[]).filter(x=>x.kind!=="store"&&(!stage.resourceIds||stage.resourceIds.includes(x.id))).map(x=>({id:x.id,kind:x.kind})),
+  resourceSnapshots:snapshots.filter(snapshot=>!stage.resourceIds||stage.resourceIds.includes(snapshot.id))
  })).filter(task=>!prior.some(old=>old.id===task.id));
  if(inserted.length)saveShowcaseTaskCenterTasks(org,member,[...all,...inserted]);
  savePreviewProject({...project,started:true,status:"待确认",milestone:stages[0].title,updated:Date.now()},org,member);
