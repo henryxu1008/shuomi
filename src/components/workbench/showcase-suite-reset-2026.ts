@@ -129,13 +129,13 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
      "演示包含库存字段待核对和图片属性待补全两类问题；具体商品状态应在店铺商品或刊登管理原模块验证。",
      "先修正业务模块原始字段，再重新提交检测和人工审核，不在报告页直接变更库存。",
      "本报告为异常处理脚本与状态示例，非真实平台退回或库存异常证明。")},
-   {id:reportId("finished"),title:"加拿大站商品资料阶段验收报告（模拟）",projectId:projectId("finished"),type:"经营报告",createdAt:now-7200000,group:"",favorite:false,source:"demo",
+   {id:reportId("finished"),projectReportRole:"final",title:"加拿大站商品资料阶段验收报告（模拟）",projectId:projectId("finished"),type:"经营报告",createdAt:now-7200000,group:"",favorite:false,source:"demo",
     summary:reportText("加拿大站演示商品的标题、属性、变体SKU和图片资料质量复核。",
      "内部演示字段清单及模拟人工确认结果，未读取真实平台商品数据。",
      "两项内部任务均标注模拟完成：基础资料检查和阶段验收；只代表演示资料处理。",
      "保留可回查的任务记录，作为已完成项目与报告引用的演示示例。",
      "不意味着平台已上架、真实审核通过或产生订单。")},
-   {id:reportId("research"),title:"英国站候选商品对比与历史归档报告（模拟）",projectId:projectId("archived"),type:"调研报告",createdAt:now-86400000,group:"",favorite:false,source:"demo",
+   {id:reportId("research"),projectReportRole:"final",title:"英国站候选商品对比与历史归档报告（模拟）",projectId:projectId("archived"),type:"调研报告",createdAt:now-86400000,group:"",favorite:false,source:"demo",
     summary:reportText("当前演示货盘的候选SKU供货条件、MOQ和配送范围比较。",
      "内部演示货盘与历史记录；不存在真实英国站销量、价格走势或市场份额数据。",
      "仅建立候选商品字段对照与证据缺失清单，未得到足够市场需求数据。",
@@ -164,6 +164,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
   for(const task of tasks){
    const bound=task.projectId?storeForProject[task.projectId]:undefined;
    if(bound)task.storeIds=[bound];
+   if(batch&&task.projectId===projectId("pod"))task.resourceIds=[...new Set([...(task.resourceIds??[]),batch.id])];
    task.sequence=tasks.filter(other=>other.projectId===task.projectId).indexOf(task)+1;
   }
   const links=(store:ReturnType<typeof readDemoStoreBindings>[number]|undefined,extra:ProjectResourceLink[])=>[...storeLink(store),...extra];
