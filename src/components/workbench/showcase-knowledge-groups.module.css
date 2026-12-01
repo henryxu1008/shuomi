@@ -253,3 +253,10 @@
 
 /* The knowledge popup stays fully accessible at all breakpoints. */
 .tableWrap:has(.knowledgeMoreMenu){overflow:visible!important}
+
+/* Align the move/create controls with the target-group field and dialog content. */
+.moveCreate{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-width:0;margin:0}
+.root .moveCreate input{width:100%;min-width:0;box-sizing:border-box;height:40px}
+.root .moveCreate button{height:40px;min-height:40px;white-space:nowrap;box-sizing:border-box}
+.moveError{margin:0;overflow-wrap:anywhere}
+@media(max-width:400px){.moveCreate{grid-template-columns:minmax(0,1fr)}.moveCreate button{justify-self:end}}
