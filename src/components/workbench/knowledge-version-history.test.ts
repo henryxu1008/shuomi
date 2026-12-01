@@ -16,6 +16,14 @@ describe("knowledge revision lifecycle",()=>{
   expect(visibleHistory(next)).toHaveLength(1);
   expect(visibleHistory(next)[0]).toMatchObject({description:base.description,usedBy:3});
  });
+ it("archives and restores historical versions without dropping their bodies",()=>{
+  const next=updateKnowledgeVersion(base,{name:"POD",description:"第二版"},0,3000);
+  const archived=updateKnowledgeHistory(next,1,"archive",4000);
+  expect(archived.versions?.[0]).toMatchObject({version:1,archivedAt:4000,description:base.description});
+  const restored=updateKnowledgeHistory(archived,1,"restore",5000);
+  expect(restored.versions?.[0]).toMatchObject({version:1,description:base.description});
+  expect(restored.versions?.[0].archivedAt).toBeUndefined();
+ });
  it("deletes a used version body but retains an auditable tombstone",()=>{
   const next=updateKnowledgeVersion(base,{name:"POD",description:"第二版"},3,3000);
   const removed=updateKnowledgeHistory(next,1,"delete",4000);
