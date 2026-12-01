@@ -15,7 +15,7 @@ import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-202
 const org="SM-ENT-000001",member="admin";
 beforeEach(()=>sessionStorage.clear());
 describe("requested five-domain rebuild",()=>{
- it("clears legacy five data sets, seeds five project states and links existing store ids only",()=>{
+ it("clears legacy five data sets, seeds six connected projects and distinct task execution states",()=>{
   sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+org+":"+member,JSON.stringify([{id:"old-project"}]));
   sessionStorage.setItem("shuomi-task-center-clean-v1:"+org+":"+member,JSON.stringify([{id:"old-task"}]));
   sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1",JSON.stringify([{id:"old-skill"}]));
@@ -28,11 +28,14 @@ describe("requested five-domain rebuild",()=>{
   const skills=JSON.parse(sessionStorage.getItem("shuomi-preview-personal-skills-clean-v1")??"[]");
   const reports=JSON.parse(sessionStorage.getItem("shuomi-reports-clean-v1:"+org+":"+member)??"{}");
   const knowledge=JSON.parse(sessionStorage.getItem("shuomi-showcase-knowledge-groups-clean-v1:"+org+":"+member)??"{}");
-  expect(projects).toHaveLength(5);
+  expect(projects).toHaveLength(6);
   expect(new Set(projects.map((p:{status:string})=>p.status))).toEqual(new Set(["进行中","待确认","已完成","已归档"]));
-  expect(tasks.length).toBeGreaterThanOrEqual(10);
+  expect(tasks).toHaveLength(13);
+  expect(new Set(tasks.map((task:{state:string})=>task.state))).toEqual(new Set(["pending","running","completed","errors","revision"]));
   expect(skills).toHaveLength(4);
   expect(reports.reports).toHaveLength(5);
+  expect(reports.reports.filter((r:{projectReportRole?:string})=>r.projectReportRole==="reference")).toHaveLength(3);
+  expect(reports.reports.filter((r:{projectReportRole?:string;projectId?:string})=>r.projectReportRole==="reference").every((r:{projectId?:string})=>!r.projectId)).toBe(true);
   expect(knowledge.items).toHaveLength(4);
   expect(reports.reports.filter((r:{projectReportRole?:string})=>r.projectReportRole==="final").map((r:{projectId:string})=>r.projectId).sort()).toEqual(["suite26-project-archived","suite26-project-finished"]);
   const resourceIds=new Set([...skills,...knowledge.items,...reports.reports].map((x:{id:string})=>x.id));
@@ -61,6 +64,9 @@ describe("requested five-domain rebuild",()=>{
   expect(sessionStorage.getItem("shuomi:store-product-snapshot-demo:v1:"+org+":SIM-ADMIN-01")).toBe("unaltered");
   expect(tasks.filter((t:{projectId:string})=>t.projectId==="suite26-project-listing").some((t:{state:string})=>t.state==="errors")).toBe(true);
   expect(projects.find((p:{id:string})=>p.id==="suite26-project-finished")?.finalAcceptance?.conclusion).toContain("不代表");
+  expect(tasks.find((t:{id:string})=>t.id==="suite26-task-execution-check")?.state).toBe("running");
+  expect(tasks.filter((t:{projectId:string})=>t.projectId==="suite26-project-execution").map((t:{state:string})=>t.state)).toEqual(["running","pending"]);
+  expect(projects.find((p:{id:string})=>p.id==="suite26-project-execution")?.status).toBe("进行中");
  });
  it("does not reset the rebuilt user state again, or touch another organization",()=>{
   expect(ensureRebuiltDemoSuite(org,member)).toBe(true);
