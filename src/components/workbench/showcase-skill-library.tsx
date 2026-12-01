@@ -31,7 +31,7 @@ export const officialSkills=[
 ] as const;
 const enabledKey="shuomi-preview-enabled-skills-clean-v1";
 const personalKey="shuomi-preview-personal-skills-clean-v1";
-export type PersonalPreviewSkill={name:string;description:string;definition?:ResourceDefinition;id?:string;projectIds?:string[];demo?:boolean;version?:number;versions?:KnowledgeRevision[];updated?:number};
+export type PersonalPreviewSkill={name:string;description:string;definition?:ResourceDefinition;id?:string;projectIds?:string[];demo?:boolean;version?:number;versions?:KnowledgeRevision[];updated?:number;archivedAt?:number};
 export const projectDemoSkills:PersonalPreviewSkill[]=[
  {id:"demo-skill-profit",name:"SHEIN 店铺利润诊断流程（演示）",projectIds:["demo-project-shein-growth"],demo:true,description:`【目标】建立店铺经营成本核对与利润诊断步骤，属于方法草案，并不自动读取真实店铺数据。
 【输入】店铺ID、日期范围、站点币种、销售明细、退款、采购成本、物流费用、平台佣金及其他已确认的费用字段。
@@ -81,7 +81,7 @@ function readSkillGroups(org:string,member:string):SkillGroups{
 function saveSkillGroups(org:string,member:string,value:SkillGroups){sessionStorage.setItem(groupKey(org,member),JSON.stringify(value))}
 export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",memberId="admin",onSectionSelect,tabNavigation}:{pathname:string;organizationId?:string;memberId?:string;onSectionSelect?:(path:string)=>void;tabNavigation?:ReactNode}){
  const router=useRouter();
- const category=pathname.endsWith("/official")?"official":pathname.endsWith("/mine")?"mine":pathname.endsWith("/team")?"team":"home";
+ const category=pathname.endsWith("/official")?"official":pathname.endsWith("/mine")?"mine":pathname.endsWith("/team")?"team":pathname.endsWith("/archived")?"archived":"home";
  const [enabled,setEnabled]=useState(()=>readEnabledPreviewSkills(organizationId,memberId));
  const [personal,setPersonal]=useState(()=>readPersonalPreviewSkills(organizationId,memberId));
  const [filter,setFilter]=useState("全部"),[query,setQuery]=useState(""),[search,setSearch]=useState("");
@@ -93,6 +93,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const [editParts,setEditParts]=useState<SkillPart[]>([]);
  const [editError,setEditError]=useState("");
  const [removeSkillKey,setRemoveSkillKey]=useState<string|null>(null);
+ const [deleteArchivedSkill,setDeleteArchivedSkill]=useState<string|null>(null);
  const [moreSkill,setMoreSkill]=useState<string|null>(null);
  const [moveSkillKey,setMoveSkillKey]=useState<string|null>(null);
  const [disableOfficialKey,setDisableOfficialKey]=useState<string|null>(null);
@@ -132,13 +133,32 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
    window.dispatchEvent(new CustomEvent("shuomi-skills-changed",{detail:{organizationId,memberId}}));
   }catch{setEditError("技能保存失败，请检查浏览器存储权限")}
  };
+ const archiveSkill=(key:string)=>{
+  const skill=personal.find(item=>"personal:"+item.name===key);
+  if(skill){
+   const next=personal.map(item=>item===skill?{...item,archivedAt:Date.now()}:item);
+   try{sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify(next));setPersonal(next);setGroupNotice("技能已归档");setRemoveSkillKey(null);window.dispatchEvent(new CustomEvent("shuomi-skills-changed",{detail:{organizationId,memberId}}))}catch{setGroupNotice("归档失败")}
+   return;
+  }
+  const official=officialSkills.find(item=>"official:"+item[0]===key);
+  if(!official)return;
+  const next=[...personal,{id:key,name:official[0],description:official[1],archivedAt:Date.now()}];
+  const enabledNext=enabled.filter(name=>name!==official[0]);
+  try{sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify(next));sessionStorage.setItem(scopedKey(enabledKey,organizationId,memberId),JSON.stringify(enabledNext));setPersonal(next);setEnabled(enabledNext);setGroupNotice("技能已归档");setRemoveSkillKey(null)}catch{setGroupNotice("归档失败")}
+ };
+ const restoreSkill=(skill:PersonalPreviewSkill)=>{
+  const official=Boolean(skill.id?.startsWith("official:"));
+  const next=official?personal.filter(item=>item!==skill):personal.map(item=>item===skill?{...item,archivedAt:undefined}:item);
+  const newEnabled=official?[...new Set([...enabled,skill.name])]:enabled;
+  try{sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify(next));if(official)sessionStorage.setItem(scopedKey(enabledKey,organizationId,memberId),JSON.stringify(newEnabled));setPersonal(next);setEnabled(newEnabled);setGroupNotice("技能已恢复");window.dispatchEvent(new CustomEvent("shuomi-skills-changed",{detail:{organizationId,memberId}}))}catch{setGroupNotice("恢复失败")}
+ };
  const removeSkill=()=>{
-  const skill=personal.find(item=>"personal:"+item.name===removeSkillKey);
-  if(!skill){setRemoveSkillKey(null);return}
+  const skill=personal.find(item=>(item.id||"personal:"+item.name)===deleteArchivedSkill);
+  if(!skill){setDeleteArchivedSkill(null);return}
   const usage=activeResourceUsage(organizationId,memberId,"skill",skill.id||skill.name,skill.name);
-  if(usage.total){setGroupNotice("该技能仍被 "+usage.projects+" 个未完成项目、"+usage.tasks+" 个未完成任务引用，请完成或解除关联后移除");setRemoveSkillKey(null);return}
+  if(usage.total){setGroupNotice("该技能仍被 "+usage.projects+" 个未完成项目、"+usage.tasks+" 个未完成任务引用，不能删除");setDeleteArchivedSkill(null);return}
   const next=personal.filter(item=>item!==skill);
-  try{sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify(next));setPersonal(next);setGroupNotice("技能已移出我的技能");setRemoveSkillKey(null);window.dispatchEvent(new CustomEvent("shuomi-skills-changed",{detail:{organizationId,memberId}}));}catch{setGroupNotice("移出技能失败")}
+  try{sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify(next));setPersonal(next);setGroupNotice("已永久删除技能");setDeleteArchivedSkill(null);window.dispatchEvent(new CustomEvent("shuomi-skills-changed",{detail:{organizationId,memberId}}))}catch{setGroupNotice("删除失败")}
  };
  const chat=(mode:string,name="")=>{const skill=personal.find(item=>item.name===name);router.push("/workbench/ai/chat/new?preview=1&skillMode="+mode+"&skill="+encodeURIComponent(name)+(skill?.id?"&skillId="+encodeURIComponent(skill.id):""))};
  const toggle=(name:string)=>{const next=enabled.includes(name)?enabled.filter(x=>x!==name):[...enabled,name];setEnabled(next);try{sessionStorage.setItem(scopedKey(enabledKey,organizationId,memberId),JSON.stringify(next))}catch{}};
@@ -146,18 +166,20 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const addGroup=()=>{const n=groupDraft.trim();if(!n||n.length>40||groupState.groups.includes(n))return;commitGroups({...groupState,groups:[...groupState.groups,n]},"分组已创建");setGroupDraft("")};
  const renameGroup=(old:string)=>{const n=groupRename.trim();if(!n||n.length>40||(n!==old&&groupState.groups.includes(n)))return;commitGroups({groups:groupState.groups.map(g=>g===old?n:g),assignments:Object.fromEntries(Object.entries(groupState.assignments).map(([key,val])=>[key,val===old?n:val]))},"分组已重命名");if(groupFilter===old)setGroupFilter(n);setGroupEditing("")};
  const deleteGroup=(name:string)=>{commitGroups({groups:groupState.groups.filter(g=>g!==name),assignments:Object.fromEntries(Object.entries(groupState.assignments).map(([key,val])=>[key,val===name?"":val]))},"分组已删除，技能仍然保留");if(groupFilter===name)setGroupFilter("全部分组")};
- const title=category==="home"?"技能库":category==="official"?"官方模板":category==="mine"?"我的技能":"团队技能";
+ const title=category==="home"?"技能库":category==="official"?"官方模板":category==="mine"?"我的技能":category==="archived"?"已归档":"团队技能";
  const desc=category==="home"?"把常用的工作方法保存成技能，需要时让 AI 按要求处理任务。":category==="official"?"按需查找和启用标准技能，启用后会出现在「我的技能」，使用时再关联到会话或任务。":category==="mine"?"管理已启用的官方技能和自己保存的技能，需要时直接带入会话。":"团队技能暂未开放。你可以先使用官方模板或我的技能。";
  const selected=officialSkills.find(s=>s[0]===intro);
  const match=(s:string)=>s.toLowerCase().includes(search.toLowerCase());
  const cards=officialSkills.filter(s=>(category==="official"?(filter==="全部"||s[3]===filter):enabled.includes(s[0])&&filter!=="我的创建")&&match(s.join(" ")));
- const mine=category==="mine"&&filter!=="官方技能"?personal.filter(s=>match(s.name+" "+s.description)):[];
+ const mine=category==="mine"&&filter!=="官方技能"?personal.filter(s=>!s.archivedAt&&match(s.name+" "+s.description)):[];
  const detailPreview=personal.find(item=>item.name===detailSkill);
 
- const mySkillRows=[...officialSkills.filter(item=>enabled.includes(item[0])).map(item=>({key:"official:"+item[0],name:item[0],description:item[1],source:"官方技能",enabled:true,updated:undefined as number|undefined})),...personal.map(item=>({key:"personal:"+item.name,name:item.name,description:item.description,source:"我的创建",enabled:true,updated:item.updated}))].filter(item=>(item.name+" "+item.description).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
- const totalSkillPages=Math.max(1,Math.ceil(mySkillRows.length/10));
+ const mySkillRows=[...officialSkills.filter(item=>enabled.includes(item[0])).map(item=>({key:"official:"+item[0],name:item[0],description:item[1],source:"官方技能",enabled:true,updated:undefined as number|undefined})),...personal.filter(item=>!item.archivedAt).map(item=>({key:"personal:"+item.name,name:item.name,description:item.description,source:"我的创建",enabled:true,updated:item.updated}))].filter(item=>(item.name+" "+item.description).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+ const archivedSkillRows=personal.filter(item=>Boolean(item.archivedAt)).filter(item=>(item.name+" "+item.description).toLowerCase().includes(search.toLowerCase()));
+ const totalSkillPages=Math.max(1,Math.ceil((category==="archived"?archivedSkillRows:mySkillRows).length/10));
  const currentSkillPage=Math.min(skillPage,totalSkillPages);
  const displayedSkills=mySkillRows.slice((currentSkillPage-1)*10,currentSkillPage*10);
+ const archivedDisplay=archivedSkillRows.slice((currentSkillPage-1)*10,currentSkillPage*10);
  const editingSkill=personal.find(item=>item.id===editSkillId||(!item.id&&item.name===editSkillId));
  const skillDetailSections=detailPreview?splitSkillDefinition(detailPreview.description):[];
  const skillGoalSection=skillDetailSections.find(part=>/目标|用途|适用场景/.test(cleanResourceHeading(part.title)));
@@ -220,7 +242,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
   </div>
  </aside> </>:category==="team"?<section className={styles.empty} data-skill-management="team"><h2>暂未开放</h2><p>团队技能正在筹备中，暂不支持创建、管理、共享或调用。</p><button className={styles.primary} onClick={()=>go("")}>返回技能库</button><p>功能开放后，可在这里管理团队共享技能。</p></section>:<>
 
- {category==="mine"?<>
+ {category==="archived"?<><section className={styles.mineToolbar}><form className={styles.mineFilters} onSubmit={e=>{e.preventDefault();setSearch(query.trim());setSkillPage(1)}}><input aria-label="搜索已归档技能" value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜索已归档技能"/><button className={styles.primary}>确定</button></form></section><section className={styles.mineTableWrap}><table className={styles.mineTable}><thead><tr><th>技能名称</th><th>归档时间</th><th>操作</th></tr></thead><tbody>{archivedDisplay.map(skill=><tr key={skill.id||skill.name}><td><strong>{skill.name}</strong></td><td>{skill.archivedAt?new Date(skill.archivedAt).toLocaleString("zh-CN"):"—"}</td><td><div className={styles.mineRowActions}><button type="button" className={styles.primary} onClick={()=>restoreSkill(skill)}>恢复</button><button type="button" className={styles.dangerButton} onClick={()=>setDeleteArchivedSkill(skill.id||"personal:"+skill.name)}>删除</button></div></td></tr>)}{!archivedDisplay.length&&<tr><td colSpan={3}>暂无已归档技能</td></tr>}</tbody></table></section><div className={styles.skillPagination}><span>第 {currentSkillPage} / {totalSkillPages} 页</span><div><button type="button" disabled={currentSkillPage<=1} onClick={()=>setSkillPage(v=>v-1)}>上一页</button><button type="button" disabled={currentSkillPage>=totalSkillPages} onClick={()=>setSkillPage(v=>v+1)}>下一页</button></div></div></>:category==="mine"?<>
   <section className={styles.mineToolbar} data-skill-management="mine" aria-label="我的技能筛选">
    <form className={styles.mineFilters} onSubmit={e=>{e.preventDefault();setSearch(query.trim());setSkillPage(1)}}>
     <input aria-label="搜索技能名称" value={query} placeholder="搜索技能名称" onChange={e=>setQuery(e.target.value)}/>
@@ -243,7 +265,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
        {item.source==="我的创建"&&<><button type="button" role="menuitem" onClick={()=>{setMoreSkill(null);openSkillEditor(item.name)}}>编辑技能</button><button type="button" role="menuitem" onClick={()=>{const skill=personal.find(row=>row.name===item.name);if(skill)setHistorySkill(skill.id||skill.name);setMoreSkill(null)}}>版本记录</button></>}
        <button type="button" role="menuitem" onClick={()=>{setMoveSkillKey(item.key);setMoveSkillGroup(groupState.assignments[item.key]||"");setNewMoveSkillGroup("");setMoveSkillError("");setMoreSkill(null)}}>移动分组</button>
        <div className={styles.skillMoreDivider}/>
-       <button type="button" role="menuitem" className={styles.skillMoreDanger} onClick={()=>{if(item.source==="官方技能")setDisableOfficialKey(item.key);else setRemoveSkillKey(item.key);setMoreSkill(null)}}>{item.source==="官方技能"?"停用技能":"移出我的技能"}</button>
+       <button type="button" role="menuitem" className={styles.skillMoreDanger} onClick={()=>{setRemoveSkillKey(item.key);setMoreSkill(null)}}>归档</button>
       </div>}
      </div>
     </div></td>
@@ -302,7 +324,8 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
   </div>{editError&&<p className={styles.skillEditError} role="alert">{editError}</p>}
   <footer className={styles.skillDialogFooter}><button type="button" onClick={()=>setEditSkillId(null)}>取消</button><button type="submit" className={styles.primary}>保存修改</button></footer>
  </form></div>}
- {removeSkillKey&&<div className={styles.groupOverlay}><section className={styles.groupDialog} role="alertdialog" aria-modal="true" aria-label="移出技能确认"><header><h2>移出我的技能？</h2></header><p>移出后此技能将不再出现在我的技能中。已完成项目及任务不阻止移出；未完成的关联需要先完成或解除。</p><footer><button type="button" onClick={()=>setRemoveSkillKey(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={removeSkill}>确认移出</button></footer></section></div>}
+ {removeSkillKey&&<div className={styles.groupOverlay}><section className={styles.groupDialog} role="alertdialog" aria-modal="true" aria-label="移出技能确认"><header><h2>归档技能？</h2></header><p>归档后可从「已归档」恢复，归档不会删除内容。</p><footer><button type="button" onClick={()=>setRemoveSkillKey(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={()=>{if(removeSkillKey)archiveSkill(removeSkillKey)}}>确认归档</button></footer></section></div>}
+ {deleteArchivedSkill&&<div className={styles.groupOverlay}><section className={styles.groupDialog} role="alertdialog" aria-modal="true" aria-label="确认永久删除技能"><header><h2>永久删除技能？</h2></header><p>只有关联项目和任务均已完成时才可删除。删除后无法恢复。</p><footer><button type="button" onClick={()=>setDeleteArchivedSkill(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={removeSkill}>确认删除</button></footer></section></div>}
  <dialog ref={dialog} className={styles.introDialog} onClose={()=>setIntro(null)} aria-label="官方技能介绍">{selected&&<><header><div><small>我的技能 / 官方技能</small><h2>{selected[0]}</h2></div><button type="button" onClick={()=>setIntro(null)} aria-label="关闭官方技能介绍">×</button></header><div className={styles.officialDialogBody}><section><h3>技能简介</h3><p>{selected[1]}</p></section><section><h3>适用范围</h3><p>{selected[2]}</p></section><section><h3>使用提醒与限制</h3><p>{selected[4]}</p></section><p className={styles.skillCaution}>技能已启用不代表已接入真实业务执行服务。</p></div><footer className={styles.skillDialogFooter}><button type="button" onClick={()=>setIntro(null)}>关闭</button><button type="button" className={styles.primary} onClick={()=>{chat("reference",selected[0]);setIntro(null)}}>使用技能</button></footer></>}</dialog>
  </main>
 }
