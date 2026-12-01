@@ -19,7 +19,7 @@ export const showcaseExplicitRoutes=new Set([
  "/workbench/ai/tasks","/workbench/ai/tasks/pending","/workbench/ai/tasks/running","/workbench/ai/tasks/completed","/workbench/ai/tasks/errors","/workbench/ai/tasks/scheduled",
  "/workbench/ai/knowledge","/workbench/ai/knowledge/mine","/workbench/ai/knowledge/official",
  "/workbench/agents/skills","/workbench/agents/skills/mine","/workbench/agents/skills/official","/workbench/agents/skills/team",
- "/workbench/ai/reports","/workbench/ai/reports/all","/workbench/ai/reports/favorites","/workbench/ai/reports/recent",
+ "/workbench/ai/reports","/workbench/ai/reports/all","/workbench/ai/reports/favorites","/workbench/ai/reports/recent","/workbench/ai/reports/deleted",
  "/workbench/listing","/workbench/listing/waiting","/workbench/listing/missing","/workbench/listing/review","/workbench/listing/uploaded",
  "/workbench/tools","/workbench/tools/mine","/workbench/tools/official","/workbench/tools/custom",
  "/workbench/services","/workbench/services/market","/workbench/services/mine","/workbench/services/join",
