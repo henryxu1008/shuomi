@@ -4,7 +4,7 @@ test("knowledge More is compact and opens focused dialogs only for the chosen op
  await page.goto("/shuomi/#/workbench/ai/knowledge/mine");
  const more=page.getByRole("button",{name:/的更多操作/}).first();
  await expect(more).toBeVisible();
- const row=page.getByRole("row").filter({has:more});
+ const row=page.getByRole("row").filter({has:page.getByRole("button",{name:/的更多操作/})}).first();
  await expect(row.getByRole("button",{name:"引用",exact:true})).toBeVisible();
  await expect(row.getByRole("button",{name:"查看",exact:true})).toHaveCount(0);
  await more.click();

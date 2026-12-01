@@ -2,7 +2,7 @@
 import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import type {PreviewProject,ProjectResourceLink,ProjectFinalAcceptance} from "./showcase-project-data";
-import type {ShowcaseTask} from "./showcase-task-center";
+import type {ShowcaseTask,ProjectResourceSnapshot} from "./showcase-task-center";
 import type {KnowledgeItem} from "./showcase-knowledge-groups";
 import type {PersonalPreviewSkill} from "./showcase-skill-library";
 import type {PreviewReport} from "./showcase-report-center";
@@ -116,7 +116,9 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    const store=target[project as keyof typeof target],list=linkMap[project];
    for(const item of items){
     const sequence=rows.filter(t=>t.projectId===pid(project)&&t.state!=="scheduled").length+1;
-    rows.push({...item,id:tid(project+"-"+sequence+(item.state==="scheduled"?"-schedule":"")),projectId:pid(project),sequence,createdAt:nowISO,startedAt:["running","completed","errors"].includes(item.state)?new Date(now-(sequence+2)*3600000).toISOString():undefined,storeIds:store?[store.id]:[],resourceIds:item.resourceIds??list.filter(x=>["knowledge","skill","batch"].includes(x.kind)).map(x=>x.id)});
+    const resourceIds=item.resourceIds??list.filter(x=>["knowledge","skill","batch"].includes(x.kind)).map(x=>x.id);
+    const resourceSnapshots:ProjectResourceSnapshot[]=[...knowledge.filter(x=>resourceIds.includes(x.id)).map(x=>({kind:"knowledge" as const,id:x.id,name:x.name,version:x.version??1,description:x.description,definition:x.definition})),...skills.filter(x=>resourceIds.includes(x.id)).map(x=>({kind:"skill" as const,id:x.id,name:x.name,version:x.version??1,description:x.description,definition:x.definition})),...reports.filter(x=>resourceIds.includes(x.id)).map(x=>({kind:"report" as const,id:x.id,name:x.title,version:x.version??1,description:x.summary,definition:x.definition}))];
+    rows.push({...item,id:tid(project+"-"+sequence+(item.state==="scheduled"?"-schedule":"")),projectId:pid(project),sequence,createdAt:nowISO,startedAt:["running","completed","errors"].includes(item.state)?new Date(now-(sequence+2)*3600000).toISOString():undefined,storeIds:store?[store.id]:[],resourceIds,resourceSnapshots});
    }
   };
   add("pod",[

@@ -518,3 +518,6 @@
 
 /* Prevent the More popup from being clipped by the skill table scroll container. */
 .mineTableWrap:has(.skillMoreMenu){overflow:visible!important}
+
+/* Prevent landing regions from acquiring a relative horizontal offset. */
+.shell[data-skill-flow="home"] > :is(.hero,.skillIntroGrid,.skillIntroFlow){position:static;inset:auto;transform:none!important;left:auto!important;right:auto!important;}

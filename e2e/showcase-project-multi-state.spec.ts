@@ -94,7 +94,7 @@ test("project resource viewer renders structured knowledge or skill sections",as
  await preview.click();
  const reader=page.getByRole("dialog",{name:/查看(知识库|技能|报告)内容/});
  await expect(reader.locator('[class*="projectResourceReaderSection"]').first()).toBeVisible();
- await expect(reader.getByText(/当前 V\d/)).toBeVisible();
+ await expect(reader.getByText(/(?:当前|任务锁定) V\d/)).toBeVisible();
 });
 
 test("deleting an archived and fully completed project preserves standalone reports",async({page})=>{

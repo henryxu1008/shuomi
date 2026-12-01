@@ -11,6 +11,9 @@ vi.mock("./showcase-task-center",()=>({
  readShowcaseTaskCenterTasks:()=>store.tasks,
  saveShowcaseTaskCenterTasks:(_org:string,_member:string,tasks:Array<Record<string,unknown>>)=>{store.tasks=tasks}
 }));
+vi.mock("./showcase-knowledge-groups",()=>({readKnowledgeState:()=>({items:[{id:"known-1",name:"平台规则",description:"测试知识",version:1}]})}));
+vi.mock("./showcase-skill-library",()=>({readPersonalPreviewSkills:()=>[{id:"skill-1",name:"测试技能",description:"测试步骤",version:1}]}));
+vi.mock("./showcase-report-center",()=>({readPreviewReports:()=>({reports:[{id:"report-1",title:"测试报告",summary:"测试结论",version:1}]})}));
 import {confirmPlannedProject,suggestStageResourceIds} from "./project-execution-plan";
 beforeEach(()=>{
  store.projects=[{id:"p1",name:"测试项目",status:"待确认",started:false,scope:"SHEIN美国站",
@@ -32,6 +35,7 @@ describe("AI project plan confirmation",()=>{
   expect(store.tasks.every(t=>t.state==="pending")).toBe(true);
   expect(store.tasks[0].storeIds).toEqual(["SIM-ADMIN-01"]);
   expect(store.tasks[0].resourceIds).toEqual(["known-1"]);
+  expect(store.tasks[0].resourceSnapshots).toEqual([expect.objectContaining({id:"known-1",version:1,description:"测试知识"})]);
   expect(store.projects[0].started).toBe(true);
   const again=confirmPlannedProject("org","admin","p1");
   expect(again.ok).toBe(false);
@@ -56,6 +60,11 @@ describe("AI project plan confirmation",()=>{
   expect(store.tasks).toHaveLength(3);
   expect(store.tasks.map(t=>t.demoScenario)).toEqual([scenario,scenario,scenario]);
   expect(store.tasks.every(t=>t.state==="pending")).toBe(true);
+ });
+ it("refuses a missing pinned resource without creating tasks",()=>{
+  (store.projects[0].links as Array<Record<string,unknown>>)[1].version="V99";
+  expect(confirmPlannedProject("org","admin","p1").ok).toBe(false);
+  expect(store.tasks).toHaveLength(0);
  });
  it("requires an AI plan with explicit steps and refuses archived projects",()=>{
   store.projects[0].stages=[];
