@@ -226,9 +226,9 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
    <div className={styles.mineActions}><button type="button" onClick={()=>{setGroupNotice("");setGroupOpen(true)}}>管理分组</button></div>
   </section>
   <section className={styles.mineTableWrap}><table className={styles.mineTable}><colgroup><col style={{width:"32%"}}/><col style={{width:"12%"}}/><col style={{width:"18%"}}/><col style={{width:"12%"}}/><col style={{width:"26%"}}/></colgroup>
-   <thead><tr><th>技能名称</th><th>来源</th><th>更新时间</th><th>状态</th><th>操作</th></tr></thead>
+   <thead><tr><th>技能名称</th><th>创建来源</th><th>更新时间</th><th>状态</th><th>操作</th></tr></thead>
    <tbody>{displayedSkills.map(item=><tr key={item.key} data-skill-name={item.name}>
-    <td><strong title={item.name}>{item.name}</strong></td><td>{item.source==="我的创建"?"我的":"官方"}</td>
+    <td><strong title={item.name}>{item.name}</strong></td><td>{item.source==="我的创建"?"自主创建":"官方提供"}</td>
     <td className={styles.timeCell}>{item.updated?new Date(item.updated).toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,"-"):"—"}</td>
     <td><span className={styles.enabled}>已启用</span></td>
     <td><div className={styles.mineRowActions}>
