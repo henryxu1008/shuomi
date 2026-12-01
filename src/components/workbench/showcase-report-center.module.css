@@ -246,3 +246,10 @@
 .reportReaderAside a{border-radius:8px}
 .reportReaderAside a:focus-visible,.reportReaderAside a:hover{background:var(--bg);color:var(--text)}
 @media(max-width:780px){.reportReaderDialog .reportReaderContent{padding:11px}.reportReaderDialog .reportChapter{padding:16px}.reportReaderDialog .reportChapterText{margin-left:0}}
+
+
+/* Modal chapter navigation must not use the app's hash router. */
+.reportReaderAside nav button{width:100%;display:flex;align-items:baseline;gap:8px;text-align:left;white-space:normal;overflow-wrap:anywhere;font-family:inherit;font-size:13px;font-weight:400;line-height:1.6;min-height:0;padding:9px 10px;border:0;border-radius:9px;color:var(--muted);background:transparent;cursor:pointer}
+.reportReaderAside nav button span{color:var(--text);overflow-wrap:anywhere;min-width:0}
+.reportReaderAside nav button:hover,.reportReaderAside nav button:focus-visible{background:var(--bg);color:var(--text)}
+@media(max-width:780px){.reportReaderAside nav button{width:auto;flex:0 0 auto;max-width:180px}}
