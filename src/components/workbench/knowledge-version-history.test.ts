@@ -26,7 +26,9 @@ describe("knowledge revision lifecycle",()=>{
  });
  it("deletes a used version body but retains an auditable tombstone",()=>{
   const next=updateKnowledgeVersion(base,{name:"POD",description:"第二版"},3,3000);
-  const removed=updateKnowledgeHistory(next,1,"delete",4000);
+  expect(()=>updateKnowledgeHistory(next,1,"delete",4000)).toThrow("只能删除已归档");
+  const archived=updateKnowledgeHistory(next,1,"archive",3500);
+  const removed=updateKnowledgeHistory(archived,1,"delete",4000);
   expect(removed.versions?.[0].description).toBeUndefined();
   expect(removed.versions?.[0]).toMatchObject({version:1,usedBy:3,deletedAt:4000});
   expect(()=>updateKnowledgeHistory(removed,2,"delete")).toThrow("当前版本不可删除");
