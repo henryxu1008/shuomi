@@ -62,7 +62,7 @@ test("project detail shows selected-task resources and only final report in comp
  await expect(result.getByRole("button",{name:"查看报告",exact:true})).toBeVisible();
  await expect(result.getByRole("button",{name:"生成最终报告"})).toHaveCount(0);
  await expect(result.getByRole("button",{name:"查看任务结果"})).toHaveCount(0);
- await expect(result.getByRole("button",{name:"项目管理"})).toBeVisible();
+ await expect(result.getByRole("button",{name:"项目管理"})).toHaveCount(0);
 });
 test("task center scenario states are reachable without creating unexpected records",async({page})=>{
  for(const tab of ["running","pending","completed","errors","scheduled"]){
@@ -72,4 +72,27 @@ test("task center scenario states are reachable without creating unexpected reco
  }
  const retained=await page.evaluate((scope)=>JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:"+scope)||"[]").length,scope);
  expect(retained).toBe(15);
+});
+
+test("archived project has guarded delete entry",async({page})=>{
+ await page.goto(root+"/ai/projects/archived");
+ const row=page.locator('tr[data-project-id="suite-review-project-archived"]');
+ await expect(row.getByRole("button",{name:"删除",exact:true})).toBeVisible();
+ await row.getByRole("button",{name:"删除",exact:true}).click();
+ const confirm=page.getByRole("alertdialog",{name:"删除归档项目确认"});
+ await expect(confirm).toBeVisible();
+ await expect(confirm.getByText(/未完成任务/)).toBeVisible();
+ await confirm.getByRole("button",{name:"取消"}).click();
+ await expect(row).toBeVisible();
+});
+test("project resource viewer renders structured knowledge or skill sections",async({page})=>{
+ await openProjects(page);
+ await page.locator('tr[data-project-id="suite-review-project-pod"]').getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ const preview=detail.getByRole("button",{name:"查看内容"}).first();
+ await expect(preview).toBeVisible();
+ await preview.click();
+ const reader=page.getByRole("dialog",{name:/查看(知识库|技能|报告)内容/});
+ await expect(reader.locator('[class*="projectResourceReaderSection"]').first()).toBeVisible();
+ await expect(reader.getByText(/当前 V\d/)).toBeVisible();
 });
