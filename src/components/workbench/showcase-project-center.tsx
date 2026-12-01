@@ -298,6 +298,9 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  <footer className={s.projectDialogFooter}>{confirm?<><span>{confirm==="archive"?"确认归档项目？全部任务完成后可以归档，成果与历史记录保留。":"确认恢复项目？原有执行记录与报告保留，不自动执行任务。"}</span><button type="button" onClick={()=>setConfirm(null)}>取消</button><button type="button" className={s.primary} onClick={archive}>确认{confirm==="archive"?"归档":"恢复"}</button></>:<>
  <button type="button" onClick={close}>关闭</button>
  {detail.status==="已归档"&&<button type="button" onClick={()=>setConfirm("restore")}>恢复项目</button>}
+ {detail.status!=="已归档"&&detail.lifecycle==="paused"&&<button type="button" onClick={()=>{if(save({...detail,lifecycle:"active",updated:Date.now()}))setNotice("项目已恢复执行状态，原任务进度保留")}}>恢复执行</button>}
+ {detail.status!=="已归档"&&detail.lifecycle!=="paused"&&detail.lifecycle!=="stopped"&&!projectCompleted&&<button type="button" onClick={()=>{if(save({...detail,lifecycle:"paused",updated:Date.now()}))setNotice("项目已暂停，任务记录未删除")}}>暂停项目</button>}
+ {detail.status!=="已归档"&&detail.lifecycle!=="stopped"&&!projectCompleted&&<button type="button" onClick={()=>{if(save({...detail,lifecycle:"stopped",updated:Date.now()}))setNotice("项目已停止，历史结果保留")}}>停止项目</button>}
  {detail.status!=="已归档"&&projectCompleted&&<button type="button" onClick={()=>setConfirm("archive")}>归档项目</button>}
  {detail.status!=="已归档"&&detail.lifecycle!=="stopped"&&projectStatus(detail)!=="已完成"&&<button type="button" className={s.primary} onClick={()=>{const id=detail.id;close();router.push("/workbench/ai/chat/new?preview=1&projectMode=plan&projectId="+encodeURIComponent(id))}}>修改项目</button>}
  </>}</footer>
