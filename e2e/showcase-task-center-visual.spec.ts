@@ -1,8 +1,8 @@
 import {expect,test} from "@playwright/test";
 async function taskAction(row:import("@playwright/test").Locator,name?:string){
  const menu=row.locator("details");
- if(await menu.getAttribute("open")===null)await menu.locator("summary").click();
- const action=name?menu.getByRole("button",{name,exact:true}):menu.getByRole("button").first();
+ if(await menu.count()&&await menu.getAttribute("open")===null)await menu.locator("summary").click();
+ const action=row.getByRole("button",{name:name??"查看详情",exact:true});
  await expect(action).toBeEnabled();
  await action.click();
 }
@@ -105,7 +105,7 @@ test("task lifecycle preserves review conversation, handles retry and retains co
  await executorEvent(page,"e2e-pending",{state:"errors",description:"演示授权异常"},"执行器报告异常");
  await page.goto(base+"/errors");
  const failed=page.locator('[class*="taskRow"]').filter({hasText:"美国站潜力商品分析"});
- await taskAction(failed);
+ await taskAction(failed,"去处理");
  const retry=dialog.getByRole("button",{name:"核查并申请重试",exact:true});
  await expect(retry).toBeDisabled();
  await dialog.getByRole("textbox",{name:"处理说明"}).fill("演示：核对阻塞解除");
@@ -127,7 +127,7 @@ test("schedule exposes an independent executor record in plan history",async({pa
  const base="/shuomi/#/workbench/ai/tasks";
  await page.goto(base+"/scheduled");
  const plan=page.locator('[class*="taskRow"]').filter({hasText:"每日店铺经营简报"});
- await taskAction(plan,"详情");
+ await taskAction(plan,"查看详情");
  const dialog=page.getByRole("dialog");
  await expect(dialog.getByRole("button",{name:"发起一次演示执行",exact:true})).toHaveCount(0);
  // The scheduler, not the plan detail UI, originates execution records.
@@ -148,7 +148,7 @@ test("schedule exposes an independent executor record in plan history",async({pa
  await expect(dialog.getByRole("button",{name:"模拟执行完成",exact:true})).toHaveCount(0);
  await executorEvent(page,"e2e-plan-run",{state:"completed",progress:100,result:"演示经营简报"},"执行器报告完成");
  await page.goto(base+"/scheduled");
- await taskAction(plan,"详情");
+ await taskAction(plan,"查看详情");
  await dialog.getByRole("button",{name:/每日店铺经营简报 · 本次执行 · 已完成/}).click();
  await expect(dialog.getByText("执行结果",{exact:true})).toBeVisible();
 });

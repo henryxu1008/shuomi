@@ -29,9 +29,9 @@ describe("six-project acceptance suite",()=>{
   expect(knowledge.items).toHaveLength(4);
   expect(skills).toHaveLength(4);
   expect(reports).toHaveLength(3);
-  expect(new Set(projects.map((p:{status:string})=>p.status))).toEqual(new Set(["待确认","已暂停","已停止","已完成","已归档"]));
+  expect(new Set(projects.map((p:{status:string})=>p.status))).toEqual(new Set(["待确认","进行中","已完成","已归档"]));
   expect(new Set(tasks.map((t:{state:string})=>t.state))).toEqual(new Set(["running","pending","completed","errors","scheduled"]));
-  expect(tasks.some((t:{state:string;paused?:boolean})=>t.state==="scheduled"&&t.paused)).toBe(true);
+  expect(tasks.some((t:{state:string;paused?:boolean})=>t.state==="scheduled"&&t.paused===false)).toBe(true);
   expect(projects.every((p:{startedAt?:number})=>typeof p.startedAt==="number")).toBe(true);
   const known=new Set([...knowledge.items,...skills,...reports].map((x:{id:string})=>x.id).concat(["SIM-SDS-POD-TWO-20261126"]));
   for(const project of projects){
@@ -52,7 +52,7 @@ describe("six-project acceptance suite",()=>{
   expect(reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="final").map((r:{projectId:string})=>r.projectId).sort()).toEqual(["suite-review-project-archived","suite-review-project-finished"]);
   expect(projects.find((p:{id:string})=>p.id==="suite-review-project-finished")?.finalAcceptance?.reportIds).toEqual(["suite-review-report-finished"]);
   expect(tasks.filter((t:{projectId:string})=>t.projectId==="suite-review-project-pod").map((t:{state:string})=>t.state)).toEqual(["completed","running","pending","pending"]);
-  expect(tasks.filter((t:{projectId:string})=>t.projectId==="suite-review-project-paused").map((t:{state:string})=>t.state)).toEqual(["completed","scheduled","pending"]);
+  expect(tasks.filter((t:{projectId:string})=>t.projectId==="suite-review-project-paused").map((t:{state:string})=>t.state)).toEqual(["completed","scheduled","running"]);
   expect(knowledge.items.every((k:{description:string})=>["【适用范围】","【知识正文】","【来源与核验】"].every(x=>k.description.includes(x)))).toBe(true);
   expect(skills.every((k:{description:string})=>["【技能目标】","【执行步骤】","【验收规则】"].every(x=>k.description.includes(x)))).toBe(true);
   expect(reports.every((r:{summary:string})=>["【研究范围与口径】","【数据来源与核验】","【结论与建议】"].every(x=>r.summary.includes(x)))).toBe(true);

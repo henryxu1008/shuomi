@@ -44,7 +44,7 @@ function taskFingerprint(tasks:ShowcaseTask[]):string{
 /** Versioned browser-session reset of the five requested showcase modules.
  * Real store, product, and order records are intentionally preserved. */
 export function ensureCleanProjectTaskWorkspace(org:string,member:string):void{
- if(typeof sessionStorage==="undefined")return;
+ if(typeof sessionStorage==="undefined"||org!==ORG||member!==MEMBER)return;
  const scope=encodeURIComponent(org)+":"+encodeURIComponent(member);
  const suffix=org==="SM-ENT-000001"&&member==="admin"?"":":"+scope;
  const marker="shuomi-five-module-approved-clean-v6:"+scope;

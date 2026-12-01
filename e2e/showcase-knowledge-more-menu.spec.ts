@@ -13,11 +13,11 @@ test("knowledge More is compact and opens focused dialogs only for the chosen op
  await expect(page.getByRole("dialog",{name:"知识库管理"})).toHaveCount(0);
  await menu.getByRole("menuitem",{name:"移动分组"}).click();
  await expect(page.getByRole("dialog",{name:"移动知识库分组"})).toBeVisible();
- await page.getByRole("dialog",{name:"移动知识库分组"}).getByRole("button",{name:"取消"}).click();
+ await page.getByRole("dialog",{name:"移动知识库分组"}).getByRole("button",{name:"取消",exact:true}).click();
  await more.click();
  await page.getByRole("menuitem",{name:"移出知识库"}).click();
  const confirmation=page.getByRole("alertdialog",{name:"确认移出知识库"});
  await expect(confirmation).toContainText("当前关联");
- await confirmation.getByRole("button",{name:"取消"}).click();
+ await confirmation.getByRole("button",{name:"取消",exact:true}).click();
  await expect(page.getByRole("alertdialog",{name:"确认移出知识库"})).toHaveCount(0);
 });

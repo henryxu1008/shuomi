@@ -683,7 +683,7 @@ test("task center modes retain readable light/dark surfaces and functional task 
  for(const menu of await root.locator("[data-task-state] details").all())await menu.locator("summary").click();
  const blocked=root.getByRole("button",{name:"待执行",exact:true});
  for(const button of await blocked.all())await expect(button).toBeDisabled();
- const available=root.getByRole("button",{name:"查看",exact:true});
+ const available=root.getByRole("button",{name:"查看详情",exact:true});
  if(await available.count()){
   await available.first().click();
   await expect(page.getByRole("dialog")).toBeVisible();

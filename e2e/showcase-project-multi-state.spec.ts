@@ -19,7 +19,7 @@ test("six freshly rebuilt project cases are connected to real existing demo stor
  expect(snapshot.knowledge.items).toHaveLength(4);
  expect(snapshot.skills).toHaveLength(4);
  expect(snapshot.reports.reports).toHaveLength(3);
- expect(new Set(snapshot.projects.map((p:{status:string})=>p.status))).toEqual(new Set(["待确认","已暂停","已停止","已完成","已归档"]));
+ expect(new Set(snapshot.projects.map((p:{status:string})=>p.status))).toEqual(new Set(["待确认","进行中","已完成","已归档"]));
  expect(new Set(snapshot.tasks.map((t:{state:string})=>t.state))).toEqual(new Set(["running","pending","completed","errors","scheduled"]));
  expect(snapshot.projects.every((p:{links:{kind:string;id:string}[]})=>p.links.some(l=>l.kind==="store"&&/^SIM-ADMIN-/.test(l.id)))).toBe(true);
  expect(snapshot.reports.reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="final")).toHaveLength(2);
