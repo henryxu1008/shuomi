@@ -250,3 +250,6 @@
 .root .knowledgeMoreMenu .knowledgeMenuDanger{color:#ef777a}
 .knowledgeImpact{padding:10px 12px;border:1px solid var(--kg-line);border-radius:7px;background:var(--kg-raised)}
 @media(max-width:1050px){.knowledgeMoreMenu{right:auto;left:0}}
+
+/* The knowledge popup stays fully accessible at all breakpoints. */
+.tableWrap:has(.knowledgeMoreMenu){overflow:visible!important}
