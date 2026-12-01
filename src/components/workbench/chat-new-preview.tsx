@@ -243,7 +243,7 @@ function referencedResourceDraft(organizationId:string,memberId:string):string {
   const requestedVersion=q.get(source.version);
   if(requestedVersion&&!/^\d+$/.test(requestedVersion))return "";
   const version=requestedVersion?Number(requestedVersion):item?.version||1;
-  const revision=requestedVersion&&item?.versions?.find(row=>row.version===version&&!row.deletedAt);
+  const revision=requestedVersion?item?.versions?.find(row=>row.version===version&&!row.deletedAt):undefined;
   if(requestedVersion&&!revision)return "我想引用"+source.label+"「"+(name||id)+"」的 V"+version+"，但指定版本目前不可用，请帮我核对版本后继续。";
   const title=revision?.name||(item&&("name" in item?item.name:item.title))||name||id;
   const definition=revision?.definition||item?.definition;
