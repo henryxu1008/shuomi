@@ -69,52 +69,6 @@ const pages: Record<string, PageSpec> = {
   "/workbench/account/profile/settings": { section: "我的账户 / 账户资料 / 账户设置", title: "账户设置", description: "修改账户信息、联系与登录安全。", layout: "accountSettings" },
 };
 
-const subpageCopy: Record<string, [string, string]> = {
-  "/workbench/supply/official": ["硕米自营", "平台自营商品资源正在接入与审核中，当前功能暂未开放。"],
-  "/workbench/supply/selected": ["硕米优选", "浏览经过筛选的优质商品资源，查看商品信息、供货条件与申请状态。"],
-  "/workbench/supply/catalogs": ["货盘集成", "统一管理货盘来源与商品资料，跟进商品适配、审核和发布进度。"],
-  "/workbench/supply/mine/procurement": ["刊登管理", "管理商品刊登准备、待补全、待审核与已上传记录。"],
-  "/workbench/supply/applications": ["优选申请", "提交自有商品优选申请，查看审核进度与处理结果。"],
-  "/workbench/agents/market": ["智能体市场", "查看可用智能体的能力、适用场景与使用说明，按需启用。"],
-  "/workbench/agents/mine": ["我的智能体", "查看已启用智能体、适用范围与使用状态。"],
-  "/workbench/agents/custom": ["智能体定制", "说明业务目标、使用场景和所需能力，提交后查看评估进展。"],
-  "/workbench/tools/official": ["官方工具", "浏览平台维护的工具及其适用范围、使用要求与能力说明。"],
-  "/workbench/tools/mine": ["我的工具", "查看已启用工具、授权状态、配置和使用入口。"],
-  "/workbench/tools/custom": ["工具定制", "提交特殊采集、系统连接或自动化场景的定制需求。"],
-  "/workbench/services/market": ["服务市场", "按业务场景查看专业服务范围、办理周期、费用及服务方信息。"],
-  "/workbench/services/mine": ["我的服务", "跟进已提交服务的办理阶段、交付节点和待确认事项。"],
-  "/workbench/services/join": ["申请加入", "查看服务机构入驻条件和审核要求，提交合作申请。"],
-  "/workbench/data/market": ["数据市场", "发现可用数据服务，核对数据范围、更新频率和调用方式。"],
-  "/workbench/data/api": ["API管理", "查看接口密钥、访问权限、调用额度和使用记录。"],
-  "/workbench/data/mine": ["我的数据", "管理已保存的数据集、采集批次与商品适配记录。"],
-  "/workbench/stores": ["我的店铺", "统一查看店铺授权状态、平台站点与近期同步情况。"],
-  "/workbench/store-products": ["店铺商品", "核对店铺商品刊登状态、库存变化和同步记录。"],
-  "/workbench/store-orders": ["订单履约", "查看待处理订单、发货进度、物流状态与履约异常。"],
-  "/workbench/plans/options": ["套餐方案", "了解店铺服务和资源使用方式，选择适合当前经营阶段的方案。"],
-  "/workbench/plans/entitlements": ["我的权益", "查看已开通的店铺服务、积分、数据和企业存储权益。"],
-  "/workbench/plans/usage": ["用量明细", "按时间查看 AI 积分、数据资源与店铺服务的实际使用记录。"],
-  "/workbench/plans/top-up": ["充值中心", "选择资源类型并核对预计获得额度，再确认充值方式。"],
-  "/workbench/plans/orders": ["账单与订单", "集中查看店铺续费、积分充值、数据充值与其他服务订单。"],
-  "/workbench/account/profile": ["账户资料", "管理个人资料、联系方式和经营画像。"],
-  "/workbench/account/profile/settings": ["账户设置", "修改账户信息、联系与登录安全。"],
-  "/workbench/account/profile/business": ["维护经营画像", "按实际经营情况填写角色、店铺阶段、经营平台和供应链情况。"],
-  "/workbench/account/profile/verification": ["认证信息", "完成个人或企业主体认证，便于后续业务服务与合作申请时核验主体信息。"],
-  "/workbench/account/organization": ["企业空间", "统一查看企业成员、店铺与资源分配状态，并快速进入各项管理。"],
-  "/workbench/account/organization/members": ["成员管理", "邀请和管理企业成员，查看成员账户状态与归属。"],
-  "/workbench/account/organization/resources": ["资源与额度", "分配店铺、积分与数据额度，并设置企业存储使用上限。"],
-  "/workbench/account/organization/audit": ["操作记录", "记录成员、权限、资源分配和续费的关键操作，便于审计与追溯。"],
-  "/workbench/account/referrals": ["推广与收益", "查看推广入口、收益结算、提现进度与推广规则。"],
-  "/workbench/account/referrals/center": ["推广中心", "查看专属推广入口、邀请记录与推广进展。"],
-  "/workbench/account/referrals/earnings": ["收益明细", "查看推广收益、结算状态和关联记录。"],
-  "/workbench/account/referrals/withdrawals": ["提现管理", "查看可提现金额、申请记录和处理进度。"],
-  "/workbench/account/referrals/rules": ["推广规则", "了解推广关系、收益计算与结算说明。"],
-};
-
-function titleFromPath(pathname: string) {
-  const parts = pathname.split("/").filter(Boolean);
-  return parts.at(-1)?.replaceAll("-", " ") ?? "工作台";
-}
-
 type ShowcasePreviewProps={pathname:string;memberId?:string;organizationId?:string;organizationName?:string};
 export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
  // One-time, browser-local AI Workbench data reset. Do not touch store, product,
@@ -341,7 +295,6 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
     return {};
   });
   const spec = pages[pathname];
-  const [subTitle, subDescription] = subpageCopy[pathname] ?? [titleFromPath(pathname), "查看当前业务内容、处理进度及关联信息。"];
   const page: PageSpec = spec ?? {section: "未登记入口",title: "不可用",description: "页面未登记"};
   const rows = useMemo(() => [...(page.rows ?? []), ...demoDrafts.filter(d => (d.kind === "project" && pathname.startsWith("/workbench/ai/projects")) || (d.kind === "knowledge" && pathname.startsWith("/workbench/ai/knowledge")) || (d.kind === "skill" && pathname.startsWith("/workbench/agents/skills"))).map(d => ({title:d.name,detail:d.description || `关联店铺：${d.store} · 当前演示草稿`,state:"草稿",value:"本次演示新增"}))].filter(row => `${row.title} ${row.detail} ${row.state ?? ""}`.toLowerCase().includes(query.toLowerCase())), [page.rows, query, demoDrafts, pathname]);
   const chooseAction = (label: string) => {
