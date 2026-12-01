@@ -12,6 +12,7 @@ import {readPodPrintLineage} from "./pod-print-lineage";
 import {isShowcasePODScope,showcasePODReviewPrints,SHOWCASE_SDS_POD_BATCH_ID} from "./pod-showcase-print-demo";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {withBusinessSourceState,businessSourceEvents,readBusinessSourceRecords} from "./project-business-source";
+import {syncProjectCompletionFromTasks} from "./showcase-project-data";
 import {resolveProjectOperation} from "./project-operation-router";
 import {orderedProjectTasks,isFiniteExecutionTask,firstIncompleteTaskIndex} from "./project-step-order";
 import {readPersonalPreviewSkills} from "./showcase-skill-library";
@@ -78,6 +79,7 @@ export function readShowcaseTaskCenterTasks(organizationId="SM-ENT-000001",membe
   if(raw){const x:unknown=JSON.parse(raw);if(Array.isArray(x)){const list=x.filter((t):t is ShowcaseTask=>Boolean(t&&typeof t.id==="string"&&typeof t.name==="string"&&[...modes.filter(mode=>mode!=="archived"),"revision"].includes(t.state)));if(fresh)return applySourceStatus(list,organizationId,memberId);const custom=list.filter(t=>!t.id.startsWith("demo-task-"));const prior=new Map(list.filter(t=>t.id.startsWith("demo-task-")).map(t=>[t.id,t]));return applySourceStatus([...custom,...scopedBase.map(t=>{const old=prior.get(t.id);return old?{...t,state:old.state,progress:old.progress,history:old.history,conversation:old.conversation,result:old.result,time:old.time,paused:old.paused}:t})],organizationId,memberId)}}}catch{}return applySourceStatus(scopedBase,organizationId,memberId)}
 export function saveShowcaseTaskCenterTasks(organizationId:string,memberId:string,tasks:ShowcaseTask[]){
  sessionStorage.setItem(scopedKey(organizationId,memberId),JSON.stringify(tasks));
+ syncProjectCompletionFromTasks(organizationId,memberId,tasks);
  window.dispatchEvent(new CustomEvent("shuomi-project-tasks-changed",{detail:{organizationId,memberId}}));
 }
 /** Generates an inspectable sandbox work product, never external marketplace results. */
