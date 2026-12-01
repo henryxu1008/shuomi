@@ -14,7 +14,7 @@ function splitSkillDefinition(value:string):SkillPart[]{
  const parts=value.split(/(?=【[^】]+】)/g).filter(x=>x.trim());
  return (parts.length?parts:[value]).map((piece,index)=>{
   const match=piece.match(/^【([^】]+)】\s*/);
-  return {key:String(index),title:match?.[1]||"技能说明",body:(match?piece.slice(match[0].length):piece).trim()};
+  return {key:String(index),title:match?.[1]||"技能说明",body:(match?piece.slice(match[0].length):piece).replace(/\\r\\n|\\n/g,"\n").trim()};
  });
 }
 const root="/workbench/agents/skills";
