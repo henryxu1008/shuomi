@@ -134,7 +134,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
   return {projects:projects.length,tasks:tasks.length,total:projects.length+tasks.length};
  };
  const managedVersions=state.items.find(x=>x.id===versionPanel);
- const availableHistory=managedVersions?visibleHistory(managedVersions,true):[];
+ const availableHistory=managedVersions?visibleHistory(managedVersions,true).filter(v=>!v.deletedAt):[];
  const historyTotalPages=Math.max(1,Math.ceil(availableHistory.length/10));
  const shownHistory=availableHistory.slice((Math.min(historyPage,historyTotalPages)-1)*10,Math.min(historyPage,historyTotalPages)*10);
  const commitVersionAction=()=>{
@@ -201,7 +201,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
   </section></div>}
   {managedVersions&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget){setVersionPanel(null);setVersionDetail(null);setVersionConfirm(null)}}}><section className={`${styles.dialog} ${styles.detailDialog}`} role="dialog" aria-modal="true" aria-label="知识版本记录">
    <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 历史版本</small><h2>{managedVersions.name}</h2></div><button type="button" aria-label="关闭版本记录" onClick={()=>{setVersionPanel(null);setVersionDetail(null);setVersionConfirm(null)}}>×</button></header>
-   <div className={styles.detailMeta}><strong>当前版本 V{versionNumber(managedVersions)}</strong><span>历史 {managedVersions.versions?.length??0} 条</span></div>
+   <div className={styles.detailMeta}><strong>当前版本 V{versionNumber(managedVersions)}</strong><span>历史 {availableHistory.length} 条</span></div>
    <div className={styles.versionHistoryList}>
     <p className={styles.knowledgeReaderNotice}>每页 10 条历史版本。可以查看、引用指定版本，或删除历史正文；删除保留最少审计记录。</p>
     {shownHistory.map(v=><div key={v.version} className={styles.versionHistoryRow}><div><strong>V{v.version}</strong><small>{new Date(v.createdAt).toLocaleDateString("zh-CN")} · {v.deletedAt?"正文已删除":v.usedBy?"创建时存在关联引用":"历史版本"}</small></div><div className={styles.versionHistoryActions}>
