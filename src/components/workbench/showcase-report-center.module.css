@@ -253,3 +253,11 @@
 .reportReaderAside nav button span{color:var(--text);overflow-wrap:anywhere;min-width:0}
 .reportReaderAside nav button:hover,.reportReaderAside nav button:focus-visible{background:var(--bg);color:var(--text)}
 @media(max-width:780px){.reportReaderAside nav button{width:auto;flex:0 0 auto;max-width:180px}}
+
+/* Compact report list; types remain in report metadata. */
+.tableWrap table{min-width:650px}
+.tableWrap th:first-child{width:54%}.tableWrap th:nth-child(2){width:23%}.tableWrap th:last-child{width:23%}
+.tableWrap td{height:54px;box-sizing:border-box;padding-top:9px;padding-bottom:9px}
+.tableWrap .reportName{min-width:0}
+.tableWrap .reportName strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.compactTime{white-space:nowrap;font-variant-numeric:tabular-nums}
