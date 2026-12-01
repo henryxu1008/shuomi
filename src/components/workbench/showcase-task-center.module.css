@@ -235,3 +235,11 @@
 .root .headerActions{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .root .headerActions>button{min-height:36px;white-space:nowrap}
 .root .actions>button{white-space:nowrap}
+
+
+/* One or two action buttons share the exact header column centerline. */
+.root .columns>b:last-child{justify-self:stretch;text-align:center}
+.root .taskRow>.actions{display:flex;justify-content:center;justify-self:stretch;align-items:center;gap:8px;width:100%;min-width:0}
+.root .taskRow>.actions>button{flex:0 0 auto;min-width:78px;max-width:100%;white-space:nowrap}
+.root .taskRow>.actions>.moreMenu{margin-inline:auto}
+.root .headerActions{justify-content:flex-end}
