@@ -397,3 +397,6 @@
 .projectPagination button{min-height:34px;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);cursor:pointer}
 .projectPagination button:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:640px){.projectPagination{flex-wrap:wrap}}
+
+.projectDirectActions{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap}
+.projectDirectActions button{min-height:34px;padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font-size:13px;cursor:pointer}
