@@ -45,7 +45,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const [editingTaskId,setEditingTaskId]=useState<string|null>(null);
  const [showProgressEditor,setShowProgressEditor]=useState(false);
   const [acceptanceNote,setAcceptanceNote]=useState("");const [acceptanceReportIds,setAcceptanceReportIds]=useState<string[]>([]);
- const [detailId,setDetailId]=useState("");const [templateName,setTemplateName]=useState("");const [confirm,setConfirm]=useState<"archive"|"restore"|"pause"|"resume"|"stop"|null>(null);const [milestone,setMilestone]=useState("");const [progress,setProgress]=useState(0);const [status,setStatus]=useState<Exclude<ProjectStatus,"已归档">>("进行中");const [report,setReport]=useState("");const [notice,setNotice]=useState("");
+ const [detailId,setDetailId]=useState("");const [templateName,setTemplateName]=useState("");const [confirm,setConfirm]=useState<"archive"|"restore"|null>(null);const [milestone,setMilestone]=useState("");const [progress,setProgress]=useState(0);const [status,setStatus]=useState<Exclude<ProjectStatus,"已归档">>("进行中");const [report,setReport]=useState("");const [notice,setNotice]=useState("");
  const dialog=useRef<HTMLDialogElement>(null);const groupsDialog=useRef<HTMLDialogElement>(null);
  useEffect(()=>{if(groupManager&&!groupsDialog.current?.open)groupsDialog.current?.showModal();else if(!groupManager&&groupsDialog.current?.open)groupsDialog.current.close()},[groupManager]);
  const detail=records.find(p=>p.id===detailId);const template=projectTemplates.find(p=>p.name===templateName);
@@ -197,7 +197,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const open=(p:PreviewProject)=>{setSelectedWorkspaceTask(null);setDetailTab("tasks");setShowProgressEditor(false);save({...p,visited:Date.now()});setDetailId(p.id);setMilestone(p.milestone);setProgress(p.progress);setStatus(p.status==="已归档"?p.previousStatus||"进行中":p.status);setReport("");setConfirm(null)};
  const reuseProject=(source:PreviewProject,mode:"rerun"|"copy")=>{
   const status=projectStatus(source);
-  if(status!=="已完成"||source.status==="已归档"){setNotice("只有已完成且未归档的项目可再次执行或复制；请先完成当前任务。");return;}
+  if(source.status==="已归档"||(mode==="rerun"&&status!=="已完成")){setNotice(mode==="rerun"?"只有已完成的项目可以再次执行":"已归档项目请先恢复后再复制");return;}
   const originalTasks=readShowcaseTaskCenterTasks(organizationId,memberId).filter(task=>task.projectId===source.id);
   const next=prepareProjectReuse(source,originalTasks,readPreviewProjects(organizationId,memberId),mode,crypto.randomUUID(),Date.now());
   if(!next.stages?.length){setNotice("原项目没有可复用的执行步骤，请先建立项目计划。");return;}
@@ -218,31 +218,23 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
   };
   const update=()=>{if(!detail||detail.status==="已归档"||!milestone.trim())return;if(status==="已完成"&&!finalAcceptanceValid){setDetailTab("results");setNotice("请先完成项目成果核对和最终验收，再将项目标记为已完成");return;}const resolved=finalAcceptanceValid?"已完成":executionTasks.length?derivedStatus:status==="已完成"?"待确认":status;const next={...detail,milestone:milestone.trim(),progress:executionTasks.length?(derivedProgress??0):resolved==="已完成"?100:Math.min(progress,99),status:resolved,updated:Date.now()};if(save(next))setNotice("项目进展已保存")};
  const archive=()=>{if(!detail||!confirm)return;const now=Date.now();
-  if(confirm==="pause"||confirm==="resume"||confirm==="stop"){
-   const lifecycle=confirm==="pause"?"paused":confirm==="resume"?"active":"stopped";
-   if(detail.status==="已归档"||confirm==="resume"&&detail.lifecycle!=="paused"||confirm==="pause"&&detail.lifecycle==="stopped")return;
-   if(save({...detail,lifecycle,updated:now})){setConfirm(null);setNotice(confirm==="pause"?"项目已暂停后续新任务入口，外部进行中的操作需在原业务模块确认":confirm==="resume"?"项目已恢复允许继续执行":"项目已停止后续新任务入口；已有执行记录保留，外部业务操作不保证撤销");}
-   return;
-  }
-  if(confirm==="archive"&&detail.lifecycle!=="stopped"&&!(summary.readyForAcceptance&&acceptanceBlockers.length===0)){setNotice("请先完成或停止项目，再归档");setConfirm(null);return;}
-  const next:PreviewProject=confirm==="restore"?{...detail,status:detail.previousStatus||"进行中",archivedAt:undefined,updated:now,lifecycle:"stopped"}:{...detail,status:"已归档",previousStatus:detail.status==="已归档"?detail.previousStatus:detail.status,archivedAt:now,updated:now};
-  if(save(next)){setNotice(confirm==="restore"?"已恢复到已停止项目，原任务不会自动重新启动":"项目已归档，原成果保留");close()}
+  if(confirm==="archive"&&!(summary.readyForAcceptance&&acceptanceBlockers.length===0)){setNotice("请先完成或停止项目，再归档");setConfirm(null);return;}
+  const next:PreviewProject=confirm==="restore"?{...detail,status:detail.previousStatus||"进行中",archivedAt:undefined,updated:now,lifecycle:"active"}:{...detail,status:"已归档",previousStatus:detail.status==="已归档"?detail.previousStatus:detail.status,archivedAt:now,updated:now};
+  if(save(next)){setNotice(confirm==="restore"?"项目已恢复，原执行记录仍然保留":"项目已归档，原成果保留");close()}
  };
  const chat=(mode:"create"|"reference",value="")=>{close();router.push(projectChatUrl(mode,value))};
  const projectStatus=(p:PreviewProject):ProjectStatus=>{
-  if(p.status!=="已归档"&&p.lifecycle==="stopped")return "已停止";
-  if(p.status!=="已归档"&&p.lifecycle==="paused")return "已暂停";
   const summary=summarizeProjectWorkflow(p,readShowcaseTaskCenterTasks(organizationId,memberId).filter(t=>t.projectId===p.id));
   if(!summary.acceptanceValid||p.status==="已归档")return summary.status;
   const invalid=(p.links??[]).some(link=>link.kind==="store"?!readDemoStoreBindings(organizationId).some(store=>store.id===link.id&&!store.archived&&!!store.platformStoreId&&(memberId==="admin"||store.ownerMemberId===memberId)&&!store.connectionIssue&&demoStoreServiceActive(store)):link.kind==="batch"&&!readDemoCollectionBatches(organizationId,memberId).some(batch=>batch.id===link.id));
   const missingReports=(p.finalAcceptance?.reportIds??[]).some(id=>!readPreviewReports(organizationId,memberId).reports.some(report=>report.id===id));
   return invalid||missingReports?"待确认":summary.status;
  };
- const view=records.filter(p=>tab==="archived"?p.status==="已归档":tab==="recent"?p.status!=="已归档"&&p.visited>0:tab==="active"?["进行中","待确认","已暂停"].includes(projectStatus(p)):p.status!=="已归档").filter(p=>(filter==="全部"||(projectStatus(p)===filter||p.category===filter))&&[p.name,p.goal,p.scope,p.category,p.milestone].join(" ").includes(search)).sort((a,b)=>(tab==="recent"||filter==="最近访问")?b.visited-a.visited:b.updated-a.updated);
+ const view=records.filter(p=>tab==="archived"?p.status==="已归档":tab==="recent"?p.status!=="已归档"&&p.visited>0:tab==="active"?["进行中","待确认"].includes(projectStatus(p)):p.status!=="已归档").filter(p=>(filter==="全部"||(projectStatus(p)===filter||p.category===filter))&&[p.name,p.goal,p.scope,p.category,p.milestone].join(" ").includes(search)).sort((a,b)=>(tab==="recent"||filter==="最近访问")?b.visited-a.visited:b.updated-a.updated);
  const visible=tab==="home"?view.slice(0,4):view;
  const templates=projectTemplates.filter(p=>(filter==="全部"||p.category===filter)&&[p.name,p.description].join(" ").includes(search));
  const archivedCategories=[...new Set(records.filter(p=>p.status==="已归档").map(p=>p.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
- const filters=tab==="templates"?["全部","店铺经营","商品开发","商品优化","OPC创业"]:tab==="archived"?(archivedCategories.length>1?["全部",...archivedCategories]:[]):tab==="active"?["全部","进行中","待确认","已暂停"]:["全部","进行中","待确认","已暂停","已停止","已完成"];
+ const filters=tab==="templates"?["全部","店铺经营","商品开发","商品优化","OPC创业"]:tab==="archived"?(archivedCategories.length>1?["全部",...archivedCategories]:[]):tab==="active"?["全部","进行中","待确认"]:["全部","进行中","待确认","已完成"];
  return <main className={s.page} data-project-showcase="true">
  <header className={s.hero}><div><div className={s.breadcrumb}>AI工作台 / 项目中心</div><h1>项目中心</h1><p>查看项目进度、历史访问和模板，按需继续已有工作。</p></div><button className={s.primary} onClick={()=>chat("create")}><Plus size={16}/>新建项目</button></header>
  {tabNavigation}
@@ -281,7 +273,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  <dialog ref={dialog} className={`${s.dialog} ${detail?s.projectDialog:""}`} onClose={close} aria-label={template?"模板介绍":"项目详情"}>{template?<><header><h2>模板介绍</h2><button aria-label="关闭" onClick={close}>×</button></header><h3>{template.name}</h3><p>{template.description}</p><div className={s.milestones}>{template.milestones.map((m,i)=><div key={m}><b>0{i+1}</b>{m}</div>)}</div><footer><button onClick={close}>返回</button><button className={s.primary} onClick={()=>chat("create",template.name)}>使用模板</button></footer></>:detail?<>
  <header className={s.projectDialogHeader}><div><h2>项目详情</h2><p>{detail.name}</p></div><button type="button" aria-label="关闭项目详情" onClick={close}>×</button></header>
  <div className={s.projectWorkspace}>
- <div className={s.projectWorkspaceToolbar}><div><span className={s.status} data-status={projectStatus(detail)}>{detail.lifecycle==="paused"?"已暂停":detail.lifecycle==="stopped"?"已停止":detail.started?derivedStatus:"待启动"}</span>　{executionTasks.filter(t=>t.state==="completed").length}/{detail.started?executionTasks.length:(detail.stages??[]).length} 项完成</div>
+ <div className={s.projectWorkspaceToolbar}><div><span className={s.status} data-status={projectStatus(detail)}>{detail.started?derivedStatus:"进行中"}</span>　{executionTasks.filter(t=>t.state==="completed").length}/{detail.started?executionTasks.length:(detail.stages??[]).length} 项完成</div>
  </div>
  <div className={s.projectWorkspaceColumns}>
  <aside className={s.projectWorkspacePanel}><h3>当前任务资源</h3><p className={s.projectTaskResourceHint}>任务 {selectedIndex+1} · {selectedExecutionTask?.name??selectedPlannedStage?.title??"项目规划"}</p>
