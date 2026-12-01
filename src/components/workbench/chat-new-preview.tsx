@@ -226,6 +226,29 @@ function conversationDemoReply(input:string, history:PreviewMessage[]):string {
  return prefix+"收到你的想法：「"+input.trim().slice(0,140)+"」。\n\n我们可以继续在当前会话讨论。我会先围绕你的目标梳理关键步骤、可选方案和下一步操作。你可以继续补充要求，或告诉我「帮我分析」「发起任务」「生成报告」，看看不同的交互流程。";
 }
 
+function historicalVersionDraft(organizationId:string,memberId:string):string {
+ if(typeof window==="undefined")return "";
+ const q=new URLSearchParams(window.location.hash.split("?").slice(1).join("?"));
+ const sources=[
+  {kind:"知识库",mode:"knowledgeMode",id:"knowledgeId",version:"knowledgeVersion"},
+  {kind:"技能",mode:"skillMode",id:"skillId",version:"skillVersion"},
+  {kind:"报告",mode:"reportMode",id:"reportId",version:"reportVersion"}
+ ] as const;
+ for(const source of sources){
+  if(q.get(source.mode)!=="reference"||!q.has(source.version))continue;
+  const id=q.get(source.id)||"";
+  const version=Number(q.get(source.version));
+  if(!Number.isInteger(version)||version<1)return "";
+  const item=source.kind==="知识库"?readKnowledgeState(organizationId,memberId).items.find(row=>row.id===id):source.kind==="技能"?readPersonalPreviewSkills(organizationId,memberId).find(row=>row.id===id||row.name===id):readPreviewReports(organizationId,memberId).reports.find(row=>row.id===id);
+  if(!item)return "";
+  const revision=item.versions?.find(row=>row.version===version&&!row.deletedAt);
+  if(!revision)return "";
+  const body=revision.definition?.fields?.length?revision.definition.fields.map(field=>field.label+"：\n"+field.value).join("\n\n"):revision.description||"";
+  if(!body.trim())return "";
+  return "请引用以下"+source.kind+"的历史版本 V"+version+"，不要以当前最新版替换。\n资源："+revision.name+"\n版本："+version+"\n以下是该版本保存的内容快照：\n"+body+"\n\n我的需求：";
+ }
+ return "";
+}
 export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin" }: Props) {
   const [projectEntry]=useState(()=>{const q=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const id=q.get("projectId");const template=projectTemplates.find(t=>t.name===q.get("projectTemplate"));const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===id&&p.status!=="已归档");return {mode:q.get("projectMode"),template,project}});
   const [initialChat]=useState(()=>readChatState(chatStorageKey(organizationId,memberId)));
@@ -240,7 +263,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [knowledgeEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("knowledgeMode"));
   const [reportEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("reportMode"));
   const [modeIndex, setModeIndex] = useState(taskEntry==="task"?6:taskEntry==="scheduled"?1:reportEntry==="create"?5:knowledgeEntry==="create"?3:(["create","plan","copy","rerun"].includes(projectEntry.mode??""))?2:skillEntry.mode==="create"||skillEntry.mode==="edit"?4:typeof resumed?.modeIndex==="number"&&Number.isInteger(resumed.modeIndex)&&resumed.modeIndex>=0&&resumed.modeIndex<modes.length?resumed.modeIndex:0);
-  const [draft, setDraft] = useState(skillEntry.mode==="edit"&&readPersonalPreviewSkills(organizationId,memberId).some(s=>s.name===skillEntry.name)?"编辑技能："+skillEntry.name:projectEntry.template?projectEntry.template.description:projectEntry.project?(projectEntry.mode==="plan"?"请根据项目目标重新规划任务顺序与所需资源："+projectEntry.project.goal:["copy","rerun"].includes(projectEntry.mode??"")?"": "继续推进："+projectEntry.project.name):resumed?.draft||"");
+  const [draft, setDraft] = useState(skillEntry.mode==="edit"&&readPersonalPreviewSkills(organizationId,memberId).some(s=>s.name===skillEntry.name)?"编辑技能："+skillEntry.name:projectEntry.template?projectEntry.template.description:projectEntry.project?(projectEntry.mode==="plan"?"请根据项目目标重新规划任务顺序与所需资源："+projectEntry.project.goal:["copy","rerun"].includes(projectEntry.mode??"")?"": "继续推进："+projectEntry.project.name):historicalVersionDraft(organizationId,memberId)||resumed?.draft||"");
 
   const [planningGoal,setPlanningGoal]=useState(["plan","copy","rerun"].includes(projectEntry.mode??"")?projectEntry.project?.goal||"":resumed?.planningGoal||(resumed?.confirmation?resumed?.draft:"")||"");
   const planningText=planningGoal||draft;
