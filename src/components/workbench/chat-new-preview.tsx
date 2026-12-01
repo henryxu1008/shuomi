@@ -6,6 +6,7 @@ import {cleanResourceHeading,resourceSectionRole} from "./resource-reader-format
 import {chatResourceTabs,readChatResourceCatalog,loadChatDeliveredDatasets,chatResourceToken,findChatResource,chatResourceName,normalizeChatResources,chatResourceLinks} from "./chat-resource-catalog";
 import {buildProjectPlan} from "./showcase-project-plan";
 import {confirmPlannedProject,suggestStageResourceIds} from "./project-execution-plan";
+import {editableProjectTasks,lockedProjectTask,validateProjectRevision,confirmStartedProjectRevision} from "./project-plan-revision";
 import {ShowcaseChatNavigation} from "./showcase-chat-navigation";
 import {activeChatKey,recordChatHistory} from "./showcase-chat-history";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
@@ -231,7 +232,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const resumed=explicitEntry?null:initialChat;
   const [conversationId,setConversationId]=useState(()=>initialChat?.id||crypto.randomUUID());
   const [linkedProjectId,setLinkedProjectId]=useState(projectEntry.project?.id||initialChat?.projectId||"");
-  const [projectName,setProjectName]=useState(projectEntry.template?.name||resumed?.projectName||"");
+  const [projectName,setProjectName]=useState(projectEntry.project?.name||projectEntry.template?.name||resumed?.projectName||"");
   const [existingProjectId,setExistingProjectId]=useState(projectEntry.project?.id||resumed?.existingProjectId||"");
   const [skillEntry] = useState(()=>{const query=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const mode=query.get("skillMode");const name=query.get("skill")||"";const id=query.get("skillId")||"";return {mode,name,id}});
   const [taskEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("taskMode"));
@@ -240,7 +241,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [modeIndex, setModeIndex] = useState(taskEntry==="task"?6:taskEntry==="scheduled"?1:reportEntry==="create"?5:knowledgeEntry==="create"?3:(projectEntry.mode==="create"||projectEntry.mode==="plan")?2:skillEntry.mode==="create"||skillEntry.mode==="edit"?4:typeof resumed?.modeIndex==="number"&&Number.isInteger(resumed.modeIndex)&&resumed.modeIndex>=0&&resumed.modeIndex<modes.length?resumed.modeIndex:0);
   const [draft, setDraft] = useState(skillEntry.mode==="edit"&&readPersonalPreviewSkills(organizationId,memberId).some(s=>s.name===skillEntry.name)?"编辑技能："+skillEntry.name:projectEntry.template?projectEntry.template.description:projectEntry.project?(projectEntry.mode==="plan"?"请根据项目目标重新规划任务顺序与所需资源："+projectEntry.project.goal:"继续推进："+projectEntry.project.name):resumed?.draft||"");
 
-  const [planningGoal,setPlanningGoal]=useState(resumed?.planningGoal||(resumed?.confirmation?resumed?.draft:"")||"");
+  const [planningGoal,setPlanningGoal]=useState(projectEntry.mode==="plan"?projectEntry.project?.goal||"":resumed?.planningGoal||(resumed?.confirmation?resumed?.draft:"")||"");
   const planningText=planningGoal||draft;
   const [taskTitle,setTaskTitle]=useState(resumed?.taskTitle??"");
   const [scheduledName,setScheduledName]=useState("");
@@ -251,7 +252,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [projectEditingStep,setProjectEditingStep]=useState<number|null>(null);
   const [projectNameEditing,setProjectNameEditing]=useState(false);
   const [projectPlanCheck,setProjectPlanCheck]=useState<{fingerprint:string;issues:string[];suggestion:string|null}|null>(null);
-  const [projectSteps,setProjectSteps]=useState<{title:string;detail:string;period:string}[]|null>(()=>projectEntry.mode==="plan"&&projectEntry.project?(projectEntry.project.stages??[]).map(stage=>({title:stage.title,detail:stage.detail,period:"按顺序"})):resumed?.projectSteps??null);
+  const [projectSteps,setProjectSteps]=useState<{title:string;detail:string;period:string}[]|null>(()=>projectEntry.mode==="plan"&&projectEntry.project?(projectEntry.project.started?editableProjectTasks(readShowcaseTaskCenterTasks(organizationId,memberId),projectEntry.project.id).map(task=>({title:task.name,detail:task.description,period:"按顺序"})):(projectEntry.project.stages??[]).map(stage=>({title:stage.title,detail:stage.detail,period:"按顺序"}))):resumed?.projectSteps??null);
   const [taskProjectChoice,setTaskProjectChoice]=useState(projectEntry.project?.id||"");
   const [taskStepOverrides,setTaskStepOverrides]=useState<Record<number,string[]>>({});
   const [taskEditingResourceStep,setTaskEditingResourceStep]=useState<number|null>(null);
@@ -810,7 +811,13 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         const existing=readPreviewProjects(organizationId,memberId).find(project=>project.id===existingProjectId&&project.status!=="已归档");
         if(!existing){onAction("所选项目不存在或已归档，请重新选择");return;}
         if(projectEntry.mode==="plan"){
-          if(existing.started){onAction("项目已启动并锁定执行计划，不能在当前版本中重新编排");setConfirmation(false);return;}
+          if(existing.started){
+            const outcome=confirmStartedProjectRevision(organizationId,memberId,existing.id,editableProjectSteps,resolveSelectedLinks(matchingNames));
+            onAction(outcome.message);
+            if(!outcome.ok)return;
+            setMessages(current=>[...current,{id:Date.now(),role:"assistant",createdProjectId:existing.id,text:outcome.message+" 请返回原项目查看新的待确认任务。"}]);
+            setConfirmation(false);setChatActive(true);setModeIndex(0);return;
+          }
           const stages=editableProjectSteps.map(stage=>({title:stage.title,state:"待开始" as const,detail:stage.period+" · "+stage.detail,resourceIds:suggestStageResourceIds({title:stage.title,detail:stage.detail},links)}));
           if(!stages.length||stages.some(stage=>!stage.title.trim()||!stage.detail.trim())){onAction("未生成可执行的任务安排，请补充项目目标");return;}
           const candidateLinks=resolveSelectedLinks(matchingNames);
