@@ -1,46 +1,72 @@
-import {beforeEach,describe,expect,it} from "vitest";
+import {beforeEach,describe,expect,it,vi} from "vitest";
+const stores=vi.hoisted(()=>[
+ {id:"SIM-ADMIN-01",name:"管理员演示店铺01",ownerMemberId:"admin",platform:"SHEIN",region:"美国站",platformStoreId:"SIM-1",archived:false},
+ {id:"SIM-ADMIN-02",name:"管理员演示店铺02",ownerMemberId:"admin",platform:"SHEIN",region:"加拿大站",platformStoreId:"SIM-2",archived:false},
+ {id:"SIM-ADMIN-03",name:"管理员演示店铺03",ownerMemberId:"admin",platform:"SHEIN",region:"英国站",platformStoreId:"SIM-3",archived:false}
+]);
+vi.mock("./store-binding-demo",()=>({readDemoStoreBindings:()=>stores,demoStoreServiceActive:()=>true}));
+vi.mock("./showcase-collection-batches",()=>({readDemoCollectionBatches:()=>[{id:"SIM-SDS-POD-TWO-20261126",name:"POD 服装演示批次",products:[{id:"tee"}]}]}));
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
-const org="SM-ENT-000001",member="admin";
+const org="SM-ENT-000001",member="admin",scope=org+":"+member;
+const load=(key:string)=>JSON.parse(sessionStorage.getItem(key)??"null");
 beforeEach(()=>sessionStorage.clear());
-const scoped=org+":"+member;
-describe("requested empty five-module showcase reset",()=>{
- it("clears project, task, knowledge, skill, report records and associated demo group selections",()=>{
-  const before:Record<string,string>={
-   ["shuomi-preview-projects-clean-v1:"+scoped]:JSON.stringify([{id:"old-project"}]),
-   ["shuomi-task-center-clean-v1:"+scoped]:JSON.stringify([{id:"old-task"}]),
-   ["shuomi-task-center-clean-v1"]:JSON.stringify([{id:"unscoped-task"}]),
-   ["shuomi-showcase-knowledge-groups-clean-v1:"+scoped]:JSON.stringify({groups:["old"],items:[{id:"old-knowledge"}]}),
-   ["shuomi-preview-personal-skills-clean-v1"]:JSON.stringify([{id:"old-skill"}]),
-   ["shuomi-preview-enabled-skills-clean-v1"]:JSON.stringify(["old"]),
-   ["shuomi-preview-skill-groups-clean-v1:"+scoped]:JSON.stringify({groups:["old"],assignments:{old:"old"}}),
-   ["shuomi-reports-clean-v1:"+scoped]:JSON.stringify({groups:["old"],reports:[{id:"old-report"}]}),
-   ["shuomi-preview-project-groups-clean-v1"]:JSON.stringify(["old"])
-  };
-  for(const [key,value] of Object.entries(before))sessionStorage.setItem(key,value);
-  const untouched="shuomi:store-product-snapshot-demo:v1:"+org+":SIM-ADMIN-01";
-  sessionStorage.setItem(untouched,"keep");
+describe("six-project acceptance suite",()=>{
+ it("replaces cleared five domains with six distinct projects and scenario-specific tasks/resources",()=>{
+  sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,'[{"id":"old-project"}]');
+  sessionStorage.setItem("shuomi-task-center-clean-v1:"+scope,'[{"id":"old-task"}]');
+  sessionStorage.setItem("shuomi-showcase-knowledge-groups-clean-v1:"+scope,'{"items":[{"id":"old"}]}');
+  sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1",'[{"id":"old"}]');
+  sessionStorage.setItem("shuomi-reports-clean-v1:"+scope,'{"reports":[{"id":"old"}]}');
+  sessionStorage.setItem("shuomi:store-product-snapshot-demo:v1:"+org+":SIM-ADMIN-01","untouched");
   expect(ensureRebuiltDemoSuite(org,member)).toBe(true);
-  expect(JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:"+scoped)??"null")).toEqual([]);
-  expect(JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:"+scoped)??"null")).toEqual([]);
-  expect(sessionStorage.getItem("shuomi-task-center-clean-v1")).toBeNull();
-  expect(JSON.parse(sessionStorage.getItem("shuomi-showcase-knowledge-groups-clean-v1:"+scoped)??"null")).toEqual({groups:[],items:[]});
-  expect(JSON.parse(sessionStorage.getItem("shuomi-preview-personal-skills-clean-v1")??"null")).toEqual([]);
-  expect(JSON.parse(sessionStorage.getItem("shuomi-preview-enabled-skills-clean-v1")??"null")).toEqual([]);
-  expect(JSON.parse(sessionStorage.getItem("shuomi-preview-skill-groups-clean-v1:"+scoped)??"null")).toEqual({groups:[],assignments:{}});
-  expect(JSON.parse(sessionStorage.getItem("shuomi-reports-clean-v1:"+scoped)??"null")).toEqual({groups:[],reports:[]});
-  expect(JSON.parse(sessionStorage.getItem("shuomi-preview-project-groups-clean-v1")??"null")).toEqual([]);
-  expect(sessionStorage.getItem(untouched)).toBe("keep");
+  const projects=load("shuomi-preview-projects-clean-v1:"+scope);
+  const tasks=load("shuomi-task-center-clean-v1:"+scope);
+  const knowledge=load("shuomi-showcase-knowledge-groups-clean-v1:"+scope);
+  const skills=load("shuomi-preview-personal-skills-clean-v1");
+  const reports=load("shuomi-reports-clean-v1:"+scope).reports;
+  expect(projects).toHaveLength(6);
+  expect(tasks).toHaveLength(15);
+  expect(knowledge.items).toHaveLength(4);
+  expect(skills).toHaveLength(4);
+  expect(reports).toHaveLength(3);
+  expect(new Set(projects.map((p:{status:string})=>p.status))).toEqual(new Set(["进行中","待确认","已暂停","已停止","已完成","已归档"]));
+  expect(new Set(tasks.map((t:{state:string})=>t.state))).toEqual(new Set(["running","pending","completed","errors","scheduled"]));
+  expect(tasks.some((t:{state:string;paused?:boolean})=>t.state==="scheduled"&&t.paused)).toBe(true);
+  expect(projects.every((p:{startedAt?:number})=>typeof p.startedAt==="number")).toBe(true);
+  const known=new Set([...knowledge.items,...skills,...reports].map((x:{id:string})=>x.id).concat(["SIM-SDS-POD-TWO-20261126"]));
+  for(const project of projects){
+   const related=tasks.filter((t:{projectId:string})=>t.projectId===project.id);
+   expect(related.length).toBeGreaterThanOrEqual(2);
+   const store=project.links.find((l:{kind:string})=>l.kind==="store");
+   expect(store?.id).toBeTruthy();
+   expect(stores.some(s=>s.id===store.id)).toBe(true);
+   for(const task of related){
+    expect(task.storeIds).toEqual([store.id]);
+    expect((task.resourceIds??[]).every((id:string)=>known.has(id))).toBe(true);
+    expect((task.resourceIds??[]).every((id:string)=>project.links.some((l:{id:string})=>l.id===id))).toBe(true);
+   }
+  }
+  expect(reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="reference")).toHaveLength(1);
+  expect(reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="final")).toHaveLength(2);
+  expect(reports.find((r:{projectReportRole:string})=>r.projectReportRole==="reference").projectId).toBeUndefined();
+  expect(reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="final").map((r:{projectId:string})=>r.projectId).sort()).toEqual(["suite-review-project-archived","suite-review-project-finished"]);
+  expect(projects.find((p:{id:string})=>p.id==="suite-review-project-finished")?.finalAcceptance?.reportIds).toEqual(["suite-review-report-finished"]);
+  expect(tasks.filter((t:{projectId:string})=>t.projectId==="suite-review-project-pod").map((t:{state:string})=>t.state)).toEqual(["completed","running","pending","pending"]);
+  expect(tasks.filter((t:{projectId:string})=>t.projectId==="suite-review-project-paused").map((t:{state:string})=>t.state)).toEqual(["completed","scheduled","pending"]);
+  expect(knowledge.items.every((k:{description:string})=>["【适用范围】","【知识正文】","【来源与核验】"].every(x=>k.description.includes(x)))).toBe(true);
+  expect(skills.every((k:{description:string})=>["【技能目标】","【执行步骤】","【验收规则】"].every(x=>k.description.includes(x)))).toBe(true);
+  expect(reports.every((r:{summary:string})=>["【研究范围与口径】","【数据来源与核验】","【结论与建议】"].every(x=>r.summary.includes(x)))).toBe(true);
+  expect(sessionStorage.getItem("shuomi:store-product-snapshot-demo:v1:"+org+":SIM-ADMIN-01")).toBe("untouched");
  });
- it("runs once, preserves subsequent user-created records, and leaves other organizations untouched",()=>{
+ it("runs only once and never modifies another tenant or newly created records",()=>{
   expect(ensureRebuiltDemoSuite(org,member)).toBe(true);
-  const key="shuomi-preview-projects-clean-v1:"+scoped;
-  sessionStorage.setItem(key,JSON.stringify([{id:"user-created-after-reset"}]));
+  const key="shuomi-preview-projects-clean-v1:"+scope;
+  sessionStorage.setItem(key,'[{"id":"user-created-later"}]');
   expect(ensureRebuiltDemoSuite(org,member)).toBe(false);
-  expect(JSON.parse(sessionStorage.getItem(key)??"[]")).toEqual([{id:"user-created-after-reset"}]);
-  const another="shuomi-preview-projects-clean-v1:other-org:colleague";
-  sessionStorage.setItem(another,'[{"id":"keep"}]');
-  expect(ensureRebuiltDemoSuite("other-org","colleague")).toBe(false);
-  expect(sessionStorage.getItem(another)).toBe('[{"id":"keep"}]');
+  expect(load(key)).toEqual([{id:"user-created-later"}]);
+  sessionStorage.setItem("shuomi-preview-projects-clean-v1:other:member",'[{"id":"keep"}]');
+  expect(ensureRebuiltDemoSuite("other","member")).toBe(false);
+  expect(load("shuomi-preview-projects-clean-v1:other:member")).toEqual([{id:"keep"}]);
   expect(sessionStorage.getItem(rebuiltSuiteKey(org,member))).toBe("done");
  });
 });
