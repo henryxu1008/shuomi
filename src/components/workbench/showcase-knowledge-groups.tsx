@@ -166,6 +166,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse}:{organi
       <button type="button" aria-label={item.name+"的更多操作"} aria-expanded={more===item.id} aria-haspopup="menu" onClick={()=>{setMore(more===item.id?null:item.id);setMoveTarget(item.group)}}>更多</button>
       {more===item.id&&<div role="menu" aria-label={item.name+"的操作"} className={styles.knowledgeMoreMenu}>
        {item.origin==="我的"&&<button type="button" role="menuitem" onClick={()=>{setEditor(item.id);setEditName(item.name);setEditSections((item.definition?.kind==="knowledge"?item.definition:decodeResourceText("knowledge",item.name,item.description)).fields.map(field=>({key:field.key,title:field.label,body:field.value})));setEditGroup(item.group);setEditError("");setMore(null)}}>编辑知识</button>}
+       <button type="button" role="menuitem" onClick={()=>{setVersionPanel(item.id);setHistoryPage(1);setMore(null)}}>版本记录</button>
        <button type="button" role="menuitem" onClick={()=>{setMoveTarget(item.group);setMoveKnowledgeId(item.id);setMore(null)}}>移动分组</button>
        {item.origin==="我的"&&<><div className={styles.knowledgeMenuDivider}/><button type="button" role="menuitem" className={styles.knowledgeMenuDanger} onClick={()=>{setRemoveKnowledgeId(item.id);setMore(null)}}>移出知识库</button></>}
       </div>}
