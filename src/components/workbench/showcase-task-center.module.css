@@ -188,3 +188,11 @@
 :global(.light) .root .guideCapabilityTitle svg,:global(.light) .root .guideSteps b{color:#6254c8}
 @media(max-width:1100px){.guideCapabilities{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.guideCapabilities,.guideSteps{grid-template-columns:minmax(0,1fr)}.guideIntro,.guideSection{padding:16px}}
+
+/* Include start time and keep all task list values on one row. */
+.root{--task-tracks:minmax(160px,2.2fr) minmax(115px,1.1fr) minmax(145px,1fr) minmax(100px,.95fr) minmax(140px,1fr) minmax(90px,.65fr)}
+.root .taskRow{min-height:56px}
+.root .scopeCell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.root .startCell{white-space:nowrap;font-variant-numeric:tabular-nums}
+.root .columns,.root .taskRow{min-width:850px}
+.root .table{overflow-x:auto}
