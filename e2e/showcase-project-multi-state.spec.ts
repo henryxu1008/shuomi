@@ -424,6 +424,7 @@ test("explicit assessment demo six states, versioned references and exact busine
  await expect(dialog.getByRole("button",{name:"确认计划并启动"})).toHaveCount(0);
  await dialog.getByRole("button",{name:"关闭",exact:true}).last().click();
  const runningProject=page.locator('tr[data-project-id="assessment-v11-project-running"]');
+ await expect(runningProject.getByRole("cell").nth(3)).toContainText("任务2 · ");
  await runningProject.getByRole("button",{name:"查看详情"}).click();
  await expect(dialog.getByText("项目目标",{exact:true})).toBeVisible();
  await expect(dialog.getByText("已取得成果",{exact:true})).toBeVisible();
@@ -433,11 +434,19 @@ test("explicit assessment demo six states, versioned references and exact busine
  await expect(dialog.locator('[data-project-resource="knowledge"]').getByText("V1",{exact:true})).toBeVisible();
  await expect(dialog.locator('[data-task-id="assessment-v11-task-running-1"]')).toContainText("已读取店铺绑定记录");
  await expect(dialog.locator('[data-task-id="assessment-v11-task-running-2"]')).not.toContainText("核验并跟踪原业务记录");
+ await dialog.locator('[data-task-id="assessment-v11-task-running-2"]').getByRole("button",{name:"查看进度",exact:true}).click();
+ const progressDialog=page.getByRole("dialog",{name:"任务执行进度"});
+ await expect(progressDialog.getByText("当前情况：",{exact:true})).toBeVisible();
+ await expect(progressDialog.getByText("下一步：",{exact:true})).toBeVisible();
+ await expect(progressDialog.locator("details")).not.toHaveAttribute("open","");
+ await progressDialog.getByRole("button",{name:"关闭任务信息"}).click();
+
  await dialog.getByRole("button",{name:"关闭",exact:true}).last().click();
  for(const [key,action] of [["paused","恢复执行"],["stopped","再次执行"]]){
   const row=page.locator('tr[data-project-id="assessment-v11-project-'+key+'"]');
   await row.getByRole("button",{name:"查看详情"}).click();
   await dialog.getByRole("button",{name:"项目管理"}).click();
+  await expect(dialog.getByText("原因：原记录未填写原因",{exact:true})).toBeVisible();
   await expect(dialog.getByRole("menuitem",{name:action,exact:true})).toBeVisible();
   await dialog.getByRole("button",{name:"关闭",exact:true}).last().click();
  }
@@ -501,6 +510,7 @@ test("explicit assessment demo preserves current records and restores changed de
  await detail.getByRole("button",{name:"项目管理"}).click();
  await detail.getByRole("menuitem",{name:"暂停项目",exact:true}).click();
  await expect(running.locator('[data-status="已暂停"]')).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]").find((p:{id:string})=>p.id==="assessment-v11-project-running")?.lifecycleReason)).toBe("手动暂停（未填写其他原因）");
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi-assessment-demo-v11-durable:SM-ENT-000001:admin")||"{}").collections?.projects?.find((p:{id:string})=>p.id==="assessment-v11-project-running")?.lifecycle)).toBe("paused");
  await page.close();
  const reopened=await context.newPage();
