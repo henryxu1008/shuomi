@@ -33,6 +33,28 @@ describe("business source project task projection",()=>{
   expect(withBusinessSourceState([task],"org","admin")[0]).toMatchObject({state:"completed",progress:100});
   expect(withBusinessSourceState([task],"org","admin")[0].result).toContain("不代表 SHEIN");
  });
+ it("step-level source callbacks drive the next step and project task state",()=>{
+  fixtures.snapshot={simulated:true,rows:[{platformProductId:"P-1",sku:"SKU-1",name:"Navy Classic Clogs",stock:3}]};
+  const source=readBusinessSourceRecords("org","admin").find(record=>record.kind==="inventory")!;
+  const task={
+   id:"trace-task",name:"按步骤处理库存异常",description:"按顺序",scope:"店铺",state:"pending" as const,time:"未开始",
+   executionSteps:[
+    {id:"trace-1",title:"读取库存记录",state:"completed" as const},
+    {id:"trace-2",title:"核对并保存库存",state:"errors" as const,sourceKind:"inventory",sourceId:source.id,sourceStoreId:source.storeId}
+   ]
+  };
+  expect(withBusinessSourceState([task],"org","admin")[0]).toMatchObject({state:"errors",progress:50});
+  fixtures.snapshot.rows[0].stock=8;
+  fixtures.snapshot.rows[0].demoEditedAt="2026-12-02T02:00:00.000Z";
+  const synced=withBusinessSourceState([task],"org","admin")[0];
+  expect(synced).toMatchObject({state:"completed",progress:100});
+  expect(synced.executionSteps?.[1]).toMatchObject({state:"completed"});
+  expect(synced.executionSteps?.[0].state).toBe("completed");
+  fixtures.snapshot=null;
+  const unavailable=withBusinessSourceState([task],"org","admin")[0];
+  expect(unavailable).toMatchObject({state:"errors",progress:50});
+  expect(unavailable.executionSteps?.[1].state).toBe("errors");
+ });
  it("uses the actual listing review status, not a project-side approval",()=>{
   fixtures.listings=[{id:"listing-a",storeId:"store-a",status:"待审核",productCount:2,batchName:"真实批次",storeName:"A店"}];
   const sources=readBusinessSourceRecords("org","admin");
