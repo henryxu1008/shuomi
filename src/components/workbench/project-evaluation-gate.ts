@@ -1,3 +1,4 @@
+import {evaluationRevision} from "./evaluation-journal";
 import type {PreviewProject} from "./showcase-project-data";
 import type {EvaluatableTask,EvaluationIssue} from "./task-evaluation-gate";
 import {taskEvaluationIssues,isTaskEvaluating} from "./task-evaluation-gate";
@@ -16,7 +17,7 @@ export function projectEvaluationIssues(project:PreviewProject,tasks:readonly Ev
  if(!project.started){
   if(!project.stages?.length||project.stages.some(stage=>!stage.title.trim()||!stage.detail.trim()))
    issues.push({key:"plan:required",kind:"source",title:"项目计划尚未完整",detail:"请补齐任务名称与执行要求。"});
-  issues.push(...taskEvaluationIssues({id:project.id,name:project.name,state:"pending",storeIds,resourceRefs:linked.map(link=>({id:link.id,kind:link.kind})),evaluationRequired:project.evaluationRequired},resources,stores,sources,now));
+  issues.push(...taskEvaluationIssues({id:project.id,name:project.name,state:"pending",storeIds,resourceRefs:linked.map(link=>({id:link.id,kind:link.kind})),evaluationRequired:Boolean(project.evaluationRequired||project.evaluationCheckedAt)},resources,stores,sources,now));
  }else{
   issues.push(...taskEvaluationIssues({id:project.id,name:project.name,state:"pending",storeIds,resourceRefs:linked.map(link=>({id:link.id,kind:link.kind}))},resources,stores,sources,now));
   for(const task of tasks){
@@ -29,4 +30,9 @@ export function projectEvaluationIssues(project:PreviewProject,tasks:readonly Ev
 }
 export function isProjectEvaluating(project:PreviewProject,issues:readonly EvaluationIssue[]){
  return project.status!=="已归档"&&project.status!=="已完成"&&project.lifecycle!=="stopped"&&project.lifecycle!=="paused"&&(Boolean(project.evaluationRequired)||issues.length>0);
+}
+
+export function markProjectEvaluationRequired(project:PreviewProject,issues:readonly EvaluationIssue[],now=Date.now()):PreviewProject{
+ if(project.evaluationRequired||!issues.length||!isProjectEvaluating(project,issues))return project;
+ return {...project,...evaluationRevision(project,issues,"condition-change",new Date(now).toISOString()),updated:now};
 }

@@ -1,9 +1,10 @@
+import {evaluationRevision,type EvaluationJournalOwner} from "./evaluation-journal";
 import {inspectExecutionRequest,type ExecutionRequest,type ExecutionResource,type ExecutionStore} from "./task-execution-preflight";
 import {taskExecutionSteps,type TaskWithExecutionSteps} from "./task-execution-steps";
 import {resolveProjectOperation,type ProjectRouteInput,type ProjectSource} from "./project-operation-router";
 
 export type EvaluationNeed={key:string;kind:"knowledge"|"skill"|"report"|"data"|"store";name:string;reason:string;resourceId?:string;resourceKind?:string};
-export type EvaluatableTask=TaskWithExecutionSteps&ExecutionRequest&ProjectRouteInput&{archivedAt?:number;evaluationRequired?:boolean;evaluationNeeds?:EvaluationNeed[]};
+export type EvaluatableTask=TaskWithExecutionSteps&ExecutionRequest&ProjectRouteInput&{archivedAt?:number;evaluationRequired?:boolean;evaluationNeeds?:EvaluationNeed[]}&EvaluationJournalOwner;
 export type EvaluationIssue={key:string;title:string;detail:string;kind:"source"|"resource"|"store"|"executor";need?:EvaluationNeed};
 /** Only current verified records can authorize a business operation. Historical
  * results remain immutable; a preview is not an authenticated executor. */
@@ -51,5 +52,5 @@ export function evaluationResourceChatPath(taskId:string,need:EvaluationNeed){
  * when a missing resource returns. Existing completed history stays untouched. */
 export function markEvaluationRequired<T extends EvaluatableTask>(task:T,issues:readonly EvaluationIssue[]):T{
  if(task.archivedAt||task.state==="completed"||task.evaluationRequired||!issues.length)return task;
- return {...task,evaluationRequired:true};
+ return {...task,...evaluationRevision(task,issues,"condition-change")};
 }
