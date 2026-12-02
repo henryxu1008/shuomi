@@ -22,9 +22,9 @@ describe("project tasks follow a single confirmed sequence",()=>{
  });
  it("counts explicitly sequenced analysis tasks but excludes continuous monitoring",()=>{
   const rows=orderedProjectTasks([
-   {id:"store-check",sequence:1,state:"completed"},
-   {id:"analysis-stage",sequence:2,state:"pending",sourceKind:"analysis"},
-   {id:"background-analytics",state:"running",sourceKind:"analysis"}
+   {id:"store-check",sequence:1,state:"completed" as const},
+   {id:"analysis-stage",sequence:2,state:"pending" as const,sourceKind:"analysis" as const},
+   {id:"background-analytics",state:"running" as const,sourceKind:"analysis" as const}
   ]);
   const finite=rows.filter(isFiniteExecutionTask);
   expect(finite.map(row=>row.id)).toEqual(["store-check","analysis-stage"]);
