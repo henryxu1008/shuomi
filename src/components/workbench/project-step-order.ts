@@ -3,8 +3,8 @@ export function orderedProjectTasks<T extends {sequence?:number;state:string;sou
  return tasks.map((task,index)=>({task,index})).sort((a,b)=>
   (a.task.sequence??a.index)-(b.task.sequence??b.index)||a.index-b.index).map(x=>x.task);
 }
-export function isFiniteExecutionTask(task:{state:string;sourceKind?:string;planId?:string}){
- return task.state!=="scheduled"&&!task.planId&&task.sourceKind!=="goal"&&task.sourceKind!=="analysis";
+export function isFiniteExecutionTask(task:{state:string;sourceKind?:string;planId?:string;sequence?:number}){
+ return task.state!=="scheduled"&&!task.planId&&!(task.sequence===undefined&&(task.sourceKind==="goal"||task.sourceKind==="analysis"));
 }
 export function firstIncompleteTaskIndex<T extends {state:string;sourceKind?:string;planId?:string}>(tasks:readonly T[]):number{
  return tasks.findIndex(task=>isFiniteExecutionTask(task)&&task.state!=="completed");
