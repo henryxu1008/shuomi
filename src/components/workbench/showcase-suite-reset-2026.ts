@@ -60,8 +60,7 @@ export function ensureCleanProjectTaskWorkspace(org:string,member:string):void{
  sessionStorage.setItem("shuomi-reports-clean-v1:"+scope,JSON.stringify({groups:[],reports:[]}));
  sessionStorage.setItem("shuomi-preview-project-groups-clean-v1","[]");
  // Chat is stored separately in localStorage. Remove only this tenant/member\u0027s showcase history.
- localStorage.removeItem(activeChatKey(org,member));
- localStorage.removeItem(chatHistoryKey(org,member));
+ try{localStorage.removeItem(activeChatKey(org,member));localStorage.removeItem(chatHistoryKey(org,member))}catch{/* Keep browser-session fixtures usable when localStorage is restricted. */}
  sessionStorage.setItem("shuomi-project-multi-state-fixtures-v1:"+org+":"+member,"done");
  sessionStorage.setItem("shuomi-project-final-acceptance-fixtures-v3:"+org+":"+member,"done");
  if(org!==ORG||member!==MEMBER)sessionStorage.setItem(rebuiltSuiteKey(org,member),"done");
@@ -181,6 +180,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
     {kind:"skill",id:sid("listing"),name:skills[2].name,version:skills[2].version??1,description:skills[2].description}
    ]},
    {id:"suite-review-independent-scheduled",name:"每周商品库存核验（定时计划演示）",description:"计划可以修改或暂停；未接入后台调度，不会自动检查真实库存。",scope:"通用业务",state:"scheduled",paused:true,frequency:"每周一 09:00",time:"未实际调度",createdAt:nowISO},
+   {id:"suite-review-independent-revision",name:"商品属性补全（退回修改演示）",description:"任务被退回，需要补充商品属性与资质资料；没有真实刊登记录，不允许跳转旧业务页面。",scope:"通用业务",state:"revision",time:"等待资料补充",createdAt:nowISO,history:[{time:"演示",event:"审阅后退回修改"}]},
    {id:"suite-review-independent-archived",name:"历史内容核验记录（已归档任务）",description:"无项目和业务引用的已完成演示任务，检验查看、恢复与永久删除保护。",scope:"通用业务",state:"completed",archivedAt:now-86400000,progress:100,time:"历史演示",createdAt:nowISO,startedAt:new Date(now-86400000*2).toISOString(),result:"历史核验示例，不包含真实平台操作。",history:[{time:"演示",event:"已完成并归档"}]}
   ];
   rows.push(...independent);
@@ -237,7 +237,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
   }
   // Fresh, clearly marked showcase conversations test recent/saved navigation.
   // The active composer is intentionally blank, with no inherited store or project.
-  localStorage.setItem(chatHistoryKey(org,member),JSON.stringify([
+  try{localStorage.setItem(chatHistoryKey(org,member),JSON.stringify([
    {id:"suite-review-chat-pod",title:"POD 服装审核流程（演示）",description:"从需求规划到印花、SKU 与商品图核验的演示会话。",time:"模拟记录",favorite:false,
     snapshot:{id:"suite-review-chat-pod",chatActive:true,stores:[],resources:[],messages:[
      {id:1,role:"user",text:"规划 POD 服装印花审核、SKU 关联和产品图检查"},
@@ -248,7 +248,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
      {id:3,role:"user",text:"整理候选商品的货源、MOQ、价格和配送条件，并生成报告"},
      {id:4,role:"assistant",text:"演示调研：使用现有货盘的可核验字段，生成带来源说明的报告草稿。"}
     ]}}
-  ]));
+  ]))}catch{/* Chat history may be disabled, but other mock records still initialize. */}
   sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,JSON.stringify(projects));
   sessionStorage.setItem("shuomi-task-center-clean-v1:"+org+":"+member,JSON.stringify(rows));
   sessionStorage.removeItem("shuomi-task-center-clean-v1");
