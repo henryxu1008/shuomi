@@ -16,6 +16,7 @@ import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo
 import {inspectProjectStoreReadiness} from "./project-store-readiness";
 import {projectStoreDestination} from "./project-store-destination";
 import {resolveProjectOperation,type ProjectRoute} from "./project-operation-router";
+import {TaskExecutionSteps} from "./task-execution-steps";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {reconcileSixDemoProjects} from "./showcase-project-reconcile";
@@ -309,7 +310,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  {task&&done&&<button type="button" data-testid="project-task-operation" onClick={event=>{event.stopPropagation();openPlannedTask(task)}}>查看结果</button>}
  {task&&active&&task.state==="running"&&<button type="button" onClick={event=>{event.stopPropagation();setResultPreview(task)}}>查看进度</button>}
  {task&&active&&!done&&["pending","revision","errors"].includes(task.state)&&detail.lifecycle!=="paused"&&detail.lifecycle!=="stopped"&&detail.status!=="已归档"&&<button type="button" data-testid="project-task-operation" className={s.primary} onClick={event=>{event.stopPropagation();openPlannedTask(task)}}>{task.state==="errors"?"去处理":"去确认"}</button>}
- </div></article>})}
+ </div>{task&&selectedIndex===index&&<div className={s.projectSelectedTaskSteps} onClick={event=>event.stopPropagation()}><TaskExecutionSteps compact task={task} onAction={()=>openPlannedTask(task)}/></div>}</article>})}
  {!detail.started&&detail.status!=="已归档"&&<div className={s.projectPlanFooter}><button type="button" onClick={()=>{close();router.push("/workbench/ai/chat/new?preview=1&projectMode=plan&projectId="+encodeURIComponent(detail.id))}}>修改项目计划</button><button type="button" className={s.primary} disabled={!detail.stages?.length} onClick={startManualExecution}>确认计划并启动</button></div>}</section>
  <section className={s.projectWorkspacePanel}><h3>项目成果</h3>
  <div className={s.projectWorkspaceResult}><strong>{projectCompleted?"已完成":"执行进度"}</strong><p className={s.projectTaskResourceHint}>{summary.completed}/{summary.total} 项任务完成 · {derivedProgress??0}%</p><div className={s.projectProgressTrack}><span style={{width:(derivedProgress??0)+"%"}}/></div></div>
