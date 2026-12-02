@@ -196,11 +196,13 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
   open(t,"review");
  };
  const handleTaskAction=(t:ShowcaseTask)=>{
+  if(missingRequiredSource(t)){setNotice("任务步骤缺少真实业务记录，先绑定来源后才允许执行");open(t,"detail");return;}
   const active=activeTaskStep(taskExecutionSteps(t));
   if(!active){open(t,"detail");return;}
   handleStepAction(t,active);
  };
- const action=(t:ShowcaseTask)=>t.state==="errors"?"去处理":t.state==="pending"||t.state==="revision"?"去确认":t.state==="scheduled"?"详情":"查看";
+ const missingRequiredSource=(t:ShowcaseTask)=>taskExecutionSteps(t).some(step=>step.sourceRequired&&!step.sourceId);
+ const action=(t:ShowcaseTask)=>missingRequiredSource(t)?"查看缺失来源":t.state==="errors"?"去处理":t.state==="pending"||t.state==="revision"?"去确认":t.state==="scheduled"?"详情":"查看";
  const title=mode==="all"?"任务中心":mode==="pending"?"待确认任务":mode==="running"?"进行中任务":mode==="completed"?"已完成任务":labels[mode];
  return <div data-task-center-preview={mode} className={`${styles.page} ${styles.tasksPreview} ${extra.root}`}>
  <header className={`${styles.header} ${extra.pageHeader}`}><div><div className={styles.breadcrumb}>AI工作台 / 任务中心</div><h1>任务中心</h1><p>{projectIdFilter?"当前仅显示所选项目关联的演示任务；不涉及真实平台操作。":"通过硕米Chat发起任务，在这里跟踪执行进度、处理确认事项并查看成果。"}</p></div>{!projectIdFilter&&<div className={extra.headerActions}><button className={styles.primary} onClick={()=>navigate("/workbench/ai/chat/new?preview=1&taskMode="+(mode==="scheduled"?"scheduled":"task"))}>＋ 新建任务</button></div>}</header>
