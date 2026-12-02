@@ -221,7 +221,7 @@ test("archived stand-alone task can be restored and removed without touching pro
  await item.locator("summary").click();
  await item.getByRole("button",{name:"查看详情"}).click();
  await expect(page.getByRole("dialog",{name:"任务详情"})).toBeVisible();
- await page.getByRole("dialog",{name:"任务详情"}).getByRole("button",{name:"关闭",exact:true}).click();
+ await page.getByRole("dialog",{name:"任务详情"}).getByRole("button",{name:"关闭弹窗",exact:true}).click();
  await item.locator("summary").click();
  await item.getByRole("button",{name:"恢复任务"}).click();
  await expect(item).toHaveCount(0);
