@@ -1,7 +1,7 @@
 import {evaluationRevision} from "./evaluation-journal";
 import type {PreviewProject} from "./showcase-project-data";
-import type {EvaluatableTask,EvaluationIssue} from "./task-evaluation-gate";
-import {taskEvaluationIssues,isTaskEvaluating} from "./task-evaluation-gate";
+import type {EvaluatableTask,EvaluationIssue,EvaluationNeed} from "./task-evaluation-gate";
+import {taskEvaluationIssues,isTaskEvaluating,evaluationNeedAccepts} from "./task-evaluation-gate";
 import type {ExecutionResource,ExecutionStore} from "./task-execution-preflight";
 import type {ProjectSource} from "./project-operation-router";
 
@@ -17,9 +17,9 @@ export function projectEvaluationIssues(project:PreviewProject,tasks:readonly Ev
  if(!project.started){
   if(!project.stages?.length||project.stages.some(stage=>!stage.title.trim()||!stage.detail.trim()))
    issues.push({key:"plan:required",kind:"source",title:"项目计划尚未完整",detail:"请补齐任务名称与执行要求。"});
-  issues.push(...taskEvaluationIssues({id:project.id,name:project.name,state:"pending",storeIds,resourceRefs:linked.map(link=>({id:link.id,kind:link.kind})),evaluationRequired:Boolean(project.evaluationRequired||project.evaluationCheckedAt)},resources,stores,sources,now));
+  issues.push(...taskEvaluationIssues({id:project.id,name:project.name,state:"pending",storeIds,resourceRefs:linked.map(link=>({id:link.id,kind:link.kind})),evaluationNeeds:project.evaluationNeeds,evaluationRequired:Boolean(project.evaluationRequired||project.evaluationCheckedAt)},resources,stores,sources,now));
  }else{
-  issues.push(...taskEvaluationIssues({id:project.id,name:project.name,state:"pending",storeIds,resourceRefs:linked.map(link=>({id:link.id,kind:link.kind}))},resources,stores,sources,now));
+  issues.push(...taskEvaluationIssues({id:project.id,name:project.name,state:"pending",storeIds,resourceRefs:linked.map(link=>({id:link.id,kind:link.kind})),evaluationNeeds:project.evaluationNeeds},resources,stores,sources,now));
   for(const task of tasks){
    const own=taskEvaluationIssues(task,resources,stores,sources,now);
    issues.push(...own.map(issue=>({...issue,key:task.id+":"+issue.key,title:task.name+" · "+issue.title})));
@@ -35,4 +35,21 @@ export function isProjectEvaluating(project:PreviewProject,issues:readonly Evalu
 export function markProjectEvaluationRequired(project:PreviewProject,issues:readonly EvaluationIssue[],now=Date.now()):PreviewProject{
  if(project.evaluationRequired||!issues.length||!isProjectEvaluating(project,issues))return project;
  return {...project,...evaluationRevision(project,issues,"condition-change",new Date(now).toISOString()),updated:now};
+}
+
+/** A project requirement must persist even when the planner has not selected a resource ID. */
+export function projectEvaluationNeeds(requested:readonly {kind:"knowledge"|"skill"|"report";name:string}[],links:NonNullable<PreviewProject["links"]>):EvaluationNeed[]{
+ return requested.map((row,index)=>{const match=links.find(l=>l.kind===row.kind&&l.label===row.name&&l.status==="演示可引用");return {key:"project-need-"+index,kind:row.kind,name:row.name,reason:"用于完成原项目目标及相关任务，须核验适用范围和版本。",resourceId:match?.id,resourceKind:match?.kind}});
+}
+export function projectEvaluationResourcePath(projectId:string,need:EvaluationNeed){
+ if(!["knowledge","skill","report"].includes(need.kind))return undefined;
+ return "/workbench/ai/chat/new?preview=1&"+need.kind+"Mode=create&evaluationProjectId="+encodeURIComponent(projectId)+"&evaluationNeedKey="+encodeURIComponent(need.key);
+}
+/** Only attach to the same unfinished, unstarted plan; started tasks need a
+ * task-scoped change, never silently replace a frozen execution plan. */
+export function attachProjectEvaluationResource(project:PreviewProject,key:string,resource:ExecutionResource&{version?:string}):PreviewProject|null{
+ const need=project.evaluationNeeds?.find(n=>n.key===key);
+ if(!need||project.started||project.status==="已归档"||project.status==="已完成"||project.lifecycle==="stopped"||!evaluationNeedAccepts(need,resource)||!["knowledge","skill","report"].includes(resource.kind))return null;
+ const link:NonNullable<PreviewProject["links"]>[number]={kind:resource.kind as "knowledge"|"skill"|"report",id:resource.id,label:resource.name,status:"演示可引用",path:resource.path,version:resource.version,note:"评估补齐，待重新评估"};
+ return {...project,evaluationRequired:true,evaluationNeeds:(project.evaluationNeeds??[]).map(n=>n.key===key?{...n,resourceId:link.id,resourceKind:link.kind}:n),links:[...(project.links??[]).filter(l=>l.id!==link.id||l.kind!==link.kind),link],resources:[...new Set([...project.resources,link.label])],updated:Date.now()};
 }
