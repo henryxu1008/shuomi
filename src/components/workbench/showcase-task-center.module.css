@@ -243,3 +243,12 @@
 .root .taskRow>.actions>button{flex:0 0 auto;min-width:78px;max-width:100%;white-space:nowrap}
 .root .taskRow>.actions>.moreMenu{margin-inline:auto}
 .root .headerActions{justify-content:flex-end}
+
+/* Task detail uses Project Center's roomy three-column reading hierarchy. */
+.modal.detailModal{width:min(1420px,calc(100vw - 36px));max-height:calc(100dvh - 32px);overflow:auto;gap:14px}
+.taskDetailColumns{display:grid;grid-template-columns:minmax(220px,.92fr) minmax(360px,1.75fr) minmax(210px,.85fr);gap:0;border:1px solid var(--border,#555a73);border-radius:8px;overflow:hidden;min-height:360px}
+.taskDetailColumn,.taskStepsColumn{min-width:0;padding:18px;overflow:auto;max-height:65dvh}
+.taskDetailColumn{display:grid;align-content:start;gap:14px;background:var(--card,#393d55)}
+.taskDetailColumn:first-child,.taskStepsColumn{border-right:1px solid var(--border,#555a73)}
+.taskDetailColumn h3{font-size:16px;margin:0 0 4px}.taskDetailColumn p{display:grid;gap:4px;line-height:1.65;font-size:13px;margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.taskDetailColumn strong{font-size:12px;color:var(--muted-foreground,#aaa9ba)}
+@media(max-width:940px){.taskDetailColumns{grid-template-columns:1fr}.taskDetailColumn,.taskStepsColumn{max-height:none;border-right:0!important;border-bottom:1px solid var(--border,#555a73)}.modal.detailModal{width:min(100%,760px)}}
