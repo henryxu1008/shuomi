@@ -11,7 +11,7 @@ vi.mock("./showcase-task-center",()=>({
  readShowcaseTaskCenterTasks:()=>store.tasks,
  saveShowcaseTaskCenterTasks:(_org:string,_member:string,tasks:Array<Record<string,unknown>>)=>{store.tasks=tasks}
 }));
-vi.mock("./showcase-knowledge-groups",()=>({readKnowledgeState:()=>({items:[{id:"known-1",name:"平台规则",description:"测试知识",version:1}]})}));
+vi.mock("./showcase-knowledge-groups",()=>({readKnowledgeState:()=>({items:[{id:"known-1",name:"平台规则",description:"测试知识",version:1},{id:"known-history",name:"最新规则",description:"新正文V3",version:3,versions:[{version:2,name:"旧规则V2",description:"锁定的旧正文V2"}]}]})}));
 vi.mock("./showcase-skill-library",()=>({readPersonalPreviewSkills:()=>[{id:"skill-1",name:"测试技能",description:"测试步骤",version:1}]}));
 vi.mock("./showcase-report-center",()=>({readPreviewReports:()=>({reports:[{id:"report-1",title:"测试报告",summary:"测试结论",version:1}]})}));
 import {confirmPlannedProject,suggestStageResourceIds} from "./project-execution-plan";
@@ -63,6 +63,19 @@ describe("AI project plan confirmation",()=>{
  });
  it("refuses a missing pinned resource without creating tasks",()=>{
   (store.projects[0].links as Array<Record<string,unknown>>)[1].version="V99";
+  expect(confirmPlannedProject("org","admin","p1").ok).toBe(false);
+  expect(store.tasks).toHaveLength(0);
+ });
+ it("freezes exactly the historical version chosen in Chat, not the current document",()=>{
+  const project=store.projects[0] as {links:Array<Record<string,unknown>>;stages:Array<Record<string,unknown>>};
+  project.links=[{kind:"knowledge",id:"known-history@V2",resourceType:"knowledge-history",version:"V2"}];
+  project.stages[0].resourceIds=["known-history@V2"];
+  expect(confirmPlannedProject("org","admin","p1").ok).toBe(true);
+  expect(store.tasks[0].resourceSnapshots).toEqual([{kind:"knowledge",id:"known-history@V2",name:"旧规则V2",version:2,description:"锁定的旧正文V2",definition:undefined}]);
+ });
+ it("fails closed when a historical resource ID references a nonexistent version",()=>{
+  const project=store.projects[0] as {links:Array<Record<string,unknown>>};
+  project.links=[{kind:"knowledge",id:"known-history@V99",resourceType:"knowledge-history",version:"V99"}];
   expect(confirmPlannedProject("org","admin","p1").ok).toBe(false);
   expect(store.tasks).toHaveLength(0);
  });
