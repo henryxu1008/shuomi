@@ -39,7 +39,7 @@ export function inspectExecutionRequest(
   findings.push({kind:"store",id,label:store?.name||"关联店铺",status:ok?"ready":"blocked",detail:ok?"演示店铺绑定及服务期检查通过；仍须正式授权验证":"店铺不存在、已删除、连接异常或服务期无效",path:"/workbench/stores/mine"});
  }
  if(task.sourceKind||task.businessPath){
-  findings.push({kind:"business",label:"原业务模块处理",status:"manual",detail:"业务记录的审批、发货、刊登必须在原模块确认，并以其实际状态回写",path:task.businessPath});
+  findings.push({kind:"business",label:"原业务模块处理",status:"manual",detail:"业务记录的审批、发货、刊登必须在原模块确认，并以其实际状态回写。历史 URL 不作为可执行入口",});
   return {allowed:false,mode:"business",findings,checkedAt:new Date(now).toISOString()};
  }
  if(!options.executorAvailable){
