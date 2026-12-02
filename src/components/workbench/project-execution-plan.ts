@@ -40,8 +40,8 @@ export function freezeLinkedResourceSnapshots(org:string,member:string,links:Non
  const reports=readPreviewReports(org,member).reports;
  const snapshots:ProjectResourceSnapshot[]=links.flatMap(link=>{
   if(!["knowledge","skill","report"].includes(link.kind))return [];
-  const explicit=link.version?.match(/^V(\\d+)$/i);
-  const historyId=link.id.match(/^(.*)@V(\\d+)$/i);
+  const explicit=link.version?.match(/^V(\d+)$/i);
+  const historyId=link.id.match(/^(.*)@V(\d+)$/i);
   const pinnedVersion=explicit?Number(explicit[1]):historyId?Number(historyId[2]):null;
   const sourceId=historyId?.[1]??link.id;
   const resolveItem=()=>{
