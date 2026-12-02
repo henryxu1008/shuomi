@@ -307,7 +307,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
 
  <div className={s.projectWorkspaceTaskActions}>
  {task&&done&&<button type="button" data-testid="project-task-operation" onClick={event=>{event.stopPropagation();openPlannedTask(task)}}>查看结果</button>}
- {task&&!done&&<button type="button" onClick={event=>{event.stopPropagation();setResultPreview(task)}}>查看进度</button>}
+ {task&&active&&!done&&<button type="button" onClick={event=>{event.stopPropagation();setResultPreview(task)}}>查看进度</button>}
  {task&&active&&!done&&["pending","revision","errors"].includes(task.state)&&detail.lifecycle!=="paused"&&detail.lifecycle!=="stopped"&&detail.status!=="已归档"&&<button type="button" data-testid="project-task-operation" className={s.primary} onClick={event=>{event.stopPropagation();openPlannedTask(task)}}>{task.state==="errors"?"去处理":"去确认"}</button>}
  </div></article>})}
  {!detail.started&&detail.status!=="已归档"&&<div className={s.projectPlanFooter}><button type="button" onClick={()=>{close();router.push("/workbench/ai/chat/new?preview=1&projectMode=plan&projectId="+encodeURIComponent(detail.id))}}>修改项目计划</button><button type="button" className={s.primary} disabled={!detail.stages?.length} onClick={startManualExecution}>确认计划并启动</button></div>}</section>
