@@ -16,7 +16,7 @@ import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo
 import {inspectProjectStoreReadiness} from "./project-store-readiness";
 import {projectStoreDestination} from "./project-store-destination";
 import {resolveProjectOperation,type ProjectRoute} from "./project-operation-router";
-import {TaskExecutionSteps} from "./task-execution-steps";
+import {TaskExecutionSteps} from "./task-execution-step-view";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {reconcileSixDemoProjects} from "./showcase-project-reconcile";
