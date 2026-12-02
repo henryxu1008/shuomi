@@ -6,6 +6,35 @@ const openProjects=async(page:import("@playwright/test").Page)=>{
  await page.goto(root+"/ai/projects/mine");
  await expect(page.locator('[data-project-showcase="true"]')).toBeVisible();
 };
+test("v7 AI showcase initializes once with isolated Chat history and no cross-module reset",async({page})=>{
+ await openProjects(page);
+ const before=await page.evaluate(()=>{
+  const scope="SM-ENT-000001:admin";
+  const rows=(prefix:string)=>JSON.parse(sessionStorage.getItem(prefix+scope)||"[]");
+  return {
+   marker:sessionStorage.getItem("shuomi-five-module-approved-clean-v7:"+scope),
+   projects:rows("shuomi-preview-projects-clean-v1:"),
+   tasks:rows("shuomi-task-center-clean-v1:"),
+   history:JSON.parse(localStorage.getItem("shuomi-showcase-chat-history-v2:"+scope)||"[]"),
+   active:localStorage.getItem("shuomi-chat-outcomes-clean-v1:"+scope)
+  };
+ });
+ expect(before.marker).toBe("done");
+ expect(before.projects).toHaveLength(6);
+ expect(before.tasks).toHaveLength(19);
+ expect(before.history).toHaveLength(2);
+ expect(before.history.filter((row:{favorite:boolean})=>row.favorite)).toHaveLength(1);
+ expect(before.active).toBeNull();
+ await page.reload();
+ await expect(page.locator('[data-project-showcase="true"]')).toBeVisible();
+ const after=await page.evaluate(()=>{
+  const scope="SM-ENT-000001:admin";
+  return {projects:JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:"+scope)||"[]").length,
+          tasks:JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:"+scope)||"[]").length,
+          history:JSON.parse(localStorage.getItem("shuomi-showcase-chat-history-v2:"+scope)||"[]").length};
+ });
+ expect(after).toEqual({projects:6,tasks:19,history:2});
+});
 test("six freshly rebuilt project cases are connected to real existing demo store IDs",async({page})=>{
  await openProjects(page);
  const snapshot=await page.evaluate((scope)=>{
