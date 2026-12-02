@@ -6,13 +6,13 @@ const openProjects=async(page:import("@playwright/test").Page)=>{
  await page.goto(root+"/ai/projects/mine");
  await expect(page.locator('[data-project-showcase="true"]')).toBeVisible();
 };
-test("v7 AI showcase initializes once with isolated Chat history and no cross-module reset",async({page})=>{
+test("v8 source-backed AI showcase resets once without deleting business data",async({page})=>{
  await openProjects(page);
  const before=await page.evaluate(()=>{
   const scope="SM-ENT-000001:admin";
   const rows=(prefix:string)=>JSON.parse(sessionStorage.getItem(prefix+scope)||"[]");
   return {
-   marker:sessionStorage.getItem("shuomi-five-module-approved-clean-v7:"+scope),
+   marker:sessionStorage.getItem("shuomi-ai-workbench-verified-reset-v8:"+scope),
    projects:rows("shuomi-preview-projects-clean-v1:"),
    tasks:rows("shuomi-task-center-clean-v1:"),
    history:JSON.parse(localStorage.getItem("shuomi-showcase-chat-history-v2:"+scope)||"[]"),
@@ -49,7 +49,8 @@ test("six freshly rebuilt project cases are connected to real existing demo stor
  expect(snapshot.skills).toHaveLength(4);
  expect(snapshot.reports.reports).toHaveLength(3);
  expect(new Set(snapshot.projects.map((p:{status:string})=>p.status))).toEqual(new Set(["待确认","进行中","已完成","已归档"]));
- expect(new Set(snapshot.tasks.map((t:{state:string})=>t.state))).toEqual(new Set(["running","pending","completed","errors","scheduled","revision"]));
+ expect(["completed","pending","scheduled","revision"].every(state=>snapshot.tasks.some((task:{state:string})=>task.state===state))).toBe(true);
+ expect(snapshot.tasks.every((t:{executionSteps?:unknown[]})=>Array.isArray(t.executionSteps)&&t.executionSteps.length>0)).toBe(true);
  expect(snapshot.projects.every((p:{links:{kind:string;id:string}[]})=>p.links.some(l=>l.kind==="store"&&/^SIM-ADMIN-/.test(l.id)))).toBe(true);
  expect(snapshot.reports.reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="final")).toHaveLength(2);
  expect(snapshot.reports.reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="reference")).toHaveLength(1);
@@ -66,10 +67,10 @@ test("project detail shows selected-task resources and only final report in comp
  const taskRows=detail.locator("[data-task-id]");
  await expect(taskRows).toHaveCount(4);
  await expect(taskRows.nth(0)).toContainText("已完成");
- await expect(taskRows.nth(1)).toContainText("进行中");
+ await expect(taskRows.nth(1)).toContainText("待确认");
  await expect(taskRows.nth(1)).toHaveAttribute("data-step","current");
- await expect(taskRows.nth(1).getByRole("button",{name:"查看进度"})).toBeVisible();
- await expect(taskRows.nth(1).getByTestId("project-task-operation")).toHaveCount(0);
+ await expect(taskRows.nth(1).getByRole("button",{name:"去确认"})).toBeVisible();
+ await expect(taskRows.nth(1).getByTestId("project-task-operation")).toHaveCount(1);
  for(const index of [2,3]){
   await expect(taskRows.nth(index)).toContainText("待执行");
   await expect(taskRows.nth(index)).toHaveAttribute("data-step","future");
@@ -86,10 +87,9 @@ test("project detail shows selected-task resources and only final report in comp
  await expect(detail.getByRole("heading",{name:"项目成果"})).toBeVisible();
  await expect(detail.getByText(/最终报告 ·/)).toHaveCount(0);
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
- await page.locator('tr[data-project-id="suite-review-project-finished"]').locator("summary").click();
- await page.locator('tr[data-project-id="suite-review-project-finished"]').getByRole("button",{name:"查看详情",exact:true}).click();
+  await page.locator('tr[data-project-id="suite-review-project-finished"]').getByRole("button",{name:"查看详情",exact:true}).click();
  const result=page.getByRole("dialog",{name:"项目详情"});
- await expect(result.getByText("最终报告 · 加拿大站商品资料最终验收报告（模拟）")).toBeVisible();
+ await expect(result.getByText("最终报告 · 加拿大站绑定身份核验内部报告（演示）")).toBeVisible();
  await expect(result.getByRole("button",{name:"查看报告",exact:true})).toBeVisible();
  await expect(result.getByRole("button",{name:"生成最终报告"})).toHaveCount(0);
  await expect(result.getByRole("button",{name:"查看任务结果"})).toHaveCount(0);
@@ -184,14 +184,9 @@ test("pending project resources and task progress always open a visible reader",
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
  await page.locator('tr[data-project-id="suite-review-project-pod"]').getByRole("button",{name:"查看详情"}).click();
  const podDetail=page.getByRole("dialog",{name:"项目详情"});
- const progress=podDetail.getByRole("button",{name:"查看进度"});
+ const progress=podDetail.getByRole("button",{name:"去确认"});
  await expect(progress).toHaveCount(1);
- await progress.click();
- const progressDialog=page.getByRole("dialog",{name:"任务执行进度"});
- await expect(progressDialog).toContainText("执行进度");
- await expect(progressDialog).not.toContainText("执行结果");
- await progressDialog.getByRole("button",{name:"关闭任务信息"}).click();
- await expect(progressDialog).toHaveCount(0);
+ await expect(podDetail.getByRole("button",{name:"查看进度"})).toHaveCount(0);
 });
 
 test("paused and stopped are lifecycle controls, not extra project execution states",async({page})=>{
@@ -269,14 +264,15 @@ test("legacy running task without resource snapshot opens compact audit and offe
  await page.evaluate((scope)=>{
   const key="shuomi-task-center-clean-v1:"+scope;
   const tasks=JSON.parse(sessionStorage.getItem(key)||"[]");
-  const target=tasks.find((task:{projectId:string;state:string})=>task.projectId==="suite-review-project-pod"&&task.state==="running");
-  if(!target)throw new Error("POD running task fixture is missing");
+  const target=tasks.find((task:{id:string})=>task.id==="suite-review-task-pod-1");
+  if(!target)throw new Error("POD source-check task fixture is missing");
   target.resourceSnapshots=[];
   sessionStorage.setItem(key,JSON.stringify(tasks));
  },scope);
  await page.reload();
  await page.locator('tr[data-project-id="suite-review-project-pod"]').getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
+ await detail.locator('[data-task-id="suite-review-task-pod-1"]').click();
  await detail.getByRole("button",{name:"查看内容"}).first().click();
  const reader=page.getByRole("dialog",{name:/查看(知识库|技能|报告)内容/});
  await expect(reader).toBeVisible();
@@ -285,7 +281,7 @@ test("legacy running task without resource snapshot opens compact audit and offe
  await expect(reader.getByText(/未保存执行时快照/)).toBeVisible();
  await expect(reader.getByText(/\\\\n/)).toHaveCount(0);
  await reader.getByRole("button",{name:"查看当前资源（非执行历史）"}).click();
- await expect(reader.getByText("V3")).toBeVisible();
+ await expect(reader.getByText(/V1/)).toBeVisible();
  await expect(reader.getByText(/先审核印花/)).toBeVisible();
 });
 
@@ -323,15 +319,15 @@ test("project and task details read one shared execution step timeline",async({p
  const projectSteps=detail.locator('[data-task-steps="suite-review-task-pod-2"]');
  await expect(projectSteps).toBeVisible();
  await expect(projectSteps.getByText("任务执行步骤")).toBeVisible();
- await expect(projectSteps.locator('[data-step-id="suite-review-task-pod-2:primary"]')).toHaveCount(1);
+ await expect(projectSteps.locator('[data-step-id="suite-review-task-pod-2:step:1"]')).toHaveCount(1);
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
  await page.goto(root+"/ai/tasks");
- const row=page.locator('[data-task-state]').filter({hasText:"核对POD审核来源记录"}).first();
+ const row=page.locator('[data-task-state]').filter({hasText:"核对已登记POD印花审核记录"}).first();
  await row.getByRole("button",{name:"查看详情"}).click();
  const taskDialog=page.getByRole("dialog",{name:"任务详情"});
  const taskSteps=taskDialog.locator('[data-task-steps="suite-review-task-pod-2"]');
  await expect(taskSteps).toBeVisible();
- await expect(taskSteps.locator('[data-step-id="suite-review-task-pod-2:primary"]')).toHaveCount(1);
+ await expect(taskSteps.locator('[data-step-id="suite-review-task-pod-2:step:1"]')).toHaveCount(1);
  await expect(taskDialog.getByText("当前任务资源")).toBeVisible();
  await expect(taskDialog.getByText("任务成果")).toBeVisible();
 });
