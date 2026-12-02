@@ -156,6 +156,16 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
    if(executed){setResourcePreview({kind:kind as "skill"|"knowledge"|"report",title:"历史资源版本未留存",content:"此任务已有执行记录，但没有保存相应的资源版本快照；为防止把当前最新版误当成历史版本，请先核对资源版本记录。",fields:[{key:"audit",label:"历史版本核对",value:"任务："+task.name+"\\n资源："+(link?.label||id)+"\\n状态：缺少执行时快照或有效的指定版本"}],version:0});return;}
 
   }
+  // A historical resource keeps its own ID (resource@Vn). Inspect its archived
+  // snapshot only in task execution; in planning, resolve that exact revision.
+  const historicalId=id.match(/^(.*)@V(\\d+)$/i);
+  if(historicalId&&["skill","knowledge","report"].includes(kind)){
+   const parentId=historicalId[1],version=Number(historicalId[2]);
+   const source=kind==="skill"?readPersonalPreviewSkills(organizationId,memberId).find(row=>row.id===parentId||row.name===parentId||"personal:"+row.name===parentId):kind==="knowledge"?readKnowledgeState(organizationId,memberId).items.find(row=>row.id===parentId):readPreviewReports(organizationId,memberId).reports.find(row=>row.id===parentId);
+   const revision=source?.versions?.find(row=>row.version===version&&!row.deletedAt&&!row.archivedAt);
+   if(revision){const definition=revision.definition?.kind===kind?revision.definition:decodeResourceText(kind as "skill"|"knowledge"|"report",revision.name,revision.description??"");setResourcePreview({kind:kind as "skill"|"knowledge"|"report",title:revision.name,content:revision.description??"",fields:definition.fields,version});return;}
+   setResourcePreview({kind:kind as "skill"|"knowledge"|"report",title:"历史引用版本不可用",content:"选择的历史版本已归档、删除或不在当前账户可用范围内。系统不会自动切换到最新版。",fields:[],version:0});return;
+  }
   if(kind==="skill"){const item=readPersonalPreviewSkills(organizationId,memberId).find(row=>row.id===id||row.name===id);if(item){const definition=item.definition?.kind==="skill"?item.definition:decodeResourceText("skill",item.name,item.description);setResourcePreview({kind:"skill",title:item.name,content:item.description,fields:definition.fields,version:item.version||1});return;}}
   if(kind==="knowledge"){const item=readKnowledgeState(organizationId,memberId).items.find(row=>row.id===id);if(item){const definition=item.definition?.kind==="knowledge"?item.definition:decodeResourceText("knowledge",item.name,item.description);setResourcePreview({kind:"knowledge",title:item.name,content:item.description,fields:definition.fields,version:item.version||1});return;}}
   if(kind==="report"){const item=readPreviewReports(organizationId,memberId).reports.find(row=>row.id===id);if(item){const definition=item.definition?.kind==="report"?item.definition:decodeResourceText("report",item.title,item.summary);setResourcePreview({kind:"report",title:item.title,content:item.summary,fields:definition.fields,version:item.version||1});return;}}
