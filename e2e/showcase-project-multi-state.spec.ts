@@ -77,6 +77,7 @@ test("task center scenario states are reachable without creating unexpected reco
 test("archived project has guarded delete entry",async({page})=>{
  await page.goto(root+"/ai/projects/archived");
  const row=page.locator('tr[data-project-id="suite-review-project-archived"]');
+ await row.locator("summary").click();
  await expect(row.getByRole("button",{name:"删除",exact:true})).toBeVisible();
  await row.getByRole("button",{name:"删除",exact:true}).click();
  const confirm=page.getByRole("alertdialog",{name:"删除归档项目确认"});
@@ -105,6 +106,7 @@ test("deleting an archived and fully completed project preserves standalone repo
   const reports=JSON.parse(sessionStorage.getItem("shuomi-reports-clean-v1:"+scope)||'{"reports":[]}');
   return reports.reports.filter((report:{projectId?:string})=>report.projectId==="suite-review-project-archived").map((report:{id:string})=>report.id);
  },scope);
+ await project.locator("summary").click();
  await project.getByRole("button",{name:"删除",exact:true}).click();
  await page.getByRole("alertdialog",{name:"删除归档项目确认"}).getByRole("button",{name:"确认删除"}).click();
  await expect(project).toHaveCount(0);
@@ -156,31 +158,72 @@ test("pending project resources and task progress always open a visible reader",
  await expect(result).toHaveCount(0);
 });
 
-test("project filters distinguish paused and stopped lifecycle and provide recovery",async({page})=>{
+test("paused and stopped are lifecycle controls, not extra project execution states",async({page})=>{
  await openProjects(page);
+ await expect(page.getByRole("button",{name:"已暂停",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("button",{name:"已停止",exact:true})).toHaveCount(0);
  const paused=page.locator('tr[data-project-id="suite-review-project-paused"]');
  await paused.getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await detail.getByRole("button",{name:"项目管理"}).click();
  await detail.getByRole("menuitem",{name:"暂停项目"}).click();
- await expect(detail.locator('[data-status="已暂停"]')).toBeVisible();
+ await detail.getByRole("button",{name:"项目管理"}).click();
+ await expect(detail.getByRole("menuitem",{name:"恢复执行"})).toBeVisible();
+ await detail.getByRole("menuitem",{name:"恢复执行"}).click();
+ await detail.getByRole("button",{name:"项目管理"}).click();
+ await expect(detail.getByRole("menuitem",{name:"暂停项目"})).toBeVisible();
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
- await page.getByRole("button",{name:"已暂停",exact:true}).click();
- await expect(paused).toBeVisible();
- await expect(paused.locator('[data-status="已暂停"]')).toBeVisible();
- await paused.getByRole("button",{name:"恢复执行"}).click();
- await expect(paused).toHaveCount(0);
- await page.getByRole("button",{name:"全部",exact:true}).click();
  const stopped=page.locator('tr[data-project-id="suite-review-project-stopped"]');
  await stopped.getByRole("button",{name:"查看详情"}).click();
  await detail.getByRole("button",{name:"项目管理"}).click();
  await detail.getByRole("menuitem",{name:"停止项目"}).click();
- await expect(detail.locator('[data-status="已停止"]')).toBeVisible();
- await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
- await page.getByRole("button",{name:"已停止",exact:true}).click();
- await expect(stopped).toBeVisible();
- await expect(stopped.getByRole("button",{name:"再次执行"})).toBeVisible();
- await expect(stopped.getByRole("button",{name:"复制项目"})).toBeVisible();
- await stopped.getByRole("button",{name:"再次执行"}).click();
- await expect(page.getByText(/再次执行：沿用原项目任务及资源/)).toBeVisible();
+ await detail.getByRole("button",{name:"项目管理"}).click();
+ await expect(detail.getByRole("menuitem",{name:"再次执行"})).toBeVisible();
+ await expect(detail.getByRole("menuitem",{name:"复制项目"})).toBeVisible();
+ await expect(detail.locator("[data-status]")).not.toHaveAttribute("data-status","已停止");
+});
+test("archived stand-alone task can be restored and removed without touching projects",async({page})=>{
+ await page.goto(root+"/ai/tasks/archived");
+ const item=page.locator('[data-task-state="completed"]').filter({hasText:"历史内容核验记录"});
+ await expect(item).toBeVisible();
+ await item.locator("summary").click();
+ await item.getByRole("button",{name:"查看详情"}).click();
+ await expect(page.getByRole("dialog",{name:"任务详情"})).toBeVisible();
+ await page.getByRole("dialog",{name:"任务详情"}).getByRole("button",{name:"关闭",exact:true}).click();
+ await item.locator("summary").click();
+ await item.getByRole("button",{name:"恢复任务"}).click();
+ await expect(item).toHaveCount(0);
+ await page.goto(root+"/ai/tasks/completed");
+ await page.getByRole("textbox",{name:"搜索任务名称、店铺或项目"}).fill("历史内容核验记录");
+ await page.getByRole("button",{name:"确定"}).click();
+ const restored=page.locator('[data-task-state="completed"]').filter({hasText:"历史内容核验记录"});
+ await expect(restored).toBeVisible();
+ await restored.getByRole("button",{name:"归档任务"}).click();
+ await page.goto(root+"/ai/tasks/archived");
+ const archived=page.locator('[data-task-state="completed"]').filter({hasText:"历史内容核验记录"});
+ await archived.locator("summary").click();
+ page.once("dialog",dialog=>dialog.accept());
+ await archived.getByRole("button",{name:"删除任务"}).click();
+ await expect(archived).toHaveCount(0);
+ const stillThere=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]").length);
+ expect(stillThere).toBe(6);
+});
+test("Chat creates an independent pending task which appears in task center",async({page})=>{
+ await page.goto(root+"/ai/chat/new");
+ const actions=page.getByRole("complementary",{name:"选择执行方式"});
+ await actions.getByRole("button",{name:"发起任务",exact:true}).click();
+ await page.getByLabel("描述你的业务目标").fill("核验美国站商品主图和标题，生成一份待确认方案");
+ await page.getByRole("button",{name:"确认任务草案"}).click();
+ const inline=page.getByLabel("会话内确认任务");
+ await expect(inline).toBeVisible();
+ await inline.getByRole("button",{name:/^(保存任务草案|确认创建任务)$/}).click();
+ const matching=await page.evaluate(()=>{
+  const rows=JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")||"[]");
+  return rows.filter((row:{name:string})=>row.name.includes("核验美国站商品主图和标题"));
+ });
+ expect(matching).toHaveLength(1);
+ expect(matching[0]).toMatchObject({state:"pending"});
+ expect(matching[0].projectId).toBeUndefined();
+ await page.goto(root+"/ai/tasks/pending");
+ await expect(page.getByText(/核验美国站商品主图和标题/).first()).toBeVisible();
 });
