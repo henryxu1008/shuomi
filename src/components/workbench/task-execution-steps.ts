@@ -11,6 +11,7 @@ export type ExecutionStepRecord={
  title:string;
  detail?:string;
  state:ExecutionStepState;
+ sourceRequired?:boolean;
  sourceKind?:string;
  sourceId?:string;
  sourceStoreId?:string;
@@ -50,6 +51,7 @@ export function resolveTaskStepOperation(task:TaskWithExecutionSteps,stepId:stri
  const step=steps[index];
  if(steps.slice(0,index).some(s=>s.state!=="completed"))
   return {operation:"project.inspect",mode:"blocked",label:"按顺序执行",reason:"上一步尚未完成，不能跳步处理"};
+ if(step.sourceRequired&&(!step.sourceKind||!step.sourceId))return {operation:"project.inspect",mode:"blocked",label:"补齐来源",reason:"本步骤缺少可核验的原业务记录，请先绑定店铺、商品、SKU、订单或审核记录。"};
  if(step.state==="completed")
   return {operation:"project.inspect",mode:"blocked",label:"已完成步骤",reason:"已完成的步骤为只读，不能重复处理"};
  return resolveProjectOperation({
