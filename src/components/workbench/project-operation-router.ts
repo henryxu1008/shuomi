@@ -7,45 +7,36 @@ export type ProjectOperation="store.check"|"listing.review"|"order.fulfill"|"goa
 export type ProjectRouteInput={sourceKind?:string;sourceId?:string;sourceStoreId?:string;businessPath?:string;name?:string};
 export type ProjectSource={kind:string;id:string;storeId?:string;path:string;state:string};
 export type ProjectRoute={operation:ProjectOperation;mode:"inline"|"business"|"blocked";label:string;path?:string;reason?:string};
-const rules:Record<Exclude<ProjectOperation,"project.inspect"|"store.check">,{prefixes:readonly string[];label:string}>={
- "listing.review":{prefixes:["/workbench/listing","/workbench/listing/missing","/workbench/listing/review"],label:"前往刊登管理"},
- "order.fulfill":{prefixes:["/workbench/store-orders"],label:"前往订单履约"},
- "goal.review":{prefixes:["/workbench/overview/goals"],label:"前往目标管理"},
- "analysis.review":{prefixes:["/workbench/overview/alerts"],label:"前往经营预警"},
- "pod.review":{prefixes:["/workbench/tools/mine"],label:"前往 POD 管理工具"},
- "product.review":{prefixes:["/workbench/store-products"],label:"前往店铺商品"}
-};
+/**
+ * Central, typed destination registry. Persisted businessPath is NEVER executable.
+ * Source records must already be tenant/permission filtered by their readers.
+ */
 const bySource:Record<string,ProjectOperation>={listing:"listing.review",order:"order.fulfill",goal:"goal.review",analysis:"analysis.review"};
-function knownPath(raw:string,operation:Exclude<ProjectOperation,"project.inspect"|"store.check">):string|undefined{
- if(!raw.startsWith("/")||raw.startsWith("//")||raw.includes("\\")||raw.includes("#"))return;
- try{
-  const url=new URL(raw,"https://example.invalid");
-  if(url.origin!=="https://example.invalid")return;
-  if(!rules[operation].prefixes.includes(url.pathname))return;
-  // Permit only record-specific selection parameters; ignore any arbitrary query data.
-  const allowed=new Set(["storeId","orderId","taskId","goalId","tool","tab","printId","version"]);
-  const clean=new URLSearchParams();
-  url.searchParams.forEach((value,key)=>{if(allowed.has(key)&&value.length<=180)clean.set(key,value)});
-  return url.pathname+(clean.size?"?"+clean.toString():"");
- }catch{return}
+const businessLabels:Record<string,string>={listing:"前往刊登记录",order:"前往订单履约记录",goal:"前往经营目标",analysis:"前往经营预警"};
+const validId=(id:string)=>id.length>0&&id.length<=180&&!/[\\x00-\\x1f]/.test(id);
+function destination(source:ProjectSource):string|undefined{
+ if(!validId(source.id)||!source.storeId||!validId(source.storeId))return;
+ const id=encodeURIComponent(source.id),storeId=encodeURIComponent(source.storeId);
+ switch(source.kind){
+  case "listing": return "/workbench/listing/missing?taskId="+id;
+  case "order": return "/workbench/store-orders?orderId="+id+"&storeId="+storeId;
+  case "goal": return "/workbench/overview/goals?goalId="+id;
+  case "analysis": return source.id==="store-analysis:"+source.storeId?"/workbench/overview/alerts?storeId="+storeId:undefined;
+  default:return;
+ }
 }
+
 export function resolveProjectOperation(task:ProjectRouteInput,sources:readonly ProjectSource[]):ProjectRoute{
  if(task.sourceKind){
   const operation=bySource[task.sourceKind];
-  if(!operation||!task.sourceId)return {operation:"project.inspect",mode:"blocked",label:"查看异常",reason:"未登记的业务操作或缺失来源记录"};
-  const source=sources.find(s=>s.kind===task.sourceKind&&s.id===task.sourceId&&(!task.sourceStoreId||s.storeId===task.sourceStoreId));
-  if(!source)return {operation,mode:"blocked",label:"检查来源",reason:"原业务记录不存在、已失效或当前账号无权访问"};
-  const path=knownPath(source.path,operation as Exclude<ProjectOperation,"project.inspect"|"store.check">);
-  return path?{operation,mode:"business",label:rules[operation as keyof typeof rules].label,path}:{operation,mode:"blocked",label:"检查来源",reason:"业务入口未登记，已阻止错误跳转"};
+  if(!operation||!task.sourceId)return {operation:"project.inspect",mode:"blocked",label:"检查来源",reason:"业务类型或原始记录 ID 缺失，请重新绑定业务记录"};
+  const matches=sources.filter(source=>source.kind===task.sourceKind&&source.id===task.sourceId&&(!task.sourceStoreId||source.storeId===task.sourceStoreId));
+  if(matches.length!==1)return {operation,mode:"blocked",label:"检查来源",reason:"业务来源不存在、存在重复、已失效或无访问权限，已阻止跳转"};
+  const path=destination(matches[0]);
+  return path?{operation,mode:"business",label:businessLabels[task.sourceKind],path}:{operation,mode:"blocked",label:"检查来源",reason:"缺少准确的业务记录定位信息，已阻止跳转"};
  }
- const raw=task.businessPath??"";
- // Legacy store-check task: evaluate inside project even when an old store URL exists.
- if(/^\/workbench\/stores(?:\/|\?|$)/.test(raw)&&/经营数据|权限|店铺.*检查/.test(task.name??""))
-  return {operation:"store.check",mode:"inline",label:"检查店铺数据"};
- if(raw.startsWith("/workbench/tools/mine?tool=pod")){const path=knownPath(raw,"pod.review");if(path){const query=new URLSearchParams(path.split("?")[1]??"");if(query.get("tab")==="review"&&query.get("printId")&&query.get("version"))return {operation:"pod.review",mode:"business",label:"去 POD 印花审核",path};}return {operation:"pod.review",mode:"inline",label:"核对 POD 审核来源",reason:"尚未关联具体印花及审核版本，不能直接跳转到不确定的审核记录"};}
- if(raw.startsWith("/workbench/store-products"))return {operation:"product.review",mode:"inline",label:"核对商品来源",reason:"缺少具体商品或SKU来源记录，不能跳转到店铺商品首页冒充处理入口"};
- if(raw.startsWith("/workbench/listing"))return {operation:"listing.review",mode:"inline",label:"核对刊登来源",reason:"尚未绑定具体刊登审核记录；请在任务详情核对来源，不能直接跳到通用刊登列表"};
- if(raw.startsWith("/workbench/cockpit"))return {operation:"analysis.review",mode:"inline",label:"查看处理建议",reason:"无可核实的业务来源记录，先确认经营数据和业务范围"};
- if(raw)return {operation:"project.inspect",mode:"blocked",label:"检查处理入口",reason:"原任务关联了未登记的业务入口，请先确认业务模块"};
- return {operation:"project.inspect",mode:"inline",label:"查看任务条件",reason:"暂未关联可执行的业务操作；不要跳转到独立执行页面"};
+ // Legacy URL strings are untrusted historical metadata. They cannot authorize navigation.
+ // Even apparently specific print IDs/versions must be checked against current POD records.
+ if(task.businessPath)return {operation:"project.inspect",mode:"inline",label:"核对业务来源",reason:"任务保存了旧业务入口，但未绑定经过验证的业务记录 ID。请先补充来源，不会跳转到老页面。"};
+ return {operation:"project.inspect",mode:"inline",label:"在任务内确认",reason:"未关联独立业务记录，按当前任务的确认流程处理"};
 }
