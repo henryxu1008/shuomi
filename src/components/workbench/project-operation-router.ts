@@ -5,7 +5,7 @@
  */
 export type ProjectOperation="store.check"|"listing.review"|"order.fulfill"|"goal.review"|"analysis.review"|"pod.review"|"product.review"|"project.inspect";
 export type ProjectRouteInput={sourceKind?:string;sourceId?:string;sourceStoreId?:string;businessPath?:string;name?:string};
-export type ProjectSource={kind:string;id:string;storeId?:string;path:string;state:string};
+export type ProjectSource={kind:string;id:string;storeId?:string;path:string;state:string;listingStage?:"missing"|"review"|"overview"};
 export type ProjectRoute={operation:ProjectOperation;mode:"inline"|"business"|"blocked";label:string;path?:string;reason?:string};
 /**
  * Central, typed destination registry. Persisted businessPath is NEVER executable.
@@ -18,7 +18,7 @@ function destination(source:ProjectSource):string|undefined{
  if(!validId(source.id)||!source.storeId||!validId(source.storeId))return;
  const id=encodeURIComponent(source.id),storeId=encodeURIComponent(source.storeId);
  switch(source.kind){
-  case "listing": return (source.state==="revision"?"/workbench/listing/missing":source.state==="pending"?"/workbench/listing/review":"/workbench/listing")+"?taskId="+id;
+  case "listing": return (source.listingStage==="missing"?"/workbench/listing/missing":source.listingStage==="review"?"/workbench/listing/review":source.listingStage==="overview"?"/workbench/listing":undefined)?.concat("?taskId=",id);
   case "order": return "/workbench/store-orders?orderId="+id+"&storeId="+storeId;
   case "goal": return "/workbench/overview/goals?goalId="+id;
   case "analysis": return source.id==="store-analysis:"+source.storeId?"/workbench/overview/alerts?storeId="+storeId:undefined;
