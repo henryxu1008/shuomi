@@ -56,7 +56,7 @@ export function confirmPlannedProject(org:string,member:string,id:string):{ok:bo
    return reports.find(item=>item.id===sourceId);
   };
   const item=resolveItem();
-  if(!item||item.archivedAt||item.deletedAt)return [];
+  if(!item||("archivedAt"in item&&Boolean(item.archivedAt))||("deletedAt"in item&&Boolean(item.deletedAt)))return [];
   const kind=link.kind as ProjectResourceSnapshot["kind"];
   const currentVersion=item.version??1;
   const currentName="title"in item?item.title:item.name;
