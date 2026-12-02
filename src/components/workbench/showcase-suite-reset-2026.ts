@@ -41,7 +41,7 @@ const makeReport=(key:string,title:string,projectId:string|undefined,role:"refer
   "全部结论仅为测试样例。任何真实运营决策须重新核验平台数据及当前授权。"])
 });
 function taskFingerprint(tasks:ShowcaseTask[]):string{
- return tasks.filter(t=>t.state!=="scheduled"&&t.sourceKind!=="goal"&&t.sourceKind!=="analysis")
+ return tasks.filter(t=>t.state!=="scheduled"&&!(t.sequence===undefined&&(t.sourceKind==="goal"||t.sourceKind==="analysis")))
   .map(t=>[t.id,t.sourceKind??"",t.sourceId??"",t.state,t.sourceKind?(t.result??t.description??""):""].join(":")).sort().join("|");
 }
 /** Versioned browser-session reset of the five requested showcase modules.
