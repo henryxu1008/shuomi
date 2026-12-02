@@ -13,12 +13,12 @@ const load=(key:string)=>JSON.parse(sessionStorage.getItem(key)??"null");
 beforeEach(()=>sessionStorage.clear());
 describe("six-project acceptance suite",()=>{
  it("replaces cleared five domains with six distinct projects and scenario-specific tasks/resources",()=>{
-  sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,'[{"id":"old-project"}]');
+  sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,'[{"id":"suite-review-project-old"}]');
   localStorage.setItem(activeChatKey(org,member),'{"messages":[{"text":"old-message"}]}');
   localStorage.setItem(chatHistoryKey("other","member"),'[{"id":"other-history"}]');
   sessionStorage.setItem("shuomi-five-module-approved-clean-v7:"+scope,"done");
-  sessionStorage.setItem("shuomi-task-center-clean-v1:"+scope,'[{"id":"old-task"}]');
-  sessionStorage.setItem("shuomi-showcase-knowledge-groups-clean-v1:"+scope,'{"items":[{"id":"old"}]}');
+  sessionStorage.setItem("shuomi-task-center-clean-v1:"+scope,'[{"id":"suite-review-task-old"}]');
+  sessionStorage.setItem("shuomi-showcase-knowledge-groups-clean-v1:"+scope,'{"items":[{"id":"suite-review-knowledge-old"}]}');
   sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1",'[{"id":"suite-review-skill-old"}]');
   sessionStorage.setItem("shuomi-reports-clean-v1:"+scope,'{"reports":[{"id":"suite-review-report-old"}]}');
   sessionStorage.setItem("shuomi:store-product-snapshot-demo:v1:"+org+":SIM-ADMIN-01","untouched");
