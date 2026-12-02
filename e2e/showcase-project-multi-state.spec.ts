@@ -89,7 +89,9 @@ test("project detail shows selected-task resources and only final report in comp
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
   await openProjects(page);
   await expect(page.locator('tr[data-project-id="suite-review-project-finished"]')).toBeVisible();
-  await page.locator('tr[data-project-id="suite-review-project-finished"]').getByRole("button",{name:"查看详情",exact:true}).click();
+  const finished=page.locator('tr[data-project-id="suite-review-project-finished"]');
+  await finished.locator("summary").click();
+  await finished.getByRole("button",{name:"查看详情",exact:true}).click();
  const result=page.getByRole("dialog",{name:"项目详情"});
  await expect(result.getByText("最终报告 · 加拿大站绑定身份核验内部报告（演示）")).toBeVisible();
  await expect(result.getByRole("button",{name:"查看报告",exact:true})).toBeVisible();
