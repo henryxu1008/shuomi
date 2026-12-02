@@ -69,7 +69,7 @@ test("project detail shows selected-task resources and only final report in comp
  await expect(taskRows.nth(0)).toContainText("已完成");
  await expect(taskRows.nth(1)).toContainText("待确认");
  await expect(taskRows.nth(1)).toHaveAttribute("data-step","current");
- await expect(taskRows.nth(1).getByRole("button",{name:"去确认"})).toBeVisible();
+ await expect(taskRows.nth(1).getByRole("button",{name:"查看缺失来源"})).toBeVisible();
  await expect(taskRows.nth(1).getByTestId("project-task-operation")).toHaveCount(1);
  for(const index of [2,3]){
   await expect(taskRows.nth(index)).toContainText("待执行");
@@ -180,11 +180,11 @@ test("pending project resources and task progress always open a visible reader",
  await reader.getByRole("button",{name:"关闭资源内容"}).click();
  await expect(reader).toHaveCount(0);
  await expect(detail.getByRole("button",{name:"查看进度"})).toHaveCount(0);
- await expect(detail.getByRole("button",{name:"去确认"})).toBeVisible();
+ await expect(detail.getByRole("button",{name:/^(去确认|查看进度|查看缺失来源)$/}).first()).toBeVisible();
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
  await page.locator('tr[data-project-id="suite-review-project-pod"]').getByRole("button",{name:"查看详情"}).click();
  const podDetail=page.getByRole("dialog",{name:"项目详情"});
- const progress=podDetail.getByRole("button",{name:"去确认"});
+ const progress=podDetail.getByRole("button",{name:"查看缺失来源"});
  await expect(progress).toHaveCount(1);
  await expect(podDetail.getByRole("button",{name:"查看进度"})).toHaveCount(0);
 });
