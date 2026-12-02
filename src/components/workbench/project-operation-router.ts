@@ -13,7 +13,7 @@ export type ProjectRoute={operation:ProjectOperation;mode:"inline"|"business"|"b
  */
 const bySource:Record<string,ProjectOperation>={listing:"listing.review",order:"order.fulfill",goal:"goal.review",analysis:"analysis.review"};
 const businessLabels:Record<string,string>={listing:"前往刊登记录",order:"前往订单履约记录",goal:"前往经营目标",analysis:"前往经营预警"};
-const validId=(id:string)=>id.length>0&&id.length<=180&&!/[\\x00-\\x1f]/.test(id);
+const validId=(id:string)=>id.length>0&&id.length<=180&&!/\p{Cc}/u.test(id);
 function destination(source:ProjectSource):string|undefined{
  if(!validId(source.id)||!source.storeId||!validId(source.storeId))return;
  const id=encodeURIComponent(source.id),storeId=encodeURIComponent(source.storeId);
