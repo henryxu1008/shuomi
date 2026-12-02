@@ -261,3 +261,8 @@
 .resourceInspectBody section:last-child{border:0}
 .resourceInspectBody h3{margin:0 0 8px;font-size:16px}
 .resourceInspectBody p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;margin:0}
+
+.taskAdditional{border:1px solid var(--border,#555a73);border-radius:8px;padding:0 14px}
+.taskAdditional>summary{cursor:pointer;padding:12px 0;font-weight:650;font-size:13px;color:var(--muted-foreground,#aaa9ba)}
+.taskAdditional[open]>summary{border-bottom:1px solid var(--border,#555a73);margin-bottom:12px}
+.taskAdditional>div{margin-bottom:12px}
