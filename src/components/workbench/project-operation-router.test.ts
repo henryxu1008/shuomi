@@ -30,6 +30,15 @@ describe("verified task and project operation routing",()=>{
    expect(resolveProjectOperation({businessPath},sources).mode).toBe("inline");
   }
  });
+ it("routes a validated inventory SKU to the exact store product, never using a saved old URL",()=>{
+  const stock={kind:"inventory",id:"stock:s-1:P-101:SKU-RED",storeId:"s-1",platformProductId:"P-101",sku:"SKU-RED",path:"/workbench/legacy-products",state:"errors"};
+  const route=resolveProjectOperation({sourceKind:"inventory",sourceId:stock.id,sourceStoreId:"s-1",businessPath:"/workbench/old"},[stock]);
+  expect(route).toMatchObject({mode:"business",operation:"inventory.review"});
+  expect(route.path).toContain("/workbench/store-products?preview=1&storeId=s-1");
+  expect(route.path).toContain("productId=P-101&sku=SKU-RED");
+  expect(resolveProjectOperation({sourceKind:"inventory",sourceId:stock.id,sourceStoreId:"other"},[stock]).mode).toBe("blocked");
+  expect(resolveProjectOperation({sourceKind:"inventory",sourceId:stock.id},[{...stock,sku:undefined}]).mode).toBe("blocked");
+ });
  it("does not guess a route from task names or an empty source",()=>{
   expect(resolveProjectOperation({name:"确认店铺经营数据权限"},sources).mode).toBe("inline");
   expect(resolveProjectOperation({name:"AI审核任务"},sources)).toMatchObject({mode:"inline",operation:"project.inspect"});
