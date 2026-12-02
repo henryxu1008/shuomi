@@ -312,3 +312,26 @@ test("UK inventory exception deep-link focuses the right SKU and saved demo edit
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail.locator('[data-task-id="suite-review-task-stopped-1"]')).toContainText("已完成");
 });
+
+test("project and task details read one shared execution step timeline",async({page})=>{
+ await openProjects(page);
+ const project=page.locator('tr[data-project-id="suite-review-project-pod"]');
+ await project.getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ const task=detail.locator('[data-task-id="suite-review-task-pod-2"]');
+ await task.click();
+ const projectSteps=detail.locator('[data-task-steps="suite-review-task-pod-2"]');
+ await expect(projectSteps).toBeVisible();
+ await expect(projectSteps.getByText("任务执行步骤")).toBeVisible();
+ await expect(projectSteps.locator('[data-step-id="suite-review-task-pod-2:primary"]')).toHaveCount(1);
+ await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
+ await page.goto(root+"/ai/tasks");
+ const row=page.locator('[data-task-state]').filter({hasText:"核对POD审核来源记录"}).first();
+ await row.getByRole("button",{name:"查看详情"}).click();
+ const taskDialog=page.getByRole("dialog",{name:"任务详情"});
+ const taskSteps=taskDialog.locator('[data-task-steps="suite-review-task-pod-2"]');
+ await expect(taskSteps).toBeVisible();
+ await expect(taskSteps.locator('[data-step-id="suite-review-task-pod-2:primary"]')).toHaveCount(1);
+ await expect(taskDialog.getByText("当前任务资源")).toBeVisible();
+ await expect(taskDialog.getByText("任务成果")).toBeVisible();
+});
