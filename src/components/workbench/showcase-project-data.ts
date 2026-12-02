@@ -102,7 +102,7 @@ export function projectTaskFingerprint(tasks:readonly Pick<DemoProjectTask,"id"|
  return tasks.filter(task=>task.state!=="scheduled"&&!task.planId&&task.sourceKind!=="goal"&&task.sourceKind!=="analysis")
   .map(task=>[task.id,task.sourceKind??"",task.sourceId??"",task.state,task.sourceKind?(task.result??task.description??""):""].join(":")).sort().join("|");
 }
-export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId"|"result"|"description">[]){
+export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId"|"result"|"description"|"planId">[]){
  const executable=tasks.filter(task=>task.state!=="scheduled"&&!task.planId&&task.sourceKind!=="goal"&&task.sourceKind!=="analysis");
  const total=executable.length;
  const completed=executable.filter(task=>task.state==="completed").length;
