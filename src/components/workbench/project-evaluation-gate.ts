@@ -12,14 +12,16 @@ export function projectEvaluationIssues(project:PreviewProject,tasks:readonly Ev
  const storeIds=links.filter(link=>link.kind==="store").map(link=>link.id);
  const issues:EvaluationIssue[]=[];
  if(!storeIds.length)issues.push({key:"store:required",kind:"store",title:"尚未关联目标店铺",detail:"项目必须选择店铺中心已绑定且可访问的店铺。"});
- for(const link of links.filter(link=>link.status!=="演示可引用"))
+ for(const link of links.filter(link=>link.status!=="演示可引用"&&(!project.started||link.kind==="store")))
   issues.push({key:"link:"+link.kind+":"+link.id,kind:link.kind==="store"?"store":"resource",title:link.label,detail:"项目引用尚未完成配置，请在原项目中核对。"});
  if(!project.started){
   if(!project.stages?.length||project.stages.some(stage=>!stage.title.trim()||!stage.detail.trim()))
    issues.push({key:"plan:required",kind:"source",title:"项目计划尚未完整",detail:"请补齐任务名称与执行要求。"});
   issues.push(...taskEvaluationIssues({id:project.id,name:project.name,state:"pending",storeIds,resourceRefs:linked.map(link=>({id:link.id,kind:link.kind})),evaluationNeeds:project.evaluationNeeds,evaluationRequired:Boolean(project.evaluationRequired||project.evaluationCheckedAt)},resources,stores,sources,now));
  }else{
-  issues.push(...taskEvaluationIssues({id:project.id,name:project.name,state:"pending",storeIds,resourceRefs:linked.map(link=>({id:link.id,kind:link.kind})),evaluationNeeds:project.evaluationNeeds},resources,stores,sources,now));
+  issues.push(...taskEvaluationIssues({id:project.id,name:project.name,state:"pending",storeIds,resourceRefs:[]},resources,stores,sources,now));
+  // Once started, the individual unfinished tasks own their live input references.
+  // The project plan remains a historical record; completed task dependencies do not block continuation.
   for(const task of tasks){
    const own=taskEvaluationIssues(task,resources,stores,sources,now);
    issues.push(...own.map(issue=>({...issue,key:task.id+":"+issue.key,title:task.name+" · "+issue.title})));

@@ -1,5 +1,5 @@
 /** Preflight only: preview resources are never an authorization to invoke backend services. */
-export type ExecutionResource = {id:string;name:string;kind:string;available:boolean;capability:"read"|"invoke"|"project";path?:string};
+export type ExecutionResource = {id:string;name:string;kind:string;available:boolean;capability:"read"|"invoke"|"project";path?:string;version?:string};
 export type ExecutionStore = {id:string;name:string;archived?:boolean;platformStoreId?:string;platformIdStatus?:string;connectionIssue?:string;serviceExpiresAt?:string};
 export type ExecutionRequest = {resourceIds?:string[];resourceRefs?:{id:string;kind:string}[];storeIds?:string[];projectId?:string;businessPath?:string;sourceKind?:string};
 export type ExecutionFinding = {kind:"resource"|"store"|"executor"|"business";id?:string;label:string;status:"ready"|"missing"|"blocked"|"manual";detail:string;path?:string};
