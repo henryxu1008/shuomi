@@ -6,7 +6,7 @@ export function orderedProjectTasks<T extends {sequence?:number;state:string;sou
 export function isFiniteExecutionTask(task:{state:string;sourceKind?:string;planId?:string}){
  return task.state!=="scheduled"&&!task.planId&&task.sourceKind!=="goal"&&task.sourceKind!=="analysis";
 }
-export function firstIncompleteTaskIndex<T extends {state:string;sourceKind?:string}>(tasks:readonly T[]):number{
+export function firstIncompleteTaskIndex<T extends {state:string;sourceKind?:string;planId?:string}>(tasks:readonly T[]):number{
  return tasks.findIndex(task=>isFiniteExecutionTask(task)&&task.state!=="completed");
 }
 
