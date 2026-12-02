@@ -58,7 +58,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const executionTasks=plannedTasks.filter(isFiniteExecutionTask);
  const currentStepIndex=firstIncompleteTaskIndex(executionTasks);
  
- const monitoringTasks=plannedTasks.filter(t=>t.sourceKind==="goal"||t.sourceKind==="analysis"||t.state==="scheduled");
+ const monitoringTasks=plannedTasks.filter(t=>(t.sequence===undefined&&(t.sourceKind==="goal"||t.sourceKind==="analysis"))||t.state==="scheduled");
  const summary=summarizeProjectWorkflow(detail??{status:"进行中"} as PreviewProject,linkedTasks);
  const derivedProgress=summary.progress;
  let derivedStatus=summary.status;
