@@ -33,18 +33,12 @@ export function suggestStageResourceIds(stage:{title:string;detail:string},links
  }).map(link=>link.id))];
 }
 
-/** Freeze AI-proposed stages and linked resources when the user confirms the project plan. */
-export function confirmPlannedProject(org:string,member:string,id:string):{ok:boolean;message:string}{
- const project=readPreviewProjects(org,member).find(p=>p.id===id);
- if(!project||project.status==="已归档")return {ok:false,message:"项目不存在或已经归档"};
- if(project.started)return {ok:false,message:"执行计划已经确认，不能在执行中反复修改"};
- const stages=project.stages??[];
- if(!stages.length)return {ok:false,message:"请先让硕米 AI 规划任务步骤，再确认启动"};
- const all=readShowcaseTaskCenterTasks(org,member);
+/** Freeze the exact resource revision used by a project, stand-alone task or schedule. */
+export function freezeLinkedResourceSnapshots(org:string,member:string,links:NonNullable<PreviewProject["links"]>):{snapshots:ProjectResourceSnapshot[];missing:string[]}{
  const knowledge=readKnowledgeState(org,member).items;
  const skills=readPersonalPreviewSkills(org,member);
  const reports=readPreviewReports(org,member).reports;
- const snapshots:ProjectResourceSnapshot[]=(project.links??[]).flatMap(link=>{
+ const snapshots:ProjectResourceSnapshot[]=links.flatMap(link=>{
   if(!["knowledge","skill","report"].includes(link.kind))return [];
   const explicit=link.version?.match(/^V(\\d+)$/i);
   const historyId=link.id.match(/^(.*)@V(\\d+)$/i);
@@ -69,10 +63,22 @@ export function confirmPlannedProject(org:string,member:string,id:string):{ok:bo
   }
   return [{kind,id:link.id,name:currentName,version:currentVersion,description:currentDescription,definition:currentDefinition}];
  });
+ const missing=links.filter(link=>["knowledge","skill","report"].includes(link.kind)&&!snapshots.some(snapshot=>snapshot.id===link.id&&snapshot.kind===link.kind)).map(link=>link.label+(link.version?" · "+link.version:""));
+ return {snapshots,missing};
+}
+
+/** Freeze AI-proposed stages and linked resources when the user confirms the project plan. */
+export function confirmPlannedProject(org:string,member:string,id:string):{ok:boolean;message:string}{
+ const project=readPreviewProjects(org,member).find(p=>p.id===id);
+ if(!project||project.status==="已归档")return {ok:false,message:"项目不存在或已经归档"};
+ if(project.started)return {ok:false,message:"执行计划已经确认，不能在执行中反复修改"};
+ const stages=project.stages??[];
+ if(!stages.length)return {ok:false,message:"请先让硕米 AI 规划任务步骤，再确认启动"};
+ const all=readShowcaseTaskCenterTasks(org,member);
+ const {snapshots,missing}=freezeLinkedResourceSnapshots(org,member,project.links??[]);
  const prior=all.filter(task=>task.projectId===id);
  // Do not overwrite or duplicate an existing task, including a task with an in-flight result.
- const brokenPinned=(project.links??[]).filter(link=>["knowledge","skill","report"].includes(link.kind)&&!snapshots.some(snapshot=>snapshot.id===link.id&&snapshot.kind===link.kind));
- if(brokenPinned.length)return {ok:false,message:"引用版本已失效或无法读取："+brokenPinned.map(link=>link.label+(link.version?" · "+link.version:"")).join("、")+"。请先在资源库核对，不能自动改用最新版。"};
+ if(missing.length)return {ok:false,message:"引用版本已失效或无法读取："+missing.join("、")+"。请先在资源库核对，不能自动改用最新版。"};
  const inserted=stages.map<ShowcaseTask>((stage,index)=>({
   id:"project-step:"+id+":"+(index+1),projectId:id,sequence:index+1,
   demoScenario:/杯子选品|杯子品牌/.test(project.goal||project.name)?"cups-project":/亚马逊.*T恤商品优化/.test(project.goal||project.name)?"amazon-project":undefined,
