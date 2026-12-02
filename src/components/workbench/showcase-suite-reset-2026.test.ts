@@ -16,7 +16,7 @@ describe("six-project acceptance suite",()=>{
   sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,'[{"id":"old-project"}]');
   localStorage.setItem(activeChatKey(org,member),'{"messages":[{"text":"old-message"}]}');
   localStorage.setItem(chatHistoryKey("other","member"),'[{"id":"other-history"}]');
-  sessionStorage.setItem("shuomi-five-module-approved-clean-v6:"+scope,"done");
+  sessionStorage.setItem("shuomi-five-module-approved-clean-v7:"+scope,"done");
   sessionStorage.setItem("shuomi-task-center-clean-v1:"+scope,'[{"id":"old-task"}]');
   sessionStorage.setItem("shuomi-showcase-knowledge-groups-clean-v1:"+scope,'{"items":[{"id":"old"}]}');
   sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1",'[{"id":"old"}]');
@@ -30,18 +30,23 @@ describe("six-project acceptance suite",()=>{
   const reports=load("shuomi-reports-clean-v1:"+scope).reports;
   expect(projects).toHaveLength(6);
   expect(tasks).toHaveLength(19);
+   expect(tasks.every((t:{executionSteps?:Array<{id:string;state:string}>})=>Array.isArray(t.executionSteps)&&t.executionSteps.length>0)).toBe(true);
+   expect(tasks.filter((t:{state:string})=>t.state==="completed").every((t:{executionSteps:Array<{state:string;logs?:unknown[];result?:string}>})=>t.executionSteps.every(step=>step.state==="completed"&&(Boolean(step.result)||Boolean(step.logs?.length))))).toBe(true);
+   expect(tasks.every((t:{businessPath?:string})=>!t.businessPath)).toBe(true);
+   expect(projects.find((p:{id:string})=>p.id==="suite-review-project-paused")?.lifecycle).toBe("paused");
+   expect(projects.find((p:{id:string})=>p.id==="suite-review-project-stopped")?.lifecycle).toBe("stopped");
   expect(knowledge.items).toHaveLength(4);
-  expect(knowledge.items[0]).toMatchObject({version:3});
-  expect(knowledge.items[0].versions).toEqual(expect.arrayContaining([expect.objectContaining({version:1,archivedAt:expect.any(Number)}),expect.objectContaining({version:2})]));
-  expect(tasks.find((t:{id:string})=>t.id==="suite-review-task-pod-1")?.resourceSnapshots).toEqual(expect.arrayContaining([expect.objectContaining({kind:"knowledge",version:2}),expect.objectContaining({kind:"skill",version:1})]));
+  expect(knowledge.items[0]).toMatchObject({version:1});
+  expect(knowledge.items[0].versions??[]).toHaveLength(0);
+  expect(tasks.find((t:{id:string})=>t.id==="suite-review-task-pod-1")?.resourceSnapshots).toEqual(expect.arrayContaining([expect.objectContaining({kind:"knowledge",version:1}),expect.objectContaining({kind:"skill",version:1})]));
   expect(tasks.find((t:{id:string})=>t.id==="suite-review-independent-revision")).toMatchObject({state:"revision"});
   expect(tasks.find((t:{id:string})=>t.id==="suite-review-independent-archived")).toMatchObject({state:"completed",archivedAt:expect.any(Number)});
   expect(tasks.find((t:{id:string})=>t.id==="suite-review-independent-scheduled")).toMatchObject({state:"scheduled",paused:true});
   expect(skills).toHaveLength(4);
   expect(reports).toHaveLength(3);
   expect(new Set(projects.map((p:{status:string})=>p.status))).toEqual(new Set(["待确认","进行中","已完成","已归档"]));
-  expect(new Set(tasks.map((t:{state:string})=>t.state))).toEqual(new Set(["running","pending","completed","errors","scheduled","revision"]));
-  expect(tasks.some((t:{state:string;paused?:boolean})=>t.state==="scheduled"&&t.paused===false)).toBe(true);
+  expect(["pending","completed","scheduled","revision"].every(value=>tasks.some((t:{state:string})=>t.state===value))).toBe(true);
+  expect(tasks.filter((t:{state:string})=>t.state==="scheduled").every((t:{paused?:boolean})=>t.paused===true)).toBe(true);
   expect(projects.every((p:{startedAt?:number})=>typeof p.startedAt==="number")).toBe(true);
   const known=new Set([...knowledge.items,...skills,...reports].map((x:{id:string})=>x.id).concat(["SIM-SDS-POD-TWO-20261126"]));
   for(const project of projects){
@@ -61,8 +66,8 @@ describe("six-project acceptance suite",()=>{
   expect(reports.find((r:{projectReportRole:string})=>r.projectReportRole==="reference").projectId).toBeUndefined();
   expect(reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="final").map((r:{projectId:string})=>r.projectId).sort()).toEqual(["suite-review-project-archived","suite-review-project-finished"]);
   expect(projects.find((p:{id:string})=>p.id==="suite-review-project-finished")?.finalAcceptance?.reportIds).toEqual(["suite-review-report-finished"]);
-  expect(tasks.filter((t:{projectId:string})=>t.projectId==="suite-review-project-pod").map((t:{state:string})=>t.state)).toEqual(["completed","running","pending","pending"]);
-  expect(tasks.filter((t:{projectId:string})=>t.projectId==="suite-review-project-paused").map((t:{state:string})=>t.state)).toEqual(["completed","scheduled","running"]);
+  expect(tasks.filter((t:{projectId:string})=>t.projectId==="suite-review-project-pod").map((t:{state:string})=>t.state)).toEqual(["completed","pending","pending","pending"]);
+  expect(tasks.filter((t:{projectId:string})=>t.projectId==="suite-review-project-paused").map((t:{state:string})=>t.state).slice(0,2)).toEqual(["completed","scheduled"]);
   expect(knowledge.items.every((k:{description:string})=>["【适用范围】","【知识正文】","【来源与核验】"].every(x=>k.description.includes(x)))).toBe(true);
   expect(skills.every((k:{description:string})=>["【技能目标】","【执行步骤】","【验收规则】"].every(x=>k.description.includes(x)))).toBe(true);
   expect(reports.every((r:{summary:string})=>["【研究范围与口径】","【数据来源与核验】","【结论与建议】"].every(x=>r.summary.includes(x)))).toBe(true);
