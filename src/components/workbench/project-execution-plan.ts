@@ -4,6 +4,10 @@ import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTas
 import {readKnowledgeState} from "./showcase-knowledge-groups";
 import {readPersonalPreviewSkills} from "./showcase-skill-library";
 import {readPreviewReports} from "./showcase-report-center";
+import {projectEvaluationIssues,isProjectEvaluating} from "./project-evaluation-gate";
+import {readChatResourceCatalog} from "./chat-resource-catalog";
+import {readDemoStoreBindings} from "./store-binding-demo";
+import {readBusinessSourceRecords} from "./project-business-source";
 
 export {orderedProjectTasks,isFiniteExecutionTask,firstIncompleteTaskIndex} from "./project-step-order";
 
@@ -72,6 +76,7 @@ export function confirmPlannedProject(org:string,member:string,id:string):{ok:bo
  const project=readPreviewProjects(org,member).find(p=>p.id===id);
  if(!project||project.status==="已归档")return {ok:false,message:"项目不存在或已经归档"};
  if(project.started)return {ok:false,message:"执行计划已经确认，不能在执行中反复修改"};
+ if(project.evaluationRequired){const issues=projectEvaluationIssues(project,[],readChatResourceCatalog(org,member),readDemoStoreBindings(org).filter(store=>member==="admin"||store.ownerMemberId===member),readBusinessSourceRecords(org,member));if(isProjectEvaluating(project,issues))return {ok:false,message:"项目仍在评估中，请在项目详情完成重新评估后再确认执行。"};}
  const stages=project.stages??[];
  if(!stages.length)return {ok:false,message:"请先让硕米 AI 规划任务步骤，再确认启动"};
  const all=readShowcaseTaskCenterTasks(org,member);

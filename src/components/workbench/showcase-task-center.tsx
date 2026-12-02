@@ -124,6 +124,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
   const project=readPreviewProjects(organizationId,memberId).find(row=>row.id===t.projectId);
   if(!project)return "所属项目不存在，不能执行关联业务";
   if(project.status==="已归档")return "项目已归档，请先恢复项目";
+  if(project.evaluationRequired)return "所属项目仍在评估中，请先在项目详情完成评估";
   if(project.lifecycle==="paused")return "项目已暂停，请先在项目中心恢复执行";
   if(project.lifecycle==="stopped")return "项目已停止，需在项目中心再次执行或复制项目，不能修改旧轮次";
   return "";
@@ -134,7 +135,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
   const current=firstIncompleteTaskIndex(planned);
   return current>=0&&planned.findIndex(row=>row.id===t.id)>current;
  };
- const evaluationResources=readChatResourceCatalog(organizationId,memberId),evaluationStores=readDemoStoreBindings(organizationId),evaluationSources=readBusinessSourceRecords(organizationId,memberId);
+ const evaluationResources=readChatResourceCatalog(organizationId,memberId),evaluationStores=readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),evaluationSources=readBusinessSourceRecords(organizationId,memberId);
  const issuesFor=(t:ShowcaseTask)=>taskEvaluationIssues(t,evaluationResources,evaluationStores,evaluationSources);
  const evaluating=(t:ShowcaseTask)=>isTaskEvaluating(t,issuesFor(t));
  const displayState=(t:ShowcaseTask)=>evaluating(t)?"评估中":stateLabel(t);
@@ -211,7 +212,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
  const action=(t:ShowcaseTask)=>t.state==="errors"?"去处理":t.state==="pending"||t.state==="revision"?"去确认":t.state==="scheduled"?"详情":"查看";
  function reevaluate(t:ShowcaseTask){
   const checkedAt=new Date().toISOString();
-  const issues=taskEvaluationIssues({...t,evaluationRequired:true},readChatResourceCatalog(organizationId,memberId),readDemoStoreBindings(organizationId),readBusinessSourceRecords(organizationId,memberId));
+  const issues=taskEvaluationIssues({...t,evaluationRequired:true},readChatResourceCatalog(organizationId,memberId),readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),readBusinessSourceRecords(organizationId,memberId));
   setTasks(old=>old.map(row=>row.id===t.id?{...row,evaluationRequired:issues.length>0,evaluationCheckedAt:checkedAt,state:issues.length?row.state:row.state==="scheduled"?"scheduled":"pending",history:[...(row.history??[]),{time:checkedAt,event:issues.length?"重新评估：仍有 "+issues.length+" 项阻断条件":"重新评估通过，等待确认"}]}:row));
   setNotice(issues.length?"重新评估完成，仍有 "+issues.length+" 项问题。":"当前业务条件检查通过，请核对确认；未启动真实执行。");
  }
