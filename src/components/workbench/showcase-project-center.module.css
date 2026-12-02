@@ -45,6 +45,7 @@
 .status,.tag{display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:20px;padding:3px 8px;border-radius:4px;background:var(--panel);color:var(--muted);white-space:nowrap}
 .status:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .status[data-status="进行中"]{color:var(--blue);background:#62a9ff18}.status[data-status="待确认"]{color:var(--amber);background:#f4bf6418}.status[data-status="已完成"]{color:var(--green);background:#28c76f18}
+.status[data-status="已暂停"]{color:var(--amber);background:#f4bf6418}.status[data-status="已停止"]{color:var(--muted);background:color-mix(in srgb,var(--muted) 13%,transparent)}
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:6px;min-width:0;min-height:200px;display:flex;flex-direction:column;gap:12px;padding:18px}
 .card h3{margin:0;font-size:17px;line-height:24px;color:var(--title)}.card p{margin:0;color:var(--muted);line-height:22px;flex:1}
