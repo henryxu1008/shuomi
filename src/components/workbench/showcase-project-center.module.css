@@ -431,3 +431,5 @@
 .projectResourceReader[data-compact="true"] .projectResourceReaderBody{flex:0 1 auto;min-height:0;padding:18px 26px}
 .projectResourceReader[data-compact="true"] .projectResourceReaderSection{padding:8px 0;border:0}
 .projectResourceReaderFooter{display:flex;gap:8px;align-items:center;justify-content:flex-end}
+
+.projectSelectedTaskSteps{margin-top:12px;border-top:1px solid var(--line);padding-top:12px;min-width:0}.projectSelectedTaskSteps [data-task-steps]{gap:8px}.projectSelectedTaskSteps button{white-space:normal!important}
