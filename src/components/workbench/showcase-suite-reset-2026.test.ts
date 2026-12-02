@@ -40,7 +40,7 @@ describe("six-project acceptance suite",()=>{
   expect(skills).toHaveLength(4);
   expect(reports).toHaveLength(3);
   expect(new Set(projects.map((p:{status:string})=>p.status))).toEqual(new Set(["待确认","进行中","已完成","已归档"]));
-  expect(new Set(tasks.map((t:{state:string})=>t.state))).toEqual(new Set(["running","pending","completed","errors","scheduled"]));
+  expect(new Set(tasks.map((t:{state:string})=>t.state))).toEqual(new Set(["running","pending","completed","errors","scheduled","revision"]));
   expect(tasks.some((t:{state:string;paused?:boolean})=>t.state==="scheduled"&&t.paused===false)).toBe(true);
   expect(projects.every((p:{startedAt?:number})=>typeof p.startedAt==="number")).toBe(true);
   const known=new Set([...knowledge.items,...skills,...reports].map((x:{id:string})=>x.id).concat(["SIM-SDS-POD-TWO-20261126"]));
