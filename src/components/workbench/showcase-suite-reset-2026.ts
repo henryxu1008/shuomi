@@ -104,6 +104,42 @@ export function ensureCleanProjectTaskWorkspace(org:string,member:string):void{
  if(org!==ORG||member!==MEMBER)sessionStorage.setItem(rebuiltSuiteKey(org,member),"done");
  sessionStorage.setItem(marker,"done");
 }
+
+/**
+ * Approved clean-slate migration for the administrator's browser-local showcase.
+ * This is not a server-side deletion. Do not touch business or other tenant keys.
+ * Mark the old fixture seed as done before children read the cleared workspace.
+ * The two storage lifetimes are separate: opening a fresh tab must not erase
+ * conversations created in another tab after this one-time migration.
+ */
+export function clearLegacyAIShowcaseOnce(org:string,member:string):boolean{
+ if(typeof sessionStorage==="undefined"||org!==ORG||member!==MEMBER)return false;
+ const scope=encodeURIComponent(org)+":"+encodeURIComponent(member);
+ const marker="shuomi-ai-showcase-empty-v10:"+scope;
+ if(sessionStorage.getItem(marker)!=="done"){
+  sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,"[]");
+  sessionStorage.setItem("shuomi-task-center-clean-v1:"+org+":"+member,"[]");
+  sessionStorage.removeItem("shuomi-task-center-clean-v1");
+  sessionStorage.setItem("shuomi-showcase-knowledge-groups-clean-v1:"+org+":"+member,JSON.stringify({groups:[],items:[]}));
+  sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1","[]");
+  sessionStorage.setItem("shuomi-preview-enabled-skills-clean-v1","[]");
+  sessionStorage.setItem("shuomi-preview-skill-groups-clean-v1:"+scope,JSON.stringify({groups:[],assignments:{}}));
+  sessionStorage.setItem("shuomi-reports-clean-v1:"+scope,JSON.stringify({groups:[],reports:[]}));
+  sessionStorage.setItem("shuomi-project-multi-state-fixtures-v1:"+org+":"+member,"done");
+  sessionStorage.setItem("shuomi-project-final-acceptance-fixtures-v3:"+org+":"+member,"done");
+  sessionStorage.setItem("shuomi-ai-workbench-verified-reset-v8:"+scope,"done");
+  sessionStorage.setItem("shuomi-independent-archive-repair-v9:"+scope,"done");
+  sessionStorage.setItem(rebuiltSuiteKey(org,member),"done");
+  sessionStorage.setItem(marker,"done");
+ }
+ if(typeof localStorage!=="undefined"&&localStorage.getItem(marker)!=="done"){
+  localStorage.setItem(chatHistoryKey(org,member),"[]");
+  localStorage.removeItem(activeChatKey(org,member));
+  localStorage.setItem(marker,"done");
+ }
+ return true;
+}
+
 export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
  ensureCleanProjectTaskWorkspace(org,member);
  if(org!==ORG||member!==MEMBER||typeof sessionStorage==="undefined")return false;

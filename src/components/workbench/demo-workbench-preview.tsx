@@ -11,7 +11,7 @@ import {getDemoMembership} from "../../../showcase/demo-identity";
 import { hasRouteDetailPreview, RouteDetailPreview } from "./route-detail-preview";
 import {ShowcaseSelectedMarket} from "./showcase-selected-market";
 import {ChatNewPreview} from "./chat-new-preview";
-import {ensureRebuiltDemoSuite} from "./showcase-suite-reset-2026";
+import {clearLegacyAIShowcaseOnce,ensureRebuiltDemoSuite} from "./showcase-suite-reset-2026";
 import { ShowcaseActionDialog, type DemoGoal, type DemoDraft, type DemoDetail } from "./showcase-action-dialog";
 import { ShowcaseUploadedPreview } from "./showcase-uploaded-preview";
 import { AccountProfilePreview } from "./account-profile-preview";
@@ -95,9 +95,9 @@ export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
     sessionStorage.setItem(marker,"done");
    }
   }catch{/* Browser storage may be disabled; empty demo defaults remain available. */}
-  // Rebuild the authorized admin showcase once before children read their state.
-  // Never reset another organization/member, stores, products, orders or billing.
-  try{ensureRebuiltDemoSuite(props.organizationId??accountTenant.id,props.memberId??"admin")}catch(error){console.error("AI 演示空间初始化失败",error)}
+  // Clear the approved legacy admin showcase before mounting children.
+  // Other organization/member scopes and all business records stay unchanged.
+  try{const org=props.organizationId??accountTenant.id,member=props.memberId??"admin";if(!clearLegacyAIShowcaseOnce(org,member))ensureRebuiltDemoSuite(org,member)}catch(error){console.error("AI 演示空间初始化失败",error)}
   setAiResetReady(true);
  },[]);
  const [currentPath,setCurrentPath]=useState(props.pathname);

@@ -6,7 +6,7 @@ const stores=vi.hoisted(()=>[
 ]);
 vi.mock("./store-binding-demo",()=>({readDemoStoreBindings:()=>stores,demoStoreServiceActive:()=>true}));
 vi.mock("./showcase-collection-batches",()=>({readDemoCollectionBatches:()=>[{id:"SIM-SDS-POD-TWO-20261126",name:"POD 服装演示批次",products:[{id:"tee"}]}]}));
-import {ensureRebuiltDemoSuite,rebuiltSuiteKey,ensureCleanProjectTaskWorkspace,repairLegacyIndependentArchive} from "./showcase-suite-reset-2026";
+import {ensureRebuiltDemoSuite,rebuiltSuiteKey,ensureCleanProjectTaskWorkspace,repairLegacyIndependentArchive,clearLegacyAIShowcaseOnce} from "./showcase-suite-reset-2026";
 import {activeChatKey,chatHistoryKey} from "./showcase-chat-history";
 const org="SM-ENT-000001",member="admin",scope=org+":"+member;
 const load=(key:string)=>JSON.parse(sessionStorage.getItem(key)??"null");
@@ -132,5 +132,40 @@ describe("pre-v9 independent archive migration",()=>{
   const task={id:"suite-review-independent-archived",name:"我修改过的归档名称",
    scope:"用户项目",state:"completed",time:"历史",sourceKind:"store",sourceId:"store:SIM-ADMIN-03"} as const;
   expect(repairLegacyIndependentArchive(task as import("./showcase-task-center").ShowcaseTask)).toBe(task);
+ });
+});
+
+describe("approved empty AI showcase migration",()=>{
+ it("clears only admin preview records once and suppresses old fixture rebuilding",()=>{
+  const marker="shuomi-ai-showcase-empty-v10:"+scope;
+  localStorage.removeItem(marker);
+  const projectKey="shuomi-preview-projects-clean-v1:"+scope;
+  const taskKey="shuomi-task-center-clean-v1:"+scope;
+  const storeKey="shuomi:store-product-snapshot-demo:v1:"+org+":SIM-ADMIN-01";
+  const otherKey="shuomi-task-center-clean-v1:other:member";
+  sessionStorage.setItem(projectKey,'[{"id":"old"}]');
+  sessionStorage.setItem(taskKey,'[{"id":"old"}]');
+  sessionStorage.setItem(storeKey,"untouched");
+  sessionStorage.setItem(otherKey,"untouched");
+  localStorage.setItem(chatHistoryKey(org,member),'[{"id":"old-chat"}]');
+  localStorage.setItem(activeChatKey(org,member),'{"id":"old"}');
+  expect(clearLegacyAIShowcaseOnce("other","member")).toBe(false);
+  expect(clearLegacyAIShowcaseOnce(org,member)).toBe(true);
+  expect(load(projectKey)).toEqual([]);
+  expect(load(taskKey)).toEqual([]);
+  expect(load("shuomi-showcase-knowledge-groups-clean-v1:"+scope)).toEqual({groups:[],items:[]});
+  expect(load("shuomi-preview-personal-skills-clean-v1")).toEqual([]);
+  expect(load("shuomi-reports-clean-v1:"+scope)).toEqual({groups:[],reports:[]});
+  expect(localStorage.getItem(chatHistoryKey(org,member))).toBe("[]");
+  expect(localStorage.getItem(activeChatKey(org,member))).toBeNull();
+  expect(sessionStorage.getItem(storeKey)).toBe("untouched");
+  expect(sessionStorage.getItem(otherKey)).toBe("untouched");
+  expect(ensureRebuiltDemoSuite(org,member)).toBe(false);
+  sessionStorage.setItem(projectKey,'[{"id":"new"}]');
+  localStorage.setItem(chatHistoryKey(org,member),'[{"id":"new-chat"}]');
+  clearLegacyAIShowcaseOnce(org,member);
+  expect(load(projectKey)).toEqual([{id:"new"}]);
+  expect(localStorage.getItem(chatHistoryKey(org,member))).toBe('[{"id":"new-chat"}]');
+  localStorage.removeItem(marker);
  });
 });
