@@ -446,3 +446,5 @@
 .projectWorkspaceTaskHeader p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 @media(max-width:700px){.projectWorkspacePanel:first-child{padding:15px}.projectWorkspaceResource{padding:10px 12px}}
 
+
+.status[data-status="评估中"]{color:var(--amber);background:#f4bf6418}.projectDialog:has([data-evaluation-detail])>div[data-evaluation-detail]{min-height:0;flex:1;overflow:auto}
