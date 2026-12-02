@@ -760,3 +760,6 @@
 .productEditForm input:focus{border-color:var(--st-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--st-accent) 20%,transparent)}
 .productEditForm p{margin:0;color:var(--st-muted);font-size:12px;line-height:1.65}
 .productEditForm p[role=alert]{color:#e86b73;font-weight:600}
+
+/* Highlight only the verified SKU reached from a project inventory task. */
+.productDataTable tr[data-inventory-target="true"]{outline:2px solid var(--primary,#7367f0);outline-offset:-2px;background:color-mix(in srgb,var(--primary,#7367f0) 7%,transparent)}
