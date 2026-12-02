@@ -287,7 +287,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
   }
   // Fresh, clearly marked showcase conversations test recent/saved navigation.
   // The active composer is intentionally blank, with no inherited store or project.
-  try{localStorage.setItem(chatHistoryKey(org,member),JSON.stringify([
+  try{const previous=JSON.parse(localStorage.getItem(chatHistoryKey(org,member))||"[]");localStorage.setItem(chatHistoryKey(org,member),JSON.stringify([...(Array.isArray(previous)?previous:[]),
    {id:"suite-review-chat-pod",title:"POD 服装审核流程（演示）",description:"从需求规划到印花、SKU 与商品图核验的演示会话。",time:"模拟记录",favorite:false,
     snapshot:{id:"suite-review-chat-pod",chatActive:true,stores:[],resources:[],messages:[
      {id:1,role:"user",text:"规划 POD 服装印花审核、SKU 关联和产品图检查"},
@@ -299,16 +299,17 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
      {id:4,role:"assistant",text:"演示调研：使用现有货盘的可核验字段，生成带来源说明的报告草稿。"}
     ]}}
   ]))}catch{/* Chat history may be disabled, but other mock records still initialize. */}
-  sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,JSON.stringify(projects));
-  sessionStorage.setItem("shuomi-task-center-clean-v1:"+org+":"+member,JSON.stringify(rows));
-  sessionStorage.removeItem("shuomi-task-center-clean-v1");
-  sessionStorage.setItem("shuomi-showcase-knowledge-groups-clean-v1:"+org+":"+member,JSON.stringify({groups:[],items:knowledge}));
-  sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1",JSON.stringify(skills));
-  sessionStorage.setItem("shuomi-preview-enabled-skills-clean-v1","[]");
-  sessionStorage.setItem("shuomi-preview-skill-groups-clean-v1:"+scope,JSON.stringify({groups:[],assignments:{}}));
-  sessionStorage.setItem("shuomi-reports-clean-v1:"+scope,JSON.stringify({groups:[],reports}));
-  sessionStorage.setItem("shuomi-preview-project-groups-clean-v1","[]");
-  // Stop all older automatic fixture paths from repopulating the five modules.
+  
+   const keptArray=(key:string):unknown[]=>{try{const x:unknown=JSON.parse(sessionStorage.getItem(key)||"[]");return Array.isArray(x)?x:[]}catch{return []}};
+   const savedKnowledge=(()=>{try{return JSON.parse(sessionStorage.getItem("shuomi-showcase-knowledge-groups-clean-v1:"+org+":"+member)||"{}")}catch{return {}}})();
+   const savedReports=(()=>{try{return JSON.parse(sessionStorage.getItem("shuomi-reports-clean-v1:"+scope)||"{}")}catch{return {}}})();
+   sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,JSON.stringify([...keptArray("shuomi-preview-projects-clean-v1:"+scope),...projects]));
+   sessionStorage.setItem("shuomi-task-center-clean-v1:"+org+":"+member,JSON.stringify([...keptArray("shuomi-task-center-clean-v1:"+org+":"+member),...rows]));
+   sessionStorage.removeItem("shuomi-task-center-clean-v1");
+   sessionStorage.setItem("shuomi-showcase-knowledge-groups-clean-v1:"+org+":"+member,JSON.stringify({groups:savedKnowledge.groups??[],items:[...(Array.isArray(savedKnowledge.items)?savedKnowledge.items:[]),...knowledge]}));
+   sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1",JSON.stringify([...keptArray("shuomi-preview-personal-skills-clean-v1"),...skills]));
+   sessionStorage.setItem("shuomi-reports-clean-v1:"+scope,JSON.stringify({groups:savedReports.groups??[],reports:[...(Array.isArray(savedReports.reports)?savedReports.reports:[]),...reports]}));
+   // Stop all older automatic fixture paths from repopulating the five modules.
   sessionStorage.setItem("shuomi-project-multi-state-fixtures-v1:"+org+":"+member,"done");
   sessionStorage.setItem("shuomi-project-final-acceptance-fixtures-v3:"+org+":"+member,"done");
   sessionStorage.setItem(marker,"done");
