@@ -20,6 +20,18 @@ describe("project tasks follow a single confirmed sequence",()=>{
   expect(rows.filter(isFiniteExecutionTask).map(row=>row.id)).toEqual(["step-one","step-two"]);
   expect(firstIncompleteTaskIndex(rows.filter(isFiniteExecutionTask))).toBe(1);
  });
+ it("counts explicitly sequenced analysis tasks but excludes continuous monitoring",()=>{
+  const rows=orderedProjectTasks([
+   {id:"store-check",sequence:1,state:"completed"},
+   {id:"analysis-stage",sequence:2,state:"pending",sourceKind:"analysis"},
+   {id:"background-analytics",state:"running",sourceKind:"analysis"}
+  ]);
+  const finite=rows.filter(isFiniteExecutionTask);
+  expect(finite.map(row=>row.id)).toEqual(["store-check","analysis-stage"]);
+  expect(firstIncompleteTaskIndex(finite)).toBe(1);
+  const summary=summarizeProjectWorkflow({status:"进行中"} as PreviewProject,rows.map(row=>({...row,description:row.id})));
+  expect(summary).toMatchObject({total:2,completed:1,status:"待确认",progress:50});
+ });
  it("does not make a project wait for a future task while current step runs",()=>{
   const project={status:"进行中"} as PreviewProject;
   const tasks=[
