@@ -87,6 +87,8 @@ test("project detail shows selected-task resources and only final report in comp
  await expect(detail.getByRole("heading",{name:"项目成果"})).toBeVisible();
  await expect(detail.getByText(/最终报告 ·/)).toHaveCount(0);
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
+  await openProjects(page);
+  await expect(page.locator('tr[data-project-id="suite-review-project-finished"]')).toBeVisible();
   await page.locator('tr[data-project-id="suite-review-project-finished"]').getByRole("button",{name:"查看详情",exact:true}).click();
  const result=page.getByRole("dialog",{name:"项目详情"});
  await expect(result.getByText("最终报告 · 加拿大站绑定身份核验内部报告（演示）")).toBeVisible();
@@ -179,8 +181,9 @@ test("pending project resources and task progress always open a visible reader",
  await expect(reader).toBeVisible();
  await reader.getByRole("button",{name:"关闭资源内容"}).click();
  await expect(reader).toHaveCount(0);
- await expect(detail.getByRole("button",{name:"查看进度"})).toHaveCount(0);
  await expect(detail.getByRole("button",{name:/^(去确认|查看进度|查看缺失来源)$/}).first()).toBeVisible();
+ // Only the next actionable step can offer a progress reader, not future steps.
+ await expect(detail.locator('[data-task-id][data-step="future"]').getByRole("button",{name:"查看进度"})).toHaveCount(0);
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
  await page.locator('tr[data-project-id="suite-review-project-pod"]').getByRole("button",{name:"查看详情"}).click();
  const podDetail=page.getByRole("dialog",{name:"项目详情"});
@@ -207,7 +210,7 @@ test("paused and stopped are lifecycle controls, not extra project execution sta
  await detail.getByRole("button",{name:"项目管理"}).click();
  await expect(detail.getByRole("menuitem",{name:"再次执行"})).toBeVisible();
  await expect(detail.getByRole("menuitem",{name:"复制项目"})).toBeVisible();
- await expect(detail.locator("[data-status]")).not.toHaveAttribute("data-status","已停止");
+ await expect(detail.locator('[data-status="已停止"]')).toHaveCount(0);
 });
 test("archived stand-alone task can be restored and removed without touching projects",async({page})=>{
  await page.goto(root+"/ai/tasks/archived");
@@ -277,7 +280,7 @@ test("legacy running task without resource snapshot opens compact audit and offe
  await expect(reader.getByText(/未保存执行时快照/)).toBeVisible();
  await expect(reader.getByText(/\\\\n/)).toHaveCount(0);
  await reader.getByRole("button",{name:"查看当前资源（非执行历史）"}).click();
- await expect(reader.getByText(/V1/)).toBeVisible();
+ await expect(reader.getByText("当前 V1 · 非执行历史",{exact:true})).toBeVisible();
  await expect(reader.getByText(/先审核印花/)).toBeVisible();
 });
 
@@ -317,7 +320,7 @@ test("project and task details read one shared execution step timeline",async({p
  await expect(projectSteps.getByText("任务执行步骤")).toBeVisible();
  await expect(projectSteps.locator('[data-step-id="suite-review-task-pod-2:step:1"]')).toHaveCount(1);
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
- await page.goto(root+"/ai/tasks");
+ await page.goto(root+"/ai/tasks/pending");
  const row=page.locator('[data-task-state]').filter({hasText:"核对已登记POD印花审核记录"}).first();
  await row.getByRole("button",{name:"查看详情"}).click();
  const taskDialog=page.getByRole("dialog",{name:"任务详情"});

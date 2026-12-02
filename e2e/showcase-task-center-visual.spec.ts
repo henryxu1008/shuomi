@@ -119,6 +119,7 @@ test("task lifecycle preserves review conversation, handles retry and retains co
  await executorEvent(page,"e2e-pending",{state:"completed",progress:100,result:"演示分析结果"},"执行器报告完成");
  await page.goto(base+"/completed");
  await taskAction(task);
+ await dialog.getByText("其他资料与执行记录",{exact:true}).click();
  await expect(dialog.getByText("执行结果",{exact:true})).toBeVisible();
  await expect(dialog.getByText("处理记录",{exact:true})).toBeVisible();
 });
@@ -149,7 +150,9 @@ test("schedule exposes an independent executor record in plan history",async({pa
  await executorEvent(page,"e2e-plan-run",{state:"completed",progress:100,result:"演示经营简报"},"执行器报告完成");
  await page.goto(base+"/scheduled");
  await taskAction(plan,"查看详情");
+ await dialog.getByText("其他资料与执行记录",{exact:true}).click();
  await dialog.getByRole("button",{name:/每日店铺经营简报 · 本次执行 · 已完成/}).click();
+ if(!await dialog.getByText("执行结果",{exact:true}).isVisible())await dialog.getByText("其他资料与执行记录",{exact:true}).click();
  await expect(dialog.getByText("执行结果",{exact:true})).toBeVisible();
 });
 

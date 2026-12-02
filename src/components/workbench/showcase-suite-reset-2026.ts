@@ -230,7 +230,13 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
      task.executionSteps=[{id:task.id+":step:1",title:"选择原始商品上传记录",state:"revision",sourceRequired:true}];}
     if(task.id==="suite-review-independent-scheduled"){task.paused=true;task.startedAt=undefined;task.history=[];task.result=undefined;
      task.executionSteps=[{id:task.id+":step:1",title:"等待后台调度与授权",state:"scheduled"}];}
-    if(task.id==="suite-review-independent-archived"){link(task,ukStore);task.name="英国站绑定身份核验归档";task.archivedAt=ukStore?.state==="completed"?now:undefined;}
+    if(task.id==="suite-review-independent-archived"){
+     // Independent archived records must remain detached from business sources,
+     // otherwise guarded restore and deletion cannot work.
+     task.executionSteps=[{id:task.id+":step:1",title:"归档历史内容核验结果",
+       state:"completed",result:task.result,completedAt:task.startedAt,
+       logs:[{at:nowISO,event:"历史独立演示结果已归档；没有关联业务对象"}]}];
+    }
    }
 
   const projectDefs=[
