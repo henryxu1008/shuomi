@@ -227,7 +227,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
   // Strict referential checks prevent broken resource names and foreign store IDs.
   const ids=new Set([...knowledge.map(k=>k.id),...skills.map(sk=>sk.id),...reports.map(r=>r.id),...(batch?[batch.id]:[])]);
   for(const row of rows){
-   if(!projects.some(p=>p.id===row.projectId))throw new Error("找不到演示任务归属项目："+row.id);
+   if(row.projectId&&!projects.some(p=>p.id===row.projectId))throw new Error("找不到演示任务归属项目："+row.id);
    if(row.resourceIds?.some(id=>!ids.has(id)))throw new Error("演示任务资源缺失："+row.id);
   }
   for(const project of projects){
