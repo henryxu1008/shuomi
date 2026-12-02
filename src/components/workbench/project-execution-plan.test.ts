@@ -14,7 +14,7 @@ vi.mock("./showcase-task-center",()=>({
 vi.mock("./showcase-knowledge-groups",()=>({readKnowledgeState:()=>({items:[{id:"known-1",name:"平台规则",description:"测试知识",version:1},{id:"known-history",name:"最新规则",description:"新正文V3",version:3,versions:[{version:2,name:"旧规则V2",description:"锁定的旧正文V2"}]}]})}));
 vi.mock("./showcase-skill-library",()=>({readPersonalPreviewSkills:()=>[{id:"skill-1",name:"测试技能",description:"测试步骤",version:1}]}));
 vi.mock("./showcase-report-center",()=>({readPreviewReports:()=>({reports:[{id:"report-1",title:"测试报告",summary:"测试结论",version:1}]})}));
-import {confirmPlannedProject,suggestStageResourceIds} from "./project-execution-plan";
+import {confirmPlannedProject,suggestStageResourceIds,freezeLinkedResourceSnapshots} from "./project-execution-plan";
 beforeEach(()=>{
  store.projects=[{id:"p1",name:"测试项目",status:"待确认",started:false,scope:"SHEIN美国站",
   links:[{kind:"store",id:"SIM-ADMIN-01"},{kind:"knowledge",id:"known-1"}],
@@ -78,6 +78,17 @@ describe("AI project plan confirmation",()=>{
   project.links=[{kind:"knowledge",id:"known-history@V99",resourceType:"knowledge-history",version:"V99"}];
   expect(confirmPlannedProject("org","admin","p1").ok).toBe(false);
   expect(store.tasks).toHaveLength(0);
+ });
+ it("freezes independent Chat task and schedule references to the exact selected version",()=>{
+  const links=[{kind:"knowledge" as const,id:"known-history@V2",label:"旧规则V2",version:"V2",status:"演示可引用" as const}];
+  const result=freezeLinkedResourceSnapshots("org","admin",links);
+  expect(result.missing).toEqual([]);
+  expect(result.snapshots).toEqual([expect.objectContaining({id:"known-history@V2",version:2,description:"锁定的旧正文V2"})]);
+ });
+ it("refuses archived or missing historical versions instead of silently using current content",()=>{
+  const result=freezeLinkedResourceSnapshots("org","admin",[{kind:"knowledge",id:"known-history@V99",label:"未知版本",version:"V99",status:"演示可引用"}]);
+  expect(result.snapshots).toEqual([]);
+  expect(result.missing).toEqual(["未知版本 · V99"]);
  });
  it("requires an AI plan with explicit steps and refuses archived projects",()=>{
   store.projects[0].stages=[];
