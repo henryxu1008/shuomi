@@ -45,15 +45,29 @@ export function confirmPlannedProject(org:string,member:string,id:string):{ok:bo
  const skills=readPersonalPreviewSkills(org,member);
  const reports=readPreviewReports(org,member).reports;
  const snapshots:ProjectResourceSnapshot[]=(project.links??[]).flatMap(link=>{
-  const version=link.version?.match(/^V?(\d+)$/i);const pinnedVersion=version?Number(version[1]):null;
-  const freeze=(kind:ProjectResourceSnapshot["kind"],name:string,currentVersion:number,description:string,definition:ProjectResourceSnapshot["definition"],versions?:{version:number;name:string;description?:string;definition?:ProjectResourceSnapshot["definition"];deletedAt?:number}[]):ProjectResourceSnapshot[]=>{
-   if(pinnedVersion!==null&&pinnedVersion!==currentVersion){const previous=versions?.find(v=>v.version===pinnedVersion&&!v.deletedAt);return previous?[{kind,id:link.id,name:previous.name,version:pinnedVersion,description:previous.description??"",definition:previous.definition}]:[];}
-   return [{kind,id:link.id,name,version:currentVersion,description,definition}];
+  if(!["knowledge","skill","report"].includes(link.kind))return [];
+  const explicit=link.version?.match(/^V(\\d+)$/i);
+  const historyId=link.id.match(/^(.*)@V(\\d+)$/i);
+  const pinnedVersion=explicit?Number(explicit[1]):historyId?Number(historyId[2]):null;
+  const sourceId=historyId?.[1]??link.id;
+  const resolveItem=()=>{
+   if(link.kind==="knowledge")return knowledge.find(item=>item.id===sourceId);
+   if(link.kind==="skill")return skills.find(item=>item.id===sourceId||item.name===sourceId||"personal:"+item.name===sourceId);
+   return reports.find(item=>item.id===sourceId);
   };
-  if(link.kind==="knowledge"){const x=knowledge.find(item=>item.id===link.id);return x?freeze("knowledge",x.name,x.version??1,x.description,x.definition,x.versions):[];}
-  if(link.kind==="skill"){const x=skills.find(item=>item.id===link.id||item.name===link.id);return x?freeze("skill",x.name,x.version??1,x.description,x.definition,x.versions):[];}
-  if(link.kind==="report"){const x=reports.find(item=>item.id===link.id);return x?freeze("report",x.title,x.version??1,x.summary,x.definition,x.versions):[];}
-  return [];
+  const item=resolveItem();
+  if(!item||item.archivedAt||item.deletedAt)return [];
+  const kind=link.kind as ProjectResourceSnapshot["kind"];
+  const currentVersion=item.version??1;
+  const currentName="title"in item?item.title:item.name;
+  const currentDescription="summary"in item?item.summary:item.description;
+  const currentDefinition=item.definition;
+  if(pinnedVersion!==null){
+   const previous=item.versions?.find(v=>v.version===pinnedVersion&&!v.deletedAt&&!v.archivedAt);
+   if(previous)return [{kind,id:link.id,name:previous.name,version:pinnedVersion,description:previous.description??"",definition:previous.definition}];
+   if(pinnedVersion!==currentVersion)return [];
+  }
+  return [{kind,id:link.id,name:currentName,version:currentVersion,description:currentDescription,definition:currentDefinition}];
  });
  const prior=all.filter(task=>task.projectId===id);
  // Do not overwrite or duplicate an existing task, including a task with an in-flight result.
