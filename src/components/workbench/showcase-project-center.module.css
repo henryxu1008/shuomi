@@ -421,10 +421,7 @@
 .projectResourceReaderFooter{padding:12px 25px;border-top:1px solid var(--line);text-align:right}
 @media(max-width:820px){.projectResourceReaderBody{padding:14px;display:block}.projectReportOutline{position:static;width:auto;margin-bottom:16px}.projectResourceReaderBody[data-resource-type="report"] .projectResourceReaderSections{padding:12px}}
 
-/* Resource name stays readable; actions occupy their own compact, right-aligned row. */
-.projectWorkspaceResource{display:grid;grid-template-columns:repeat(2,max-content);justify-content:end;column-gap:8px;row-gap:6px;align-items:start}
-.projectWorkspaceResource>span{grid-column:1/-1;min-width:0;width:100%;line-height:1.65}
-.projectWorkspaceResource>button{justify-self:end;margin:0;min-width:68px}
+
 
 /* Audit-only resource view should not look like a blank full-height document. */
 .projectResourceReader[data-compact="true"]{height:auto;max-height:min(560px,85dvh)}
@@ -432,4 +429,20 @@
 .projectResourceReader[data-compact="true"] .projectResourceReaderSection{padding:8px 0;border:0}
 .projectResourceReaderFooter{display:flex;gap:8px;align-items:center;justify-content:flex-end}
 
-.projectSelectedTaskSteps{margin-top:12px;border-top:1px solid var(--line);padding-top:12px;min-width:0}.projectSelectedTaskSteps [data-task-steps]{gap:8px}.projectSelectedTaskSteps button{white-space:normal!important}
+/* Project detail presents the TASK hierarchy. Execution-step timelines remain
+   exclusively in the Task Center, which owns their precise audit history. */
+.projectWorkspacePanel:first-child{padding:18px 16px}
+.projectWorkspacePanel section.projectResourceListSection{padding:0;margin:0;border:0}
+.projectResourceListSection h4{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.projectWorkspaceResourceList{border:1px solid var(--line);border-radius:9px;background:var(--panel);overflow:hidden}
+.projectWorkspaceResource{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:54px;margin:0;padding:10px 11px;border-bottom:1px solid var(--line)}
+.projectWorkspaceResource:last-child{border-bottom:0}
+.projectWorkspaceResourceIdentity{display:grid;grid-template-columns:54px minmax(0,1fr);gap:8px;align-items:start;min-width:0}
+.projectWorkspaceResource .projectResourceKind{display:inline-flex;align-items:center;justify-content:center;width:54px;min-height:24px;margin:0;padding:3px 4px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--title);font-size:12px;line-height:16px;font-weight:600;white-space:nowrap}
+.projectWorkspaceResourceName{min-width:0;color:var(--text);font-size:13px;font-weight:500;line-height:1.55;overflow-wrap:anywhere}
+.projectWorkspaceResourceStatus{grid-column:2;font-size:11px;color:var(--muted);line-height:1.4}
+.projectWorkspaceResourceActions{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:5px;flex:none}
+.projectWorkspaceResourceActions button{font-size:12px!important;min-width:66px;min-height:28px!important;padding:4px 8px!important;white-space:nowrap}
+.projectWorkspaceTaskHeader p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+@media(max-width:700px){.projectWorkspacePanel:first-child{padding:15px}.projectWorkspaceResource{padding:10px 12px}}
+

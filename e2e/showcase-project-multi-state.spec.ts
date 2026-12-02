@@ -310,17 +310,17 @@ test("UK inventory exception deep-link focuses the right SKU and saved demo edit
  await expect(detail.locator('[data-task-id="suite-review-task-stopped-1"]')).toContainText("已完成");
 });
 
-test("project and task details read one shared execution step timeline",async({page})=>{
+test("project shows task-level progress while detailed execution steps remain in Task Center",async({page})=>{
  await openProjects(page);
  const project=page.locator('tr[data-project-id="suite-review-project-pod"]');
  await project.getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
  const task=detail.locator('[data-task-id="suite-review-task-pod-2"]');
  await task.click();
- const projectSteps=detail.locator('[data-task-steps="suite-review-task-pod-2"]');
- await expect(projectSteps).toBeVisible();
- await expect(projectSteps.getByText("任务执行步骤")).toBeVisible();
- await expect(projectSteps.locator('[data-step-id="suite-review-task-pod-2:step:1"]')).toHaveCount(1);
+ await expect(detail.locator("[data-task-steps]")).toHaveCount(0);
+ await expect(detail.getByText("任务执行步骤")).toHaveCount(0);
+ await expect(task).toHaveAttribute("data-selected","true");
+ await expect(detail.getByRole("heading",{name:"当前任务资源"})).toBeVisible();
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
  await page.goto(root+"/ai/tasks/pending");
  const row=page.locator('[data-task-state]').filter({hasText:"核对已登记POD印花审核记录"}).first();
@@ -331,4 +331,23 @@ test("project and task details read one shared execution step timeline",async({p
  await expect(taskSteps.locator('[data-step-id="suite-review-task-pod-2:step:1"]')).toHaveCount(1);
  await expect(taskDialog.getByText("当前任务资源")).toBeVisible();
  await expect(taskDialog.getByText("任务成果")).toBeVisible();
+});
+
+test("project resource badges and names align in one compact column without overflow",async({page})=>{
+ await page.setViewportSize({width:1480,height:900});
+ await openProjects(page);
+ await page.locator('tr[data-project-id="suite-review-project-growth"]').getByRole("button",{name:"查看详情"}).click();
+ const dialog=page.getByRole("dialog",{name:"项目详情"});
+ const resources=dialog.locator("[data-project-resource]");
+ await expect(resources).toHaveCount(4);
+ const measurements=await resources.evaluateAll(nodes=>nodes.map(node=>{
+  const badge=node.querySelector('[class*="projectResourceKind"]');
+  const name=node.querySelector('[class*="projectWorkspaceResourceName"]');
+  const row=node.getBoundingClientRect(),tag=badge?.getBoundingClientRect(),label=name?.getBoundingClientRect();
+  return {rowWidth:row.width,scrollWidth:node.scrollWidth,badgeX:tag?.x,labelX:label?.x,tagVisible:!!tag&&tag.width>0,labelVisible:!!label&&label.width>0};
+ }));
+ expect(measurements.every(x=>x.tagVisible&&x.labelVisible&&x.scrollWidth<=x.rowWidth+2)).toBe(true);
+ expect(Math.max(...measurements.map(x=>x.badgeX!))-Math.min(...measurements.map(x=>x.badgeX!))).toBeLessThan(2);
+ expect(Math.max(...measurements.map(x=>x.labelX!))-Math.min(...measurements.map(x=>x.labelX!))).toBeLessThan(2);
+ await expect(dialog.locator("[data-task-steps]")).toHaveCount(0);
 });

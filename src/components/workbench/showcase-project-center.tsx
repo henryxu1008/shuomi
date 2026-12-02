@@ -16,7 +16,6 @@ import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo
 import {inspectProjectStoreReadiness} from "./project-store-readiness";
 import {projectStoreDestination} from "./project-store-destination";
 import {resolveProjectOperation,type ProjectRoute} from "./project-operation-router";
-import {TaskExecutionSteps} from "./task-execution-step-view";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 import {reconcileSixDemoProjects} from "./showcase-project-reconcile";
@@ -299,7 +298,12 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  </div>
  <div className={s.projectWorkspaceColumns}>
  <aside className={s.projectWorkspacePanel}><h3>当前任务资源</h3><p className={s.projectTaskResourceHint}>任务 {selectedIndex+1} · {selectedExecutionTask?.name??selectedPlannedStage?.title??"项目规划"}</p>
- <section><h4>关联资源</h4>{resolvedResourceLinks.filter(link=>(link.kind==="store"||selectedResourceIds.includes(link.id))&&!(link.kind==="report"&&linkedReports.some(report=>report.id===link.id))).map(link=><div className={s.projectWorkspaceResource} key={link.kind+link.id}><span><b className={s.projectResourceKind}>{({store:"店铺",batch:"商品批次",product:"商品",data:"数据",knowledge:"知识库",skill:"技能",agent:"智能体",tool:"工具",module:"业务模块",report:"报告"} as Record<string,string>)[link.kind]??"资源"}</b>{link.label}{link.status!=="演示可引用"&&<small> · {link.status}</small>}</span>{["skill","knowledge","report"].includes(link.kind)&&link.status==="演示可引用"&&<button type="button" onClick={()=>previewResource(link.kind,link.id,selectedExecutionTask)}>查看内容</button>}{!detail.started&&detail.status!=="已归档"&&<button type="button" onClick={()=>setUnlinkTarget({kind:link.kind,id:link.id,label:link.label})}>移除</button>}</div>)}
+ <section className={s.projectResourceListSection}><h4>关联资源</h4><div className={s.projectWorkspaceResourceList}>{resolvedResourceLinks.filter(link=>(link.kind==="store"||selectedResourceIds.includes(link.id))&&!(link.kind==="report"&&linkedReports.some(report=>report.id===link.id))).map(link=><div className={s.projectWorkspaceResource} data-project-resource={link.kind} key={link.kind+link.id}>
+ <div className={s.projectWorkspaceResourceIdentity}><b className={s.projectResourceKind}>{({store:"店铺",batch:"商品批次",product:"商品",data:"数据",knowledge:"知识库",skill:"技能",agent:"智能体",tool:"工具",module:"业务模块",report:"报告"} as Record<string,string>)[link.kind]??"资源"}</b><span className={s.projectWorkspaceResourceName} title={link.label}>{link.label}</span>{link.status!=="演示可引用"&&<small className={s.projectWorkspaceResourceStatus}>{link.status}</small>}</div>
+ {((["skill","knowledge","report"].includes(link.kind)&&link.status==="演示可引用")||(!detail.started&&detail.status!=="已归档"))&&<div className={s.projectWorkspaceResourceActions}>
+ {["skill","knowledge","report"].includes(link.kind)&&link.status==="演示可引用"&&<button type="button" onClick={()=>previewResource(link.kind,link.id,selectedExecutionTask)}>查看内容</button>}
+ {!detail.started&&detail.status!=="已归档"&&<button type="button" onClick={()=>setUnlinkTarget({kind:link.kind,id:link.id,label:link.label})}>移除</button>}
+ </div>}</div>)}</div>
  {!resolvedResourceLinks.some(link=>(link.kind==="store"||selectedResourceIds.includes(link.id))&&!(link.kind==="report"&&linkedReports.some(report=>report.id===link.id)))&&<p className={s.projectTaskResourceHint}>当前任务无需额外引用资料。</p>}{!detail.started&&detail.status!=="已归档"&&<div className={s.projectWorkspaceTools}>{([{kind:"store",label:"店铺"},{kind:"knowledge",label:"知识库"},{kind:"skill",label:"技能"},{kind:"report",label:"报告"},{kind:"batch",label:"批次"}] as const).map(x=><button type="button" key={x.kind} onClick={()=>setResourcePicker(x.kind)}>+{x.label}</button>)}</div>}</section>
  </aside>
  <section className={s.projectWorkspacePanel} aria-label="任务分解与执行"><div className={s.projectWorkspaceTitle}><h3>任务分解与执行</h3><small>{detail.started?"按顺序执行":"规划阶段 · 尚未执行"}</small></div>
@@ -310,7 +314,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  {task&&done&&<button type="button" data-testid="project-task-operation" onClick={event=>{event.stopPropagation();openPlannedTask(task)}}>查看结果</button>}
  {task&&active&&task.state==="running"&&<button type="button" onClick={event=>{event.stopPropagation();setResultPreview(task)}}>查看进度</button>}
  {task&&active&&!done&&["pending","revision","errors"].includes(task.state)&&detail.lifecycle!=="paused"&&detail.lifecycle!=="stopped"&&detail.status!=="已归档"&&<button type="button" data-testid="project-task-operation" className={s.primary} onClick={event=>{event.stopPropagation();openPlannedTask(task)}}>{task.executionSteps?.some(step=>step.sourceRequired&&!step.sourceId)?"查看缺失来源":task.state==="errors"?"去处理":"去确认"}</button>}
- </div>{task&&selectedIndex===index&&<div className={s.projectSelectedTaskSteps} onClick={event=>event.stopPropagation()}><TaskExecutionSteps compact task={task} onAction={()=>openPlannedTask(task)}/></div>}</article>})}
+ </div></article>})}
  {!detail.started&&detail.status!=="已归档"&&<div className={s.projectPlanFooter}><button type="button" onClick={()=>{close();router.push("/workbench/ai/chat/new?preview=1&projectMode=plan&projectId="+encodeURIComponent(detail.id))}}>修改项目计划</button><button type="button" className={s.primary} disabled={!detail.stages?.length} onClick={startManualExecution}>确认计划并启动</button></div>}</section>
  <section className={s.projectWorkspacePanel}><h3>项目成果</h3>
  <div className={s.projectWorkspaceResult}><strong>{projectCompleted?"已完成":"执行进度"}</strong><p className={s.projectTaskResourceHint}>{summary.completed}/{summary.total} 项任务完成 · {derivedProgress??0}%</p><div className={s.projectProgressTrack}><span style={{width:(derivedProgress??0)+"%"}}/></div></div>
