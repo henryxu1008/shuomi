@@ -52,7 +52,9 @@ describe("demo marketplace collection batches are private to each account and co
   expect(readDemoCollectionBatches("tenant-A","seller-2")).toHaveLength(0);
   expect(readDemoCollectionBatches("tenant-B","seller-1")).toHaveLength(0);
   expect(()=>addSelectedCatalogProducts("tenant-A","seller-1",[entry],{kind:"existing",id:first.id})).toThrow("所选商品与 SKU 已全部存在该批次");
-  expect(()=>addSelectedCatalogProducts("tenant-A","seller-2",[entry],{kind:"existing",id:first.id})).toThrow("无权操作");
+  expect(()=>addSelectedCatalogProducts("tenant-A","seller-2",[entry],{kind:"existing",id:first.id})).toThrow("所选批次不存在或不属于当前账户");
+  expect(readDemoCollectionBatches("tenant-A","seller-1").find(b=>b.id===first.id)?.products).toEqual(first.products);
+  expect(readDemoCollectionBatches("tenant-A","seller-2")).toHaveLength(0);
   const second=selectedCatalogFixtures[1];
   const copied={...entry,id:"COLLECT-"+second.id,name:second.name,sku:second.skus[0].id,
    supplyProductId:second.id,supplySkuId:second.skus[0].id};
