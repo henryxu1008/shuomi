@@ -15,6 +15,11 @@ describe("project tasks follow a single confirmed sequence",()=>{
   expect(rows.filter(isFiniteExecutionTask)).toHaveLength(3);
   expect(firstIncompleteTaskIndex(rows.map(x=>({...x,state:"completed"})))).toBe(-1);
  });
+ it("does not treat a periodic execution result as a sequential project step",()=>{
+  const rows=orderedProjectTasks([{id:"plan-run",state:"completed",planId:"schedule-1",sequence:0},{id:"step-one",state:"completed",sequence:1},{id:"step-two",state:"pending",sequence:2}]);
+  expect(rows.filter(isFiniteExecutionTask).map(row=>row.id)).toEqual(["step-one","step-two"]);
+  expect(firstIncompleteTaskIndex(rows.filter(isFiniteExecutionTask))).toBe(1);
+ });
  it("does not make a project wait for a future task while current step runs",()=>{
   const project={status:"进行中"} as PreviewProject;
   const tasks=[
