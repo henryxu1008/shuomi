@@ -4,10 +4,12 @@ const fixtures=vi.hoisted(()=>({
  stores:[] as Array<Record<string,unknown>>,
  listings:[] as Array<Record<string,unknown>>,
  orders:[] as Array<Record<string,unknown>>,
+ snapshot:null as null|{simulated:true;rows:Array<{platformProductId:string;sku:string;name:string;stock:number;demoEditedAt?:string}>},
 }));
 vi.mock("./store-binding-demo",()=>({readDemoStoreBindings:()=>fixtures.stores}));
 vi.mock("./listing/showcase-upload-tasks",()=>({readShowcaseUploadTasks:()=>fixtures.listings,showcaseUploadTasksEvent:"shuomi:listing-upload-tasks-updated"}));
 vi.mock("./stores/showcase-order-demo",()=>({readDemoOrders:()=>fixtures.orders}));
+vi.mock("./stores/store-product-snapshot-demo",()=>({readStoreProductSnapshot:()=>fixtures.snapshot,buildAdminStoreSyncDemo:()=>fixtures.snapshot}));
 import {readBusinessSourceRecords,projectBusinessSourceTask,withBusinessSourceState} from "./project-business-source";
 import {summarizeProjectWorkflow,projectTaskFingerprint,type PreviewProject} from "./showcase-project-data";
 
@@ -16,8 +18,21 @@ beforeEach(()=>{
  fixtures.stores=[{id:"store-a",ownerMemberId:"admin",archived:false,platformStoreId:"SHEIN-A"}];
  fixtures.listings=[];
  fixtures.orders=[];
+ fixtures.snapshot=null;
 });
 describe("business source project task projection",()=>{
+ it("recomputes SKU inventory task only after the exact demo row is saved",()=>{
+  fixtures.snapshot={simulated:true,rows:[{platformProductId:"P-1",sku:"SKU-1",name:"Navy Classic Clogs",stock:3}]};
+  const record=readBusinessSourceRecords("org","admin").find(r=>r.kind==="inventory")!;
+  expect(record).toMatchObject({id:"stock:store-a:P-1:SKU-1",state:"errors",progress:25});
+  const task=projectBusinessSourceTask(record,"project-stock");
+  fixtures.snapshot.rows[0].stock=9;
+  // A changed number without a persisted edit timestamp is not proof that the user saved it.
+  expect(withBusinessSourceState([task],"org","admin")[0].state).toBe("errors");
+  fixtures.snapshot.rows[0].demoEditedAt="2026-12-02T02:00:00.000Z";
+  expect(withBusinessSourceState([task],"org","admin")[0]).toMatchObject({state:"completed",progress:100});
+  expect(withBusinessSourceState([task],"org","admin")[0].result).toContain("不代表 SHEIN");
+ });
  it("uses the actual listing review status, not a project-side approval",()=>{
   fixtures.listings=[{id:"listing-a",storeId:"store-a",status:"待审核",productCount:2,batchName:"真实批次",storeName:"A店"}];
   const sources=readBusinessSourceRecords("org","admin");
