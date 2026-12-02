@@ -66,9 +66,10 @@ test("task center dual theme surfaces, grid alignment and modal visibility",asyn
    if(route==="/evaluating"){
     await expect(modal.getByRole("heading",{name:"任务目标",exact:true})).toBeVisible();
     await expect(modal.getByRole("heading",{name:"任务执行步骤",exact:true})).toBeVisible();
-    await expect(modal.getByRole("heading",{name:"关联业务与资源",exact:true})).toBeVisible();
-    await expect(modal.getByText("演示资料与方案核查",{exact:true})).toBeVisible();
-    await expect(modal.getByText("正式执行条件",{exact:true})).toBeVisible();
+    await expect(modal.getByRole("heading",{name:"关联资源",exact:true})).toBeVisible();
+    await expect(modal.getByRole("heading",{name:"评估结论",exact:true})).toBeVisible();
+    await expect(modal.getByRole("heading",{name:"需要处理的问题",exact:true})).toBeVisible();
+    await expect(modal.getByRole("heading",{name:"评估进度",exact:true})).toHaveCount(0);
    }
    const uncovered=await modal.evaluate(el=>{const r=el.getBoundingClientRect();const top=document.elementFromPoint(r.x+r.width/2,r.y+20);return !!top&&el.contains(top)});
    expect(uncovered).toBeTruthy();
