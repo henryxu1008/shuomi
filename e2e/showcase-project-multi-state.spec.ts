@@ -258,3 +258,28 @@ test("Chat creates an independent pending task which appears in task center",asy
  await page.goto(root+"/ai/tasks/pending");
  await expect(page.getByText(/核验美国站商品主图和标题/).first()).toBeVisible();
 });
+
+test("legacy running task without resource snapshot opens compact audit and offers clearly labeled current reference",async({page})=>{
+ await openProjects(page);
+ await page.evaluate((scope)=>{
+  const key="shuomi-task-center-clean-v1:"+scope;
+  const tasks=JSON.parse(sessionStorage.getItem(key)||"[]");
+  const target=tasks.find((task:{projectId:string;state:string})=>task.projectId==="suite-review-project-pod"&&task.state==="running");
+  if(!target)throw new Error("POD running task fixture is missing");
+  target.resourceSnapshots=[];
+  sessionStorage.setItem(key,JSON.stringify(tasks));
+ },scope);
+ await page.reload();
+ await page.locator('tr[data-project-id="suite-review-project-pod"]').getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await detail.getByRole("button",{name:"查看内容"}).first().click();
+ const reader=page.getByRole("dialog",{name:/查看(知识库|技能|报告)内容/});
+ await expect(reader).toBeVisible();
+ await expect(reader.getByText("执行版本未留存")).toBeVisible();
+ await expect(reader.locator('[data-compact="true"]')).toBeVisible();
+ await expect(reader.getByText(/未保存执行时快照/)).toBeVisible();
+ await expect(reader.getByText(/\\\\n/)).toHaveCount(0);
+ await reader.getByRole("button",{name:"查看当前资源（非执行历史）"}).click();
+ await expect(reader.getByText("V3")).toBeVisible();
+ await expect(reader.getByText(/先审核印花/)).toBeVisible();
+});
