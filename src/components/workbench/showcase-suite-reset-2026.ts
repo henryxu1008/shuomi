@@ -125,16 +125,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
     const sequence=rows.filter(t=>t.projectId===pid(project)&&t.state!=="scheduled").length+1;
     const resourceIds=item.resourceIds??list.filter(x=>["knowledge","skill","batch"].includes(x.kind)).map(x=>x.id);
     const resourceSnapshots:ProjectResourceSnapshot[]=[...knowledge.filter(x=>resourceIds.includes(x.id)).map(x=>({kind:"knowledge" as const,id:x.id,name:x.name,version:x.version??1,description:x.description,definition:x.definition})),...skills.filter(x=>resourceIds.includes(x.id??x.name)).map(x=>({kind:"skill" as const,id:x.id??x.name,name:x.name,version:x.version??1,description:x.description,definition:x.definition})),...reports.filter(x=>resourceIds.includes(x.id)).map(x=>({kind:"report" as const,id:x.id,name:x.title,version:x.version??1,description:x.summary,definition:x.definition}))];
-    // Preserve an older exact revision for historical POD work even after current
-    // knowledge and skill have been updated.
-    const historical=project==="pod"&&sequence===1
-     ?resourceSnapshots.map(snapshot=>{
-       const archivedKnowledge=snapshot.kind==="knowledge"&&snapshot.id===kid("pod")?knowledge[0].versions?.find(v=>v.version===2):undefined;
-       const archivedSkill=snapshot.kind==="skill"&&snapshot.id===sid("pod")?skills[0].versions?.find(v=>v.version===1):undefined;
-       const revision=archivedKnowledge??archivedSkill;
-       return revision?{...snapshot,version:revision.version,name:revision.name,description:revision.description??"",definition:revision.definition}:snapshot;
-      }):resourceSnapshots;
-    rows.push({...item,id:tid(project+"-"+sequence+(item.state==="scheduled"?"-schedule":"")),projectId:pid(project),sequence,createdAt:nowISO,startedAt:["running","completed","errors"].includes(item.state)?new Date(now-(sequence+2)*3600000).toISOString():undefined,storeIds:store?[store.id]:[],resourceIds,resourceSnapshots:historical});
+    rows.push({...item,id:tid(project+"-"+sequence+(item.state==="scheduled"?"-schedule":"")),projectId:pid(project),sequence,createdAt:nowISO,startedAt:["running","completed","errors"].includes(item.state)?new Date(now-(sequence+2)*3600000).toISOString():undefined,storeIds:store?[store.id]:[],resourceIds,resourceSnapshots});
    }
   };
   add("pod",[
@@ -238,10 +229,10 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
   const projectDefs=[
    {key:"pod",name:"POD 服装印花与商品图审核",goal:"核对演示批次印花、SKU 和产品图，完成审核前的业务准备",status:"待确认" as const,lifecycle:"active" as const},
    {key:"growth",name:"SHEIN 美国站经营数据诊断",goal:"确认数据来源并给出有依据的经营改善建议",status:"待确认" as const,lifecycle:"active" as const},
-   {key:"paused",name:"加拿大站流量与点击趋势分析",goal:"核对加拿大站曝光和点击表现，按任务顺序复核异常",status:"进行中" as const,lifecycle:"active" as const},
-   {key:"stopped",name:"英国站商品刊登异常排查",goal:"核验异常库存与刊登字段并追踪处理结果",status:"进行中" as const,lifecycle:"active" as const},
-   {key:"finished",name:"加拿大站商品资料审核与验收",goal:"核对演示商品资料，完成内部验收并生成最终报告",status:"已完成" as const,lifecycle:"active" as const},
-   {key:"archived",name:"英国站候选商品调研归档",goal:"比对演示商品供货条件并保存最终研究报告",status:"已归档" as const,lifecycle:"active" as const}
+   {key:"paused",name:"加拿大站流量与点击趋势分析",goal:"核对加拿大站可见经营来源，恢复后继续复核",status:"进行中" as const,lifecycle:"paused" as const},
+   {key:"stopped",name:"英国站商品库存异常排查",goal:"先核对具体SKU库存异常，恢复执行后才允许处理",status:"进行中" as const,lifecycle:"stopped" as const},
+   {key:"finished",name:"加拿大站绑定身份资料核验",goal:"仅完成可追溯的店铺绑定身份字段核对",status:"已完成" as const,lifecycle:"active" as const},
+   {key:"archived",name:"英国站绑定身份资料归档",goal:"归档可追溯的英国站绑定记录，不制造历史采购或市场调研数据",status:"已归档" as const,lifecycle:"active" as const}
   ];
   // The POD example is already partly completed; add a separately running flow
   // by using a genuine running task rather than introducing a seventh project.
@@ -250,11 +241,12 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    const related=rows.filter(task=>task.projectId===pid(definition.key)&&task.state!=="scheduled");
    const completed=related.filter(task=>task.state==="completed").length;
    const store=target[definition.key as keyof typeof target];
-   const isFinal=definition.key==="finished"||definition.key==="archived";
+   const allSourceVerified=related.length>0&&related.every(task=>task.state==="completed"&&task.executionSteps?.every(step=>step.state==="completed"&&Boolean(step.result||step.logs?.length)));
+    const isFinal=(definition.key==="finished"||definition.key==="archived")&&allSourceVerified;
    const finalReport=isFinal?reports.find(r=>r.projectId===pid(definition.key)):undefined;
    const acceptance:ProjectFinalAcceptance|undefined=isFinal?{
-    confirmedAt:now-(index+1)*3600000,confirmedBy:"admin（模拟验收）",
-    conclusion:"项目内部演示任务已全部完成；不代表平台真实审核或商品发布。",
+    confirmedAt:now,confirmedBy:"系统读取业务来源（内部演示，非人工审批）",
+    conclusion:"所有步骤均有当前演示店铺绑定记录支持；仅证明内部身份资料核验完成，不代表真实平台审核、商品发布或人工签字。",
     taskFingerprint:taskFingerprint(related),reportIds:finalReport?[finalReport.id]:[]
    }:undefined;
    const links=[...linkMap[definition.key],...(finalReport?[R(definition.key==="finished"?"finished":"research",finalReport.title)]:[])];
@@ -264,10 +256,10 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
     category:definition.key==="pod"?"POD 商品":definition.key==="growth"||definition.key==="paused"?"店铺经营":definition.key==="archived"?"商品调研":"商品管理",
     milestone:"任务 "+Math.min(completed+1,related.length)+"/"+related.length,
     progress:related.length?Math.round(completed/related.length*100):0,
-    status:definition.status,lifecycle:definition.lifecycle,
+    status:(definition.key==="finished"||definition.key==="archived")&&!isFinal?"待确认":definition.status,lifecycle:definition.lifecycle,
     updated:now-index*3600000,visited:now-index*3600000,startedAt:now-86400000*(index+1),
-    started:true,archivedAt:definition.key==="archived"?now-86400000:undefined,
-    previousStatus:definition.key==="archived"?"已完成":undefined,
+    started:true,archivedAt:definition.key==="archived"&&isFinal?now:undefined,
+    previousStatus:definition.key==="archived"&&isFinal?"已完成":undefined,
     links,resources:links.map(link=>link.label),reports:finalReport?[finalReport.id]:[],
     finalAcceptance:acceptance,
     stages:related.map(task=>({title:task.name,detail:task.description,
