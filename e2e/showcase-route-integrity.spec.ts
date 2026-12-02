@@ -25,3 +25,11 @@ test("store deep link remains on a real store module",async({page})=>{
  await expect(page.locator('[data-store-center-showcase="stores"]')).toBeVisible();
  await expect(page.locator('[data-invalid-showcase-route]')).toHaveCount(0);
 });
+
+test("assessment and archive routes resolve to registered task pages",async({page})=>{
+ for(const route of ["evaluating","archived"]){
+  await page.goto(base+"/workbench/ai/tasks/"+route);
+  await expect(page.locator("[data-task-center-preview]")).toBeVisible();
+  await expect(page.locator("[data-invalid-showcase-route]")).toHaveCount(0);
+ }
+});

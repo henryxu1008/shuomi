@@ -6,7 +6,7 @@ async function taskAction(row:import("@playwright/test").Locator,name?:string){
  await expect(action).toBeEnabled();
  await action.click();
 }
-const routes=["","/running","/pending","/completed","/errors","/scheduled"];
+const routes=["","/evaluating","/running","/pending","/completed","/errors","/scheduled"];
 // Seed only the isolated Playwright browser session. Real user data remains empty.
 async function seedTaskTestData(page:import("@playwright/test").Page){
  await page.goto("/shuomi/#/workbench/ai/tasks");
@@ -14,6 +14,7 @@ async function seedTaskTestData(page:import("@playwright/test").Page){
  await page.evaluate(()=>{
   const now="演示时间";
   const rows=[
+   {id:"e2e-evaluating",name:"测试评估中任务",description:"等待资源核查",scope:"演示店铺",state:"pending",evaluationRequired:true,time:now},
    {id:"e2e-pending",name:"美国站潜力商品分析",description:"等待审核",scope:"美国站",state:"pending",time:now},
    {id:"e2e-running",name:"测试进行中任务",description:"执行中",scope:"演示店铺",state:"running",progress:30,time:now},
    {id:"e2e-completed",name:"测试已完成任务",description:"已完成",scope:"演示店铺",state:"completed",progress:100,time:now},
