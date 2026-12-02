@@ -47,7 +47,8 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await expect(detail.locator("[data-evaluation-detail]")).toBeVisible();
  await expect(detail.getByRole("button",{name:"重新评估",exact:true})).toBeVisible();
  await detail.getByRole("button",{name:"重新评估",exact:true}).click();
- await expect(detail.getByRole("region",{name:"评估结论"})).toContainText("系统尚未接入执行服务");
+ await expect(detail.getByRole("region",{name:"评估结论"})).not.toContainText("系统尚未接入执行服务");
+ await expect(detail.getByRole("heading",{name:"需要处理的问题",exact:true})).toBeVisible();
  expect(await startTasks()).toHaveLength(0);
  await expect(detail.getByRole("button",{name:"启动项目",exact:true})).toHaveCount(0);
  await expect(detail.getByRole("button",{name:"查看缺失来源",exact:true})).toHaveCount(0);

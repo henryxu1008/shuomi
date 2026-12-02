@@ -15,8 +15,8 @@ describe("task evaluation gate",()=>{
   expect(taskEvaluationIssues(task,[],[],[])).toEqual([]);
   expect(isTaskEvaluating(task,[])).toBe(false);
  });
- it("does not mark the preview executor ready",()=>{
-  expect(taskEvaluationIssues({...base,executionSteps:[],evaluationRequired:true},[],[],[])).toEqual([expect.objectContaining({kind:"executor"})]);
+ it("allows a local preview to pass evaluation without an external executor",()=>{
+  expect(taskEvaluationIssues({...base,executionSteps:[],evaluationRequired:true},[],[],[])).toEqual([]);
  });
  it("accepts a verified business source without relying on old links",()=>{
   const task={...base,evaluationRequired:true,sourceKind:"store",sourceId:"store:abc",sourceStoreId:"abc",executionSteps:[{id:"step",title:"核对",state:"pending" as const,sourceRequired:true,sourceKind:"store",sourceId:"store:abc",sourceStoreId:"abc"}]};

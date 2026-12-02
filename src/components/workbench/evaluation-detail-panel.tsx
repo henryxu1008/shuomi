@@ -29,12 +29,12 @@ export function EvaluationDetailPanel({name,goal,scope,owner,issues,renderAction
  const resourceBlocked=has("resource")||refRows.some(ref=>ref.kind!=="store"&&!ref.ready);
  const storeBlocked=has("store")||refRows.some(ref=>ref.kind==="store"&&!ref.ready);
  const reviewBlocked=userIssues.length>0||!planOk||resourceBlocked||storeBlocked||!goal.trim();
- const conclusion=reviewBlocked?"当前方案还有需要核对的事项，处理后请重新评估。":systemIssues.length?"当前方案及关联资源未发现缺失，暂时无法正式执行，原因是系统尚未接入执行服务。":"当前方案未发现阻断问题，重新评估通过后即可确认执行方案。";
+ const conclusion=reviewBlocked?"当前方案还有需要核对的事项，处理后请重新评估。":systemIssues.length?"当前方案及关联资源未发现缺失，暂时无法正式执行，原因是系统尚未接入执行服务。":"当前方案及关联资源检查无问题，可以完成评估并确认执行方案。";
  const goalLabel=planLabel==="项目任务分解"?"项目目标":"任务目标";
  const problemCount=userIssues.length;
  const isProject=planLabel==="项目任务分解";
  const next=reviewBlocked?"处理待核对事项，然后重新评估。":systemIssues.length?"待系统接入 AI 执行服务后，重新评估并确认方案；现在无需补充资料。":"点击重新评估，通过后确认执行方案。";
- const historyPanel=<details className={s.historyDisclosure}><summary>评估历史{version?" · V"+version:""}{owner.evaluationCheckedAt&&<small>{new Date(owner.evaluationCheckedAt).toLocaleString("zh-CN")}</small>}</summary>{history.length?<div className={s.history}>{history.map(entry=><article key={entry.version}><div><strong>V{entry.version}</strong><span data-result={entry.outcome==="passed"?"clear":"blocked"}>{entry.outcome==="passed"?"通过":"未通过"}</span></div><small>{new Date(entry.checkedAt).toLocaleString("zh-CN")}</small>{entry.issues.map(issue=><p key={issue.key}>{issue.title}</p>)}</article>)}</div>:<p className={s.muted}>首次评估结果尚未保存。</p>}</details>;
+ const historyPanel=<details className={s.historyDisclosure}><summary>评估历史{version?" · V"+version:""}{owner.evaluationCheckedAt&&<small>{new Date(owner.evaluationCheckedAt).toLocaleString("zh-CN")}</small>}</summary>{history.length?<div className={s.history}>{history.map(entry=><article key={entry.version}><div><strong>V{entry.version}</strong><span data-result={entry.outcome==="passed"?"clear":"blocked"}>{entry.outcome==="passed"?"通过":"未通过"}</span></div><small>{new Date(entry.checkedAt).toLocaleString("zh-CN")}</small>{entry.issues.map(issue=><p key={issue.key}>{issue.kind==="executor"?"旧版环境检查限制（已不影响当前演示）":issue.title}</p>)}</article>)}</div>:<p className={s.muted}>首次评估结果尚未保存。</p>}</details>;
  return <div className={s.body} data-evaluation-detail="true" data-evaluation-layout={isProject?"three":"two"}>
   <section className={s.conclusion} aria-label="评估结论"><div className={s.sectionHead}><h3>评估结论</h3><strong className={s.status}>评估中{version?" · V"+version:""}</strong></div><p>{conclusion}</p>{systemIssues.length>0&&<small>{reviewBlocked?"此外，系统尚未接入执行服务，此项无需用户处理。":"系统能力限制 · 无需用户处理"}</small>}</section>
   <div className={s.columns}>

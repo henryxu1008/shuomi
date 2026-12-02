@@ -420,11 +420,14 @@ test("explicit assessment demo six states, versioned references and exact busine
  await history.locator("summary").click();
  await expect(history).toHaveAttribute("open","");
  await history.locator("summary").click();
- await expect(dialog.getByText("系统能力限制 · 无需用户处理",{exact:true})).toBeVisible();
+ await expect(dialog.getByRole("region",{name:"评估结论"})).not.toContainText("系统尚未接入执行服务");
  await expect(dialog.getByRole("button",{name:"前往硕米 Chat 完善项目方案",exact:true})).toHaveCount(0);
 
  await expect(dialog.getByRole("button",{name:"重新评估",exact:true})).toBeVisible();
  await expect(dialog.getByRole("button",{name:"确认计划并启动"})).toHaveCount(0);
+ await dialog.getByRole("button",{name:"重新评估",exact:true}).click();
+ await expect(assessment.getByText("待确认",{exact:true})).toBeVisible();
+ await expect(dialog.getByRole("button",{name:"确认计划并启动",exact:true})).toBeVisible();
  await dialog.getByRole("button",{name:"关闭",exact:true}).last().click();
  const runningProject=page.locator('tr[data-project-id="assessment-v11-project-running"]');
  await expect(runningProject.getByRole("cell").nth(3)).toContainText("任务2 · ");

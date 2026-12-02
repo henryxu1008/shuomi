@@ -39,7 +39,7 @@ export function buildAssessmentDemoSuite(stores:readonly Store[],sources:readonl
  const stopped=choose(["errors"],["inventory"]);
  const completed=choose(["completed"],["order","listing","podPrint"]);
  const defs=[
-  {key:"assessment",name:"美国站商品优化方案评估",goal:"核对商品标题、图片和运营规则；确认正式优化执行能力",kind:"product",region:"美国站",source:undefined,lifecycle:"active" as const},
+  {key:"assessment",name:"美国站商品优化方案评估",goal:"核对商品标题、图片和运营规则；制定商品优化方案",kind:"product",region:"美国站",source:undefined,lifecycle:"active" as const},
   {key:"review",name:"商品审核与刊登确认",goal:"核验现有待处理业务记录，由原业务模块确认",kind:"product",region:"美国站",source:review,lifecycle:"active" as const},
   {key:"running",name:"订单履约与经营跟踪",goal:"追踪现有业务记录，按原模块状态更新项目",kind:"operation",region:"美国站",source:running,lifecycle:"active" as const},
   {key:"paused",name:"加拿大站经营复核",goal:"核对经营或订单记录，暂停期间保留原始证据",kind:"operation",region:"加拿大站",source:paused,lifecycle:"paused" as const},
@@ -97,7 +97,7 @@ export function buildAssessmentDemoSuite(stores:readonly Store[],sources:readonl
     {title:"核对店铺与商品业务范围",detail:"确认原始记录及店铺服务权限",resourceIds:[k.id],state:"待开始"},
     {title:"确认执行条件与处理方式",detail:d.goal,resourceIds:[k.id,sk.id!],state:"待开始"}
    ]};
-  if(!started){project={...project,evaluationRequired:true};project={...project,...evaluationRevision(project,projectEvaluationIssues(project,[],catalog,usable,live,now),"manual",at)};}
+  if(!started){project={...project,evaluationRequired:true};const issues=projectEvaluationIssues(project,[],catalog,usable,live,now);if(issues.length)project={...project,...evaluationRevision(project,issues,"manual",at)};}
   tasks.push(...own);projects.push(project);
  }
  return {projects,tasks,knowledge,skills,reports};

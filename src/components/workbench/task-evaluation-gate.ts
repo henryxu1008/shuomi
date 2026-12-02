@@ -34,13 +34,12 @@ export function taskEvaluationIssues(task:EvaluatableTask,resources:readonly Exe
   const pinned=resources.some(r=>r.available&&r.kind===snapshot.kind&&((r.id===snapshot.id&&(!r.version||r.version==="V"+snapshot.version))||r.id===snapshot.id.replace(/@V\d+$/i,"")+"@V"+snapshot.version));
   if(!pinned)issues.push({key:"version:"+snapshot.kind+":"+snapshot.id,title:snapshot.name+" · V"+snapshot.version+" 不可用",detail:"原引用版本已失效；不能自动切换为最新版本。",kind:"resource",need:replacement(snapshot.id,snapshot.kind,snapshot.name)});
  }
- const check=inspectExecutionRequest(task,resources,stores,{now});
+ // This gate belongs to the browser-only showcase. Evaluate simulated execution capability without authorizing any real external call.
+ const check=inspectExecutionRequest(task,resources,stores,{now,executorAvailable:true});
  for(const f of check.findings){
   if((f.kind==="resource"&&f.status==="missing")||(f.kind==="store"&&f.status==="blocked"))
    {const ref=activeRefs.find(r=>r.id===f.id);if(f.kind==="resource"&&issues.some(i=>i.need?.replaceResourceId===f.id))continue;issues.push({key:f.kind+":"+f.id,title:f.label,detail:f.detail,kind:f.kind as "resource"|"store",need:f.kind==="resource"&&ref?replacement(ref.id,ref.kind,task.resourceSnapshots?.find(s=>s.id===ref.id&&s.kind===ref.kind)?.name??f.label):undefined});}
  }
- if(task.evaluationRequired&&!task.sourceKind&&!steps.some(step=>step.sourceKind&&step.sourceId)&&check.findings.some(f=>f.kind==="executor"&&f.status==="blocked"))
-  issues.push({key:"executor",title:"执行服务尚未接入",detail:"本地演示无法验证真实模型、工具或调度执行能力，不能确认执行。",kind:"executor"});
  return issues;
 }
 export function isTaskEvaluating(task:EvaluatableTask,issues:readonly EvaluationIssue[]){
