@@ -30,6 +30,10 @@ describe("project completion without final acceptance",()=>{
    status:"已完成",total:1,completed:1
   });
  });
+ it("excludes manual runs of a scheduled plan from project completion counts",()=>{
+  const rows=[task("one","completed"),{...task("run","completed"),planId:"cron-1"},task("two","pending")];
+  expect(summarizeProjectWorkflow(project(),rows)).toMatchObject({status:"待确认",total:2,completed:1,progress:50});
+ });
  it("persists automatic completion for all project consumers without requiring a report",()=>{
   const org="completion-test-org",member="member";
   writePreviewProjects([project()],org,member);
