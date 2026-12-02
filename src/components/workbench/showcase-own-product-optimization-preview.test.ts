@@ -3,7 +3,7 @@ import {createOwnProductBatch,readOwnProducts,simulateFiveOwnProductIntakes,inst
 import {previewOwnProductOptimization} from "./showcase-own-product-optimization-preview";
 import {writeAgentPreviewTemplates} from "./showcase-agent-template-store";
 
-beforeEach(()=>sessionStorage.clear());
+beforeEach(()=>{sessionStorage.clear();localStorage.clear();});
 
 it("simulates the selected saved template with four review and two missing products, without claiming real image generation",()=>{
  const org="fixture-org",member="fixture-member";
@@ -80,12 +80,14 @@ it("never approves a malformed review product with zero SKUs",()=>{
  expect(checkOwnProductSkus([])).toEqual(["至少添加一个 SKU"]);
  const key="shuomi:own-product-records-v1:"+org+":"+member;
  const all=readOwnProducts(org,member).map(p=>p.id===review.id?{...p,skus:[]}:p);
+ // The durable snapshot is authoritative after the storage migration.
+ localStorage.setItem(key,JSON.stringify(all));
  sessionStorage.setItem(key,JSON.stringify(all));
  expect(()=>approveOwnProductIntake(org,member,review.id)).toThrow("禁止空商品入库");
  expect(readOwnProducts(org,member).find(p=>p.id===review.id)?.status).toBe("待审核");
 });
 
-it("refreshes only the requested demo batch and preserves approved products and other batches",()=>{
+it("adds missing demo fixtures without deleting existing pending, review or approved records",()=>{
  const org="refresh-org",member="refresh-member";
  const demoBatch=createOwnProductBatch(org,member,"自有商品测试批次");
  const otherBatch=createOwnProductBatch(org,member,"非测试批次");
@@ -105,14 +107,14 @@ it("refreshes only the requested demo batch and preserves approved products and 
  const changed=installSixProductOptimizationDemo(org,member);
  expect(changed).toEqual({created:6,pending:2,review:4,alreadyInstalled:false});
  const products=readOwnProducts(org,member);
- expect(products.filter(p=>p.batchId===demoBatch.id&&p.status==="待审核")).toHaveLength(4);
- expect(products.filter(p=>p.batchId===demoBatch.id&&p.status==="入库待完善")).toHaveLength(2);
- expect(products.some(p=>p.id==="demo-pending")).toBe(false);
- expect(products.some(p=>p.id==="demo-review")).toBe(false);
+ expect(products.filter(p=>p.batchId===demoBatch.id&&p.status==="待审核")).toHaveLength(5);
+ expect(products.filter(p=>p.batchId===demoBatch.id&&p.status==="入库待完善")).toHaveLength(3);
+ expect(products.find(p=>p.id==="demo-pending")).toMatchObject({batchId:demoBatch.id,status:"入库待完善",skus:[oldSku]});
+ expect(products.find(p=>p.id==="demo-review")).toMatchObject({batchId:demoBatch.id,status:"待审核",skus:[oldSku]});
  expect(products.some(p=>p.id==="demo-approved")).toBe(true);
  expect(products.some(p=>p.id==="other-pending")).toBe(true);
  expect(installSixProductOptimizationDemo(org,member).alreadyInstalled).toBe(true);
- expect(readOwnProducts(org,member)).toHaveLength(8);
+ expect(readOwnProducts(org,member)).toHaveLength(10);
  const tee=products.find(p=>p.skus.some(s=>s.skuCode==="SH-OPT-TEE-001"))!;
  expect(tee.skus[0].name).not.toBe(tee.originalSkus?.[0]?.name);
  expect(tee.skus[0].description).not.toBe(tee.originalSkus?.[0]?.description);

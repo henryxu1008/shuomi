@@ -20,7 +20,8 @@ describe("POD print identity and fulfillment lineage",()=>{
   bindPodPrintToVariant(org,member,"tee","black-m","mono",1);
   expect(readPodPrintLineage(org,member).bindings).toHaveLength(2);
   expect(()=>registerPodPrint(org,member,{...image("mono","9"),printId:"mono"})).toThrow(/不可覆盖/);
-  expect(()=>reviewPodPrint(org,member,"mono",1,"退回重做")).toThrow(/不可覆盖/);
+  expect(()=>reviewPodPrint(org,member,"mono",1,"退回重做")).toThrow(/不允许覆盖原审核结论/);
+  expect(readPodPrintLineage(org,member).reviews.find(r=>r.printId==="mono"&&r.version===1)?.status).toBe("审核通过");
  });
  it("keeps order snapshot stable after variant print changes",()=>{
   registerPodPrint(org,member,image("mono","a"));

@@ -4,7 +4,7 @@ import {readPreferredCandidates,submitPreferredDemoApplication,simulatePreferred
 import {SHUOMI_ADAPTATION_TEMPLATE_NAME,SHUOMI_ADAPTATION_TEMPLATE_ID} from "./showcase-agent-template-store";
 import {installPodApparelIntakeDemo,createOwnProductBatch,readOwnProductBatches,readOwnProducts,saveOwnProduct,listOwnPendingProducts,listOwnReadyProducts,updateOwnProductAfterReview,approveOwnProductIntake,mergeOptimizedOwnProduct,applyConfirmedSourceOptimization} from "./showcase-own-product-data";
 describe("own product intake and batch visibility",()=>{
- beforeEach(()=>sessionStorage.clear());
+ beforeEach(()=>{sessionStorage.clear();localStorage.clear();});
  it("creates a batch, saves a multi-SKU product, and reads it through the same store",()=>{
   const batch=createOwnProductBatch("org-A","user-1","秋季新品");
   const saved=saveOwnProduct("org-A","user-1",batch.id,{
