@@ -104,7 +104,9 @@ function previewOutcome(t:ShowcaseTask,org:string,member:string):string{
  }
 }
 function completeDemo(t:ShowcaseTask,org:string,member:string){
- return {...t,state:"completed" as const,progress:100,result:previewOutcome(t,org,member),time:"刚刚",history:[...(t.history??[]),{time:new Date().toLocaleString("zh-CN"),event:"已手动执行演示流程并生成可复查的成果（未调用真实电商接口）"}]};
+ const now=new Date().toISOString();
+ const executionSteps=t.executionSteps?.map(step=>({...step,state:"completed" as const,completedAt:now,logs:[...(step.logs??[]),{at:now,event:"本地演示任务确认完成；未调用平台接口，未获得真实业务回执"}]}));
+ return {...t,executionSteps,state:"completed" as const,progress:100,result:previewOutcome(t,org,member),time:"刚刚",history:[...(t.history??[]),{time:new Date().toLocaleString("zh-CN"),event:"已手动执行演示流程并生成可复查的成果（未调用真实电商接口）"}]};
 }
 function info(t:ShowcaseTask){switch(t.state){case "pending":return ["等待确认后继续任务","核对任务要求后确认，或退回修改","涉及业务修改、费用或重新执行时须先确认并校验权限。"];case "running":return ["任务正在推进，执行结果尚未生成","继续查看后续执行记录与诊断报告","本页为演示摘要，不代表真实实时进度。"];case "completed":return ["本次任务已完成","可核对结果摘要及执行记录","详细结果需正式后台提供；此页保持只读。"];case "errors":return ["同步被授权问题阻断","修复平台授权并核验凭证后再重试","授权恢复前不可无条件重新执行。"];case "scheduled":return [t.paused?"计划已暂停，配置仍保留":"已配置周期计划","查看频率与后续执行规则","实际运行必须遵守授权范围。"];default:return ["任务已退回待修改","补充要求后重新提交确认","当前仅为演示状态。"]}}
 export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organizationId="SM-ENT-000001",memberId="admin"}:{pathname:string;navigate:(href:string)=>void;tabNavigation?:ReactNode;organizationId?:string;memberId?:string}){
