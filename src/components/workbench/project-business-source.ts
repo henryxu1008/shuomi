@@ -26,7 +26,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
  if(typeof window==="undefined")return [];
  const stores=scopedStores(org,member);
  const allowed=new Set(stores.map(s=>s.id));
- const storeRecords:BusinessSourceRecord[]=stores.map(store=>({
+ const storeRecords:BusinessSourceRecord[]=stores.map((store):BusinessSourceRecord=>({
   kind:"store",id:"store:"+store.id,storeId:store.id,name:store.name+" · 绑定身份核验",
   subtitle:"SHEIN · "+store.region,path:"/workbench/stores?storeId="+encodeURIComponent(store.id),
   state:"completed",progress:100,
