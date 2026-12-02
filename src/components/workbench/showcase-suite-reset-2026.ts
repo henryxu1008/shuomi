@@ -161,7 +161,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    {name:"复核商品流量异常",description:"正在核验经营数据来源与异常指标，待有依据后再输出结论。",scope:"加拿大站经营分析",state:"running",progress:40,time:"演示进行中"}
   ]);
   add("stopped",[
-   {name:"核查英国站商品库存异常",description:"模拟 SKU 库存检查遇到异常；原商品库存不会被改动。",scope:uk?.name??"英国站待配置",state:"errors",progress:25,time:"演示异常",businessPath:"/workbench/store-products",businessLabel:"店铺商品"},
+   {name:"核查英国站商品库存异常",description:"核对英国站 UK-CLOG-NAVY 模拟 SKU 的库存异常；必须到店铺商品修改并保存后，才从源记录更新任务状态。",scope:uk?.name??"英国站待配置",state:"errors",progress:25,time:"演示异常",sourceKind:uk?.platformStoreId==="SIM-SHEIN-ADMIN-03"?"inventory":undefined,sourceId:uk?.platformStoreId==="SIM-SHEIN-ADMIN-03"?"stock:"+uk.id+":"+uk.platformStoreId+"-MERCHANT-0001:UK-CLOG-NAVY":undefined,sourceStoreId:uk?.id,businessLabel:"店铺商品 · UK-CLOG-NAVY"},
    {name:"重新确认刊登字段",description:"先修复库存异常，再由刊登管理核对缺失字段。",scope:"英国站商品刊登",state:"pending",time:"前序任务异常",businessPath:"/workbench/listing/missing",businessLabel:"刊登管理"}
   ]);
   add("finished",[
