@@ -276,7 +276,7 @@ test("legacy running task without resource snapshot opens compact audit and offe
  const reader=page.getByRole("dialog",{name:/查看(知识库|技能|报告)内容/});
  await expect(reader).toBeVisible();
  await expect(reader.getByText("执行版本未留存")).toBeVisible();
- await expect(reader.locator('[data-compact="true"]')).toBeVisible();
+ await expect(reader).toHaveAttribute("data-compact","true");
  await expect(reader.getByText(/未保存执行时快照/)).toBeVisible();
  await expect(reader.getByText(/\\\\n/)).toHaveCount(0);
  await reader.getByRole("button",{name:"查看当前资源（非执行历史）"}).click();
