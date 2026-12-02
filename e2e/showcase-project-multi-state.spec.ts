@@ -207,7 +207,9 @@ test("paused and stopped projects show lifecycle statuses matching their operati
  await detail.getByRole("button",{name:"项目管理"}).click();
  await expect(detail.getByRole("menuitem",{name:"恢复执行"})).toBeVisible();
  await detail.getByRole("menuitem",{name:"恢复执行"}).click();
- await expect(detail.locator('[data-status="进行中"]')).toBeVisible();
+ // After resume the current business task still needs confirmation; do not
+ // manufacture a running state merely because the lifecycle is active again.
+ await expect(detail.locator('[data-status="待确认"]')).toBeVisible();
  await expect(detail.locator('[data-status="已暂停"]')).toHaveCount(0);
  await expect(paused.getByRole("button",{name:"恢复执行"})).toHaveCount(0);
  await detail.getByRole("button",{name:"项目管理"}).click();
