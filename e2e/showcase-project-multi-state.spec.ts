@@ -194,25 +194,53 @@ test("pending project resources and task progress always open a visible reader",
  await expect(podDetail.getByRole("button",{name:"查看进度"})).toHaveCount(0);
 });
 
-test("paused and stopped are lifecycle controls, not extra project execution states",async({page})=>{
+test("paused and stopped projects show lifecycle statuses matching their operations",async({page})=>{
  await openProjects(page);
- await expect(page.getByRole("button",{name:"已暂停",exact:true})).toHaveCount(0);
- await expect(page.getByRole("button",{name:"已停止",exact:true})).toHaveCount(0);
  const paused=page.locator('tr[data-project-id="suite-review-project-paused"]');
+ await expect(paused.locator('[data-status="已暂停"]')).toBeVisible();
+ await expect(paused.locator('[data-status="进行中"]')).toHaveCount(0);
+ await expect(paused.getByRole("button",{name:"恢复执行"})).toBeVisible();
+ await expect(paused).toContainText("1/2");
  await paused.getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
+ await expect(detail.locator('[data-status="已暂停"]')).toBeVisible();
  await detail.getByRole("button",{name:"项目管理"}).click();
  await expect(detail.getByRole("menuitem",{name:"恢复执行"})).toBeVisible();
  await detail.getByRole("menuitem",{name:"恢复执行"}).click();
+ await expect(detail.locator('[data-status="进行中"]')).toBeVisible();
+ await expect(detail.locator('[data-status="已暂停"]')).toHaveCount(0);
+ await expect(paused.getByRole("button",{name:"恢复执行"})).toHaveCount(0);
  await detail.getByRole("button",{name:"项目管理"}).click();
  await expect(detail.getByRole("menuitem",{name:"暂停项目"})).toBeVisible();
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
  const stopped=page.locator('tr[data-project-id="suite-review-project-stopped"]');
+ await expect(stopped.locator('[data-status="已停止"]')).toBeVisible();
+ await expect(stopped.getByRole("button",{name:"恢复执行"})).toHaveCount(0);
  await stopped.getByRole("button",{name:"查看详情"}).click();
+ await expect(detail.locator('[data-status="已停止"]')).toBeVisible();
  await detail.getByRole("button",{name:"项目管理"}).click();
  await expect(detail.getByRole("menuitem",{name:"再次执行"})).toBeVisible();
  await expect(detail.getByRole("menuitem",{name:"复制项目"})).toBeVisible();
- await expect(detail.locator('[data-status="已停止"]')).toHaveCount(0);
+});
+test("project list filters paused and stopped lifecycles without changing saved task states",async({page})=>{
+ await openProjects(page);
+ const paused=page.locator('tr[data-project-id="suite-review-project-paused"]');
+ const stopped=page.locator('tr[data-project-id="suite-review-project-stopped"]');
+ await page.getByRole("button",{name:"已暂停",exact:true}).click();
+ await expect(paused).toBeVisible();
+ await expect(stopped).toHaveCount(0);
+ await page.getByRole("button",{name:"已停止",exact:true}).click();
+ await expect(stopped).toBeVisible();
+ await expect(paused).toHaveCount(0);
+ await page.getByRole("button",{name:"进行中",exact:true}).click();
+ await expect(paused).toHaveCount(0);
+ await expect(stopped).toHaveCount(0);
+ await page.getByRole("button",{name:"全部",exact:true}).click();
+ await expect(paused).toBeVisible();
+ await expect(stopped).toBeVisible();
+ const saved=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]"));
+ expect(saved.find((p:{id:string})=>p.id==="suite-review-project-paused")).toMatchObject({lifecycle:"paused",status:"进行中"});
+ expect(saved.find((p:{id:string})=>p.id==="suite-review-project-stopped")).toMatchObject({lifecycle:"stopped",status:"进行中"});
 });
 test("archived stand-alone task can be restored and removed without touching projects",async({page})=>{
  await page.goto(root+"/ai/tasks/archived");

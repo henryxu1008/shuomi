@@ -248,14 +248,24 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
   const summary=summarizeProjectWorkflow(p,readShowcaseTaskCenterTasks(organizationId,memberId).filter(t=>t.projectId===p.id));
   return summary.status;
  };
- const projectDisplayStatus=(p:PreviewProject)=>p.status==="已归档"?"已归档":projectStatus(p);
- const view=records.filter(p=>tab==="archived"?p.status==="已归档":tab==="recent"?p.status!=="已归档"&&p.visited>0:tab==="active"?["进行中","待确认"].includes(projectDisplayStatus(p)):p.status!=="已归档").filter(p=>(filter==="全部"||(projectDisplayStatus(p)===filter||p.category===filter))&&[p.name,p.goal,p.scope,p.category,p.milestone].join(" ").includes(search)).sort((a,b)=>(tab==="recent"||filter==="最近访问")?b.visited-a.visited:b.updated-a.updated);
+ // Project status summarizes task progress, while lifecycle controls whether
+ // those tasks are currently active. The user-facing badge must not label a
+ // paused/stopped project as "进行中".
+ const projectDisplayStatus=(p:PreviewProject)=>{
+  if(p.status==="已归档")return "已归档";
+  const status=projectStatus(p);
+  if(status==="已完成")return status;
+  if(p.lifecycle==="paused")return "已暂停";
+  if(p.lifecycle==="stopped")return "已停止";
+  return status;
+ };
+ const view=records.filter(p=>tab==="archived"?p.status==="已归档":tab==="recent"?p.status!=="已归档"&&p.visited>0:tab==="active"?["进行中","待确认","已暂停","已停止"].includes(projectDisplayStatus(p)):p.status!=="已归档").filter(p=>(filter==="全部"||(projectDisplayStatus(p)===filter||p.category===filter))&&[p.name,p.goal,p.scope,p.category,p.milestone].join(" ").includes(search)).sort((a,b)=>(tab==="recent"||filter==="最近访问")?b.visited-a.visited:b.updated-a.updated);
  const totalPages=Math.max(1,Math.ceil(view.length/10));
  const currentPage=Math.min(page,totalPages);
  const visible=tab==="home"?view.slice(0,4):view.slice((currentPage-1)*10,currentPage*10);
  const templates=projectTemplates.filter(p=>(filter==="全部"||p.category===filter)&&[p.name,p.description].join(" ").includes(search));
  const archivedCategories=[...new Set(records.filter(p=>p.status==="已归档").map(p=>p.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
- const filters=tab==="templates"?["全部","店铺经营","商品开发","商品优化","OPC创业"]:tab==="archived"?(archivedCategories.length>1?["全部",...archivedCategories]:[]):tab==="active"?["全部","进行中","待确认"]:["全部","进行中","待确认","已完成"];
+ const filters=tab==="templates"?["全部","店铺经营","商品开发","商品优化","OPC创业"]:tab==="archived"?(archivedCategories.length>1?["全部",...archivedCategories]:[]):tab==="active"?["全部","进行中","待确认","已暂停","已停止"]:["全部","进行中","待确认","已暂停","已停止","已完成"];
  return <main className={s.page} data-project-showcase="true">
  <header className={s.hero}><div><div className={s.breadcrumb}>AI工作台 / 项目中心</div><h1>项目中心</h1><p>查看项目进度、历史访问和模板，按需继续已有工作。</p></div><button className={s.primary} onClick={()=>chat("create")}><Plus size={16}/>新建项目</button></header>
  {tabNavigation}
