@@ -2,13 +2,16 @@ import {describe,it,expect} from "vitest";
 import {resolveProjectOperation} from "./project-operation-router";
 const sources=[
  {kind:"order",id:"o-1",storeId:"s-1",path:"/workbench/legacy-orders?orderId=wrong",state:"pending"},
- {kind:"listing",id:"l-1",storeId:"s-1",path:"/workbench/listing/old?taskId=old",state:"revision"},
+ {kind:"listing",id:"l-1",storeId:"s-1",path:"/workbench/listing/old?taskId=old",state:"revision",listingStage:"missing" as const},
  {kind:"analysis",id:"store-analysis:s-1",storeId:"s-1",path:"/workbench/cockpit/old",state:"pending"},
  {kind:"goal",id:"g-1",storeId:"s-1",path:"/workbench/old-goals",state:"running"}
 ];
 describe("verified task and project operation routing",()=>{
  it("derives current listing destination from verified source ID and state, never legacy path",()=>{
   expect(resolveProjectOperation({sourceKind:"listing",sourceId:"l-1",sourceStoreId:"s-1",businessPath:"/workbench/old"},sources)).toMatchObject({mode:"business",path:"/workbench/listing/missing?taskId=l-1"});
+ });
+ it("rejects listing sources lacking an explicit verified stage",()=>{
+  expect(resolveProjectOperation({sourceKind:"listing",sourceId:"l-1"},sources.map(s=>s.kind==="listing"?{...s,listingStage:undefined}:s)).mode).toBe("blocked");
  });
  it("derives order, goal and analysis destinations from verified IDs",()=>{
   expect(resolveProjectOperation({sourceKind:"order",sourceId:"o-1",sourceStoreId:"s-1"},sources)).toMatchObject({mode:"business",path:"/workbench/store-orders?orderId=o-1&storeId=s-1"});
