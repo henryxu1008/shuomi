@@ -360,11 +360,14 @@ test("draft 查看 opens concrete outcome previews and keeps task plans in the c
   {mode:"加入我的报告",action:"生成报告草案",detail:"查看并修改",topic:"新品利润分析"},
  ]){
   await modes.getByRole("button",{name:entry.mode,exact:true}).click();
+  const previewButtons=thread.getByRole("button",{name:entry.detail});
+  const previousPreviewCount=await previewButtons.count();
   await input.fill(entry.topic);
   await composer.getByRole("button",{name:entry.action}).click();
   await expect(thread).toContainText(entry.topic);
-  const view=thread.getByRole("button",{name:entry.detail}).last();
-  await view.click();
+  // Wait for this iteration\u0027s generated result; do not reopen an earlier draft.
+  await expect(previewButtons).toHaveCount(previousPreviewCount+1);
+  await previewButtons.last().click();
   const isKnowledge=entry.mode==="加入我的知识库",isSkill=entry.mode==="保存为我的技能";
   const preview=page.getByRole("dialog").filter({has:page.getByRole("textbox",{name:isKnowledge?"知识名称":isSkill?"技能名称":"报告名称",exact:true})});
   await expect(preview).toBeVisible();
