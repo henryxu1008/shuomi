@@ -103,9 +103,12 @@ export function projectBusinessSourceTask(record:BusinessSourceRecord,projectId:
  businessLabel:record.kind==="inventory"?"店铺商品":record.kind==="listing"?"刊登管理":record.kind==="order"?"店铺订单":"运营驾驶舱"};
 }
 export function withBusinessSourceState<T extends DemoProjectTask>(tasks:T[],org:string,member:string):T[]{
- if(!tasks.some(task=>task.sourceKind&&task.sourceId))return tasks;
  const records=readBusinessSourceRecords(org,member);
- return tasks.map(task=>{
+ return tasks.map(original=>{
+  // Upgrade only the exact seeded UK inventory exercise; never infer a source from arbitrary titles.
+  const legacy=org==="SM-ENT-000001"&&member==="admin"&&original.id==="suite-review-task-stopped-1"&&!original.sourceKind;
+  const match=legacy?records.find(record=>record.kind==="inventory"&&record.sku==="UK-CLOG-NAVY"&&record.storeId==="SIM-ADMIN-03"):undefined;
+  const task=match?{...original,sourceKind:"inventory",sourceId:match.id,sourceStoreId:match.storeId}:original;
   if(!task.sourceKind||!task.sourceId)return task;
   const source=records.find(record=>record.kind===task.sourceKind&&record.id===task.sourceId&&(!task.sourceStoreId||task.sourceStoreId===record.storeId));
   if(!source)return {...task,state:"errors" as const,progress:0,result:"关联业务记录无法读取；可能已删除、无权限或来源已失效。任务历史仍保留。",description:"需要在原业务模块重新选择有效记录。"};
