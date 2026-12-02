@@ -187,7 +187,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
     task.state=source?.state??"pending";task.progress=source?.progress??0;task.result=source?.state==="completed"?source.summary:undefined;
     task.time=source?"来源记录已核验":"来源待绑定";task.startedAt=source&&["completed","running","errors"].includes(source.state)?nowISO:undefined;
     task.history=source?[{time:nowISO,event:"来源核验："+source.id}]:[];
-    task.executionSteps=[source?audited(task.id,task.name,source,1):{id:task.id+":step:1",title:task.name,state:"pending",
+    task.executionSteps=[source?audited(task.id,task.name,source,1):{id:task.id+":step:1",title:task.name,state:"pending",sourceRequired:true,
      detail:"缺少具体业务记录；不得根据旧页面地址或任务名称猜测处理入口。"}];
     if(!source)task.description="目前没有可核验的原始记录；请先选择业务对象，不能将旧演示状态作为执行证据。";
    }
@@ -223,7 +223,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    for(const task of independent){
     if(task.id==="suite-review-independent-pending"){link(task,usListing);task.name="美国站既有刊登业务记录核对";}
     if(task.id==="suite-review-independent-revision"){task.description="缺少具体商品上传记录，需要重新选择业务对象；非平台真实退回。";task.history=[];task.startedAt=undefined;
-     task.executionSteps=[{id:task.id+":step:1",title:"选择原始商品上传记录",state:"revision"}];}
+     task.executionSteps=[{id:task.id+":step:1",title:"选择原始商品上传记录",state:"revision",sourceRequired:true}];}
     if(task.id==="suite-review-independent-scheduled"){task.paused=true;task.startedAt=undefined;task.history=[];task.result=undefined;
      task.executionSteps=[{id:task.id+":step:1",title:"等待后台调度与授权",state:"scheduled"}];}
     if(task.id==="suite-review-independent-archived"){link(task,ukStore);task.name="英国站绑定身份核验归档";task.archivedAt=ukStore?.state==="completed"?now:undefined;}
