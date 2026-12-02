@@ -135,7 +135,7 @@ export function installSixProductOptimizationDemo(org:string,member:string):{cre
  });
  if(created.filter(x=>x.status==="待审核").length!==4||created.filter(x=>x.status==="入库待完善").length!==2)throw Error("模拟商品分流数量异常");
  const prior=readOwnProducts(org,member);
- // Only replace unfinished products IN THE NAMED DEMO BATCH; preserve all real/other-batch records and approved data.
+ // Add only missing stable fixture IDs. Preserve all existing user and demo records, including unfinished ones.
  const existingIds=new Set(prior.map(p=>p.id));
  const missingFixtures=created.filter(p=>!existingIds.has(p.id));
  const retained=prior;

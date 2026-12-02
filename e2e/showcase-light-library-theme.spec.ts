@@ -324,6 +324,8 @@ test("skill home matches knowledge layout with three aligned destinations and co
    await expect(cards.nth(1)).toContainText("我的技能");
    await expect(cards.nth(2)).toContainText("暂未开放");
    await expect(root.getByText("技能告诉 AI 如何处理工作；知识库提供参考资料。两者可以按需配合使用，不会因为启用就自动执行。")).toBeVisible();
+   // Theme/viewport changes can leave a single frame of an old layout; retain the same 6px assertion after layout settles.
+   await expect.poll(async()=>{const a=await heading.boundingBox(),b=await flow.boundingBox();return a&&b?Math.max(Math.abs(a.x-b.x),Math.abs((a.x+a.width)-(b.x+b.width))):Infinity;}).toBeLessThan(6);
    const a=await heading.boundingBox(),b=await flow.boundingBox();
    expect(a).not.toBeNull();expect(b).not.toBeNull();
    expect(Math.abs(a!.x-b!.x)).toBeLessThan(6);

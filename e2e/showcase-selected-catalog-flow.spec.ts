@@ -14,7 +14,7 @@ test("Shuomi selected supply catalog demo can collect a product with repository 
  await fixture.getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"优选商品详情"});
  await expect(detail).toBeVisible();
- await expect(detail.getByText("SMYX-001-BK-M")).toBeVisible();
+ await expect(detail.getByText("SKU：SMYX-001-BK-M",{exact:true})).toBeVisible();
  await expect(detail.getByText("演示供货商 · 织造工厂")).toBeVisible();
  await detail.getByRole("button",{name:"加入采集批次"}).click();
  const collect=page.getByRole("dialog",{name:"加入我的采集批次"});
@@ -49,7 +49,10 @@ test("selected catalog shows renamed metrics, MOQ slider and country shipping de
  await expect(moq).toHaveValue("100");
  await moq.fill("1");
  await expect(market.locator('[data-selected-product="SMYX-DEMO-001"]')).toBeVisible();
- await expect(market.locator('[data-selected-product="SMYX-DEMO-003"]')).toHaveCount(0);
+ // POD products now support single-unit MOQ; the non-dropship stock offers do not.
+ await expect(market.locator('[data-selected-product="SMYX-DEMO-003"]')).toBeVisible();
+ await expect(market.locator('[data-selected-product="SMYX-DEMO-005"]')).toHaveCount(0);
+ await expect(market.locator('[data-selected-product="SMYX-DEMO-006"]')).toHaveCount(0);
  await moq.fill("100");
  await market.locator('[data-selected-product="SMYX-DEMO-001"]').getByRole("button",{name:"查看详情"}).click();
  const dialog=page.getByRole("dialog",{name:"优选商品详情"});
@@ -68,7 +71,7 @@ test("selected product detail uses square gallery, SKU switching and per-item se
  await expect(detail).toBeVisible();
  await expect(detail.getByLabel("商品图片轮播")).toBeVisible();
  await expect(detail.getByText("质检 / 打包 / 贴标")).toBeVisible();
- await expect(detail.locator('[class*="galleryColumn"] [aria-label="目标国家成本测算"]')).toBeVisible();
+ await expect(detail.getByRole("region",{name:"目标国家成本测算"})).toBeVisible();
  await expect(detail.getByRole("heading",{name:"目标国家及成本"})).toBeVisible();
  await detail.getByRole("button",{name:"选择变体 黑色 / L"}).click();
  await expect(detail.getByText("SKU：SMYX-001-BK-L")).toBeVisible();
