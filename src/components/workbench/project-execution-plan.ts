@@ -5,6 +5,7 @@ import {readKnowledgeState} from "./showcase-knowledge-groups";
 import {readPersonalPreviewSkills} from "./showcase-skill-library";
 import {readPreviewReports} from "./showcase-report-center";
 import {projectEvaluationIssues,isProjectEvaluating} from "./project-evaluation-gate";
+import {confirmEvaluation} from "./evaluation-journal";
 import {readChatResourceCatalog} from "./chat-resource-catalog";
 import {readDemoStoreBindings} from "./store-binding-demo";
 import {readBusinessSourceRecords} from "./project-business-source";
@@ -76,7 +77,7 @@ export function confirmPlannedProject(org:string,member:string,id:string):{ok:bo
  const project=readPreviewProjects(org,member).find(p=>p.id===id);
  if(!project||project.status==="已归档")return {ok:false,message:"项目不存在或已经归档"};
  if(project.started)return {ok:false,message:"执行计划已经确认，不能在执行中反复修改"};
- if(project.evaluationRequired||project.evaluationCheckedAt){const issues=projectEvaluationIssues(project,[],readChatResourceCatalog(org,member),readDemoStoreBindings(org).filter(store=>member==="admin"||store.ownerMemberId===member),readBusinessSourceRecords(org,member));if(isProjectEvaluating(project,issues))return {ok:false,message:"项目仍在评估中，请在项目详情完成重新评估后再确认执行。"};}
+ if(project.evaluationRequired||project.evaluationCheckedAt||project.evaluationAwaitingConfirmation){const issues=projectEvaluationIssues(project,[],readChatResourceCatalog(org,member),readDemoStoreBindings(org).filter(store=>member==="admin"||store.ownerMemberId===member),readBusinessSourceRecords(org,member));if(isProjectEvaluating(project,issues))return {ok:false,message:"项目仍在评估中，请在项目详情完成重新评估后再确认执行。"};}
  const stages=project.stages??[];
  if(!stages.length)return {ok:false,message:"请先让硕米 AI 规划任务步骤，再确认启动"};
  const all=readShowcaseTaskCenterTasks(org,member);
@@ -97,6 +98,6 @@ export function confirmPlannedProject(org:string,member:string,id:string):{ok:bo
   resourceSnapshots:snapshots.filter(snapshot=>!stage.resourceIds||stage.resourceIds.includes(snapshot.id))
  })).filter(task=>!prior.some(old=>old.id===task.id));
  if(inserted.length)saveShowcaseTaskCenterTasks(org,member,[...all,...inserted]);
- savePreviewProject({...project,started:true,status:"待确认",milestone:stages[0].title,updated:Date.now()},org,member);
+ savePreviewProject({...project,...(project.evaluationAwaitingConfirmation?confirmEvaluation(project,[])??{}:{}),started:true,status:"待确认",milestone:stages[0].title,updated:Date.now()},org,member);
  return {ok:true,message:"项目计划已确认，已按顺序建立 "+stages.length+" 个待确认任务；尚未调用模型、技能或平台接口。业务操作由原业务模块负责"};
 }

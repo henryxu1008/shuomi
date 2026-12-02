@@ -5,7 +5,7 @@ export type ProjectFinalAcceptance={
  confirmedAt:number;confirmedBy:string;conclusion:string;
  taskFingerprint:string;reportIds:string[];
 };
-export type PreviewProject={evaluationNeeds?:import("./task-evaluation-gate").EvaluationNeed[];evaluationHistory?:import("./evaluation-journal").EvaluationJournalEntry[];evaluationRequired?:boolean;evaluationCheckedAt?:string;lifecycle?:"active"|"paused"|"stopped";finalAcceptance?:ProjectFinalAcceptance;id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[];started?:boolean;startedAt?:number;sourceProjectId?:string;reuseMode?:"rerun"|"copy";executionRound?:number;duration?:string;expectedOutcomes?:string[]};
+export type PreviewProject={evaluationAwaitingConfirmation?:boolean;evaluationConfirmedAt?:string;evaluationNeeds?:import("./task-evaluation-gate").EvaluationNeed[];evaluationHistory?:import("./evaluation-journal").EvaluationJournalEntry[];evaluationRequired?:boolean;evaluationCheckedAt?:string;lifecycle?:"active"|"paused"|"stopped";finalAcceptance?:ProjectFinalAcceptance;id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[];started?:boolean;startedAt?:number;sourceProjectId?:string;reuseMode?:"rerun"|"copy";executionRound?:number;duration?:string;expectedOutcomes?:string[]};
 export const PROJECT_ROOT="/workbench/ai/projects";
 const KEY="shuomi-preview-projects-clean-v1";
 const RETIRED_DEMO_IDS=new Set(["demo-project-supplier","demo-project-shein-sync"]);
@@ -93,7 +93,7 @@ export const completedProjectScenario:PreviewProject={
  {title:"内容优化建议",state:"已完成",detail:"演示完成图片与标题建议整理"},
  {title:"审核与验收记录",state:"已完成",detail:"保存演示验收记录；未提交真实平台"})
 };
-export type DemoProjectTask={evaluationHistory?:import("./evaluation-journal").EvaluationJournalEntry[];evaluationRequired?:boolean;evaluationCheckedAt?:string;resourceSnapshots?:import("./showcase-task-center").ProjectResourceSnapshot[];executionSteps?:import("./task-execution-steps").ExecutionStepRecord[];id:string;name:string;description:string;scope:string;state:"pending"|"running"|"completed"|"errors"|"scheduled"|"revision";sequence?:number;time:string;progress?:number;frequency?:string;paused?:boolean;history?:{time:string;event:string}[];conversation?:{role:"user"|"assistant";text:string}[];result?:string;planId?:string;projectId?:string;resourceIds?:string[];storeIds?:string[];businessPath?:string;businessLabel?:string;sourceKind?:"listing"|"order"|"goal"|"analysis"|"inventory"|"store"|"podPrint";sourceId?:string;sourceStoreId?:string};
+export type DemoProjectTask={evaluationAwaitingConfirmation?:boolean;evaluationConfirmedAt?:string;evaluationHistory?:import("./evaluation-journal").EvaluationJournalEntry[];evaluationRequired?:boolean;evaluationCheckedAt?:string;resourceSnapshots?:import("./showcase-task-center").ProjectResourceSnapshot[];executionSteps?:import("./task-execution-steps").ExecutionStepRecord[];id:string;name:string;description:string;scope:string;state:"pending"|"running"|"completed"|"errors"|"scheduled"|"revision";sequence?:number;time:string;progress?:number;frequency?:string;paused?:boolean;history?:{time:string;event:string}[];conversation?:{role:"user"|"assistant";text:string}[];result?:string;planId?:string;projectId?:string;resourceIds?:string[];storeIds?:string[];businessPath?:string;businessLabel?:string;sourceKind?:"listing"|"order"|"goal"|"analysis"|"inventory"|"store"|"podPrint";sourceId?:string;sourceStoreId?:string};
 /**
  * Universal project state rule. Business modules own source records, the task
  * center owns execution state, and project screens only summarize those tasks.
@@ -103,7 +103,7 @@ export function projectTaskFingerprint(tasks:readonly Pick<DemoProjectTask,"id"|
  return tasks.filter(task=>task.state!=="scheduled"&&!task.planId&&!(task.sequence===undefined&&(task.sourceKind==="goal"||task.sourceKind==="analysis")))
   .map(task=>[task.id,task.sourceKind??"",task.sourceId??"",task.state,task.sourceKind?(task.result??task.description??""):""].join(":")).sort().join("|");
 }
-export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId"|"result"|"description"|"planId"|"sequence"|"evaluationRequired">[]){
+export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId"|"result"|"description"|"planId"|"sequence"|"evaluationRequired"|"evaluationAwaitingConfirmation">[]){
  const sequential=projectSequentialProgress(tasks);
  const executable=sequential.ordered;
  const total=executable.length;
@@ -113,12 +113,12 @@ export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly P
  const currentNeedsConfirmation=Boolean(current&&["pending","revision","errors"].includes(current.state));
  const fingerprint=projectTaskFingerprint(tasks);
  // Completion is derived from actual task/business records. No project-level acceptance.
- const allTasksCompleted=total>0&&completed===total&&!project.evaluationRequired;
+ const allTasksCompleted=total>0&&completed===total&&!project.evaluationRequired&&!project.evaluationAwaitingConfirmation;
  const readyForAcceptance=allTasksCompleted; // Compatibility for remaining consumers.
  const acceptanceValid=allTasksCompleted;
  const status:ProjectStatus=project.status==="已归档"?"已归档":
   project.lifecycle==="paused"||project.lifecycle==="stopped"?project.status:
-  allTasksCompleted?"已完成":currentNeedsConfirmation?"待确认":
+  allTasksCompleted?"已完成":project.evaluationAwaitingConfirmation||currentNeedsConfirmation?"待确认":
   total?"进行中":project.status==="已完成"?"待确认":project.status;
  return {status,total,completed,needsAttention,progress:total?Math.round(completed/total*100):null,readyForAcceptance,acceptanceValid,fingerprint};
 }
