@@ -533,7 +533,8 @@ test("project proposal is clear and creation stays separate from starting",async
  await expect(detail.locator("[data-evaluation-detail]")).toBeVisible();
  await expect(detail.getByRole("button",{name:"重新评估",exact:true})).toBeVisible();
  await detail.getByRole("button",{name:"重新评估",exact:true}).click();
- await expect(detail.locator("[data-evaluation-detail] strong").filter({hasText:/^执行服务尚未接入$/})).toBeVisible();
+ await expect(detail.getByRole("region",{name:"评估结论"})).toContainText("系统尚未接入执行服务");
+ await expect(detail.getByRole("button",{name:"确认计划并启动",exact:true})).toHaveCount(0);
  expect((await project()).started).toBe(false);
  expect(await page.evaluate(id=>JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")||"[]").filter((t:{projectId?:string})=>t.projectId===id).length,savedId)).toBe(0);
 });

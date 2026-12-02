@@ -33,7 +33,7 @@ export function EvaluationDetailPanel({name,goal,scope,owner,issues,renderAction
  const goalLabel=planLabel==="项目任务分解"?"项目目标":"任务目标";
  const problemCount=userIssues.length;
  return <div className={s.body} data-evaluation-detail="true">
-  <section className={s.conclusion} aria-label="评估结论"><div className={s.sectionHead}><h3>评估结论</h3><strong className={s.status}>评估中{version?" · V"+version:""}</strong></div><p>{conclusion}</p>{!reviewBlocked&&systemIssues.length>0&&<small>系统能力限制 · 无需用户处理</small>}</section>
+  <section className={s.conclusion} aria-label="评估结论"><div className={s.sectionHead}><h3>评估结论</h3><strong className={s.status}>评估中{version?" · V"+version:""}</strong></div><p>{conclusion}</p>{systemIssues.length>0&&<small>{reviewBlocked?"此外，系统尚未接入执行服务，此项无需用户处理。":"系统能力限制 · 无需用户处理"}</small>}</section>
   <div className={s.columns}>
    <aside className={s.sidebar}><section className={s.goal}><h3>{goalLabel}</h3>{planLabel==="任务执行步骤"&&<strong className={s.taskName}>{name}</strong>}<p>{goal||"尚未填写业务目标"}</p>{scope&&<small className={s.muted}>业务范围：{scope}</small>}</section>
     <section className={s.resourceSection}><h3>关联资源</h3>{refRows.length?<div className={s.references}>{refRows.map(ref=><article key={ref.kind+":"+ref.id}><div><small>{ref.kindLabel}{ref.version?" · "+ref.version:""}</small><strong>{ref.label}</strong></div><span data-result={ref.ready?"clear":"blocked"}>{ref.ready?"已关联":"待核对"}</span></article>)}</div>:<p className={s.muted}>当前方案未关联额外资源。</p>}</section>
