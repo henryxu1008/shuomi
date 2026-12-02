@@ -1,3 +1,4 @@
+import {seedSourceBackedWorkbench} from "./helpers/source-backed-workbench";
 import {expect,test} from "@playwright/test";
 const root="/shuomi/#/workbench";
 const ids=["pod","growth","paused","stopped","finished","archived"].map(x=>"suite-review-project-"+x);
@@ -10,10 +11,7 @@ const openProjects=async(page:import("@playwright/test").Page)=>{
 // Production continues to honor the v10 empty-workspace marker.
 test.beforeEach(async({page},info)=>{
  if(info.title==="empty workspace does not restore retired showcase records")return;
- await openProjects(page);
- await page.evaluate(scope=>sessionStorage.removeItem("shuomi:traceable-six-project-v8:"+scope),scope);
- await page.reload();
- await expect.poll(()=>page.evaluate(scope=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:"+scope)||"[]").length,scope)).toBe(6);
+ await seedSourceBackedWorkbench(page);
 });
 test("empty workspace does not restore retired showcase records",async({page})=>{
  await openProjects(page);

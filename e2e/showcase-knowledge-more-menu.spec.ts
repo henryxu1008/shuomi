@@ -1,6 +1,8 @@
+import {seedSourceBackedWorkbench} from "./helpers/source-backed-workbench";
 import {expect,test} from "@playwright/test";
 
 test("knowledge More is compact and opens focused dialogs only for the chosen operation",async({page})=>{
+ await seedSourceBackedWorkbench(page);
  await page.goto("/shuomi/#/workbench/ai/knowledge/mine");
  const more=page.getByRole("button",{name:/的更多操作/}).first();
  await expect(more).toBeVisible();

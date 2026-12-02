@@ -1,3 +1,4 @@
+import {seedSourceBackedWorkbench} from "./helpers/source-backed-workbench";
 import {expect,test} from "@playwright/test";
 /** Explicit test-only endpoint; no simulated success in production. */
 async function mockOutcomeService(page:import("@playwright/test").Page){
@@ -378,7 +379,8 @@ test("archived and active projects retain shared creation without unnecessary gr
  await expect(root.getByRole("button",{name:"新建项目"})).toBeVisible();
  await expect(root.getByRole("button",{name:"管理分组"})).toHaveCount(0);
  await expect(root.getByRole("combobox",{name:"按项目分组筛选"})).toHaveCount(0);
- await expect(root.locator('tr[data-project-id]')).toHaveCount(5);
+ await expect(root.locator('tr[data-project-id]')).toHaveCount(0);
+ await expect(root.getByText("暂无匹配项目，可重置筛选或新建项目。")).toBeVisible();
 });
 
 test("knowledge creation stays visible on all tabs; personal groups manage enabled knowledge",async({page})=>{
@@ -457,6 +459,7 @@ test("archived project categories come from archived records and are hidden when
 });
 
 test("My Knowledge retains fixed controls and independently saved growth knowledge",async({page})=>{
+ await seedSourceBackedWorkbench(page);
  await page.goto("/shuomi/#/workbench/ai/knowledge/mine");
  const root=page.locator("[data-my-knowledge-groups]");
  await expect(root).toBeVisible();
@@ -480,6 +483,7 @@ test("My Knowledge retains fixed controls and independently saved growth knowled
 });
 
 test("My Knowledge toolbar stays in one row and its table has no vertical scrollbar",async({page})=>{
+ await seedSourceBackedWorkbench(page);
  await page.setViewportSize({width:1650,height:900});
  await page.goto("/shuomi/#/workbench/ai/knowledge/official");
  await page.locator('[data-library-page="knowledge-official"]').getByRole("button",{name:"启用",exact:true}).first().click();

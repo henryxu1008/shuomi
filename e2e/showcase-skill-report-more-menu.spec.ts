@@ -1,5 +1,10 @@
+import {seedSourceBackedWorkbench} from "./helpers/source-backed-workbench";
 import {expect,test} from "@playwright/test";
 const base="/shuomi/#/workbench";
+test.beforeEach(async({page},info)=>{
+ if(info.title==="All three resource areas expose archived as the final tab"||info.title==="Knowledge skill and report references prefill distinct Chat prompts")return;
+ await seedSourceBackedWorkbench(page);
+});
 test("My Skills More uses a compact menu and a separate group dialog",async({page})=>{
  await page.goto(base+"/agents/skills/mine");
  const more=page.getByRole("button",{name:/的更多操作/}).first();
