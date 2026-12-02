@@ -18,7 +18,7 @@ function destination(source:ProjectSource):string|undefined{
  if(!validId(source.id)||!source.storeId||!validId(source.storeId))return;
  const id=encodeURIComponent(source.id),storeId=encodeURIComponent(source.storeId);
  switch(source.kind){
-  case "listing": return "/workbench/listing/missing?taskId="+id;
+  case "listing": return (source.state==="revision"?"/workbench/listing/missing":source.state==="pending"?"/workbench/listing/review":"/workbench/listing")+"?taskId="+id;
   case "order": return "/workbench/store-orders?orderId="+id+"&storeId="+storeId;
   case "goal": return "/workbench/overview/goals?goalId="+id;
   case "analysis": return source.id==="store-analysis:"+source.storeId?"/workbench/overview/alerts?storeId="+storeId:undefined;
