@@ -31,7 +31,7 @@ describe("business source project task projection",()=>{
   expect(withBusinessSourceState([task],"org","admin")[0].state).toBe("errors");
   fixtures.snapshot.rows[0].demoEditedAt="2026-12-02T02:00:00.000Z";
   expect(withBusinessSourceState([task],"org","admin")[0]).toMatchObject({state:"completed",progress:100});
-  expect(withBusinessSourceState([task],"org","admin")[0].result).toContain("不代表 SHEIN");
+  expect(withBusinessSourceState([task],"org","admin")[0]).toMatchObject({result:expect.stringContaining("不代表 SHEIN")});
  });
  it("step-level source callbacks drive the next step and project task state",()=>{
   fixtures.snapshot={simulated:true,rows:[{platformProductId:"P-1",sku:"SKU-1",name:"Navy Classic Clogs",stock:3}]};
