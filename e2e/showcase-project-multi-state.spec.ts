@@ -15,7 +15,7 @@ test("six freshly rebuilt project cases are connected to real existing demo stor
    reports:raw("shuomi-reports-clean-v1:"+scope)};
  },scope);
  expect(snapshot.projects.map((p:{id:string})=>p.id).sort()).toEqual([...ids].sort());
- expect(snapshot.tasks).toHaveLength(15);
+ expect(snapshot.tasks).toHaveLength(18);
  expect(snapshot.knowledge.items).toHaveLength(4);
  expect(snapshot.skills).toHaveLength(4);
  expect(snapshot.reports.reports).toHaveLength(3);
@@ -71,7 +71,7 @@ test("task center scenario states are reachable without creating unexpected reco
   await expect(page.locator('[class*="taskRow"]').first()).toBeVisible();
  }
  const retained=await page.evaluate((scope)=>JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:"+scope)||"[]").length,scope);
- expect(retained).toBe(15);
+ expect(retained).toBe(18);
 });
 
 test("archived project has guarded delete entry",async({page})=>{
