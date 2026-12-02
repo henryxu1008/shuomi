@@ -197,8 +197,6 @@ test("paused and stopped are lifecycle controls, not extra project execution sta
  await paused.getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await detail.getByRole("button",{name:"项目管理"}).click();
- await detail.getByRole("menuitem",{name:"暂停项目"}).click();
- await detail.getByRole("button",{name:"项目管理"}).click();
  await expect(detail.getByRole("menuitem",{name:"恢复执行"})).toBeVisible();
  await detail.getByRole("menuitem",{name:"恢复执行"}).click();
  await detail.getByRole("button",{name:"项目管理"}).click();
@@ -206,8 +204,6 @@ test("paused and stopped are lifecycle controls, not extra project execution sta
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
  const stopped=page.locator('tr[data-project-id="suite-review-project-stopped"]');
  await stopped.getByRole("button",{name:"查看详情"}).click();
- await detail.getByRole("button",{name:"项目管理"}).click();
- await detail.getByRole("menuitem",{name:"停止项目"}).click();
  await detail.getByRole("button",{name:"项目管理"}).click();
  await expect(detail.getByRole("menuitem",{name:"再次执行"})).toBeVisible();
  await expect(detail.getByRole("menuitem",{name:"复制项目"})).toBeVisible();
