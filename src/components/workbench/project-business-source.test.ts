@@ -175,6 +175,10 @@ describe("business source project task projection",()=>{
   expect(summary().progress).toBe(100);
   fixtures.listings=[];
   expect(summary().status).toBe("待确认");
-  expect(summary().progress).toBe(50);
+  // The first prerequisite is no longer verifiable. The later fulfillment
+  // remains completed in the source, but cannot count as sequential progress.
+  expect(summary().progress).toBe(0);
+  expect(summary().completed).toBe(0);
+  expect(withBusinessSourceState(tasks,"org","admin").find(t=>t.sourceKind==="order")?.state).toBe("completed");
  });
 });

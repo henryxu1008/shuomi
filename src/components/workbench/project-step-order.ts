@@ -6,13 +6,13 @@ export function orderedProjectTasks<T extends {sequence?:number;state:string;sou
 export function isFiniteExecutionTask(task:{state:string;sourceKind?:string;planId?:string;sequence?:number}){
  return task.state!=="scheduled"&&!task.planId&&!(task.sequence===undefined&&(task.sourceKind==="goal"||task.sourceKind==="analysis"));
 }
-export function firstIncompleteTaskIndex<T extends {state:string;sourceKind?:string;planId?:string}>(tasks:readonly T[]):number{
- return tasks.findIndex(task=>isFiniteExecutionTask(task)&&task.state!=="completed");
+export function firstIncompleteTaskIndex<T extends {state:string;sourceKind?:string;planId?:string;evaluationRequired?:boolean;evaluationAwaitingConfirmation?:boolean}>(tasks:readonly T[]):number{
+ return tasks.findIndex(task=>isFiniteExecutionTask(task)&&(task.state!=="completed"||task.evaluationRequired||task.evaluationAwaitingConfirmation));
 }
 
 /** One predictable task-position label instead of free-form milestone names. */
 export function projectTaskPositionLabel(
- tasks:readonly {sequence?:number;state:string;sourceKind?:string;planId?:string}[],
+ tasks:readonly {sequence?:number;state:string;sourceKind?:string;planId?:string;evaluationRequired?:boolean;evaluationAwaitingConfirmation?:boolean}[],
  started:boolean,
  plannedSteps:number,
  archived=false
@@ -21,7 +21,7 @@ export function projectTaskPositionLabel(
  const total=executable.length||plannedSteps;
  if(!total)return archived?"已归档":"尚未规划任务";
  if(!started)return "待启动任务一";
- if(executable.length&&executable.every(task=>task.state==="completed"))return "全部任务已完成";
+ if(executable.length&&executable.every(task=>task.state==="completed"&&!task.evaluationRequired&&!task.evaluationAwaitingConfirmation))return "全部任务已完成";
  const current=firstIncompleteTaskIndex(executable);
  const index=current>=0?current:0;
  const number=["一","二","三","四","五","六","七","八","九","十"][index]??String(index+1);

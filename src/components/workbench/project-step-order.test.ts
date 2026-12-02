@@ -59,3 +59,9 @@ describe("uniform current-task label",()=>{
   expect(projectTaskPositionLabel([{state:"scheduled"},{state:"completed",sequence:1},{state:"running",sequence:2}],true,2)).toBe("正在执行任务二");
  });
 });
+
+it("keeps the current milestone aligned with an unconfirmed evaluation",()=>{
+ const tasks=[{sequence:1,state:"completed"},{sequence:2,state:"completed",evaluationAwaitingConfirmation:true},{sequence:3,state:"completed"}];
+ expect(firstIncompleteTaskIndex(tasks)).toBe(1);
+ expect(projectTaskPositionLabel(tasks,true,3)).toBe("正在执行任务二");
+});
