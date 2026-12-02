@@ -184,11 +184,27 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const addGroup=()=>{const name=groupDraft.trim();if(!name||name.length>40||groups.includes(name))return;if(persistGroups([...groups,name])){setGroupDraft("");setNotice("已创建分组，可在项目详情中分配项目。")}};
  const renameGroup=(old:string)=>{const name=groupRename.trim();if(!name||name.length>40||groups.some(g=>g===name&&g!==old))return;try{const next=readPreviewProjects(organizationId,memberId).map(p=>p.group===old?{...p,group:name}:p);writePreviewProjectGroups(groups.map(g=>g===old?name:g));for(const row of next.filter(p=>p.group===name))savePreviewProject(row,organizationId,memberId);setGroups(groups.map(g=>g===old?name:g));refresh();setGroupFilter(v=>v===old?name:v);setEditingGroup("");setGroupRename("");setNotice("分组名称已更新，关联项目仍保留。")}catch{setNotice("分组重命名失败，请重试。")}};
  const deleteGroup=(name:string)=>{try{for(const project of readPreviewProjects(organizationId,memberId).filter(p=>p.group===name))savePreviewProject({...project,group:undefined},organizationId,memberId);if(persistGroups(groups.filter(g=>g!==name))){refresh();setGroupFilter(v=>v===name?"全部分组":v);setNotice("分组已删除，所属项目已转为未分组，没有删除项目。")}}catch{setNotice("分组删除失败，请重试。")}};
+ // Query-only hash navigation does not change pathname. Listen to the actual
+ // URL event as well as mounting the project page, so an existing view can opt in.
+ useEffect(()=>{
+  if(organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
+  const initializeFromUrl=()=>{
+   const [path,query=""]=location.hash.slice(1).split("?");
+   if(location.hash&&!path.startsWith("/workbench/ai/projects"))return;
+   if(new URLSearchParams(query||location.search.slice(1)).get("assessmentDemo")!=="1")return;
+   try{
+    const created=initializeAssessmentDemoSuite(organizationId,memberId);
+    refresh();
+    setTaskRevision(n=>n+1);
+    setNotice(created?"已初始化六个新版演示项目，原有记录保持不变。":"本批演示项目已初始化，不会重复创建。");
+   }catch(error){setNotice(error instanceof Error?error.message:"演示数据初始化失败");}
+  };
+  window.addEventListener("hashchange",initializeFromUrl);
+  initializeFromUrl();
+  return()=>window.removeEventListener("hashchange",initializeFromUrl);
+ },[organizationId,memberId,pathname]);
  useEffect(()=>{
  if(organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
- if(new URLSearchParams(location.hash.split("?")[1]||location.search.slice(1)).get("assessmentDemo")==="1"){
-  try{const created=initializeAssessmentDemoSuite(organizationId,memberId);setNotice(created?"已初始化六个新版演示项目，原有记录保持不变。":"本批演示项目已初始化，不会重复创建。");}catch(error){setNotice(error instanceof Error?error.message:"演示数据初始化失败");}
- }
  ensureRebuiltDemoSuite(organizationId,memberId);
  if(sessionStorage.getItem(rebuiltSuiteKey(organizationId,memberId))==="done"){refresh();return;}
  ensureProjectDemoWorkspace(organizationId,memberId);

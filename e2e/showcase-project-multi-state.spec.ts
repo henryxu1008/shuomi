@@ -348,7 +348,9 @@ test("project resource badges and names align in one compact column without over
 
 test("explicit assessment demo initialization is scoped and idempotent",async({page})=>{
  await openProjects(page);
+ // A query-only navigation must work without a page reload.
  await page.goto(root+"/ai/projects/mine?assessmentDemo=1");
+ await expect(page.getByRole("status").filter({hasText:"已初始化六个新版演示项目"})).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]").filter((p:{id:string})=>p.id.startsWith("assessment-v11-project-")).length)).toBe(6);
  const read=()=>page.evaluate(()=>({
   projects:JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]"),
@@ -358,6 +360,7 @@ test("explicit assessment demo initialization is scoped and idempotent",async({p
  expect(before.projects.find((p:{id:string})=>p.id==="assessment-v11-project-assessment")).toMatchObject({started:false,evaluationRequired:true});
  expect(before.tasks.every((t:{projectId?:string;sourceId?:string;sourceStoreId?:string;sourceKind?:string})=>!t.projectId?.startsWith("assessment-v11-")||Boolean(t.sourceId&&t.sourceStoreId&&t.sourceKind))).toBe(true);
  await page.reload();
+ await expect(page.getByRole("status").filter({hasText:"本批演示项目已初始化"})).toBeVisible();
  const after=await read();
  expect(after.projects.map((p:{id:string})=>p.id).sort()).toEqual(before.projects.map((p:{id:string})=>p.id).sort());
  expect(after.tasks.map((t:{id:string})=>t.id).sort()).toEqual(before.tasks.map((t:{id:string})=>t.id).sort());
