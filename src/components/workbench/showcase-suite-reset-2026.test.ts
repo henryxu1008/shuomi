@@ -29,11 +29,12 @@ describe("six-project acceptance suite",()=>{
   const skills=load("shuomi-preview-personal-skills-clean-v1");
   const reports=load("shuomi-reports-clean-v1:"+scope).reports;
   expect(projects).toHaveLength(6);
-  expect(tasks).toHaveLength(18);
+  expect(tasks).toHaveLength(19);
   expect(knowledge.items).toHaveLength(4);
   expect(knowledge.items[0]).toMatchObject({version:3});
   expect(knowledge.items[0].versions).toEqual(expect.arrayContaining([expect.objectContaining({version:1,archivedAt:expect.any(Number)}),expect.objectContaining({version:2})]));
   expect(tasks.find((t:{id:string})=>t.id==="suite-review-task-pod-1")?.resourceSnapshots).toEqual(expect.arrayContaining([expect.objectContaining({kind:"knowledge",version:2}),expect.objectContaining({kind:"skill",version:1})]));
+  expect(tasks.find((t:{id:string})=>t.id==="suite-review-independent-revision")).toMatchObject({state:"revision"});
   expect(tasks.find((t:{id:string})=>t.id==="suite-review-independent-archived")).toMatchObject({state:"completed",archivedAt:expect.any(Number)});
   expect(tasks.find((t:{id:string})=>t.id==="suite-review-independent-scheduled")).toMatchObject({state:"scheduled",paused:true});
   expect(skills).toHaveLength(4);
