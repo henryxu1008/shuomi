@@ -3,15 +3,16 @@
 import {readShowcaseUploadTasks,showcaseUploadTasksEvent} from "./listing/showcase-upload-tasks";
 import {readDemoOrders} from "./stores/showcase-order-demo";
 import {readDemoStoreBindings} from "./store-binding-demo";
+import {readStoreProductSnapshot,buildAdminStoreSyncDemo} from "./stores/store-product-snapshot-demo";
 import type {DemoGoal} from "./showcase-goal-form";
 import {demoTraffic,summarizeTraffic,localDay,orderCnyCents,formatDemoGmv} from "./cockpit/showcase-traffic-metrics";
 import {deriveLiveRisks} from "./cockpit/showcase-live-risks";
 import type {DemoProjectTask} from "./showcase-project-data";
 
-export type BusinessSourceKind="listing"|"order"|"goal"|"analysis";
+export type BusinessSourceKind="listing"|"order"|"goal"|"analysis"|"inventory";
 export type BusinessSourceRecord={
  kind:BusinessSourceKind;id:string;storeId:string;name:string;subtitle:string;
- path:string;state:DemoProjectTask["state"];progress:number;summary:string;listingStage?:"missing"|"review"|"overview";
+ path:string;state:DemoProjectTask["state"];progress:number;summary:string;platformProductId?:string;sku?:string;listingStage?:"missing"|"review"|"overview";
 };
 export const businessSourceEvents=[showcaseUploadTasksEvent,"shuomi:demo-orders-updated","shuomi:store-product-snapshot-updated","shuomi:cockpit-goals-updated","storage","focus"] as const;
 const goalKey=(org:string,member:string)=>"shuomi:cockpit-demo-goals-v2:"+org+":"+member;
@@ -23,6 +24,21 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
  if(typeof window==="undefined")return [];
  const stores=scopedStores(org,member);
  const allowed=new Set(stores.map(s=>s.id));
+ const inventory=stores.flatMap(store=>{
+  if(!store.platformStoreId)return [];
+  const snapshot=readStoreProductSnapshot(org,store.id,store.platformStoreId)??buildAdminStoreSyncDemo(org,store.id,store.platformStoreId);
+  if(!snapshot?.simulated)return [];
+  return snapshot.rows.filter(row=>Number.isSafeInteger(row.stock)&&(row.stock??0)<=3||Boolean(row.demoEditedAt)).map(row=>{
+   const stock=row.stock??0;
+   const resolved=Boolean(row.demoEditedAt)&&stock>3;
+   const id="stock:"+store.id+":"+row.platformProductId+":"+row.sku;
+   return {kind:"inventory" as const,id,storeId:store.id,name:row.name+" · "+row.sku,subtitle:store.name+" · 库存 "+stock,
+    path:"/workbench/store-products",platformProductId:row.platformProductId,sku:row.sku,
+    state:resolved?"completed" as const:"errors" as const,progress:resolved?100:25,
+    summary:resolved?"演示库存异常已在店铺商品中调整；SKU "+row.sku+" 的模拟库存为 "+stock+"，不代表 SHEIN 平台库存已更新。":
+     "SKU "+row.sku+" 模拟库存为 "+stock+"，需进入原店铺商品模块检查并修改。尚无真实平台回执。"};
+  });
+ });
  const listings=readShowcaseUploadTasks(org,member).filter(t=>allowed.has(t.storeId)).map(task=>{
   const state:DemoProjectTask["state"]=task.status==="模拟已提交"&&task.demoSubmission?"completed":task.status==="待补全"?"revision":task.status==="待执行智能体"?"running":"pending";
   const progress=state==="completed"?100:state==="revision"?20:state==="running"?40:task.status==="待平台提交"?85:70;
@@ -78,13 +94,13 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
    state:attention.length?"pending" as const:"running" as const,progress:0,
    summary:"演示经营指标（近7天）：曝光 "+activity.impressions+"、点击 "+activity.clicks+"、订单 "+recentOrders.length+"、GMV "+gmv+"；经营预警 "+attention.length+" 项。数据为模拟展示，不代表实时平台统计；经营分析任务须经人工确认报告或复盘结果后才能完成。"};
  });
- return [...listings,...orders,...goalRows,...analytics];
+ return [...inventory,...listings,...orders,...goalRows,...analytics];
 }
 export function projectBusinessSourceTask(record:BusinessSourceRecord,projectId:string){
- return {id:"project-source:"+record.kind+":"+record.id+":"+projectId,projectId,name:record.kind==="listing"?"刊登跟踪 · "+record.name:record.kind==="order"?"订单履约 · "+record.name:record.kind==="goal"?"经营目标跟踪 · "+record.name:"经营分析 · "+record.name,
+ return {id:"project-source:"+record.kind+":"+record.id+":"+projectId,projectId,name:record.kind==="inventory"?"库存异常 · "+record.name:record.kind==="listing"?"刊登跟踪 · "+record.name:record.kind==="order"?"订单履约 · "+record.name:record.kind==="goal"?"经营目标跟踪 · "+record.name:"经营分析 · "+record.name,
  description:record.summary,scope:record.subtitle,state:record.state,progress:record.progress,time:"来源：原业务记录",
  sourceKind:record.kind,sourceId:record.id,sourceStoreId:record.storeId,businessPath:record.path,
- businessLabel:record.kind==="listing"?"刊登管理":record.kind==="order"?"店铺订单":"运营驾驶舱"};
+ businessLabel:record.kind==="inventory"?"店铺商品":record.kind==="listing"?"刊登管理":record.kind==="order"?"店铺订单":"运营驾驶舱"};
 }
 export function withBusinessSourceState<T extends DemoProjectTask>(tasks:T[],org:string,member:string):T[]{
  if(!tasks.some(task=>task.sourceKind&&task.sourceId))return tasks;
