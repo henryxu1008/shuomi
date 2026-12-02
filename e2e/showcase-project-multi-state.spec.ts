@@ -402,6 +402,17 @@ test("explicit assessment demo six states, versioned references and exact busine
  await assessment.getByRole("button",{name:"查看详情"}).click();
  const dialog=page.getByRole("dialog",{name:"项目详情"});
  await expect(dialog.locator("[data-evaluation-detail]")).toBeVisible();
+ await expect(dialog.getByRole("heading",{name:"项目目标",exact:true})).toBeVisible();
+ await expect(dialog.getByRole("heading",{name:"项目任务分解",exact:true})).toBeVisible();
+ await expect(dialog.getByRole("heading",{name:"关联业务与资源",exact:true})).toBeVisible();
+ await expect(dialog.getByText("核对店铺与商品业务范围",{exact:true})).toBeVisible();
+ await expect(dialog.getByText("确认执行条件与处理方式",{exact:true})).toBeVisible();
+ await expect(dialog.getByText("商品资料与审核规范（演示）",{exact:true})).toBeVisible();
+ await expect(dialog.getByText("演示资料与方案核查",{exact:true})).toBeVisible();
+ await expect(dialog.getByText("正式执行条件",{exact:true})).toBeVisible();
+ await expect(dialog.getByText("系统能力限制 · 无需用户处理",{exact:true})).toBeVisible();
+ await expect(dialog.getByRole("button",{name:"前往硕米 Chat 完善项目方案",exact:true})).toHaveCount(0);
+
  await expect(dialog.getByRole("button",{name:"重新评估",exact:true})).toBeVisible();
  await expect(dialog.getByRole("button",{name:"确认计划并启动"})).toHaveCount(0);
  await dialog.getByRole("button",{name:"关闭",exact:true}).last().click();
