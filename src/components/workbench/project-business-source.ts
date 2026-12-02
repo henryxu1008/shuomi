@@ -109,10 +109,24 @@ export function withBusinessSourceState<T extends DemoProjectTask>(tasks:T[],org
   const legacy=org==="SM-ENT-000001"&&member==="admin"&&original.id==="suite-review-task-stopped-1"&&!original.sourceKind;
   const match=legacy?records.find(record=>record.kind==="inventory"&&record.sku==="UK-CLOG-NAVY"&&record.storeId==="SIM-ADMIN-03"):undefined;
   const task=(match?{...original,sourceKind:"inventory" as const,sourceId:match.id,sourceStoreId:match.storeId}:original) as T;
-  if(!task.sourceKind||!task.sourceId)return task;
+  const projectedSteps=task.executionSteps?.map(step=>{
+   if(!step.sourceKind&&!step.sourceId)return step;
+   const matches=records.filter(record=>record.kind===step.sourceKind&&record.id===step.sourceId&&(!step.sourceStoreId||record.storeId===step.sourceStoreId));
+   if(matches.length!==1)return {...step,state:"errors" as const,result:"业务记录未找到、无权限或存在重复；需核对来源，不能自动完成。"};
+   const source=matches[0];
+   return {...step,state:source.state,result:source.summary};
+  });
+  if(!task.sourceKind||!task.sourceId){
+   if(!projectedSteps?.some(step=>step.sourceKind||step.sourceId))return task;
+   const active=projectedSteps.find(step=>step.state!=="completed");
+   const state=active?(active.state==="scheduled"?"pending" as const:active.state):"completed" as const;
+   const completed=projectedSteps.filter(step=>step.state==="completed").length;
+   return {...task,executionSteps:projectedSteps,state,progress:Math.round(completed/projectedSteps.length*100),
+    result:state==="completed"?projectedSteps.map(step=>step.title+"："+(step.result||"已记录完成")).join("\n"):task.result};
+  }
   const source=records.find(record=>record.kind===task.sourceKind&&record.id===task.sourceId&&(!task.sourceStoreId||task.sourceStoreId===record.storeId));
   if(!source)return {...task,state:"errors" as const,progress:0,result:"关联业务记录无法读取；可能已删除、无权限或来源已失效。任务历史仍保留。",description:"需要在原业务模块重新选择有效记录。"};
-  const executionSteps=task.executionSteps?.map(step=>step.sourceKind===source.kind&&step.sourceId===source.id&&(!step.sourceStoreId||step.sourceStoreId===source.storeId)?{...step,state:source.state,result:source.summary}:step);
+  const executionSteps=projectedSteps;
   return {...task,state:source.state,progress:source.progress,description:source.summary,result:source.summary,time:"来源：原业务记录",businessPath:source.path,businessLabel:task.businessLabel||source.kind,executionSteps};
  });
 }
