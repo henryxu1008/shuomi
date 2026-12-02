@@ -10,7 +10,7 @@ const openProjects=async(page:import("@playwright/test").Page)=>{
 // Only isolated Playwright contexts can opt into the existing source-backed fixture.
 // Production continues to honor the v10 empty-workspace marker.
 test.beforeEach(async({page},info)=>{
- if(info.title==="empty workspace does not restore retired showcase records")return;
+ if(info.title==="empty workspace does not restore retired showcase records"||info.title==="explicit assessment demo initialization is scoped and idempotent")return;
  await seedSourceBackedWorkbench(page);
 });
 test("empty workspace does not restore retired showcase records",async({page})=>{
@@ -344,4 +344,21 @@ test("project resource badges and names align in one compact column without over
  expect(Math.max(...measurements.map(x=>x.badgeX!))-Math.min(...measurements.map(x=>x.badgeX!))).toBeLessThan(2);
  expect(Math.max(...measurements.map(x=>x.labelX!))-Math.min(...measurements.map(x=>x.labelX!))).toBeLessThan(2);
  await expect(dialog.locator("[data-task-steps]")).toHaveCount(0);
+});
+
+test("explicit assessment demo initialization is scoped and idempotent",async({page})=>{
+ await openProjects(page);
+ await page.goto(root+"/ai/projects/mine?assessmentDemo=1");
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]").filter((p:{id:string})=>p.id.startsWith("assessment-v11-project-")).length)).toBe(6);
+ const read=()=>page.evaluate(()=>({
+  projects:JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]"),
+  tasks:JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")||"[]")
+ }));
+ const before=await read();
+ expect(before.projects.find((p:{id:string})=>p.id==="assessment-v11-project-assessment")).toMatchObject({started:false,evaluationRequired:true});
+ expect(before.tasks.every((t:{projectId?:string;sourceId?:string;sourceStoreId?:string;sourceKind?:string})=>!t.projectId?.startsWith("assessment-v11-")||Boolean(t.sourceId&&t.sourceStoreId&&t.sourceKind))).toBe(true);
+ await page.reload();
+ const after=await read();
+ expect(after.projects.map((p:{id:string})=>p.id).sort()).toEqual(before.projects.map((p:{id:string})=>p.id).sort());
+ expect(after.tasks.map((t:{id:string})=>t.id).sort()).toEqual(before.tasks.map((t:{id:string})=>t.id).sort());
 });

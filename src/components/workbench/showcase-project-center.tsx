@@ -25,6 +25,7 @@ import {projectEvaluationIssues,isProjectEvaluating,markProjectEvaluationRequire
 import {evaluationRevision,evaluationVersion,confirmEvaluation} from "./evaluation-journal";
 import {configuredEvaluationOutcomeApi,evaluationAutoPath} from "./evaluation-generation";
 import {EvaluationDetailPanel} from "./evaluation-detail-panel";
+import {initializeAssessmentDemoSuite} from "./assessment-demo-suite";
 import {readChatResourceCatalog} from "./chat-resource-catalog";
 
 const titles:Record<string,string>={home:"项目中心",active:"进行中项目",mine:"我的项目",recent:"最近访问",templates:"项目模板",archived:"已归档项目"};
@@ -185,6 +186,9 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const deleteGroup=(name:string)=>{try{for(const project of readPreviewProjects(organizationId,memberId).filter(p=>p.group===name))savePreviewProject({...project,group:undefined},organizationId,memberId);if(persistGroups(groups.filter(g=>g!==name))){refresh();setGroupFilter(v=>v===name?"全部分组":v);setNotice("分组已删除，所属项目已转为未分组，没有删除项目。")}}catch{setNotice("分组删除失败，请重试。")}};
  useEffect(()=>{
  if(organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
+ if(new URLSearchParams(location.hash.split("?")[1]||location.search.slice(1)).get("assessmentDemo")==="1"){
+  try{const created=initializeAssessmentDemoSuite(organizationId,memberId);setNotice(created?"已初始化六个新版演示项目，原有记录保持不变。":"本批演示项目已初始化，不会重复创建。");}catch(error){setNotice(error instanceof Error?error.message:"演示数据初始化失败");}
+ }
  ensureRebuiltDemoSuite(organizationId,memberId);
  if(sessionStorage.getItem(rebuiltSuiteKey(organizationId,memberId))==="done"){refresh();return;}
  ensureProjectDemoWorkspace(organizationId,memberId);
