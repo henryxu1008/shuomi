@@ -68,10 +68,12 @@ test("project detail shows selected-task resources and only final report in comp
  await expect(taskRows.nth(0)).toContainText("已完成");
  await expect(taskRows.nth(1)).toContainText("进行中");
  await expect(taskRows.nth(1)).toHaveAttribute("data-step","current");
+ await expect(taskRows.nth(1).getByRole("button",{name:"查看进度"})).toBeVisible();
  await expect(taskRows.nth(1).getByTestId("project-task-operation")).toHaveCount(0);
  for(const index of [2,3]){
   await expect(taskRows.nth(index)).toContainText("待执行");
   await expect(taskRows.nth(index)).toHaveAttribute("data-step","future");
+  await expect(taskRows.nth(index).getByRole("button",{name:"查看进度"})).toHaveCount(0);
   await expect(taskRows.nth(index).getByTestId("project-task-operation")).toHaveCount(0);
  }
  await expect(detail.getByRole("button",{name:"查看任务结果"})).toHaveCount(0);
