@@ -288,3 +288,27 @@ test("legacy running task without resource snapshot opens compact audit and offe
  await expect(reader.getByText("V3")).toBeVisible();
  await expect(reader.getByText(/先审核印花/)).toBeVisible();
 });
+
+test("UK inventory exception deep-link focuses the right SKU and saved demo edit updates source state",async({page})=>{
+ await openProjects(page);
+ const before=await page.evaluate(async()=>{
+  const tasks=JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")||"[]");
+  return tasks.find((task:{id:string})=>task.id==="suite-review-task-stopped-1")?.id;
+ });
+ expect(before).toBe("suite-review-task-stopped-1");
+ await page.goto(root+"/store-products?preview=1&storeId=SIM-ADMIN-03&productId=SIM-SHEIN-ADMIN-03-MERCHANT-0001&sku=UK-CLOG-NAVY");
+ const row=page.locator('tr[data-inventory-target="true"]');
+ await expect(row).toBeVisible();
+ await expect(row).toContainText("UK-CLOG-NAVY");
+ await expect(row).toContainText("3");
+ await row.getByRole("button",{name:"编辑"}).click();
+ const dialog=page.getByRole("dialog",{name:"修改商品售价和库存"});
+ await dialog.getByRole("textbox",{name:"编辑商品库存"}).fill("9");
+ await dialog.getByRole("button",{name:"保存修改"}).click();
+ await expect(page.getByText(/没有向SHEIN平台发送请求/)).toBeVisible();
+ await page.goto(root+"/ai/projects/mine");
+ const stopped=page.locator('tr[data-project-id="suite-review-project-stopped"]');
+ await stopped.getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await expect(detail.locator('[data-task-id="suite-review-task-stopped-1"]')).toContainText("已完成");
+});
