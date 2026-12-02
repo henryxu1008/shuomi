@@ -252,3 +252,12 @@
 .taskDetailColumn:first-child,.taskStepsColumn{border-right:1px solid var(--border,#555a73)}
 .taskDetailColumn h3{font-size:16px;margin:0 0 4px}.taskDetailColumn p{display:grid;gap:4px;line-height:1.65;font-size:13px;margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.taskDetailColumn strong{font-size:12px;color:var(--muted-foreground,#aaa9ba)}
 @media(max-width:940px){.taskDetailColumns{grid-template-columns:1fr}.taskDetailColumn,.taskStepsColumn{max-height:none;border-right:0!important;border-bottom:1px solid var(--border,#555a73)}.modal.detailModal{width:min(100%,760px)}}
+
+.resourceInspectModal{width:min(1050px,96vw);max-height:86dvh;overflow:auto}
+.resourceInspectModal header{display:flex;align-items:center;justify-content:space-between}
+.resourceInspectModal header small{color:var(--muted-foreground,#aaa9ba);font-size:12px}
+.resourceInspectBody{display:grid;gap:0;overflow:auto;max-height:65dvh;padding:4px 12px}
+.resourceInspectBody section{padding:16px 0;border-bottom:1px solid var(--border,#555a73)}
+.resourceInspectBody section:last-child{border:0}
+.resourceInspectBody h3{margin:0 0 8px;font-size:16px}
+.resourceInspectBody p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;margin:0}
