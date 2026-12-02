@@ -11,7 +11,8 @@ import {getDemoMembership} from "../../../showcase/demo-identity";
 import { hasRouteDetailPreview, RouteDetailPreview } from "./route-detail-preview";
 import {ShowcaseSelectedMarket} from "./showcase-selected-market";
 import {ChatNewPreview} from "./chat-new-preview";
-import {clearLegacyAIShowcaseOnce,ensureRebuiltDemoSuite} from "./showcase-suite-reset-2026";
+import {ensureRebuiltDemoSuite} from "./showcase-suite-reset-2026";
+import {prepareAssessmentDemoWorkspace} from "./assessment-demo-persistence";
 import { ShowcaseActionDialog, type DemoGoal, type DemoDraft, type DemoDetail } from "./showcase-action-dialog";
 import { ShowcaseUploadedPreview } from "./showcase-uploaded-preview";
 import { AccountProfilePreview } from "./account-profile-preview";
@@ -76,7 +77,8 @@ export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
  // One-time, browser-local AI Workbench data reset. Do not touch store, product,
  // billing or other modules' records. Run before demo children mount, so stale
  // task/conversation effects cannot write the old example data back.
- const [aiResetReady,setAiResetReady]=useState(false);
+ const [aiReadyScope,setAiReadyScope]=useState("");
+ const org=props.organizationId??accountTenant.id,member=props.memberId??"admin",aiScope=org+":"+member;
  useEffect(()=>{
   try{
    const marker="shuomi-ai-workbench-reset-20261125-v1";
@@ -95,18 +97,19 @@ export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
     sessionStorage.setItem(marker,"done");
    }
   }catch{/* Browser storage may be disabled; empty demo defaults remain available. */}
-  // Clear the approved legacy admin showcase before mounting children.
-  // Other organization/member scopes and all business records stay unchanged.
-  try{const org=props.organizationId??accountTenant.id,member=props.memberId??"admin";if(!clearLegacyAIShowcaseOnce(org,member))ensureRebuiltDemoSuite(org,member)}catch(error){console.error("AI 演示空间初始化失败",error)}
-  setAiResetReady(true);
- },[]);
+  // Prepare the approved administrator demo before children mount; retain existing records.
+  let dispose=()=>{};
+  try{if(org==="SM-ENT-000001"&&member==="admin")dispose=prepareAssessmentDemoWorkspace(org,member);else ensureRebuiltDemoSuite(org,member)}catch(error){console.error("AI 演示空间初始化失败",error)}
+  setAiReadyScope(aiScope);
+  return dispose;
+ },[org,member,aiScope]);
  const [currentPath,setCurrentPath]=useState(props.pathname);
  useEffect(()=>setCurrentPath(props.pathname),[props.pathname]);
  const section=sectionForPath(currentPath);
  // The header and tabs remain the same height on every selected view.
  const onSectionSelect=(href:string)=>setCurrentPath(href.split("?")[0]);
  const tabNavigation=section?<SectionPageTabs section={section} activeHref={currentPath} onSelect={onSectionSelect}/>:null;
- if(!aiResetReady)return null;
+ if(aiReadyScope!==aiScope)return null;
  return <DemoWorkbenchPreviewContent {...props} pathname={currentPath} onSectionSelect={onSectionSelect} tabNavigation={tabNavigation}/>;
 }
 function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId=accountTenant.id,organizationName=accountTenant.name,onSectionSelect,tabNavigation }: ShowcasePreviewProps & {onSectionSelect:(path:string)=>void;tabNavigation?:React.ReactNode}) {

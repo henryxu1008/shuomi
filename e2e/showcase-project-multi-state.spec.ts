@@ -346,11 +346,14 @@ test("project resource badges and names align in one compact column without over
  await expect(dialog.locator("[data-task-steps]")).toHaveCount(0);
 });
 
-test("explicit assessment demo initialization is scoped and idempotent",async({page})=>{
+test.describe("fresh browser automatic assessment demo",()=>{
+ test.use({storageState:{cookies:[],origins:[]}});
+test("explicit assessment demo automatically initializes on ordinary entry and is idempotent",async({page})=>{
  await openProjects(page);
- // A query-only navigation must work without a page reload.
+ // Ordinary navigation already creates the suite; the old explicit link remains idempotent.
+ await expect(page.locator('tr[data-project-id^="assessment-v11-project-"]')).toHaveCount(6);
  await page.goto(root+"/ai/projects/mine?assessmentDemo=1");
- await expect(page.getByRole("status").filter({hasText:"已初始化六个新版演示项目"})).toBeVisible();
+ await expect(page.getByRole("status").filter({hasText:"本批演示项目已初始化"})).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]").filter((p:{id:string})=>p.id.startsWith("assessment-v11-project-")).length)).toBe(6);
  const read=()=>page.evaluate(()=>({
   projects:JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]"),
@@ -368,8 +371,7 @@ test("explicit assessment demo initialization is scoped and idempotent",async({p
 
 test("explicit assessment demo six states, versioned references and exact business navigation",async({page})=>{
  await openProjects(page);
- await page.goto(root+"/ai/projects/mine?assessmentDemo=1");
- await expect(page.getByRole("status").filter({hasText:"已初始化六个新版演示项目"})).toBeVisible();
+ await expect(page.locator('tr[data-project-id^="assessment-v11-project-"]')).toHaveCount(6);
  const cases=[["assessment","评估中"],["review","待确认"],["running","进行中"],["paused","已暂停"],["stopped","已停止"],["completed","已完成"]];
  for(const [key,status] of cases){
   const row=page.locator('tr[data-project-id="assessment-v11-project-'+key+'"]');
@@ -429,8 +431,7 @@ test("explicit assessment demo six states, versioned references and exact busine
 
 test("explicit assessment demo returns active project to evaluation after resource invalidation",async({page})=>{
  await openProjects(page);
- await page.goto(root+"/ai/projects/mine?assessmentDemo=1");
- await expect(page.getByRole("status").filter({hasText:"已初始化六个新版演示项目"})).toBeVisible();
+ await expect(page.locator('tr[data-project-id^="assessment-v11-project-"]')).toHaveCount(6);
  const row=page.locator('tr[data-project-id="assessment-v11-project-running"]');
  await expect(row.locator('[data-status="进行中"]')).toBeVisible();
  // Simulate a user removing the exact referenced knowledge version in an isolated browser session.
@@ -455,4 +456,37 @@ test("explicit assessment demo returns active project to evaluation after resour
  expect(record.project.evaluationHistory.at(-1).outcome).toBe("blocked");
  expect(record.prior.state).toBe("completed");
  expect(record.prior.resourceSnapshots.some((r:{id:string;version:number})=>r.id==="assessment-v11-knowledge-operation"&&r.version===1)).toBe(true);
+});
+
+test("explicit assessment demo preserves current records and restores changed demo state after closing its browser tab",async({page,context})=>{
+ await page.addInitScript(()=>{
+  const key="shuomi-preview-projects-clean-v1:SM-ENT-000001:admin";
+  if(sessionStorage.getItem(key)===null)sessionStorage.setItem(key,JSON.stringify([{id:"user-existing-project",name:"用户已有项目",goal:"保留用户数据",scope:"用户数据",category:"资料核验",milestone:"待评估",progress:0,status:"待确认",started:false,updated:Date.now(),visited:0,links:[],resources:[],reports:[],stages:[]}]));
+ });
+ await openProjects(page);
+ await expect(page.locator('tr[data-project-id="user-existing-project"]')).toBeVisible();
+ await expect(page.locator('tr[data-project-id^="assessment-v11-project-"]')).toHaveCount(6);
+ const running=page.locator('tr[data-project-id="assessment-v11-project-running"]');
+ await running.getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await detail.getByRole("button",{name:"项目管理"}).click();
+ await detail.getByRole("menuitem",{name:"暂停项目",exact:true}).click();
+ await expect(running.locator('[data-status="已暂停"]')).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi-assessment-demo-v11-durable:SM-ENT-000001:admin")||"{}").collections?.projects?.find((p:{id:string})=>p.id==="assessment-v11-project-running")?.lifecycle)).toBe("paused");
+ await page.close();
+ const reopened=await context.newPage();
+ await openProjects(reopened);
+ await expect(reopened.locator('tr[data-project-id^="assessment-v11-project-"]')).toHaveCount(6);
+ await expect(reopened.locator('tr[data-project-id="assessment-v11-project-running"] [data-status="已暂停"]')).toBeVisible();
+ const data=await reopened.evaluate(()=>{
+  const scope="SM-ENT-000001:admin";
+  const read=(key:string)=>JSON.parse(sessionStorage.getItem(key)||"null");
+  return {tasks:read("shuomi-task-center-clean-v1:"+scope),knowledge:read("shuomi-showcase-knowledge-groups-clean-v1:"+scope)?.items,skills:read("shuomi-preview-personal-skills-clean-v1"),reports:read("shuomi-reports-clean-v1:"+scope)?.reports};
+ });
+ expect(data.tasks.filter((r:{id:string})=>r.id.startsWith("assessment-v11-"))).toHaveLength(10);
+ expect(data.knowledge.filter((r:{id:string})=>r.id.startsWith("assessment-v11-"))).toHaveLength(3);
+ expect(data.skills.filter((r:{id:string})=>r.id.startsWith("assessment-v11-"))).toHaveLength(3);
+ expect(data.reports.filter((r:{id:string})=>r.id.startsWith("assessment-v11-"))).toHaveLength(1);
+});
+
 });
