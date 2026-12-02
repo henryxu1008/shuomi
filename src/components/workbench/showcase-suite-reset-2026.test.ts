@@ -19,8 +19,8 @@ describe("six-project acceptance suite",()=>{
   sessionStorage.setItem("shuomi-five-module-approved-clean-v7:"+scope,"done");
   sessionStorage.setItem("shuomi-task-center-clean-v1:"+scope,'[{"id":"old-task"}]');
   sessionStorage.setItem("shuomi-showcase-knowledge-groups-clean-v1:"+scope,'{"items":[{"id":"old"}]}');
-  sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1",'[{"id":"old"}]');
-  sessionStorage.setItem("shuomi-reports-clean-v1:"+scope,'{"reports":[{"id":"old"}]}');
+  sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1",'[{"id":"suite-review-skill-old"}]');
+  sessionStorage.setItem("shuomi-reports-clean-v1:"+scope,'{"reports":[{"id":"suite-review-report-old"}]}');
   sessionStorage.setItem("shuomi:store-product-snapshot-demo:v1:"+org+":SIM-ADMIN-01","untouched");
   expect(ensureRebuiltDemoSuite(org,member)).toBe(true);
   const projects=load("shuomi-preview-projects-clean-v1:"+scope);
@@ -72,9 +72,20 @@ describe("six-project acceptance suite",()=>{
   expect(skills.every((k:{description:string})=>["【技能目标】","【执行步骤】","【验收规则】"].every(x=>k.description.includes(x)))).toBe(true);
   expect(reports.every((r:{summary:string})=>["【研究范围与口径】","【数据来源与核验】","【结论与建议】"].every(x=>r.summary.includes(x)))).toBe(true);
   expect(sessionStorage.getItem("shuomi:store-product-snapshot-demo:v1:"+org+":SIM-ADMIN-01")).toBe("untouched");
-  expect(localStorage.getItem(activeChatKey(org,member))).toBeNull();
+  expect(localStorage.getItem(activeChatKey(org,member))).toContain("old-message");
   expect(localStorage.getItem(chatHistoryKey("other","member"))).toBe('[{"id":"other-history"}]');
   expect(JSON.parse(localStorage.getItem(chatHistoryKey(org,member))||"[]")).toHaveLength(2);
+ });
+ it("preserves user-created records while replacing only old showcase identities",()=>{
+  const userProject={id:"user-project-2026",name:"私人项目",status:"待确认"};
+  const userTask={id:"user-task-2026",name:"私人任务",state:"pending"};
+  sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,JSON.stringify([userProject,{id:"suite-review-project-old"}]));
+  sessionStorage.setItem("shuomi-task-center-clean-v1:"+scope,JSON.stringify([userTask,{id:"suite-review-task-old"}]));
+  expect(ensureRebuiltDemoSuite(org,member)).toBe(true);
+  expect(load("shuomi-preview-projects-clean-v1:"+scope)).toEqual(expect.arrayContaining([expect.objectContaining(userProject)]));
+  expect(load("shuomi-task-center-clean-v1:"+scope)).toEqual(expect.arrayContaining([expect.objectContaining(userTask)]));
+  expect(load("shuomi-preview-projects-clean-v1:"+scope).some((row:{id:string})=>row.id==="suite-review-project-old")).toBe(false);
+  expect(load("shuomi-task-center-clean-v1:"+scope).some((row:{id:string})=>row.id==="suite-review-task-old")).toBe(false);
  });
  it("runs only once and never modifies another tenant or newly created records",()=>{
   expect(ensureRebuiltDemoSuite(org,member)).toBe(true);
