@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {taskEvaluationIssues} from "./task-evaluation-gate";
+import {taskEvaluationIssues,openEvaluationNeed} from "./task-evaluation-gate";
 import {bindEvaluationResource} from "./evaluation-resource-repair";
 import type {ShowcaseTask,ProjectResourceSnapshot} from "./showcase-task-center";
 const snapshot:ProjectResourceSnapshot={id:"old",kind:"skill",name:"旧技能",version:1,description:"历史定义"};
@@ -24,4 +24,13 @@ describe("repair invalid resource references",()=>{
   const need=taskEvaluationIssues(t,[],[],[]).find(i=>i.need)?.need;
   expect(bindEvaluationResource({...t,state:"completed"},need!,fresh,[])).toBeNull();
  });
+});
+
+it("resolves a dynamic replacement only while the original issue is open",()=>{
+ const key="replace:skill:old";
+ expect(openEvaluationNeed(t,key,[],[],[])?.replaceResourceId).toBe("old");
+ const need=openEvaluationNeed(t,key,[],[],[])!;
+ const next=bindEvaluationResource(t,need,fresh,[{...snapshot,id:"new",version:2,name:"新技能"}])!;
+ expect(openEvaluationNeed(next,key,[fresh],[],[])).toBeUndefined();
+ expect(openEvaluationNeed({...t,state:"completed"},key,[],[],[])).toBeUndefined();
 });

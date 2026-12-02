@@ -13,7 +13,7 @@ export function bindEvaluationResource(task:ShowcaseTask,need:EvaluationNeed,res
  if(!oldId&&!task.evaluationNeeds?.some(n=>n.key===need.key))return null;
  const prior=task.resourceSnapshots??[];
  const historical=prior.filter(s=>matches(s));
- const active=[...prior.filter(s=>!matches(s)&&!snapshots.some(n=>n.id===s.id&&n.kind===s.kind&&n.version===s.version)),...snapshots];
+ const active=[...prior.filter(s=>!matches(s)&&!snapshots.some(n=>n.id===s.id&&n.kind===s.kind)),...snapshots];
  const nextRefs=[...refs.filter(r=>!matches(r)&&(r.id!==resource.id||r.kind!==resource.kind)),{id:resource.id,kind:resource.kind}];
  const now=new Date().toISOString();
  return {...task,evaluationRequired:true,evaluationAwaitingConfirmation:false,evaluationConfirmedAt:undefined,

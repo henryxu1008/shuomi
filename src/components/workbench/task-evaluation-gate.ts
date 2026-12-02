@@ -31,7 +31,7 @@ export function taskEvaluationIssues(task:EvaluatableTask,resources:readonly Exe
  for(const ref of activeRefs){
   const snapshot=task.resourceSnapshots?.find(s=>s.id===ref.id&&(!ref.kind||s.kind===ref.kind));
   if(!snapshot)continue;
-  const pinned=resources.some(r=>r.available&&r.kind===snapshot.kind&&((r.id===snapshot.id&&(!r.version||r.version==="V"+snapshot.version))||r.id===snapshot.id.replace(/@V\\d+$/i,"")+"@V"+snapshot.version));
+  const pinned=resources.some(r=>r.available&&r.kind===snapshot.kind&&((r.id===snapshot.id&&(!r.version||r.version==="V"+snapshot.version))||r.id===snapshot.id.replace(/@V\d+$/i,"")+"@V"+snapshot.version));
   if(!pinned)issues.push({key:"version:"+snapshot.kind+":"+snapshot.id,title:snapshot.name+" · V"+snapshot.version+" 不可用",detail:"原引用版本已失效；不能自动切换为最新版本。",kind:"resource",need:replacement(snapshot.id,snapshot.kind,snapshot.name)});
  }
  const check=inspectExecutionRequest(task,resources,stores,{now});
@@ -61,4 +61,11 @@ export function evaluationResourceChatPath(taskId:string,need:EvaluationNeed){
 export function markEvaluationRequired<T extends EvaluatableTask>(task:T,issues:readonly EvaluationIssue[]):T{
  if(task.archivedAt||task.state==="completed"||task.evaluationRequired||!issues.length)return task;
  return {...task,...evaluationRevision(task,issues,"condition-change")};
+}
+
+/** Resolve only a currently open issue, including a dynamically invalidated version.
+ * A stale generation response must never replace a reference that was repaired
+ * while the generation service was running. */
+export function openEvaluationNeed(task:EvaluatableTask,key:string,resources:readonly ExecutionResource[],stores:readonly ExecutionStore[],sources:readonly ProjectSource[],now=Date.now()):EvaluationNeed|undefined{
+ return taskEvaluationIssues(task,resources,stores,sources,now).find(issue=>issue.need?.key===key)?.need;
 }
