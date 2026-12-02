@@ -2,7 +2,7 @@
 import {readPreviewProjects,savePreviewProject,type ProjectStage,type ProjectResourceLink} from "./showcase-project-data";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
 import {orderedProjectTasks,isFiniteExecutionTask} from "./project-step-order";
-import {suggestStageResourceIds} from "./project-execution-plan";
+import {suggestStageResourceIds,freezeLinkedResourceSnapshots} from "./project-execution-plan";
 
 export type EditableProjectStep={title:string;detail:string;period:string};
 export const lockedProjectTask=(task:Pick<ShowcaseTask,"state"|"result"|"sourceKind"|"sourceId"|"businessPath">)=>["completed","running","errors"].includes(task.state)||Boolean(task.result?.trim());
@@ -30,18 +30,36 @@ export function confirmStartedProjectRevision(org:string,member:string,projectId
  // Preserve current resolved links unless confirmed additions have valid matching IDs.
  const links=[...(project.links??[])];
  for(const candidate of candidateLinks??[]){if(!links.some(link=>link.kind===candidate.kind&&link.id===candidate.id))links.push(candidate)}
+ // Revisions must pin the exact resource content used by EACH future task.
+ // Resolve and validate before persisting anything; never reuse old snapshots
+ // or fall back to the latest version when a selected version disappears.
+ const bindings=steps.map((step,index)=>{
+  if(index<ordered.length&&lockedProjectTask(ordered[index]))return null;
+  const ids=suggestStageResourceIds({title:step.title,detail:step.detail},links);
+  const selected=links.filter(link=>ids.includes(link.id));
+  const {snapshots,missing}=freezeLinkedResourceSnapshots(org,member,selected);
+  return {ids,selected,snapshots,missing};
+ });
+ const missing=bindings.flatMap(binding=>binding?.missing??[]);
+ if(missing.length)return {ok:false,message:"后续任务引用的资源版本已失效或无法读取："+[...new Set(missing)].join("、")+"。未保存本次修改，请先核对资源。"};
  const now=new Date().toISOString();
  const updated=ordered.map((task,index)=>{
   if(lockedProjectTask(task))return task;
-  const step=steps[index],ids=suggestStageResourceIds({title:step.title,detail:step.detail},links);
-  return {...task,name:step.title.trim(),description:normalizedDetail(step.detail),resourceIds:links.filter(link=>link.kind!=="store"&&ids.includes(link.id)).map(link=>link.id),resourceRefs:links.filter(link=>link.kind!=="store"&&ids.includes(link.id)).map(link=>({id:link.id,kind:link.kind})),storeIds:links.filter(link=>link.kind==="store"&&ids.includes(link.id)).map(link=>link.id),history:[...(task.history??[]),{time:now,event:"项目修改计划经用户确认，仅更新未执行任务"}]};
+  const step=steps[index],binding=bindings[index]!;
+  return {...task,name:step.title.trim(),description:normalizedDetail(step.detail),
+   resourceIds:binding.selected.filter(link=>link.kind!=="store").map(link=>link.id),
+   resourceRefs:binding.selected.filter(link=>link.kind!=="store").map(link=>({id:link.id,kind:link.kind})),
+   storeIds:binding.selected.filter(link=>link.kind==="store").map(link=>link.id),
+   resourceSnapshots:binding.snapshots,
+   history:[...(task.history??[]),{time:now,event:"项目修改计划经用户确认，后续任务资源版本已冻结"}]};
  });
  const additions=steps.slice(ordered.length).map<ShowcaseTask>((step,index)=>{
-  const ids=suggestStageResourceIds({title:step.title,detail:step.detail},links);
+  const binding=bindings[ordered.length+index]!;
   return {id:"project-revision:"+projectId+":"+Date.now()+":"+(index+1),projectId,name:step.title.trim(),description:normalizedDetail(step.detail),scope:project.scope,state:"pending",time:"等待前序任务完成",createdAt:now,sequence:ordered.length+index+1,progress:0,
-   resourceIds:links.filter(link=>link.kind!=="store"&&ids.includes(link.id)).map(link=>link.id),
-   resourceRefs:links.filter(link=>link.kind!=="store"&&ids.includes(link.id)).map(link=>({id:link.id,kind:link.kind})),
-   storeIds:links.filter(link=>link.kind==="store"&&ids.includes(link.id)).map(link=>link.id)};
+   resourceIds:binding.selected.filter(link=>link.kind!=="store").map(link=>link.id),
+   resourceRefs:binding.selected.filter(link=>link.kind!=="store").map(link=>({id:link.id,kind:link.kind})),
+   storeIds:binding.selected.filter(link=>link.kind==="store").map(link=>link.id),
+   resourceSnapshots:binding.snapshots};
  });
  const replacements=new Map(updated.map(row=>[row.id,row]));
  const nextAll=all.map(task=>replacements.get(task.id)??task).concat(additions);
