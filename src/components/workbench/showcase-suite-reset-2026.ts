@@ -176,6 +176,65 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    {id:"suite-review-independent-archived",name:"历史内容核验记录（已归档任务）",description:"无项目和业务引用的已完成演示任务，检验查看、恢复与永久删除保护。",scope:"通用业务",state:"completed",archivedAt:now-86400000,progress:100,time:"历史演示",createdAt:nowISO,startedAt:new Date(now-86400000*2).toISOString(),result:"历史核验示例，不包含真实平台操作。",history:[{time:"演示",event:"已完成并归档"}]}
   ];
   rows.push(...independent);
+
+   // V8: use only live tenant-visible source records; old fixture claims never survive.
+   const verifiedSources=readBusinessSourceRecords(org,member);
+   const find=(kind:BusinessSourceRecord["kind"],store?:typeof us)=>store?verifiedSources.find(row=>row.kind===kind&&row.storeId===store.id):undefined;
+   const usStore=find("store",us),caStore=find("store",ca),ukStore=find("store",uk);
+   const usListing=find("listing",us),usAnalysis=find("analysis",us),caAnalysis=find("analysis",ca);
+   const ukStock=find("inventory",uk),ukListing=find("listing",uk),podPrint=find("podPrint",us);
+   const audited=(id:string,name:string,source:BusinessSourceRecord,index:number):ExecutionStepRecord=>({
+    id:id+":step:"+index,title:name,state:source.state,sourceKind:source.kind,sourceId:source.id,sourceStoreId:source.storeId,
+    result:source.state==="completed"?source.summary:undefined,completedAt:source.state==="completed"?nowISO:undefined,
+    logs:[{at:nowISO,event:"已读取现有演示业务源记录",sourceRecordId:source.id}]
+   });
+   function link(task:ShowcaseTask,source?:BusinessSourceRecord){
+    task.sourceKind=source?.kind;task.sourceId=source?.id;task.sourceStoreId=source?.storeId;task.businessPath=undefined;
+    task.state=source?.state??"pending";task.progress=source?.progress??0;task.result=source?.state==="completed"?source.summary:undefined;
+    task.time=source?"来源记录已核验":"来源待绑定";task.startedAt=source&&["completed","running","errors"].includes(source.state)?nowISO:undefined;
+    task.history=source?[{time:nowISO,event:"来源核验："+source.id}]:[];
+    task.executionSteps=[source?audited(task.id,task.name,source,1):{id:task.id+":step:1",title:task.name,state:"pending",
+     detail:"缺少具体业务记录；不得根据旧页面地址或任务名称猜测处理入口。"}];
+    if(!source)task.description="目前没有可核验的原始记录；请先选择业务对象，不能将旧演示状态作为执行证据。";
+   }
+   for(const task of rows){
+    const group=task.projectId?.replace("suite-review-project-","");
+    if(group==="pod"){
+     if(task.sequence===1){
+      const exists=Boolean(batch?.products?.length);
+      task.sourceKind=undefined;task.sourceId=undefined;task.sourceStoreId=undefined;task.businessPath=undefined;
+      task.state=exists?"completed":"pending";task.progress=exists?100:0;task.time=exists?"已核验原批次":"批次待补充";
+      task.startedAt=exists?nowISO:undefined;task.result=exists?"已读取原批次 "+batch!.id+"，包含 "+batch!.products.length+" 款演示商品；未审核印花或产品图。":undefined;
+      task.executionSteps=[{id:task.id+":step:1",title:"读取既有POD批次和商品ID",state:task.state,
+       result:task.result,completedAt:exists?nowISO:undefined,logs:exists?[{at:nowISO,event:"读取现有批次",sourceRecordId:batch!.id}]:[]}];
+      task.history=exists?[{time:nowISO,event:"现有批次："+batch!.id}]:[];
+     }else if(task.sequence===2){task.name="核对已登记POD印花审核记录";link(task,podPrint);}
+     else {link(task);task.name=task.sequence===3?"核对印花与SKU关联来源":"核对SKU产品图审核来源";}
+    }else if(group==="growth")link(task,task.sequence===1?usStore:usAnalysis);
+    else if(group==="paused"){
+     if(task.state==="scheduled"){
+      task.paused=true;task.time="调度尚未接入";task.startedAt=undefined;task.result=undefined;task.history=[];
+      task.executionSteps=[{id:task.id+":step:1",title:"等待真实调度授权",state:"scheduled"}];
+     }else link(task,task.sequence===1?caStore:caAnalysis);
+    }else if(group==="stopped"){
+     link(task,task.sequence===1?ukStock:ukListing);
+     if(task.sequence===1&&ukStock&&ukStore){
+      task.executionSteps=[audited(task.id,"核验英国站店铺身份",ukStore,1),
+       audited(task.id,"定位库存异常SKU",ukStock,2),
+       audited(task.id,"保存后核验同一SKU的库存",ukStock,3)];
+     }
+    }else if(group==="finished"){link(task,caStore);task.name=task.sequence===1?"核对加拿大站店铺绑定身份":"核对加拿大站平台店铺ID与站点";task.description="仅验证既有店铺绑定资料，不代表平台商品审核或真实销售。";}
+    else if(group==="archived"){link(task,ukStore);task.name=task.sequence===1?"核对英国站已绑定店铺":"归档英国站店铺身份资料";task.description="只归档当前可核验的店铺身份记录，不制造历史交易成果。";}
+   }
+   for(const task of independent){
+    if(task.id==="suite-review-independent-pending"){link(task,usListing);task.name="美国站既有刊登业务记录核对";}
+    if(task.id==="suite-review-independent-revision"){task.description="缺少具体商品上传记录，需要重新选择业务对象；非平台真实退回。";task.history=[];task.startedAt=undefined;
+     task.executionSteps=[{id:task.id+":step:1",title:"选择原始商品上传记录",state:"revision"}];}
+    if(task.id==="suite-review-independent-scheduled"){task.paused=true;task.startedAt=undefined;task.history=[];task.result=undefined;
+     task.executionSteps=[{id:task.id+":step:1",title:"等待后台调度与授权",state:"scheduled"}];}
+    if(task.id==="suite-review-independent-archived"){link(task,ukStore);task.name="英国站绑定身份核验归档";task.archivedAt=ukStore?.state==="completed"?now:undefined;}
+   }
+
   const projectDefs=[
    {key:"pod",name:"POD 服装印花与商品图审核",goal:"核对演示批次印花、SKU 和产品图，完成审核前的业务准备",status:"待确认" as const,lifecycle:"active" as const},
    {key:"growth",name:"SHEIN 美国站经营数据诊断",goal:"确认数据来源并给出有依据的经营改善建议",status:"待确认" as const,lifecycle:"active" as const},
