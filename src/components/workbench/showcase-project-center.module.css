@@ -448,3 +448,6 @@
 
 
 .status[data-status="评估中"]{color:var(--amber);background:#f4bf6418}.projectDialog:has([data-evaluation-detail])>div[data-evaluation-detail]{min-height:0;flex:1;overflow:auto}
+
+/* Approved project-detail content hierarchy; existing three-column dimensions and theme retained. */
+.projectWorkspaceToolbar .projectUserGoal{display:grid;gap:4px;min-width:0;flex:1;align-items:start}.projectUserGoal strong{font-size:14px}.projectUserGoal span{white-space:normal;overflow-wrap:anywhere;line-height:1.5}.projectWorkspaceToolbar .projectUserProgress{display:grid;gap:6px;min-width:230px;max-width:45%;flex-shrink:0}.projectUserProgressLine{display:flex;gap:8px;align-items:center}.projectUserProgressLine .projectProgressTrack{flex:1;min-width:64px;margin:0}.projectUserProgressLine>span,.projectUserProgressLine>strong{font-size:12px;white-space:nowrap}.projectUserVersion,.projectUserSubject{display:block;font-size:12px;line-height:1.45;opacity:.8;overflow-wrap:anywhere}.projectUserAchievements{display:grid;gap:8px}.projectUserAchievements>div{padding-top:8px;border-top:1px solid var(--line)}.projectUserAchievements p{margin-top:3px}.projectUserEditHint{font-size:12px;opacity:.8;margin-right:auto;max-width:60%}@media(max-width:700px){.projectWorkspaceToolbar .projectUserProgress{max-width:100%;min-width:0;width:100%}.projectUserEditHint{max-width:100%}}

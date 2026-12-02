@@ -423,6 +423,17 @@ test("explicit assessment demo six states, versioned references and exact busine
  await expect(dialog.getByRole("button",{name:"重新评估",exact:true})).toBeVisible();
  await expect(dialog.getByRole("button",{name:"确认计划并启动"})).toHaveCount(0);
  await dialog.getByRole("button",{name:"关闭",exact:true}).last().click();
+ const runningProject=page.locator('tr[data-project-id="assessment-v11-project-running"]');
+ await runningProject.getByRole("button",{name:"查看详情"}).click();
+ await expect(dialog.getByText("项目目标",{exact:true})).toBeVisible();
+ await expect(dialog.getByText("已取得成果",{exact:true})).toBeVisible();
+ await expect(dialog.getByText("当前情况",{exact:true})).toBeVisible();
+ await expect(dialog.getByText("下一步安排",{exact:true})).toBeVisible();
+ await expect(dialog.getByText("已执行任务与历史结果保留，仅修改尚未执行部分",{exact:true})).toBeVisible();
+ await expect(dialog.locator('[data-project-resource="knowledge"]').getByText("V1",{exact:true})).toBeVisible();
+ await expect(dialog.locator('[data-task-id="assessment-v11-task-running-1"]')).toContainText("已读取店铺绑定记录");
+ await expect(dialog.locator('[data-task-id="assessment-v11-task-running-2"]')).not.toContainText("核验并跟踪原业务记录");
+ await dialog.getByRole("button",{name:"关闭",exact:true}).last().click();
  for(const [key,action] of [["paused","恢复执行"],["stopped","再次执行"]]){
   const row=page.locator('tr[data-project-id="assessment-v11-project-'+key+'"]');
   await row.getByRole("button",{name:"查看详情"}).click();
