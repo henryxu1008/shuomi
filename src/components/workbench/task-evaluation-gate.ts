@@ -2,8 +2,9 @@ import {inspectExecutionRequest,type ExecutionRequest,type ExecutionResource,typ
 import {taskExecutionSteps,type TaskWithExecutionSteps} from "./task-execution-steps";
 import {resolveProjectOperation,type ProjectRouteInput,type ProjectSource} from "./project-operation-router";
 
-export type EvaluatableTask=TaskWithExecutionSteps&ExecutionRequest&ProjectRouteInput&{archivedAt?:number;evaluationRequired?:boolean};
-export type EvaluationIssue={key:string;title:string;detail:string;kind:"source"|"resource"|"store"|"executor"};
+export type EvaluationNeed={key:string;kind:"knowledge"|"skill"|"report"|"data"|"store";name:string;reason:string;resourceId?:string;resourceKind?:string};
+export type EvaluatableTask=TaskWithExecutionSteps&ExecutionRequest&ProjectRouteInput&{archivedAt?:number;evaluationRequired?:boolean;evaluationNeeds?:EvaluationNeed[]};
+export type EvaluationIssue={key:string;title:string;detail:string;kind:"source"|"resource"|"store"|"executor";need?:EvaluationNeed};
 /** Only current verified records can authorize a business operation. Historical
  * results remain immutable; a preview is not an authenticated executor. */
 export function taskEvaluationIssues(task:EvaluatableTask,resources:readonly ExecutionResource[],stores:readonly ExecutionStore[],sources:readonly ProjectSource[],now=Date.now()):EvaluationIssue[]{
@@ -20,6 +21,10 @@ export function taskEvaluationIssues(task:EvaluatableTask,resources:readonly Exe
  }
  if(task.businessPath&&!task.sourceKind&&!steps.some(step=>step.sourceKind&&step.sourceId))
   issues.push({key:"source:legacy",title:"原业务入口需要重新确认",detail:"旧链接不能作为执行入口。请重新规划并关联实际业务记录。",kind:"source"});
+ for(const need of task.evaluationNeeds??[]){
+  const fulfilled=need.kind==="store"?Boolean(task.storeIds?.length):Boolean(need.resourceId&&need.resourceKind&&task.resourceRefs?.some(ref=>ref.id===need.resourceId&&ref.kind===need.resourceKind)&&resources.some(r=>r.available&&r.id===need.resourceId&&r.kind===need.resourceKind));
+  if(!fulfilled)issues.push({key:"need:"+need.key,title:"待补充："+need.name,detail:need.reason,kind:need.kind==="store"?"store":"resource",need});
+ }
  const check=inspectExecutionRequest(task,resources,stores,{now});
  for(const f of check.findings){
   if((f.kind==="resource"&&f.status==="missing")||(f.kind==="store"&&f.status==="blocked"))
@@ -31,4 +36,13 @@ export function taskEvaluationIssues(task:EvaluatableTask,resources:readonly Exe
 }
 export function isTaskEvaluating(task:EvaluatableTask,issues:readonly EvaluationIssue[]){
  return !task.archivedAt&&task.state!=="completed"&&(Boolean(task.evaluationRequired)||issues.length>0);
+}
+
+/** A typed issue can only be resolved using an explicitly chosen, available record. */
+export function evaluationNeedAccepts(need:EvaluationNeed,resource:ExecutionResource){
+ return resource.available&&(need.kind==="data"?["data","batch","product"].includes(resource.kind):need.kind===resource.kind);
+}
+export function evaluationResourceChatPath(taskId:string,need:EvaluationNeed){
+ if(!["knowledge","skill","report"].includes(need.kind))return undefined;
+ return "/workbench/ai/chat/new?preview=1&"+need.kind+"Mode=create&evaluationTaskId="+encodeURIComponent(taskId)+"&evaluationNeedKey="+encodeURIComponent(need.key);
 }

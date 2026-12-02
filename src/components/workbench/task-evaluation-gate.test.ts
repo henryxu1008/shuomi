@@ -23,3 +23,11 @@ describe("task evaluation gate",()=>{
   expect(taskEvaluationIssues(task,[],[],[{kind:"store",id:"store:abc",storeId:"abc",path:"/old",state:"pending"}])).toEqual([]);
  });
 });
+
+it("retains unmet explicit needs even when no resource ID was originally selected",()=>{
+ const task:EvaluatableTask={...base,executionSteps:[],evaluationNeeds:[{key:"skill",kind:"skill",name:"标题优化",reason:"需要技能"}]};
+ expect(taskEvaluationIssues(task,[],[],[])).toEqual([expect.objectContaining({key:"need:skill"})]);
+ const resource={id:"skill1",name:"标题优化",kind:"skill",available:true,capability:"invoke" as const};
+ const bound:EvaluatableTask={...task,resourceRefs:[{id:"skill1",kind:"skill"}],evaluationNeeds:[{...task.evaluationNeeds![0],resourceId:"skill1",resourceKind:"skill"}]};
+ expect(taskEvaluationIssues(bound,[resource],[],[])).toEqual([]);
+});
