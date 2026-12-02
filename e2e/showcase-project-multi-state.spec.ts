@@ -155,3 +155,32 @@ test("pending project resources and task progress always open a visible reader",
  await result.getByRole("button",{name:"关闭任务结果"}).click();
  await expect(result).toHaveCount(0);
 });
+
+test("project filters distinguish paused and stopped lifecycle and provide recovery",async({page})=>{
+ await openProjects(page);
+ const paused=page.locator('tr[data-project-id="suite-review-project-paused"]');
+ await paused.getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await detail.getByRole("button",{name:"项目管理"}).click();
+ await detail.getByRole("menuitem",{name:"暂停项目"}).click();
+ await expect(detail.locator('[data-status="已暂停"]')).toBeVisible();
+ await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
+ await page.getByRole("button",{name:"已暂停",exact:true}).click();
+ await expect(paused).toBeVisible();
+ await expect(paused.locator('[data-status="已暂停"]')).toBeVisible();
+ await paused.getByRole("button",{name:"恢复执行"}).click();
+ await expect(paused).toHaveCount(0);
+ await page.getByRole("button",{name:"全部",exact:true}).click();
+ const stopped=page.locator('tr[data-project-id="suite-review-project-stopped"]');
+ await stopped.getByRole("button",{name:"查看详情"}).click();
+ await detail.getByRole("button",{name:"项目管理"}).click();
+ await detail.getByRole("menuitem",{name:"停止项目"}).click();
+ await expect(detail.locator('[data-status="已停止"]')).toBeVisible();
+ await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
+ await page.getByRole("button",{name:"已停止",exact:true}).click();
+ await expect(stopped).toBeVisible();
+ await expect(stopped.getByRole("button",{name:"再次执行"})).toBeVisible();
+ await expect(stopped.getByRole("button",{name:"复制项目"})).toBeVisible();
+ await stopped.getByRole("button",{name:"再次执行"}).click();
+ await expect(page.getByText(/再次执行：沿用原项目任务及资源/)).toBeVisible();
+});
