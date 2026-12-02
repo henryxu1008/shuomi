@@ -250,9 +250,14 @@ test("seven work modes persist reviewable records without pretending to run an A
  await page.getByRole("button",{name:"确认定时计划",exact:true}).click();
  await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:"确认创建定时任务"}).click();
  await expect(thread).toContainText("已保存定时计划到任务中心");
- await page.goto("/shuomi/#/workbench/ai/tasks/scheduled");
- await expect(page.getByText("每周核对待审核的商品",{exact:true}).first()).toBeVisible();
- await expect(page.getByText("已暂停",{exact:true}).first()).toBeVisible();
+ await page.goto("/shuomi/#/workbench/ai/tasks/evaluating");
+ const scheduleRow=page.locator('[data-task-state]').filter({hasText:"每周核对待审核的商品"});
+ await expect(scheduleRow.getByText("评估中",{exact:true})).toBeVisible();
+ const savedPlan=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")||"[]").find((t:{name:string})=>t.name==="每周核对待审核的商品"));
+ expect(savedPlan).toMatchObject({state:"scheduled",paused:true,evaluationRequired:true});
+ await expect(scheduleRow.getByRole("button",{name:"查看详情",exact:true})).toBeVisible();
+ await scheduleRow.getByRole("button",{name:"查看详情",exact:true}).click();
+ await expect(page.getByRole("dialog").getByRole("button",{name:"重新评估",exact:true})).toBeVisible();
 });
 
 test("chat keeps the original input docked at the bottom before and after send",async({page})=>{
@@ -520,10 +525,17 @@ test("project proposal is clear and creation stays separate from starting",async
  expect((await project()).started).toBe(false);
  expect((await project()).stages[0].title).toBe("核对美国杯子品牌资料");
  expect((await project()).links).toEqual(expect.arrayContaining([expect.objectContaining({kind:"knowledge",label:"美国市场杯子品牌",id:expect.any(String)})]));
- await thread.getByRole("button",{name:"启动项目",exact:true}).click();
- await expect(thread).toContainText("项目计划已确认，已按顺序建立");
- expect((await project()).started).toBe(true);
+ expect((await project()).evaluationRequired).toBe(true);
  await expect(thread.getByRole("button",{name:"启动项目",exact:true})).toHaveCount(0);
+ const savedId=(await project()).id;
+ await page.goto("/shuomi/#/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(savedId));
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await expect(detail.locator("[data-evaluation-detail]")).toBeVisible();
+ await expect(detail.getByRole("button",{name:"重新评估",exact:true})).toBeVisible();
+ await detail.getByRole("button",{name:"重新评估",exact:true}).click();
+ await expect(detail.getByText("执行服务尚未接入",{exact:true})).toBeVisible();
+ expect((await project()).started).toBe(false);
+ expect(await page.evaluate(id=>JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")||"[]").filter((t:{projectId?:string})=>t.projectId===id).length,savedId)).toBe(0);
 });
 
 test("maximize expands both Chat panels and restores the header without losing state",async({page})=>{
@@ -609,5 +621,7 @@ test("wide history preview restores the actual work mode and pending project pro
  await expect(proposal.getByRole("button",{name:"确认创建项目"})).toBeVisible();
  await proposal.getByRole("button",{name:"确认创建项目"}).click();
  await expect(page.getByLabel("聊天记录")).toContainText("恢复项目方案");
- await expect(page.getByLabel("聊天记录").getByRole("button",{name:"启动项目",exact:true})).toBeVisible();
+ await expect(page.getByLabel("聊天记录")).toContainText("已进入评估中");
+ await expect(page.getByLabel("聊天记录").getByRole("button",{name:"启动项目",exact:true})).toHaveCount(0);
+ await expect(page.getByLabel("聊天记录").getByRole("link",{name:"查看项目",exact:true})).toBeVisible();
 });
