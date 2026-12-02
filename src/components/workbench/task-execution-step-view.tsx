@@ -11,10 +11,10 @@ export function TaskExecutionSteps({task,onAction,compact=false}:{task:TaskWithE
  return <section className={styles.root} data-task-steps={task.id} data-compact={compact?"true":undefined} aria-label="任务执行步骤">
   <header className={styles.header}><strong>任务执行步骤</strong><small>{progress.completed}/{progress.total} 步完成</small></header>
   <div className={styles.steps}>{steps.map((step,index)=>{
-   const current=active?.id===step.id,mayAct=current&&["pending","revision","errors"].includes(step.state);
+   const current=active?.id===step.id,missingSource=Boolean(step.sourceRequired&&!step.sourceId),mayAct=current&&!missingSource&&["pending","revision","errors"].includes(step.state);
    return <article key={step.id} className={styles.step} data-step-id={step.id} data-step-state={step.state}>
     <span className={styles.sequence}>{String(index+1).padStart(2,"0")}</span>
-    <div className={styles.details}><div className={styles.stepTitle}><strong>{step.title}</strong><span data-status={step.state}>{!current&&step.state!=="completed"?"待执行":labels[step.state]}</span></div>
+    <div className={styles.details}><div className={styles.stepTitle}><strong>{step.title}</strong><span data-status={step.state}>{missingSource&&current?"待绑定来源":!current&&step.state!=="completed"?"待执行":labels[step.state]}</span></div>
      {step.detail&&<p>{step.detail}</p>}
      {step.sourceId&&<small>业务记录：{step.sourceKind||"待核验"} · {step.sourceId}</small>}
      {step.startedAt&&<small>开始时间：{step.startedAt}</small>}
