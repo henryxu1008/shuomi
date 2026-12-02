@@ -14,7 +14,7 @@ import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {withBusinessSourceState,businessSourceEvents,readBusinessSourceRecords} from "./project-business-source";
 import {syncProjectCompletionFromTasks} from "./showcase-project-data";
 import {resolveProjectOperation} from "./project-operation-router";
-import {TaskExecutionSteps} from "./task-execution-steps";
+import {TaskExecutionSteps} from "./task-execution-step-view";
 import {activeTaskStep,taskExecutionSteps,resolveTaskStepOperation,type ExecutionStepRecord} from "./task-execution-steps";
 import {orderedProjectTasks,isFiniteExecutionTask,firstIncompleteTaskIndex} from "./project-step-order";
 import {readPersonalPreviewSkills} from "./showcase-skill-library";
