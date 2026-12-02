@@ -44,6 +44,22 @@ function taskFingerprint(tasks:ShowcaseTask[]):string{
  return tasks.filter(t=>t.state!=="scheduled"&&!(t.sequence===undefined&&(t.sourceKind==="goal"||t.sourceKind==="analysis")))
   .map(t=>[t.id,t.sourceKind??"",t.sourceId??"",t.state,t.sourceKind?(t.result??t.description??""):""].join(":")).sort().join("|");
 }
+/** Repair one specific pre-v9 fixture whose independent archive was incorrectly
+ * projected as a live UK store task. No real business or user-created rows change. */
+export function repairLegacyIndependentArchive(task:ShowcaseTask):ShowcaseTask{
+ if(task.id!=="suite-review-independent-archived"||task.name!=="英国站绑定身份核验归档"||
+    task.projectId||task.sourceKind!=="store"||!task.sourceId?.startsWith("store:"))return task;
+ const {sourceKind:_sourceKind,sourceId:_sourceId,sourceStoreId:_sourceStoreId,
+   businessPath:_businessPath,businessLabel:_businessLabel,...clean}=task;
+ const result="历史核验示例，不包含真实平台操作。";
+ return {...clean,name:"历史内容核验记录（已归档任务）",
+  description:"原有独立历史核验演示记录；无店铺业务来源关联。",
+  state:"completed",progress:100,result,
+  executionSteps:[{id:task.id+":step:1",title:"归档独立历史核验记录",
+   state:"completed",result,completedAt:task.startedAt,
+   logs:[{at:new Date().toISOString(),event:"已撤销误关联的演示店铺来源；未执行平台业务"}]}]};
+}
+
 /** Versioned browser-session reset of the five requested showcase modules.
  * Real store, product, and order records are intentionally preserved. */
 export function ensureCleanProjectTaskWorkspace(org:string,member:string):void{
@@ -51,7 +67,23 @@ export function ensureCleanProjectTaskWorkspace(org:string,member:string):void{
  const scope=encodeURIComponent(org)+":"+encodeURIComponent(member);
  const suffix=org==="SM-ENT-000001"&&member==="admin"?"":":"+scope;
  const marker="shuomi-ai-workbench-verified-reset-v8:"+scope;
- if(sessionStorage.getItem(marker)==="done")return;
+ if(sessionStorage.getItem(marker)==="done"){
+  // Existing browser sessions have already built v8 fixtures. Repair just the
+  // known misbound archived task; never reset user-created projects or resources.
+  const repairKey="shuomi-independent-archive-repair-v9:"+scope;
+  if(sessionStorage.getItem(repairKey)!=="done"){
+   const tasksKey="shuomi-task-center-clean-v1:"+org+":"+member;
+   try{
+    const saved:unknown=JSON.parse(sessionStorage.getItem(tasksKey)||"[]");
+    if(Array.isArray(saved)){
+     const repaired=saved.map(row=>row&&typeof row==="object"?repairLegacyIndependentArchive(row as ShowcaseTask):row);
+     if(repaired.some((row,index)=>row!==saved[index]))sessionStorage.setItem(tasksKey,JSON.stringify(repaired));
+    }
+    sessionStorage.setItem(repairKey,"done");
+   }catch{/* Keep user session untouched if stored data cannot be safely parsed or saved. */}
+  }
+  return;
+ }
  // Remove only the old AI showcase fixture identities; preserve user-created work.
  const oldDemoId=(id:string)=>/^(?:suite-review-|demo-(?:project|task|flow|skill|knowledge|report)|growth-resource-|project-step:demo-project)/.test(id);
  const rows=(key:string):Array<Record<string,unknown>>=>{try{const value:unknown=JSON.parse(sessionStorage.getItem(key)||"[]");return Array.isArray(value)?value.filter((row):row is Record<string,unknown>=>Boolean(row&&typeof row==="object")):[]}catch{return []}};

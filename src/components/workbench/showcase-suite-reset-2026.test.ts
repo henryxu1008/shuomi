@@ -6,7 +6,7 @@ const stores=vi.hoisted(()=>[
 ]);
 vi.mock("./store-binding-demo",()=>({readDemoStoreBindings:()=>stores,demoStoreServiceActive:()=>true}));
 vi.mock("./showcase-collection-batches",()=>({readDemoCollectionBatches:()=>[{id:"SIM-SDS-POD-TWO-20261126",name:"POD 服装演示批次",products:[{id:"tee"}]}]}));
-import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
+import {ensureRebuiltDemoSuite,rebuiltSuiteKey,ensureCleanProjectTaskWorkspace,repairLegacyIndependentArchive} from "./showcase-suite-reset-2026";
 import {activeChatKey,chatHistoryKey} from "./showcase-chat-history";
 const org="SM-ENT-000001",member="admin",scope=org+":"+member;
 const load=(key:string)=>JSON.parse(sessionStorage.getItem(key)??"null");
@@ -99,5 +99,38 @@ describe("six-project acceptance suite",()=>{
   expect(ensureRebuiltDemoSuite("other","member")).toBe(false);
   expect(load("shuomi-preview-projects-clean-v1:other:member")).toEqual([{id:"keep"}]);
   expect(sessionStorage.getItem(rebuiltSuiteKey(org,member))).toBe("done");
+ });
+});
+describe("pre-v9 independent archive migration",()=>{
+ it("repairs the saved v8 misbinding without resetting the user workspace",()=>{
+  const tasksKey="shuomi-task-center-clean-v1:"+scope;
+  const legacy={id:"suite-review-independent-archived",name:"英国站绑定身份核验归档",description:"错误来源",
+   scope:"通用业务",state:"completed",progress:100,time:"旧演示",archivedAt:125,
+   sourceKind:"store",sourceId:"store:SIM-ADMIN-03",sourceStoreId:"SIM-ADMIN-03",
+   businessPath:"/workbench/stores?storeId=SIM-ADMIN-03",
+   executionSteps:[{id:"legacy-step",state:"completed",sourceId:"store:SIM-ADMIN-03"}]};
+  const userTask={id:"user-created-task",name:"用户自建任务",state:"pending"};
+  sessionStorage.setItem("shuomi-ai-workbench-verified-reset-v8:"+scope,"done");
+  sessionStorage.setItem(rebuiltSuiteKey(org,member),"done");
+  sessionStorage.setItem(tasksKey,JSON.stringify([legacy,userTask]));
+  sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,JSON.stringify([{id:"user-created-project"}]));
+  ensureCleanProjectTaskWorkspace(org,member);
+  const tasks=load(tasksKey);
+  expect(tasks[0]).toMatchObject({id:legacy.id,name:"历史内容核验记录（已归档任务）",state:"completed",archivedAt:125,
+    executionSteps:[{id:legacy.id+":step:1",state:"completed"}]});
+  expect(tasks[0].sourceKind).toBeUndefined();
+  expect(tasks[0].sourceId).toBeUndefined();
+  expect(tasks[0].businessPath).toBeUndefined();
+  expect(tasks[0].executionSteps[0].sourceId).toBeUndefined();
+  expect(tasks[1]).toEqual(userTask);
+  expect(load("shuomi-preview-projects-clean-v1:"+scope)).toEqual([{id:"user-created-project"}]);
+  const first=JSON.stringify(tasks);
+  ensureCleanProjectTaskWorkspace(org,member);
+  expect(sessionStorage.getItem(tasksKey)).toBe(first);
+ });
+ it("never rewrites a user-modified or non-store archived record",()=>{
+  const task={id:"suite-review-independent-archived",name:"我修改过的归档名称",
+   scope:"用户项目",state:"completed",time:"历史",sourceKind:"store",sourceId:"store:SIM-ADMIN-03"} as const;
+  expect(repairLegacyIndependentArchive(task as import("./showcase-task-center").ShowcaseTask)).toBe(task);
  });
 });
