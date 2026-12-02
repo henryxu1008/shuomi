@@ -871,7 +871,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       }
       if(["copy","rerun"].includes(projectEntry.mode??"")){
         const source=projectEntry.project;
-        if(!source||source.status!=="已完成"){onAction("只有全部任务完成的项目才能再次执行或复制");return;}
+        if(!source||source.status==="已归档"||(source.lifecycle!=="stopped"&&source.status!=="已完成")){onAction("只有已完成或已停止的项目才能再次执行或复制；已归档项目须先恢复");return;}
         if(!editableProjectSteps.length||editableProjectSteps.some(step=>!step.title.trim()||!step.detail.trim())){onAction("请先确认至少一项有效任务");return;}
         try{
           const previous=readPreviewProjects(organizationId,memberId);
