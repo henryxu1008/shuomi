@@ -425,3 +425,9 @@
 .projectWorkspaceResource{display:grid;grid-template-columns:repeat(2,max-content);justify-content:end;column-gap:8px;row-gap:6px;align-items:start}
 .projectWorkspaceResource>span{grid-column:1/-1;min-width:0;width:100%;line-height:1.65}
 .projectWorkspaceResource>button{justify-self:end;margin:0;min-width:68px}
+
+/* Audit-only resource view should not look like a blank full-height document. */
+.projectResourceReader[data-compact="true"]{height:auto;max-height:min(560px,85dvh)}
+.projectResourceReader[data-compact="true"] .projectResourceReaderBody{flex:0 1 auto;min-height:0;padding:18px 26px}
+.projectResourceReader[data-compact="true"] .projectResourceReaderSection{padding:8px 0;border:0}
+.projectResourceReaderFooter{display:flex;gap:8px;align-items:center;justify-content:flex-end}
