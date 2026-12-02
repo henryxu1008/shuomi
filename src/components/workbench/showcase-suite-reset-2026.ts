@@ -2,7 +2,6 @@
 import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {readBusinessSourceRecords,type BusinessSourceRecord} from "./project-business-source";
-import {readPodPrintLineage} from "./pod-print-lineage";
 import type {ExecutionStepRecord} from "./task-execution-steps";
 import {activeChatKey,chatHistoryKey} from "./showcase-chat-history";
 import type {PreviewProject,ProjectResourceLink,ProjectFinalAcceptance} from "./showcase-project-data";
@@ -33,11 +32,11 @@ const makeSkill=(key:string,name:string,goal:string,input:string,process:string,
 });
 const makeReport=(key:string,title:string,projectId:string|undefined,role:"reference"|"final",now:number):PreviewReport=>({
  id:rid(key),title,projectId,projectReportRole:role,source:"demo",createdAt:now,group:"",favorite:false,
- type:key==="research"?"调研报告":"经营报告",version:1,
+ type:role==="final"?"项目报告":"经营报告",version:1,
  summary:sections(["研究范围与口径","数据来源与核验","分析结果与证据","结论与建议","局限与待确认"],[
-  role==="reference"?"历史美国站经营分析资料，供新项目作为参考。":"本项目已完成的内部演示任务及其验收范围。",
+  role==="reference"?"经营指标定义、数据来源与缺失字段说明，不是历史实测报告。":"本项目已读取的店铺身份核验范围与内部演示结论。",
   "仅使用现有店铺绑定、商品或订单演示记录，未取得真实 SHEIN 平台回执。",
-  role==="reference"?"整理历史曝光、点击与订单的数据口径和缺失项，不作为当前项目的产出。":"只记录已读取的店铺身份字段和关联源记录 ID，不代表商品审核、刊登、发货或人工签字。",
+  role==="reference"?"列出曝光、点击与订单字段的统计口径及缺少来源时的处理原则。":"只记录已读取的店铺身份字段和关联源记录 ID，不代表商品审核、刊登、发货或人工签字。",
   "报告供查看、下载和交叉验证；业务动作以原有店铺、订单及商品模块为准。",
   "全部结论仅为测试样例。任何真实运营决策须重新核验平台数据及当前授权。"])
 });
@@ -88,14 +87,14 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    makeKnowledge("pod","POD 印花与产品图审核规范（演示）","POD 演示服装印花、颜色尺码及商品图","先审核印花，再检查 SKU 对应关系和图片；缺图或不一致进入待补全。审核状态只能从原 POD 管理模块读取。","硕米 POD 演示批次与现有素材管理工具，非平台官方规则。",now),
    makeKnowledge("growth","SHEIN 美国站经营数据核验规范（演示）","已绑定的 SHEIN 美国站演示店铺","按站点、日期和币种核对曝光、点击及订单；缺少采购物流佣金明细不得计算真实利润。","店铺中心与运营驾驶舱演示数据，非真实接口授权。",now),
    makeKnowledge("listing","商品价格库存与刊登补全规范（演示）","英国站和加拿大站商品 SKU、刊登前字段","库存须为非负整数；价格确认站点币种；图片、资质、规格未齐全时进入待补全，无平台回执不可标记已上架。","商品刊登与店铺商品原模块。",now),
-   makeKnowledge("research","候选商品供货条件调研规范（演示）","历史英国站候选商品与货盘资料","比较 SKU、MOQ、发货地、配送范围、报价币种和来源日期；未知销量不得虚构市场结论。","硕米演示供应市场、已有货盘样例。",now)
+   makeKnowledge("research","店铺绑定身份核验与归档规范（演示）","已绑定的英国站店铺资料","按组织、成员、平台ID和站点逐项读取现有店铺记录；没有平台授权证据时不能推断同步成功。","店铺中心现有绑定记录，不包括真实平台接口回执。",now)
   ];
   // Fresh resource V1 only. Invented V2/V3 histories would be false provenance.
    const skills:PersonalPreviewSkill[]=[
    makeSkill("pod","POD 印花与SKU核验技能（演示）","核验印花审核及 SKU 图片关联。","POD 批次、素材、印花及 SKU ID。","1. 检查批次存在。\n2. 读取印花审核状态。\n3. 核对 SKU 与产品图。\n4. 指出未完成的原模块操作。","逐图审核清单与待处理 SKU。",now),
    makeSkill("growth","SHEIN 经营数据诊断技能（演示）","检查店铺经营数据口径及异常。","已绑定店铺、日期、曝光点击订单数据。","1. 检查店铺可见性。\n2. 核对数据来源。\n3. 标记缺失指标。\n4. 生成待人工确认建议。","数据可用性表与改善建议草稿。",now),
    makeSkill("listing","SKU 价格库存与刊登复核技能（演示）","检查商品价格库存和缺失字段。","店铺、商品 ID、SKU、站点、图片。","1. 读取 SKU。\n2. 核对币种和库存。\n3. 列出必填字段。\n4. 将需处理项交回刊登模块。","逐 SKU 待补全字段和异常说明。",now),
-   makeSkill("research","候选商品调研整理技能（演示）","整理可核实的候选商品供应条件。","货盘样例 SKU、MOQ、价格、配送范围。","1. 按来源读取候选商品。\n2. 统一字段。\n3. 区分证据与假设。\n4. 输出调研结论。","候选商品对比表及来源说明。",now)
+   makeSkill("research","店铺绑定来源检查与归档技能（演示）","核验可访问的店铺身份记录。","组织ID、成员、平台店铺ID、站点。","1. 读取已绑定店铺。\n2. 核对当前账号访问范围。\n3. 保存来源ID与字段。\n4. 标记无法验证的平台权限。","店铺身份核验清单与待补充信息。",now)
   ];
   const reports:PreviewReport[]=[
    makeReport("reference","SHEIN 数据指标口径参考报告（演示）",undefined,"reference",now),
@@ -174,6 +173,10 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    const usStore=find("store",us),caStore=find("store",ca),ukStore=find("store",uk);
    const usListing=find("listing",us),usAnalysis=find("analysis",us),caAnalysis=find("analysis",ca);
    const ukStock=find("inventory",uk),ukListing=find("listing",uk),podPrint=find("podPrint",us);
+   const evidenceReport=(report:PreviewReport,source?:BusinessSourceRecord)=>{
+    report.summary+="\n\n【本次核验原始记录】\n"+(source?"来源类型："+source.kind+"\n原始记录ID："+source.id+"\n业务数据："+source.summary:"尚未取得可核验的店铺记录，本报告不能作为完成依据。");
+   };
+   evidenceReport(reports[1],caStore);evidenceReport(reports[2],ukStore);
    const audited=(id:string,name:string,source:BusinessSourceRecord,index:number):ExecutionStepRecord=>({
     id:id+":step:"+index,title:name,state:source.state,sourceKind:source.kind,sourceId:source.id,sourceStoreId:source.storeId,
     result:source.state==="completed"?source.summary:undefined,completedAt:source.state==="completed"?nowISO:undefined,
