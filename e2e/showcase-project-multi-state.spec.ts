@@ -134,3 +134,24 @@ test("project detail restores management button with lifecycle actions",async({p
  await manage.click();
  await expect(detail.getByRole("menuitem",{name:"暂停项目"})).toBeVisible();
 });
+
+test("pending project resources and task progress always open a visible reader",async({page})=>{
+ await openProjects(page);
+ await page.locator('tr[data-project-id="suite-review-project-growth"]').getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ const resource=detail.getByRole("button",{name:"查看内容"}).first();
+ await expect(resource).toBeVisible();
+ await resource.click();
+ const reader=page.getByRole("dialog",{name:/查看(知识库|技能|报告)内容/});
+ await expect(reader).toBeVisible();
+ await reader.getByRole("button",{name:"关闭资源内容"}).click();
+ await expect(reader).toHaveCount(0);
+ const progress=detail.getByRole("button",{name:"查看进度"}).first();
+ await expect(progress).toBeVisible();
+ await progress.click();
+ const result=page.getByRole("dialog",{name:"任务实际执行结果"});
+ await expect(result).toBeVisible();
+ await expect(result.getByText("任务结果：")).toBeVisible();
+ await result.getByRole("button",{name:"关闭任务结果"}).click();
+ await expect(result).toHaveCount(0);
+});
