@@ -38,6 +38,7 @@ describe("preview task execution preflight",()=>{
   expect(check.mode).toBe("business");
   expect(check.allowed).toBe(false);
   expect(check.findings.at(-1)?.status).toBe("manual");
+  expect(check.findings.at(-1)?.path).toBeUndefined();
  });
  it("enables a future authorized execution adapter only when every binding is valid",()=>{
   const check=inspectExecutionRequest({resourceIds:["s1"],storeIds:["store1"]},resources,stores,{executorAvailable:true,now:Date.parse("2026-12-01T00:00:00Z")});
