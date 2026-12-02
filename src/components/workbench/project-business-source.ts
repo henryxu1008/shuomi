@@ -11,7 +11,7 @@ import type {DemoProjectTask} from "./showcase-project-data";
 export type BusinessSourceKind="listing"|"order"|"goal"|"analysis";
 export type BusinessSourceRecord={
  kind:BusinessSourceKind;id:string;storeId:string;name:string;subtitle:string;
- path:string;state:DemoProjectTask["state"];progress:number;summary:string;
+ path:string;state:DemoProjectTask["state"];progress:number;summary:string;listingStage?:"missing"|"review"|"overview";
 };
 export const businessSourceEvents=[showcaseUploadTasksEvent,"shuomi:demo-orders-updated","shuomi:store-product-snapshot-updated","shuomi:cockpit-goals-updated","storage","focus"] as const;
 const goalKey=(org:string,member:string)=>"shuomi:cockpit-demo-goals-v2:"+org+":"+member;
@@ -27,7 +27,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
   const state:DemoProjectTask["state"]=task.status==="模拟已提交"&&task.demoSubmission?"completed":task.status==="待补全"?"revision":task.status==="待执行智能体"?"running":"pending";
   const progress=state==="completed"?100:state==="revision"?20:state==="running"?40:task.status==="待平台提交"?85:70;
   return {kind:"listing" as const,id:task.id,storeId:task.storeId,name:task.batchName+" · "+task.storeName,
-   subtitle:task.status+" · "+task.productCount+" 款商品",path:(task.status==="待补全"?"/workbench/listing/missing":task.status==="待审核"?"/workbench/listing/review":"/workbench/listing")+"?taskId="+encodeURIComponent(task.id),
+   subtitle:task.status+" · "+task.productCount+" 款商品",listingStage:task.status==="待补全"?"missing" as const:task.status==="待审核"?"review" as const:"overview" as const,path:(task.status==="待补全"?"/workbench/listing/missing":task.status==="待审核"?"/workbench/listing/review":"/workbench/listing")+"?taskId="+encodeURIComponent(task.id),
    state,progress,summary:"商品刊登记录状态："+task.status+"。"+(task.demoSubmission?"仅为演示提交，非外部平台正式成功。":"审核和提交仍在原刊登管理模块处理。")};
  });
  const allOrders=readDemoOrders(org,stores).filter(o=>allowed.has(o.storeId));
