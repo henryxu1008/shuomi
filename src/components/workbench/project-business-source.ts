@@ -112,6 +112,7 @@ export function withBusinessSourceState<T extends DemoProjectTask>(tasks:T[],org
   if(!task.sourceKind||!task.sourceId)return task;
   const source=records.find(record=>record.kind===task.sourceKind&&record.id===task.sourceId&&(!task.sourceStoreId||task.sourceStoreId===record.storeId));
   if(!source)return {...task,state:"errors" as const,progress:0,result:"关联业务记录无法读取；可能已删除、无权限或来源已失效。任务历史仍保留。",description:"需要在原业务模块重新选择有效记录。"};
-  return {...task,state:source.state,progress:source.progress,description:source.summary,result:source.summary,time:"来源：原业务记录",businessPath:source.path,businessLabel:task.businessLabel||source.kind};
+  const executionSteps=task.executionSteps?.map(step=>step.sourceKind===source.kind&&step.sourceId===source.id&&(!step.sourceStoreId||step.sourceStoreId===source.storeId)?{...step,state:source.state,result:source.summary}:step);
+  return {...task,state:source.state,progress:source.progress,description:source.summary,result:source.summary,time:"来源：原业务记录",businessPath:source.path,businessLabel:task.businessLabel||source.kind,executionSteps};
  });
 }
