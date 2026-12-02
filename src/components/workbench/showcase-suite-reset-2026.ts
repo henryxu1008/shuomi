@@ -1,6 +1,9 @@
 "use client";
 import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
+import {readBusinessSourceRecords,type BusinessSourceRecord} from "./project-business-source";
+import {readPodPrintLineage} from "./pod-print-lineage";
+import type {ExecutionStepRecord} from "./task-execution-steps";
 import {activeChatKey,chatHistoryKey} from "./showcase-chat-history";
 import type {PreviewProject,ProjectResourceLink,ProjectFinalAcceptance} from "./showcase-project-data";
 import type {ShowcaseTask,ProjectResourceSnapshot} from "./showcase-task-center";
@@ -9,7 +12,7 @@ import type {PersonalPreviewSkill} from "./showcase-skill-library";
 import type {PreviewReport} from "./showcase-report-center";
 
 /** One-time, admin-only six-project acceptance fixture after the requested empty reset. */
-export const REBUILT_SUITE_PREFIX="shuomi:five-module-six-project-approved-v7:";
+export const REBUILT_SUITE_PREFIX="shuomi:traceable-six-project-v8:";
 export const rebuiltSuiteKey=(org:string,member:string)=>REBUILT_SUITE_PREFIX+org+":"+member;
 const ORG="SM-ENT-000001",MEMBER="admin";
 const pid=(key:string)=>"suite-review-project-"+key;
@@ -33,8 +36,8 @@ const makeReport=(key:string,title:string,projectId:string|undefined,role:"refer
  type:key==="research"?"调研报告":"经营报告",version:1,
  summary:sections(["研究范围与口径","数据来源与核验","分析结果与证据","结论与建议","局限与待确认"],[
   role==="reference"?"历史美国站经营分析资料，供新项目作为参考。":"本项目已完成的内部演示任务及其验收范围。",
-  "来源为硕米演示数据和任务记录，未取得真实 SHEIN 经营接口回执。",
-  role==="reference"?"整理历史曝光、点击与订单的数据口径和缺失项，不作为当前项目的产出。":"记录已完成的内部检查步骤、模拟结果与人工验收结论，不代表真实刊登或交易。",
+  "仅使用现有店铺绑定、商品或订单演示记录，未取得真实 SHEIN 平台回执。",
+  role==="reference"?"整理历史曝光、点击与订单的数据口径和缺失项，不作为当前项目的产出。":"只记录已读取的店铺身份字段和关联源记录 ID，不代表商品审核、刊登、发货或人工签字。",
   "报告供查看、下载和交叉验证；业务动作以原有店铺、订单及商品模块为准。",
   "全部结论仅为测试样例。任何真实运营决策须重新核验平台数据及当前授权。"])
 });
@@ -48,7 +51,7 @@ export function ensureCleanProjectTaskWorkspace(org:string,member:string):void{
  if(typeof sessionStorage==="undefined"||org!==ORG||member!==MEMBER)return;
  const scope=encodeURIComponent(org)+":"+encodeURIComponent(member);
  const suffix=org==="SM-ENT-000001"&&member==="admin"?"":":"+scope;
- const marker="shuomi-five-module-approved-clean-v7:"+scope;
+ const marker="shuomi-ai-workbench-verified-reset-v8:"+scope;
  if(sessionStorage.getItem(marker)==="done")return;
  sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,"[]");
  sessionStorage.setItem("shuomi-task-center-clean-v1:"+org+":"+member,"[]");
@@ -87,29 +90,18 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    makeKnowledge("listing","商品价格库存与刊登补全规范（演示）","英国站和加拿大站商品 SKU、刊登前字段","库存须为非负整数；价格确认站点币种；图片、资质、规格未齐全时进入待补全，无平台回执不可标记已上架。","商品刊登与店铺商品原模块。",now),
    makeKnowledge("research","候选商品供货条件调研规范（演示）","历史英国站候选商品与货盘资料","比较 SKU、MOQ、发货地、配送范围、报价币种和来源日期；未知销量不得虚构市场结论。","硕米演示供应市场、已有货盘样例。",now)
   ];
-  // Separate version-history fixtures: current revisions, older usable revisions,
-  // and archived revisions. Previously executed tasks keep their own immutable snapshots.
-  knowledge[0]={...knowledge[0],version:3,versions:[
-   {version:1,name:knowledge[0].name+" V1",description:"旧版 POD 印花规则：执行历史专用，不再允许新引用。",createdAt:now-86400000*14,archivedAt:now-86400000*2},
-   {version:2,name:knowledge[0].name+" V2",description:"POD 执行时规则：先审核印花，确认 SKU 颜色尺码与商品图关联；未通过审核不得刊登。",createdAt:now-86400000*7}
-  ]};
-  const skills:PersonalPreviewSkill[]=[
+  // Fresh resource V1 only. Invented V2/V3 histories would be false provenance.
+   const skills:PersonalPreviewSkill[]=[
    makeSkill("pod","POD 印花与SKU核验技能（演示）","核验印花审核及 SKU 图片关联。","POD 批次、素材、印花及 SKU ID。","1. 检查批次存在。\n2. 读取印花审核状态。\n3. 核对 SKU 与产品图。\n4. 指出未完成的原模块操作。","逐图审核清单与待处理 SKU。",now),
    makeSkill("growth","SHEIN 经营数据诊断技能（演示）","检查店铺经营数据口径及异常。","已绑定店铺、日期、曝光点击订单数据。","1. 检查店铺可见性。\n2. 核对数据来源。\n3. 标记缺失指标。\n4. 生成待人工确认建议。","数据可用性表与改善建议草稿。",now),
    makeSkill("listing","SKU 价格库存与刊登复核技能（演示）","检查商品价格库存和缺失字段。","店铺、商品 ID、SKU、站点、图片。","1. 读取 SKU。\n2. 核对币种和库存。\n3. 列出必填字段。\n4. 将需处理项交回刊登模块。","逐 SKU 待补全字段和异常说明。",now),
    makeSkill("research","候选商品调研整理技能（演示）","整理可核实的候选商品供应条件。","货盘样例 SKU、MOQ、价格、配送范围。","1. 按来源读取候选商品。\n2. 统一字段。\n3. 区分证据与假设。\n4. 输出调研结论。","候选商品对比表及来源说明。",now)
   ];
-  skills[0]={...skills[0],version:2,versions:[
-   {version:1,name:skills[0].name+" V1",description:"早期核验技能：仅用于已执行任务历史快照。",createdAt:now-86400000*9,archivedAt:now-86400000}
-  ]};
   const reports:PreviewReport[]=[
-   makeReport("reference","美国站10月经营分析参考报告（历史演示）",undefined,"reference",now-86400000*30),
-   makeReport("finished","加拿大站商品资料最终验收报告（模拟）",pid("finished"),"final",now-7200000),
-   makeReport("research","英国站候选商品研究最终报告（模拟）",pid("archived"),"final",now-86400000)
+   makeReport("reference","SHEIN 数据指标口径参考报告（演示）",undefined,"reference",now),
+   makeReport("finished","加拿大站绑定身份核验内部报告（演示）",pid("finished"),"final",now),
+   makeReport("research","英国站绑定资料归档核验报告（演示）",pid("archived"),"final",now)
   ];
-  reports[0]={...reports[0],version:2,versions:[
-   {version:1,name:reports[0].title+" V1",description:"历史参考报告 V1：仅整理数据口径，不包含实时店铺经营结论。",createdAt:now-86400000*40}
-  ]};
   const linksFor=(code:keyof typeof target):ProjectResourceLink[]=>{
    const store=target[code];
    return store?[{kind:"store",id:store.id,label:store.name+" · "+store.region,status:"演示可引用",path:"/workbench/stores?storeId="+encodeURIComponent(store.id),note:"基于现有绑定记录，不代表真实平台授权"}]:[];
