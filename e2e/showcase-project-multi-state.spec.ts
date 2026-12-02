@@ -10,7 +10,7 @@ const openProjects=async(page:import("@playwright/test").Page)=>{
 // Only isolated Playwright contexts can opt into the existing source-backed fixture.
 // Production continues to honor the v10 empty-workspace marker.
 test.beforeEach(async({page},info)=>{
- if(info.title==="empty workspace does not restore retired showcase records"||info.title==="explicit assessment demo initialization is scoped and idempotent")return;
+ if(info.title==="empty workspace does not restore retired showcase records"||info.title.startsWith("explicit assessment demo"))return;
  await seedSourceBackedWorkbench(page);
 });
 test("empty workspace does not restore retired showcase records",async({page})=>{
@@ -364,4 +364,95 @@ test("explicit assessment demo initialization is scoped and idempotent",async({p
  const after=await read();
  expect(after.projects.map((p:{id:string})=>p.id).sort()).toEqual(before.projects.map((p:{id:string})=>p.id).sort());
  expect(after.tasks.map((t:{id:string})=>t.id).sort()).toEqual(before.tasks.map((t:{id:string})=>t.id).sort());
+});
+
+test("explicit assessment demo six states, versioned references and exact business navigation",async({page})=>{
+ await openProjects(page);
+ await page.goto(root+"/ai/projects/mine?assessmentDemo=1");
+ await expect(page.getByRole("status").filter({hasText:"已初始化六个新版演示项目"})).toBeVisible();
+ const cases=[["assessment","评估中"],["review","待确认"],["running","进行中"],["paused","已暂停"],["stopped","已停止"],["completed","已完成"]];
+ for(const [key,status] of cases){
+  const row=page.locator('tr[data-project-id="assessment-v11-project-'+key+'"]');
+  await expect(row.locator('[data-status="'+status+'"]')).toBeVisible();
+ }
+ const snapshot=await page.evaluate(scope=>{
+  const read=(key:string)=>JSON.parse(sessionStorage.getItem(key)||"null");
+  return {projects:read("shuomi-preview-projects-clean-v1:"+scope),tasks:read("shuomi-task-center-clean-v1:"+scope),knowledge:read("shuomi-showcase-knowledge-groups-clean-v1:"+scope).items,skills:read("shuomi-preview-personal-skills-clean-v1"),reports:read("shuomi-reports-clean-v1:"+scope).reports};
+ },scope);
+ for(const project of snapshot.projects){
+  const store=project.links.find((l:{kind:string})=>l.kind==="store");
+  expect(store.id).toMatch(/^SIM-ADMIN-/);
+  for(const link of project.links.filter((l:{kind:string})=>l.kind!=="store")){
+   const rows=link.kind==="knowledge"?snapshot.knowledge:link.kind==="skill"?snapshot.skills:snapshot.reports;
+   expect(rows.some((r:{id:string;version:number})=>r.id===link.id&&"V"+r.version===link.version)).toBe(true);
+  }
+  for(const task of snapshot.tasks.filter((t:{projectId:string})=>t.projectId===project.id)){
+   expect(task.sourceStoreId).toBe(store.id);
+   expect(task.storeIds).toEqual([store.id]);
+   expect(task.executionSteps).toHaveLength(1);
+   expect(task.executionSteps[0]).toMatchObject({sourceId:task.sourceId,sourceKind:task.sourceKind,sourceStoreId:store.id});
+   for(const ref of task.resourceSnapshots){
+    expect(project.links.some((l:{id:string;kind:string;version:string})=>l.id===ref.id&&l.kind===ref.kind&&l.version==="V"+ref.version)).toBe(true);
+   }
+  }
+ }
+ const assessment=page.locator('tr[data-project-id="assessment-v11-project-assessment"]');
+ await assessment.getByRole("button",{name:"查看详情"}).click();
+ const dialog=page.getByRole("dialog",{name:"项目详情"});
+ await expect(dialog.locator("[data-evaluation-detail]")).toBeVisible();
+ await expect(dialog.getByRole("button",{name:"重新评估",exact:true})).toBeVisible();
+ await expect(dialog.getByRole("button",{name:"确认计划并启动"})).toHaveCount(0);
+ await dialog.getByRole("button",{name:"关闭",exact:true}).last().click();
+ for(const [key,action] of [["paused","恢复执行"],["stopped","再次执行"]]){
+  const row=page.locator('tr[data-project-id="assessment-v11-project-'+key+'"]');
+  await row.getByRole("button",{name:"查看详情"}).click();
+  await dialog.getByRole("button",{name:"项目管理"}).click();
+  await expect(dialog.getByRole("menuitem",{name:action,exact:true})).toBeVisible();
+  await dialog.getByRole("button",{name:"关闭",exact:true}).last().click();
+ }
+ const done=page.locator('tr[data-project-id="assessment-v11-project-completed"]');
+ await done.locator("summary").click();
+ await done.getByRole("button",{name:"查看详情"}).click();
+ await expect(dialog.getByRole("button",{name:"查看报告",exact:true})).toBeVisible();
+ await dialog.getByRole("button",{name:"关闭",exact:true}).last().click();
+ const review=snapshot.tasks.find((t:{id:string})=>t.id==="assessment-v11-task-review-2");
+ expect(review).toBeTruthy();
+ await page.locator('tr[data-project-id="assessment-v11-project-review"]').getByRole("button",{name:"查看详情"}).click();
+ await dialog.locator('[data-task-id="assessment-v11-task-review-2"]').getByRole("button",{name:"去确认",exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>location.hash)).toMatch(review.sourceKind==="listing"?/\/workbench\/listing/:review.sourceKind==="order"?/\/workbench\/store-orders/:/\/workbench\/tools\/mine/);
+ const url=new URL(page.url());
+ const params=new URLSearchParams(url.hash.split("?")[1]||"");
+ if(review.sourceKind==="listing")expect(params.get("taskId")).toBe(review.sourceId);
+ else if(review.sourceKind==="order"){expect(params.get("orderId")).toBe(review.sourceId);expect(params.get("storeId")).toBe(review.sourceStoreId);}
+ else {const match=review.sourceId.match(/^pod-print:(.+):V(\d+)$/);expect(match).toBeTruthy();expect(params.get("printId")).toBe(match[1]);expect(params.get("version")).toBe(match[2]);}
+});
+
+test("explicit assessment demo returns active project to evaluation after resource invalidation",async({page})=>{
+ await openProjects(page);
+ await page.goto(root+"/ai/projects/mine?assessmentDemo=1");
+ await expect(page.getByRole("status").filter({hasText:"已初始化六个新版演示项目"})).toBeVisible();
+ const row=page.locator('tr[data-project-id="assessment-v11-project-running"]');
+ await expect(row.locator('[data-status="进行中"]')).toBeVisible();
+ // Simulate a user removing the exact referenced knowledge version in an isolated browser session.
+ await page.evaluate(scope=>{
+  const key="shuomi-showcase-knowledge-groups-clean-v1:"+scope;
+  const state=JSON.parse(sessionStorage.getItem(key)||"{}");
+  state.items=state.items.filter((r:{id:string})=>r.id!=="assessment-v11-knowledge-operation");
+  sessionStorage.setItem(key,JSON.stringify(state));
+  window.dispatchEvent(new Event("shuomi-knowledge-changed"));
+ },scope);
+ await expect(row.locator('[data-status="评估中"]')).toBeVisible();
+ await row.getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"项目详情"});
+ await expect(detail.locator("[data-evaluation-detail]")).toBeVisible();
+ await expect(detail.getByRole("button",{name:"前往任务中心处理评估问题"}).first()).toBeVisible();
+ await expect(detail.getByRole("button",{name:"查看缺失来源"})).toHaveCount(0);
+ const record=await page.evaluate(scope=>{
+  const read=(key:string)=>JSON.parse(sessionStorage.getItem(key)||"[]");
+  return {project:read("shuomi-preview-projects-clean-v1:"+scope).find((p:{id:string})=>p.id==="assessment-v11-project-running"),prior:read("shuomi-task-center-clean-v1:"+scope).find((t:{id:string})=>t.id==="assessment-v11-task-running-1")};
+ },scope);
+ expect(record.project.evaluationRequired).toBe(true);
+ expect(record.project.evaluationHistory.at(-1).outcome).toBe("blocked");
+ expect(record.prior.state).toBe("completed");
+ expect(record.prior.resourceSnapshots.some((r:{id:string;version:number})=>r.id==="assessment-v11-knowledge-operation"&&r.version===1)).toBe(true);
 });

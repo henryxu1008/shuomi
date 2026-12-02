@@ -58,6 +58,12 @@ export function buildAssessmentDemoSuite(stores:readonly Store[],sources:readonl
   const isCompleted=d.key==="completed";
   const started=isCompleted||Boolean(source);
   const lifecycle=started?d.lifecycle:"active";
+  // The label must describe the actual selected source and site, including
+  // fallback cases in which the preferred store or record is not available.
+  const actualName=d.key==="assessment"?store.region+"商品优化方案评估":
+   d.key==="review"?(source?.kind==="order"?"订单履约确认":source?.kind==="podPrint"?"POD 印花审核确认":"商品审核与刊登确认"):
+   d.key==="running"?(source?.kind==="analysis"?"店铺经营数据跟踪":source?.kind==="listing"?"商品刊登进度跟踪":"订单履约与经营跟踪"):
+   d.key==="paused"?store.region+"经营复核":d.name;
   const projectId=id("project",d.key);
   const k=knowledge.find(x=>x.id===id("knowledge",d.kind))!,sk=skills.find(x=>x.id===id("skill",d.kind))!;
   const links:ProjectResourceLink[]=[
@@ -85,7 +91,7 @@ export function buildAssessmentDemoSuite(stores:readonly Store[],sources:readonl
    links.push({kind:"report",id:reportId,label:report.title,version:"V1",status:"演示可引用",path:"/workbench/ai/reports/all"});
   }
   const completedCount=own.filter(t=>t.state==="completed").length;
-  let project:PreviewProject={id:projectId,name:d.name+"（演示）",goal:d.goal,scope:store.name+" · "+store.region,category:d.kind==="product"?"商品管理":d.kind==="operation"?"店铺经营":"资料核验",milestone:started?(finished?"全部任务已完成":"任务二"):"待评估",
+  let project:PreviewProject={id:projectId,name:actualName+"（演示）",goal:d.goal,scope:store.name+" · "+store.region,category:d.kind==="product"?"商品管理":d.kind==="operation"?"店铺经营":"资料核验",milestone:started?(finished?"全部任务已完成":"任务二"):"待评估",
    progress:own.length?Math.round(completedCount/own.length*100):0,status:finished?"已完成":started&&source?.state==="running"?"进行中":"待确认",lifecycle,started,startedAt:started?now:undefined,updated:now,visited:0,links,resources:links.map(l=>l.label),reports:reports.filter(r=>r.projectId===projectId).map(r=>r.id),
    stages:started?own.map(t=>({title:t.name,detail:t.description,resourceIds:t.resourceIds,state:t.state==="completed"?"已完成":t.state==="running"?"进行中":t.state==="errors"?"异常":"待确认"})):[
     {title:"核对店铺与商品业务范围",detail:"确认原始记录及店铺服务权限",resourceIds:[k.id],state:"待开始"},
