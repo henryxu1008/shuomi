@@ -32,6 +32,6 @@ describe("verified task and project operation routing",()=>{
  });
  it("does not guess a route from task names or an empty source",()=>{
   expect(resolveProjectOperation({name:"确认店铺经营数据权限"},sources).mode).toBe("inline");
-  expect(resolveProjectOperation({name:"AI审核任务"},sources).toMatchObject({mode:"inline",operation:"project.inspect"});
+  expect(resolveProjectOperation({name:"AI审核任务"},sources)).toMatchObject({mode:"inline",operation:"project.inspect"});
  });
 });
