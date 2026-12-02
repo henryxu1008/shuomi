@@ -27,3 +27,13 @@ export function projectTaskPositionLabel(
  const number=["一","二","三","四","五","六","七","八","九","十"][index]??String(index+1);
  return "正在执行任务"+number;
 }
+
+/** Preserve the actual source status, but only count the uninterrupted completed
+ * prefix as project progress. A later source result is evidence, not permission
+ * to skip an earlier step or a new evaluation. */
+export function projectSequentialProgress<T extends {id:string;sequence?:number;state:string;sourceKind?:string;planId?:string;evaluationRequired?:boolean}>(tasks:readonly T[]){
+ const ordered=orderedProjectTasks(tasks.filter(isFiniteExecutionTask));
+ const first=ordered.findIndex(t=>t.state!=="completed"||t.evaluationRequired);
+ const completed=first<0?ordered.length:first;
+ return {ordered,completed,current:ordered[completed],blockedIds:new Set(ordered.slice(completed+1).map(t=>t.id))};
+}

@@ -46,3 +46,10 @@ export function evaluationResourceChatPath(taskId:string,need:EvaluationNeed){
  if(!["knowledge","skill","report"].includes(need.kind))return undefined;
  return "/workbench/ai/chat/new?preview=1&"+need.kind+"Mode=create&evaluationTaskId="+encodeURIComponent(taskId)+"&evaluationNeedKey="+encodeURIComponent(need.key);
 }
+
+/** Persist re-evaluation instead of relying on a derived label that disappears
+ * when a missing resource returns. Existing completed history stays untouched. */
+export function markEvaluationRequired<T extends EvaluatableTask>(task:T,issues:readonly EvaluationIssue[]):T{
+ if(task.archivedAt||task.state==="completed"||task.evaluationRequired||!issues.length)return task;
+ return {...task,evaluationRequired:true};
+}

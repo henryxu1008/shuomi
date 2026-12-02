@@ -1,3 +1,4 @@
+import {projectSequentialProgress} from "./project-step-order";
 import {ensureCleanProjectTaskWorkspace,ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 export type ProjectStatus="进行中"|"待确认"|"已完成"|"已归档";
 export type ProjectFinalAcceptance={
@@ -102,16 +103,17 @@ export function projectTaskFingerprint(tasks:readonly Pick<DemoProjectTask,"id"|
  return tasks.filter(task=>task.state!=="scheduled"&&!task.planId&&!(task.sequence===undefined&&(task.sourceKind==="goal"||task.sourceKind==="analysis")))
   .map(task=>[task.id,task.sourceKind??"",task.sourceId??"",task.state,task.sourceKind?(task.result??task.description??""):""].join(":")).sort().join("|");
 }
-export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId"|"result"|"description"|"planId"|"sequence">[]){
- const executable=tasks.filter(task=>task.state!=="scheduled"&&!task.planId&&!(task.sequence===undefined&&(task.sourceKind==="goal"||task.sourceKind==="analysis")));
+export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId"|"result"|"description"|"planId"|"sequence"|"evaluationRequired">[]){
+ const sequential=projectSequentialProgress(tasks);
+ const executable=sequential.ordered;
  const total=executable.length;
- const completed=executable.filter(task=>task.state==="completed").length;
- const needsAttention=executable.filter(task=>["pending","revision","errors"].includes(task.state)).length;
- const current=executable.find(task=>task.state!=="completed");
+ const completed=sequential.completed;
+ const current=sequential.current;
+ const needsAttention=Number(Boolean(current&&(current.evaluationRequired||["pending","revision","errors"].includes(current.state))));
  const currentNeedsConfirmation=Boolean(current&&["pending","revision","errors"].includes(current.state));
  const fingerprint=projectTaskFingerprint(tasks);
  // Completion is derived from actual task/business records. No project-level acceptance.
- const allTasksCompleted=total>0&&completed===total;
+ const allTasksCompleted=total>0&&completed===total&&!project.evaluationRequired;
  const readyForAcceptance=allTasksCompleted; // Compatibility for remaining consumers.
  const acceptanceValid=allTasksCompleted;
  const status:ProjectStatus=project.status==="已归档"?"已归档":
