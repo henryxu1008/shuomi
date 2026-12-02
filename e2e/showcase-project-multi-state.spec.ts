@@ -179,14 +179,19 @@ test("pending project resources and task progress always open a visible reader",
  await expect(reader).toBeVisible();
  await reader.getByRole("button",{name:"关闭资源内容"}).click();
  await expect(reader).toHaveCount(0);
- const progress=detail.getByRole("button",{name:"查看进度"}).first();
- await expect(progress).toBeVisible();
+ await expect(detail.getByRole("button",{name:"查看进度"})).toHaveCount(0);
+ await expect(detail.getByRole("button",{name:"去确认"})).toBeVisible();
+ await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
+ await page.locator('tr[data-project-id="suite-review-project-pod"]').getByRole("button",{name:"查看详情"}).click();
+ const podDetail=page.getByRole("dialog",{name:"项目详情"});
+ const progress=podDetail.getByRole("button",{name:"查看进度"});
+ await expect(progress).toHaveCount(1);
  await progress.click();
- const result=page.getByRole("dialog",{name:"任务实际执行结果"});
- await expect(result).toBeVisible();
- await expect(result.getByText("任务结果：")).toBeVisible();
- await result.getByRole("button",{name:"关闭任务结果"}).click();
- await expect(result).toHaveCount(0);
+ const progressDialog=page.getByRole("dialog",{name:"任务执行进度"});
+ await expect(progressDialog).toContainText("执行进度");
+ await expect(progressDialog).not.toContainText("执行结果");
+ await progressDialog.getByRole("button",{name:"关闭任务信息"}).click();
+ await expect(progressDialog).toHaveCount(0);
 });
 
 test("paused and stopped are lifecycle controls, not extra project execution states",async({page})=>{
