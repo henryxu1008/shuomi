@@ -52,17 +52,21 @@ export function ensureCleanProjectTaskWorkspace(org:string,member:string):void{
  const suffix=org==="SM-ENT-000001"&&member==="admin"?"":":"+scope;
  const marker="shuomi-ai-workbench-verified-reset-v8:"+scope;
  if(sessionStorage.getItem(marker)==="done")return;
- sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,"[]");
- sessionStorage.setItem("shuomi-task-center-clean-v1:"+org+":"+member,"[]");
+ // Remove only the old AI showcase fixture identities; preserve user-created work.
+ const oldDemoId=(id:string)=>/^(?:suite-review-|demo-(?:project|task|flow|skill|knowledge|report)|growth-resource-|project-step:demo-project)/.test(id);
+ const rows=(key:string):Array<Record<string,unknown>>=>{try{const value:unknown=JSON.parse(sessionStorage.getItem(key)||"[]");return Array.isArray(value)?value.filter((row):row is Record<string,unknown>=>Boolean(row&&typeof row==="object")):[]}catch{return []}};
+ const keep=(key:string)=>sessionStorage.setItem(key,JSON.stringify(rows(key).filter(row=>typeof row.id!=="string"||!oldDemoId(row.id))));
+ keep("shuomi-preview-projects-clean-v1:"+scope);
+ keep("shuomi-task-center-clean-v1:"+org+":"+member);
  sessionStorage.removeItem("shuomi-task-center-clean-v1");
- sessionStorage.setItem("shuomi-showcase-knowledge-groups-clean-v1:"+org+":"+member,JSON.stringify({groups:[],items:[]}));
- sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1"+suffix,"[]");
- sessionStorage.setItem("shuomi-preview-enabled-skills-clean-v1"+suffix,"[]");
- sessionStorage.setItem("shuomi-preview-skill-groups-clean-v1:"+scope,JSON.stringify({groups:[],assignments:{}}));
- sessionStorage.setItem("shuomi-reports-clean-v1:"+scope,JSON.stringify({groups:[],reports:[]}));
- sessionStorage.setItem("shuomi-preview-project-groups-clean-v1","[]");
- // Chat is stored separately in localStorage. Remove only this tenant/member\u0027s showcase history.
- try{localStorage.removeItem(activeChatKey(org,member));localStorage.removeItem(chatHistoryKey(org,member))}catch{/* Keep browser-session fixtures usable when localStorage is restricted. */}
+ const knowledgeKey="shuomi-showcase-knowledge-groups-clean-v1:"+org+":"+member;
+ try{const v=JSON.parse(sessionStorage.getItem(knowledgeKey)||"{}");sessionStorage.setItem(knowledgeKey,JSON.stringify({groups:Array.isArray(v.groups)?v.groups:[],items:Array.isArray(v.items)?v.items.filter((r:{id?:string})=>!oldDemoId(r?.id??"")):[]}))}catch{sessionStorage.setItem(knowledgeKey,JSON.stringify({groups:[],items:[]}))}
+ keep("shuomi-preview-personal-skills-clean-v1"+suffix);
+ const reportKey="shuomi-reports-clean-v1:"+scope;
+ try{const v=JSON.parse(sessionStorage.getItem(reportKey)||"{}");sessionStorage.setItem(reportKey,JSON.stringify({groups:Array.isArray(v.groups)?v.groups:[],reports:Array.isArray(v.reports)?v.reports.filter((r:{id?:string})=>!oldDemoId(r?.id??"")):[]}))}catch{sessionStorage.setItem(reportKey,JSON.stringify({groups:[],reports:[]}))}
+ // Keep manually saved skill groups, active Chat and other personal conversations.
+ try{const raw=localStorage.getItem(chatHistoryKey(org,member));const h:unknown=JSON.parse(raw||"[]");if(Array.isArray(h))localStorage.setItem(chatHistoryKey(org,member),JSON.stringify(h.filter(x=>typeof x?.id!=="string"||!oldDemoId(x.id))));
+ const active=localStorage.getItem(activeChatKey(org,member));if(active){const x=JSON.parse(active);if(typeof x?.id==="string"&&oldDemoId(x.id))localStorage.removeItem(activeChatKey(org,member))}}catch{/* Preserve unknown content rather than deleting it. */}
  sessionStorage.setItem("shuomi-project-multi-state-fixtures-v1:"+org+":"+member,"done");
  sessionStorage.setItem("shuomi-project-final-acceptance-fixtures-v3:"+org+":"+member,"done");
  if(org!==ORG||member!==MEMBER)sessionStorage.setItem(rebuiltSuiteKey(org,member),"done");
