@@ -404,7 +404,7 @@ test("explicit assessment demo six states, versioned references and exact busine
  await expect(dialog.locator("[data-evaluation-detail]")).toBeVisible();
  await expect(dialog.locator('[data-evaluation-layout="three"]')).toBeVisible();
  await expect(dialog.getByRole("heading",{name:"下一步安排",exact:true})).toBeVisible();
- await expect(dialog.locator('[data-evaluation-layout="three"]').locator("section").filter({has:dialog.getByRole("heading",{name:"需要处理的问题",exact:true})}).last().getByText("评估历史",{exact:false})).toBeVisible();
+ await expect(dialog.locator('[data-evaluation-layout="three"]').locator("section").filter({has:dialog.getByRole("heading",{name:"需要处理的问题",exact:true})}).filter({has:dialog.locator("summary").filter({hasText:"评估历史"})}).locator("summary").filter({hasText:"评估历史"})).toBeVisible();
  await expect(dialog.getByRole("heading",{name:"项目目标",exact:true})).toBeVisible();
  await expect(dialog.getByRole("heading",{name:"项目任务分解",exact:true})).toBeVisible();
  await expect(dialog.getByRole("heading",{name:"关联资源",exact:true})).toBeVisible();
