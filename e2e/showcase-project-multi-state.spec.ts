@@ -1,7 +1,7 @@
 import {seedSourceBackedWorkbench} from "./helpers/source-backed-workbench";
 import {expect,test} from "@playwright/test";
 const root="/shuomi/#/workbench";
-const ids=["pod","growth","paused","stopped","finished","archived"].map(x=>"suite-review-project-"+x);
+const ids=["evaluating","errors","pod","growth","paused","stopped","finished","archived"].map(x=>"suite-review-project-"+x);
 const scope="SM-ENT-000001:admin";
 const openProjects=async(page:import("@playwright/test").Page)=>{
  await page.goto(root+"/ai/projects/mine");
@@ -10,38 +10,33 @@ const openProjects=async(page:import("@playwright/test").Page)=>{
 // Only isolated Playwright contexts can opt into the existing source-backed fixture.
 // Production continues to honor the v10 empty-workspace marker.
 test.beforeEach(async({page},info)=>{
- if(info.title==="empty workspace does not restore retired showcase records"||info.title.startsWith("explicit assessment demo"))return;
+ if(info.title==="new admin demo initializes eight projects once and preserves unmodified business keys"||info.title.startsWith("explicit assessment demo"))return;
  await seedSourceBackedWorkbench(page);
 });
-test("empty workspace does not restore retired showcase records",async({page})=>{
- await openProjects(page);
- const before=await page.evaluate(()=>{
-  const scope="SM-ENT-000001:admin";
-  const rows=(prefix:string)=>JSON.parse(sessionStorage.getItem(prefix+scope)||"[]");
-  return {
-   marker:sessionStorage.getItem("shuomi-ai-workbench-verified-reset-v8:"+scope),
+test("new admin demo initializes eight projects once and preserves unmodified business keys",async({page})=>{
+ await page.goto(root+"/ai/projects/mine");
+ await expect(page.locator('[data-project-showcase="true"]')).toBeVisible();
+ const read=()=>page.evaluate(()=>{
+  const s="SM-ENT-000001:admin";
+  const rows=(prefix:string)=>JSON.parse(sessionStorage.getItem(prefix+s)||"[]");
+  return {marker:sessionStorage.getItem("shuomi:admin-eight-project-reset-v11:"+s),
    projects:rows("shuomi-preview-projects-clean-v1:"),
    tasks:rows("shuomi-task-center-clean-v1:"),
-   history:JSON.parse(localStorage.getItem("shuomi-showcase-chat-history-v2:"+scope)||"[]"),
-   active:localStorage.getItem("shuomi-chat-outcomes-clean-v1:"+scope)
-  };
+   backup:localStorage.getItem("shuomi:admin-eight-project-backup-v11:"+s)};
  });
+ const before=await read();
  expect(before.marker).toBe("done");
- expect(before.projects).toHaveLength(0);
- expect(before.tasks).toHaveLength(0);
- expect(before.history).toHaveLength(0);
- expect(before.active).toBeNull();
+ expect(before.projects).toHaveLength(8);
+ expect(before.tasks).toHaveLength(23);
+ expect(before.backup).toBeTruthy();
  await page.reload();
  await expect(page.locator('[data-project-showcase="true"]')).toBeVisible();
- const after=await page.evaluate(()=>{
-  const scope="SM-ENT-000001:admin";
-  return {projects:JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:"+scope)||"[]").length,
-          tasks:JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:"+scope)||"[]").length,
-          history:JSON.parse(localStorage.getItem("shuomi-showcase-chat-history-v2:"+scope)||"[]").length};
- });
- expect(after).toEqual({projects:0,tasks:0,history:0});
+ const after=await read();
+ expect(after.projects.map((p:{id:string})=>p.id)).toEqual(before.projects.map((p:{id:string})=>p.id));
+ expect(after.tasks.map((t:{id:string})=>t.id)).toEqual(before.tasks.map((t:{id:string})=>t.id));
+ expect(after.backup).toBe(before.backup);
 });
-test("six freshly rebuilt project cases are connected to real existing demo store IDs",async({page})=>{
+test("eight freshly rebuilt project cases are connected to existing scoped demo stores",async({page})=>{
  await openProjects(page);
  const snapshot=await page.evaluate((scope)=>{
   const raw=(key:string)=>JSON.parse(sessionStorage.getItem(key)||"null");
@@ -50,19 +45,19 @@ test("six freshly rebuilt project cases are connected to real existing demo stor
    reports:raw("shuomi-reports-clean-v1:"+scope)};
  },scope);
  expect(snapshot.projects.map((p:{id:string})=>p.id).sort()).toEqual([...ids].sort());
- expect(snapshot.tasks).toHaveLength(19);
- expect(snapshot.knowledge.items).toHaveLength(4);
- expect(snapshot.skills).toHaveLength(4);
- expect(snapshot.reports.reports).toHaveLength(3);
+ expect(snapshot.tasks).toHaveLength(23);
+ expect(snapshot.knowledge.items).toHaveLength(5);
+ expect(snapshot.skills).toHaveLength(5);
+ expect(snapshot.reports.reports).toHaveLength(4);
  expect(new Set(snapshot.projects.map((p:{status:string})=>p.status))).toEqual(new Set(["待确认","进行中","已完成","已归档"]));
  expect(["completed","pending","scheduled","revision"].every(state=>snapshot.tasks.some((task:{state:string})=>task.state===state))).toBe(true);
  expect(snapshot.tasks.every((t:{executionSteps?:unknown[]})=>Array.isArray(t.executionSteps)&&t.executionSteps.length>0)).toBe(true);
  expect(snapshot.projects.every((p:{links:{kind:string;id:string}[]})=>p.links.some(l=>l.kind==="store"&&/^SIM-ADMIN-/.test(l.id)))).toBe(true);
  expect(snapshot.reports.reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="final")).toHaveLength(2);
- expect(snapshot.reports.reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="reference")).toHaveLength(1);
- for(const id of ids.slice(0,5))await expect(page.locator('tr[data-project-id="'+id+'"]')).toBeVisible();
+ expect(snapshot.reports.reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="reference")).toHaveLength(2);
+ for(const id of ids.filter(x=>!x.endsWith("-archived")))await expect(page.locator('tr[data-project-id="'+id+'"]')).toBeVisible();
  await page.goto(root+"/ai/projects/archived");
- await expect(page.locator('tr[data-project-id="'+ids[5]+'"]')).toBeVisible();
+ await expect(page.locator('tr[data-project-id="suite-review-project-archived"]')).toBeVisible();
 });
 test("project detail shows assessment blockers and only final report in completed project",async({page})=>{
  await openProjects(page);

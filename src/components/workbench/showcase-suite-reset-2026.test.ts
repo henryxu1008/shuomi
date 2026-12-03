@@ -8,11 +8,12 @@ vi.mock("./store-binding-demo",()=>({readDemoStoreBindings:()=>stores,demoStoreS
 vi.mock("./showcase-collection-batches",()=>({readDemoCollectionBatches:()=>[{id:"SIM-SDS-POD-TWO-20261126",name:"POD 服装演示批次",products:[{id:"tee"}]}]}));
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey,ensureCleanProjectTaskWorkspace,repairLegacyIndependentArchive,clearLegacyAIShowcaseOnce} from "./showcase-suite-reset-2026";
 import {activeChatKey,chatHistoryKey} from "./showcase-chat-history";
+import {eightBackupKey,eightResetKey,restoreAdminEightSuiteSnapshot} from "./admin-eight-project-workspace";
 const org="SM-ENT-000001",member="admin",scope=org+":"+member;
 const load=(key:string)=>JSON.parse(sessionStorage.getItem(key)??"null");
-beforeEach(()=>sessionStorage.clear());
-describe("six-project acceptance suite",()=>{
- it("replaces cleared five domains with six distinct projects and scenario-specific tasks/resources",()=>{
+beforeEach(()=>{sessionStorage.clear();localStorage.removeItem(eightBackupKey(org,member));localStorage.removeItem(eightResetKey(org,member));});
+describe("eight-project acceptance suite",()=>{
+ it("backs up and resets five admin workspace domains then seeds eight source-checked projects",()=>{
   sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,'[{"id":"suite-review-project-old"}]');
   localStorage.setItem(activeChatKey(org,member),'{"messages":[{"text":"old-message"}]}');
   localStorage.setItem(chatHistoryKey("other","member"),'[{"id":"other-history"}]');
@@ -28,22 +29,22 @@ describe("six-project acceptance suite",()=>{
   const knowledge=load("shuomi-showcase-knowledge-groups-clean-v1:"+scope);
   const skills=load("shuomi-preview-personal-skills-clean-v1");
   const reports=load("shuomi-reports-clean-v1:"+scope).reports;
-  expect(projects).toHaveLength(6);
-  expect(tasks).toHaveLength(19);
+  expect(projects).toHaveLength(8);
+  expect(tasks).toHaveLength(23);
    expect(tasks.every((t:{executionSteps?:Array<{id:string;state:string}>})=>Array.isArray(t.executionSteps)&&t.executionSteps.length>0)).toBe(true);
    expect(tasks.filter((t:{state:string})=>t.state==="completed").every((t:{executionSteps:Array<{state:string;logs?:unknown[];result?:string}>})=>t.executionSteps.every(step=>step.state==="completed"&&(Boolean(step.result)||Boolean(step.logs?.length))))).toBe(true);
    expect(tasks.every((t:{businessPath?:string})=>!t.businessPath)).toBe(true);
    expect(projects.find((p:{id:string})=>p.id==="suite-review-project-paused")?.lifecycle).toBe("paused");
    expect(projects.find((p:{id:string})=>p.id==="suite-review-project-stopped")?.lifecycle).toBe("stopped");
-  expect(knowledge.items).toHaveLength(4);
+  expect(knowledge.items).toHaveLength(5);
   expect(knowledge.items[0]).toMatchObject({version:1});
   expect(knowledge.items[0].versions??[]).toHaveLength(0);
   expect(tasks.find((t:{id:string})=>t.id==="suite-review-task-pod-1")?.resourceSnapshots).toEqual(expect.arrayContaining([expect.objectContaining({kind:"knowledge",version:1}),expect.objectContaining({kind:"skill",version:1})]));
   expect(tasks.find((t:{id:string})=>t.id==="suite-review-independent-revision")).toMatchObject({state:"revision"});
   expect(tasks.find((t:{id:string})=>t.id==="suite-review-independent-archived")).toMatchObject({state:"completed",archivedAt:expect.any(Number)});
   expect(tasks.find((t:{id:string})=>t.id==="suite-review-independent-scheduled")).toMatchObject({state:"scheduled",paused:true});
-  expect(skills).toHaveLength(4);
-  expect(reports).toHaveLength(3);
+  expect(skills).toHaveLength(5);
+  expect(reports).toHaveLength(4);
   expect(new Set(projects.map((p:{status:string})=>p.status))).toEqual(new Set(["待确认","进行中","已完成","已归档"]));
   expect(["pending","completed","scheduled","revision"].every(value=>tasks.some((t:{state:string})=>t.state===value))).toBe(true);
   expect(tasks.filter((t:{state:string})=>t.state==="scheduled").every((t:{paused?:boolean})=>t.paused===true)).toBe(true);
@@ -61,13 +62,23 @@ describe("six-project acceptance suite",()=>{
     expect((task.resourceIds??[]).every((id:string)=>project.links.some((l:{id:string})=>l.id===id))).toBe(true);
    }
   }
-  expect(reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="reference")).toHaveLength(1);
+  expect(reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="reference")).toHaveLength(2);
   expect(reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="final")).toHaveLength(2);
   expect(reports.find((r:{projectReportRole:string})=>r.projectReportRole==="reference").projectId).toBeUndefined();
   expect(reports.filter((r:{projectReportRole:string})=>r.projectReportRole==="final").map((r:{projectId:string})=>r.projectId).sort()).toEqual(["suite-review-project-archived","suite-review-project-finished"]);
   expect(projects.find((p:{id:string})=>p.id==="suite-review-project-finished")?.finalAcceptance?.reportIds).toEqual(["suite-review-report-finished"]);
   expect(tasks.filter((t:{projectId:string})=>t.projectId==="suite-review-project-pod").map((t:{state:string})=>t.state)).toEqual(["completed","pending","pending","pending"]);
   expect(tasks.filter((t:{projectId:string})=>t.projectId==="suite-review-project-paused").map((t:{state:string})=>t.state).slice(0,2)).toEqual(["completed","scheduled"]);
+  expect(projects.find((p:{id:string;started:boolean;evaluationRequired?:boolean})=>p.id==="suite-review-project-evaluating")).toMatchObject({started:false,evaluationRequired:true});
+  const abnormal=projects.find((p:{id:string;evaluationRequired?:boolean})=>p.id==="suite-review-project-errors");
+  expect(abnormal).toBeTruthy();
+  // The error scenario can be truly "异常" only when a source backs it.
+  const anomaly=tasks.find((t:{id:string;state:string;sourceId?:string})=>t.id==="suite-review-task-errors-1");
+  expect(anomaly.state==="errors" ? Boolean(anomaly.sourceId) : Boolean(abnormal.evaluationRequired)).toBe(true);
+  const backup=JSON.parse(localStorage.getItem(eightBackupKey(org,member))||"null");
+  expect(backup).toMatchObject({version:11,org,member});
+  expect(backup.entries["shuomi-preview-projects-clean-v1:"+scope]).toContain("suite-review-project-old");
+  expect(backup.entries["shuomi-showcase-knowledge-groups-clean-v1:"+scope]).toContain("suite-review-knowledge-old");
   expect(knowledge.items.every((k:{description:string})=>["【适用范围】","【知识正文】","【来源与核验】"].every(x=>k.description.includes(x)))).toBe(true);
   expect(skills.every((k:{description:string})=>["【技能目标】","【执行步骤】","【验收规则】"].every(x=>k.description.includes(x)))).toBe(true);
   expect(reports.every((r:{summary:string})=>["【研究范围与口径】","【数据来源与核验】","【结论与建议】"].every(x=>r.summary.includes(x)))).toBe(true);
@@ -76,16 +87,18 @@ describe("six-project acceptance suite",()=>{
   expect(localStorage.getItem(chatHistoryKey("other","member"))).toBe('[{"id":"other-history"}]');
   expect(JSON.parse(localStorage.getItem(chatHistoryKey(org,member))||"[]")).toHaveLength(2);
  });
- it("preserves user-created records while replacing only old showcase identities",()=>{
+ it("captures pre-clean user records in a recoverable backup without keeping them in the clean demo",()=>{
   const userProject={id:"user-project-2026",name:"私人项目",status:"待确认"};
   const userTask={id:"user-task-2026",name:"私人任务",state:"pending"};
   sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,JSON.stringify([userProject,{id:"suite-review-project-old"}]));
   sessionStorage.setItem("shuomi-task-center-clean-v1:"+scope,JSON.stringify([userTask,{id:"suite-review-task-old"}]));
   expect(ensureRebuiltDemoSuite(org,member)).toBe(true);
-  expect(load("shuomi-preview-projects-clean-v1:"+scope)).toEqual(expect.arrayContaining([expect.objectContaining(userProject)]));
-  expect(load("shuomi-task-center-clean-v1:"+scope)).toEqual(expect.arrayContaining([expect.objectContaining(userTask)]));
-  expect(load("shuomi-preview-projects-clean-v1:"+scope).some((row:{id:string})=>row.id==="suite-review-project-old")).toBe(false);
-  expect(load("shuomi-task-center-clean-v1:"+scope).some((row:{id:string})=>row.id==="suite-review-task-old")).toBe(false);
+  expect(load("shuomi-preview-projects-clean-v1:"+scope).some((row:{id:string})=>row.id===userProject.id)).toBe(false);
+  expect(load("shuomi-task-center-clean-v1:"+scope).some((row:{id:string})=>row.id===userTask.id)).toBe(false);
+  expect(restoreAdminEightSuiteSnapshot("other","member")).toBe(false);
+  expect(restoreAdminEightSuiteSnapshot(org,member)).toBe(true);
+  expect(load("shuomi-preview-projects-clean-v1:"+scope)).toEqual([userProject,{id:"suite-review-project-old"}]);
+  expect(load("shuomi-task-center-clean-v1:"+scope)).toEqual([userTask,{id:"suite-review-task-old"}]);
  });
  it("runs only once and never modifies another tenant or newly created records",()=>{
   expect(ensureRebuiltDemoSuite(org,member)).toBe(true);
@@ -110,6 +123,7 @@ describe("pre-v9 independent archive migration",()=>{
    businessPath:"/workbench/stores?storeId=SIM-ADMIN-03",
    executionSteps:[{id:"legacy-step",state:"completed",sourceId:"store:SIM-ADMIN-03"}]};
   const userTask={id:"user-created-task",name:"用户自建任务",state:"pending"};
+  sessionStorage.setItem(eightResetKey(org,member),"done");
   sessionStorage.setItem("shuomi-ai-workbench-verified-reset-v8:"+scope,"done");
   sessionStorage.setItem(rebuiltSuiteKey(org,member),"done");
   sessionStorage.setItem(tasksKey,JSON.stringify([legacy,userTask]));

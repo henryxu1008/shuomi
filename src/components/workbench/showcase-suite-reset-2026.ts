@@ -4,14 +4,15 @@ import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {readBusinessSourceRecords,type BusinessSourceRecord} from "./project-business-source";
 import type {ExecutionStepRecord} from "./task-execution-steps";
 import {activeChatKey,chatHistoryKey} from "./showcase-chat-history";
+import {prepareAdminEightSuiteOnce,eightResetKey} from "./admin-eight-project-workspace";
 import type {PreviewProject,ProjectResourceLink,ProjectFinalAcceptance} from "./showcase-project-data";
 import type {ShowcaseTask,ProjectResourceSnapshot} from "./showcase-task-center";
 import type {KnowledgeItem} from "./showcase-knowledge-groups";
 import type {PersonalPreviewSkill} from "./showcase-skill-library";
 import type {PreviewReport} from "./showcase-report-center";
 
-/** One-time, admin-only six-project acceptance fixture after the requested empty reset. */
-export const REBUILT_SUITE_PREFIX="shuomi:traceable-six-project-v8:";
+/** One-time, admin-only eight-project suite after a recoverable browser-local reset. */
+export const REBUILT_SUITE_PREFIX="shuomi:traceable-eight-project-v11:";
 export const rebuiltSuiteKey=(org:string,member:string)=>REBUILT_SUITE_PREFIX+org+":"+member;
 const ORG="SM-ENT-000001",MEMBER="admin";
 const pid=(key:string)=>"suite-review-project-"+key;
@@ -64,6 +65,7 @@ export function repairLegacyIndependentArchive(task:ShowcaseTask):ShowcaseTask{
  * Real store, product, and order records are intentionally preserved. */
 export function ensureCleanProjectTaskWorkspace(org:string,member:string):void{
  if(typeof sessionStorage==="undefined"||org!==ORG||member!==MEMBER)return;
+ if(!prepareAdminEightSuiteOnce(org,member))return;
  const scope=encodeURIComponent(org)+":"+encodeURIComponent(member);
  const suffix=org==="SM-ENT-000001"&&member==="admin"?"":":"+scope;
  const marker="shuomi-ai-workbench-verified-reset-v8:"+scope;
@@ -130,6 +132,7 @@ export function clearLegacyAIShowcaseOnce(org:string,member:string):boolean{
   sessionStorage.setItem("shuomi-ai-workbench-verified-reset-v8:"+scope,"done");
   sessionStorage.setItem("shuomi-independent-archive-repair-v9:"+scope,"done");
   sessionStorage.setItem(rebuiltSuiteKey(org,member),"done");
+  sessionStorage.setItem(eightResetKey(org,member),"done");
   sessionStorage.setItem(marker,"done");
  }
  if(typeof localStorage!=="undefined"&&localStorage.getItem(marker)!=="done"){
@@ -141,8 +144,9 @@ export function clearLegacyAIShowcaseOnce(org:string,member:string):boolean{
 }
 
 export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
- ensureCleanProjectTaskWorkspace(org,member);
  if(org!==ORG||member!==MEMBER||typeof sessionStorage==="undefined")return false;
+ if(!prepareAdminEightSuiteOnce(org,member))return false;
+ ensureCleanProjectTaskWorkspace(org,member);
  const marker=rebuiltSuiteKey(org,member);
  if(["done","building"].includes(sessionStorage.getItem(marker)||""))return false;
  sessionStorage.setItem(marker,"building");
@@ -153,25 +157,28 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
   const us=stores.find(s=>s.region==="美国站");
   const uk=stores.find(s=>s.region==="英国站");
   const ca=stores.find(s=>s.region==="加拿大站");
-  const target={pod:us,growth:us,paused:ca,stopped:uk,finished:ca,archived:uk};
+  const target={pod:us,growth:us,paused:ca,stopped:uk,finished:ca,archived:uk,evaluating:us,errors:uk};
   const batch=readDemoCollectionBatches(org,member).find(b=>b.id==="SIM-SDS-POD-TWO-20261126");
   const knowledge:KnowledgeItem[]=[
    makeKnowledge("pod","POD 印花与产品图审核规范（演示）","POD 演示服装印花、颜色尺码及商品图","先审核印花，再检查 SKU 对应关系和图片；缺图或不一致进入待补全。审核状态只能从原 POD 管理模块读取。","硕米 POD 演示批次与现有素材管理工具，非平台官方规则。",now),
    makeKnowledge("growth","SHEIN 美国站经营数据核验规范（演示）","已绑定的 SHEIN 美国站演示店铺","按站点、日期和币种核对曝光、点击及订单；缺少采购物流佣金明细不得计算真实利润。","店铺中心与运营驾驶舱演示数据，非真实接口授权。",now),
    makeKnowledge("listing","商品价格库存与刊登补全规范（演示）","英国站和加拿大站商品 SKU、刊登前字段","库存须为非负整数；价格确认站点币种；图片、资质、规格未齐全时进入待补全，无平台回执不可标记已上架。","商品刊登与店铺商品原模块。",now),
-   makeKnowledge("research","店铺绑定身份核验与归档规范（演示）","已绑定的英国站店铺资料","按组织、成员、平台ID和站点逐项读取现有店铺记录；没有平台授权证据时不能推断同步成功。","店铺中心现有绑定记录，不包括真实平台接口回执。",now)
+   makeKnowledge("research","店铺绑定身份核验与归档规范（演示）","已绑定的英国站店铺资料","按组织、成员、平台ID和站点逐项读取现有店铺记录；没有平台授权证据时不能推断同步成功。","店铺中心现有绑定记录，不包括真实平台接口回执。",now),
+   makeKnowledge("fulfillment","订单履约及异常回溯规范（演示）","已关联的订单、SKU库存及履约业务记录","只读取可追溯订单及SKU状态；先检查业务来源，再关联步骤；无平台回执不能宣称发货完成。","订单履约、库存管理及店铺中心演示记录，非真实平台接口授权。",now)
   ];
   // Fresh resource V1 only. Invented V2/V3 histories would be false provenance.
    const skills:PersonalPreviewSkill[]=[
    makeSkill("pod","POD 印花与SKU核验技能（演示）","核验印花审核及 SKU 图片关联。","POD 批次、素材、印花及 SKU ID。","1. 检查批次存在。\n2. 读取印花审核状态。\n3. 核对 SKU 与产品图。\n4. 指出未完成的原模块操作。","逐图审核清单与待处理 SKU。",now),
    makeSkill("growth","SHEIN 经营数据诊断技能（演示）","检查店铺经营数据口径及异常。","已绑定店铺、日期、曝光点击订单数据。","1. 检查店铺可见性。\n2. 核对数据来源。\n3. 标记缺失指标。\n4. 生成待人工确认建议。","数据可用性表与改善建议草稿。",now),
    makeSkill("listing","SKU 价格库存与刊登复核技能（演示）","检查商品价格库存和缺失字段。","店铺、商品 ID、SKU、站点、图片。","1. 读取 SKU。\n2. 核对币种和库存。\n3. 列出必填字段。\n4. 将需处理项交回刊登模块。","逐 SKU 待补全字段和异常说明。",now),
-   makeSkill("research","店铺绑定来源检查与归档技能（演示）","核验可访问的店铺身份记录。","组织ID、成员、平台店铺ID、站点。","1. 读取已绑定店铺。\n2. 核对当前账号访问范围。\n3. 保存来源ID与字段。\n4. 标记无法验证的平台权限。","店铺身份核验清单与待补充信息。",now)
+   makeSkill("research","店铺绑定来源检查与归档技能（演示）","核验可访问的店铺身份记录。","组织ID、成员、平台店铺ID、站点。","1. 读取已绑定店铺。\n2. 核对当前账号访问范围。\n3. 保存来源ID与字段。\n4. 标记无法验证的平台权限。","店铺身份核验清单与待补充信息。",now),
+   makeSkill("fulfillment","订单履约异常来源核验技能（演示）","从现存业务记录中核对库存与订单异常。","已绑定店铺、SKU、原订单或库存记录。","1. 核对来源及授权。\n2. 读取当前记录状态。\n3. 输出可复验的异常建议。\n4. 处理后重新读取来源。","来源记录ID与异常核对清单。",now)
   ];
   const reports:PreviewReport[]=[
    makeReport("reference","SHEIN 数据指标口径参考报告（演示）",undefined,"reference",now),
    makeReport("finished","加拿大站绑定身份核验内部报告（演示）",pid("finished"),"final",now),
-   makeReport("research","英国站绑定资料归档核验报告（演示）",pid("archived"),"final",now)
+   makeReport("research","英国站绑定资料归档核验报告（演示）",pid("archived"),"final",now),
+   makeReport("fulfillment","订单履约状态与来源口径参考报告（演示）",undefined,"reference",now)
   ];
   const linksFor=(code:keyof typeof target):ProjectResourceLink[]=>{
    const store=target[code];
@@ -179,7 +186,7 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
   };
   const K=(key:string,name:string):ProjectResourceLink=>({kind:"knowledge",id:kid(key),label:name,status:"演示可引用",path:"/workbench/ai/knowledge/mine"});
   const S=(key:string,name:string):ProjectResourceLink=>({kind:"skill",id:sid(key),label:name,status:"演示可引用",path:"/workbench/agents/skills/mine"});
-  const R=(key:string,name:string):ProjectResourceLink=>({kind:"report",id:rid(key),label:name,status:"演示可引用",path:"/workbench/ai/reports/all",note:key==="reference"?"历史输入资料，不是本项目产出":"已完成项目的最终报告"});
+  const R=(key:string,name:string):ProjectResourceLink=>({kind:"report",id:rid(key),label:name,status:"演示可引用",path:"/workbench/ai/reports/all",note:key==="finished"||key==="research"?"已完成项目的最终报告":"已有输入参考，不是本项目产出"});
   const batchLink:ProjectResourceLink[]=batch?[{kind:"batch",id:batch.id,label:batch.name,status:"演示可引用",path:"/workbench/data/mine"}]:[];
   const linkMap:Record<string,ProjectResourceLink[]>={
    pod:[...linksFor("pod"),...batchLink,K("pod",knowledge[0].name),S("pod",skills[0].name)],
@@ -187,7 +194,9 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    paused:[...linksFor("paused"),K("growth",knowledge[1].name),S("growth",skills[1].name)],
    stopped:[...linksFor("stopped"),K("listing",knowledge[2].name),S("listing",skills[2].name)],
    finished:[...linksFor("finished"),K("listing",knowledge[2].name),S("listing",skills[2].name)],
-   archived:[...linksFor("archived"),K("research",knowledge[3].name),S("research",skills[3].name)]
+   archived:[...linksFor("archived"),K("research",knowledge[3].name),S("research",skills[3].name)],
+   evaluating:[...linksFor("evaluating"),K("listing",knowledge[2].name),S("listing",skills[2].name),R("reference",reports[0].title)],
+   errors:[...linksFor("errors"),K("fulfillment",knowledge[4].name),S("fulfillment",skills[4].name),R("fulfillment",reports[3].title)]
   };
   const rows:ShowcaseTask[]=[];
   const add=(project:string,items:Array<Omit<ShowcaseTask,"id"|"projectId"|"sequence"|"createdAt"|"storeIds">>)=>{
@@ -199,6 +208,15 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
     rows.push({...item,id:tid(project+"-"+sequence+(item.state==="scheduled"?"-schedule":"")),projectId:pid(project),sequence,createdAt:nowISO,startedAt:["running","completed","errors"].includes(item.state)?new Date(now-(sequence+2)*3600000).toISOString():undefined,storeIds:store?[store.id]:[],resourceIds,resourceSnapshots});
    }
   };
+  // Evaluation and dependent task outputs are never fabricated.
+  add("evaluating",[
+   {name:"核验美国站商品资料与授权来源",description:"AI 前置检查：确认现有店铺商品、知识和技能引用，再决定是否启动。",scope:us?.name??"美国站待配置",state:"pending",time:"待评估",evaluationRequired:true},
+   {name:"制定可执行的商品优化计划",description:"仅在前置评估和业务确认通过后执行下一步。",scope:"美国站商品优化",state:"pending",time:"等待前序任务"}
+  ]);
+  add("errors",[
+   {name:"核查英国站库存异常源记录",description:"只读取当前可核实的库存异常记录，不创造新异常。",scope:uk?.name??"英国站待配置",state:"pending",time:"待核验来源"},
+   {name:"复核异常处理后的订单及SKU",description:"前一任务修复并确认后，再重新核验库存和订单状态。",scope:"英国站履约复核",state:"pending",time:"等待前序任务"}
+  ]);
   add("pod",[
    {name:"核对POD演示批次和颜色尺码",description:"已核对现有演示批次，不代表印花或产品图审核通过。",scope:batch?.name??"POD 批次待选择",state:"completed",progress:100,time:"模拟完成",result:"仅完成已有批次及颜色尺码资料核对。"+(batch?" 批次："+batch.id:" 当前缺少既有演示批次。")},
    {name:"核对POD审核来源记录",description:"模拟正在核对已有印花与SKU关联数据，不自动批准审核，也不会修改原POD素材。",scope:"POD 资料检查",state:"running",progress:45,time:"演示执行中"},
@@ -276,6 +294,29 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
       task.history=exists?[{time:nowISO,event:"现有批次："+batch!.id}]:[];
      }else if(task.sequence===2){task.name="核对已登记POD印花审核记录";link(task,podPrint);}
      else {link(task);task.name=task.sequence===3?"核对印花与SKU关联来源":"核对SKU产品图审核来源";}
+    }else if(group==="evaluating"){
+      const source=task.sequence===1?usListing||usStore:undefined;
+      task.sourceKind=source?.kind;task.sourceId=source?.id;task.sourceStoreId=source?.storeId;
+      task.state="pending";task.progress=0;task.startedAt=undefined;task.result=undefined;
+      task.evaluationRequired=task.sequence===1;task.time="等待 AI 前置评估";
+      task.executionSteps=[{id:task.id+":step:1",title:task.name,state:"pending",
+       sourceKind:source?.kind,sourceId:source?.id,sourceStoreId:source?.storeId,
+       detail:source?"已定位现存业务记录，尚未执行任务":"尚未确认原始业务对象，需在启动前检查"}];
+    }else if(group==="errors"){
+      if(task.sequence===1){
+       const source=ukStock?.state==="errors"?ukStock:undefined;
+       if(source)link(task,source);
+       else{
+        task.state="pending";task.progress=0;task.time="没有可验证异常，进入评估中";
+        task.evaluationRequired=true;task.startedAt=undefined;
+        task.executionSteps=[{id:task.id+":step:1",title:task.name,state:"pending",
+         detail:"暂未发现真实存在的异常业务来源，不制造异常执行记录"}];
+       }
+      }else{
+       task.state="pending";task.progress=0;task.startedAt=undefined;task.time="等待前序任务";
+       task.executionSteps=[{id:task.id+":step:1",title:task.name,state:"pending",
+        detail:"等待异常处理完成后从原业务模块重新核验"}];
+      }
     }else if(group==="growth")link(task,task.sequence===1?usStore:usAnalysis);
     else if(group==="paused"){
      if(task.state==="scheduled"){
@@ -308,6 +349,8 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    }
 
   const projectDefs=[
+   {key:"evaluating",name:"SHEIN 美国站商品优化准备",goal:"评估店铺商品、知识技能和现有授权来源后形成可执行计划",status:"待确认" as const,lifecycle:"active" as const},
+   {key:"errors",name:"英国站订单与库存异常复核",goal:"基于原始库存与订单记录检查异常并在处理后复核",status:"进行中" as const,lifecycle:"active" as const},
    {key:"pod",name:"POD 服装印花与商品图审核",goal:"核对演示批次印花、SKU 和产品图，完成审核前的业务准备",status:"待确认" as const,lifecycle:"active" as const},
    {key:"growth",name:"SHEIN 美国站经营数据诊断",goal:"确认数据来源并给出有依据的经营改善建议",status:"待确认" as const,lifecycle:"active" as const},
    {key:"paused",name:"加拿大站流量与点击趋势分析",goal:"核对加拿大站可见经营来源，恢复后继续复核",status:"进行中" as const,lifecycle:"paused" as const},
@@ -315,9 +358,8 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    {key:"finished",name:"加拿大站绑定身份资料核验",goal:"仅完成可追溯的店铺绑定身份字段核对",status:"已完成" as const,lifecycle:"active" as const},
    {key:"archived",name:"英国站绑定身份资料归档",goal:"归档可追溯的英国站绑定记录，不制造历史采购或市场调研数据",status:"已归档" as const,lifecycle:"active" as const}
   ];
-  // The POD example is already partly completed; add a separately running flow
-  // by using a genuine running task rather than introducing a seventh project.
-  // Project growth remains pending to exercise the review gate.
+  // Eight scoped projects cover evaluation, review, active, paused, stopped,
+  // completed, archived and source-backed errors or re-evaluation cases.
   const projects:PreviewProject[]=projectDefs.map((definition,index):PreviewProject=>{
    const related=rows.filter(task=>task.projectId===pid(definition.key)&&task.state!=="scheduled");
    const completed=related.filter(task=>task.state==="completed").length;
@@ -334,12 +376,14 @@ export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
    return {
     id:pid(definition.key),name:definition.name,goal:definition.goal,
     scope:store?store.name+" · "+store.region:"尚未匹配到可用演示店铺",
-    category:definition.key==="pod"?"POD 商品":definition.key==="growth"||definition.key==="paused"?"店铺经营":definition.key==="archived"?"商品调研":"商品管理",
+    category:definition.key==="pod"?"POD 商品":definition.key==="growth"||definition.key==="paused"?"店铺经营":definition.key==="archived"?"商品调研":definition.key==="errors"?"订单履约":"商品管理",
     milestone:"任务 "+Math.min(completed+1,related.length)+"/"+related.length,
     progress:related.length?Math.round(completed/related.length*100):0,
     status:(definition.key==="finished"||definition.key==="archived")&&!isFinal?"待确认":definition.status,lifecycle:definition.lifecycle,
-    updated:now-index*3600000,visited:now-index*3600000,startedAt:now-86400000*(index+1),
-    started:true,archivedAt:definition.key==="archived"&&isFinal?now:undefined,
+    evaluationRequired:definition.key==="evaluating"||(definition.key==="errors"&&related.some(task=>task.evaluationRequired)),
+    updated:now-index*3600000,visited:now-index*3600000,
+    startedAt:definition.key==="evaluating"?undefined:now-86400000*(index+1),
+    started:definition.key!=="evaluating",archivedAt:definition.key==="archived"&&isFinal?now:undefined,
     previousStatus:definition.key==="archived"&&isFinal?"已完成":undefined,
     links,resources:links.map(link=>link.label),reports:finalReport?[finalReport.id]:[],
     finalAcceptance:acceptance,
