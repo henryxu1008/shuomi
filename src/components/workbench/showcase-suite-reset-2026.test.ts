@@ -23,6 +23,7 @@ describe("eight-project acceptance suite",()=>{
   sessionStorage.setItem("shuomi-preview-personal-skills-clean-v1",'[{"id":"suite-review-skill-old"}]');
   sessionStorage.setItem("shuomi-reports-clean-v1:"+scope,'{"reports":[{"id":"suite-review-report-old"}]}');
   sessionStorage.setItem("shuomi:store-product-snapshot-demo:v1:"+org+":SIM-ADMIN-01","untouched");
+  sessionStorage.setItem("shuomi-preview-project-groups-clean-v1",'["shared-group-not-tenant-scoped"]');
   expect(ensureRebuiltDemoSuite(org,member)).toBe(true);
   const projects=load("shuomi-preview-projects-clean-v1:"+scope);
   const tasks=load("shuomi-task-center-clean-v1:"+scope);
@@ -83,6 +84,7 @@ describe("eight-project acceptance suite",()=>{
   expect(skills.every((k:{description:string})=>["【技能目标】","【执行步骤】","【验收规则】"].every(x=>k.description.includes(x)))).toBe(true);
   expect(reports.every((r:{summary:string})=>["【研究范围与口径】","【数据来源与核验】","【结论与建议】"].every(x=>r.summary.includes(x)))).toBe(true);
   expect(sessionStorage.getItem("shuomi:store-product-snapshot-demo:v1:"+org+":SIM-ADMIN-01")).toBe("untouched");
+  expect(sessionStorage.getItem("shuomi-preview-project-groups-clean-v1")).toBe('["shared-group-not-tenant-scoped"]');
   expect(localStorage.getItem(activeChatKey(org,member))).toContain("old-message");
   expect(localStorage.getItem(chatHistoryKey("other","member"))).toBe('[{"id":"other-history"}]');
   expect(JSON.parse(localStorage.getItem(chatHistoryKey(org,member))||"[]")).toHaveLength(2);

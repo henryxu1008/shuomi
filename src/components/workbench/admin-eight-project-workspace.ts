@@ -13,9 +13,9 @@ export const eightBackupKey=(org:string,member:string)=>EIGHT_BACKUP_PREFIX+scop
 const allowed=(org:string,member:string)=>org===ADMIN_ORG&&member===ADMIN_MEMBER;
 export const eightWorkspaceKeys=(org:string,member:string)=>[
  "shuomi-preview-projects-clean-v1:"+scope(org,member),
- "shuomi-preview-project-groups-clean-v1",
+ // Project groups are currently backed by an unscoped legacy key. Do not wipe
+ // them until tenant-scoped migration can prove exclusive ownership.
  "shuomi-task-center-clean-v1:"+org+":"+member,
- "shuomi-task-center-clean-v1",
  "shuomi-showcase-knowledge-groups-clean-v1:"+org+":"+member,
  "shuomi-preview-personal-skills-clean-v1",
  "shuomi-preview-enabled-skills-clean-v1",
@@ -44,7 +44,7 @@ export function prepareAdminEightSuiteOnce(org:string,member:string):boolean{
   const backup=JSON.parse(localStorage.getItem(backupKey)||"null");
   if(backup?.version!==11||backup.org!==org||backup.member!==member||!backup.entries)throw new Error("管理员演示备份不可验证");
   const replacements=[
-   "[]","[]","[]","[]",JSON.stringify({groups:[],items:[]}),
+   "[]","[]",JSON.stringify({groups:[],items:[]}),
    "[]","[]",JSON.stringify({groups:[],assignments:{}}),
    JSON.stringify({groups:[],reports:[]})
   ];
