@@ -37,6 +37,7 @@ describe("AI project plan confirmation",()=>{
   expect(store.tasks[0].resourceIds).toEqual(["known-1"]);
   expect(store.tasks[0].resourceSnapshots).toEqual([expect.objectContaining({id:"known-1",version:1,description:"测试知识"})]);
   expect(store.projects[0].started).toBe(true);
+  expect(store.projects[0].startedAt).toEqual(expect.any(Number));
   const again=confirmPlannedProject("org","admin","p1");
   expect(again.ok).toBe(false);
   expect(store.tasks).toHaveLength(3);

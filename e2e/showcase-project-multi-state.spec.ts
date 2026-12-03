@@ -69,7 +69,7 @@ test("eight freshly rebuilt project cases are connected to existing scoped demo 
 test("project detail shows assessment blockers and only final report in completed project",async({page})=>{
  await openProjects(page);
  const pod=page.locator('tr[data-project-id="suite-review-project-pod"]');
- await expect(pod.locator('[data-status="评估中"]')).toBeVisible();
+ await expect(pod.locator('[data-status="待确认"]')).toBeVisible();
  await expect(pod.getByRole("button")).toHaveCount(1);
  await pod.getByRole("button",{name:"查看详情",exact:true}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
@@ -188,7 +188,7 @@ test("paused and stopped projects show lifecycle statuses matching their operati
  // manufacture a running state merely because the lifecycle is active again.
  await expect(paused.locator('[data-status="已暂停"]')).toHaveCount(0);
  await expect(paused.getByRole("button",{name:"恢复执行"})).toHaveCount(0);
- await expect(paused.locator('[data-status="评估中"],[data-status="待确认"],[data-status="进行中"]')).toBeVisible();
+ await expect(paused.locator('[data-status="待确认"],[data-status="进行中"]')).toBeVisible();
  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
  const stopped=page.locator('tr[data-project-id="suite-review-project-stopped"]');
  await expect(stopped.locator('[data-status="已停止"]')).toBeVisible();
@@ -262,7 +262,7 @@ test("Chat creates an independent pending task which appears in task center",asy
  expect(matching[0]).toMatchObject({state:"pending",evaluationRequired:true});
  expect(matching[0].projectId).toBeUndefined();
  await page.goto(root+"/ai/tasks/evaluating");
- await expect(page.locator("[data-task-state]").filter({hasText:"核验美国站商品主图和标题"}).getByText("评估中",{exact:true})).toBeVisible();
+ await expect(page.locator("[data-task-state]").filter({hasText:"核验美国站商品主图和标题"}).getByText("待启动",{exact:true})).toBeVisible();
 });
 
 test("legacy completed task without resource snapshot never invents the executed version",async({page})=>{
@@ -376,7 +376,7 @@ test("explicit assessment demo initializes only with opt-in and is idempotent",a
 test("explicit assessment demo six states, versioned references and exact business navigation",async({page})=>{
  await openProjects(page);
  await expect(page.locator('tr[data-project-id^="assessment-v11-project-"]')).toHaveCount(6);
- const cases=[["assessment","待确认"],["review","待确认"],["running","进行中"],["paused","已暂停"],["stopped","已停止"],["completed","已完成"]];
+ const cases=[["assessment","待启动"],["review","待确认"],["running","进行中"],["paused","已暂停"],["stopped","已停止"],["completed","已完成"]];
  for(const [key,status] of cases){
   const row=page.locator('tr[data-project-id="assessment-v11-project-'+key+'"]');
   await expect(row.locator('[data-status="'+status+'"]')).toBeVisible();
@@ -429,7 +429,7 @@ test("explicit assessment demo six states, versioned references and exact busine
 
  await expect(dialog.getByRole("button",{name:"重新评估",exact:true})).toBeVisible();
  await expect(dialog.getByRole("region",{name:"评估结论"})).toContainText("评估通过");
- await expect(assessment.getByText("待确认",{exact:true})).toBeVisible();
+ await expect(assessment.getByText("待启动",{exact:true})).toBeVisible();
  await expect(dialog.getByRole("button",{name:"确认执行方案",exact:true})).toBeEnabled();
  expect(snapshot.projects.find((p:{id:string})=>p.id==="assessment-v11-project-assessment")).toMatchObject({started:false,evaluationRequired:false,evaluationAwaitingConfirmation:true});
  expect(snapshot.tasks.filter((t:{projectId:string})=>t.projectId==="assessment-v11-project-assessment")).toHaveLength(0);
@@ -491,7 +491,7 @@ test("explicit assessment demo returns active project to evaluation after resour
   sessionStorage.setItem(key,JSON.stringify(state));
   window.dispatchEvent(new Event("shuomi-knowledge-changed"));
  },scope);
- await expect(row.locator('[data-status="评估中"]')).toBeVisible();
+ await expect(row.locator('[data-status="待确认"]')).toBeVisible();
  await row.getByRole("button",{name:"查看详情"}).click();
  const detail=page.getByRole("dialog",{name:"项目详情"});
  await expect(detail.locator("[data-evaluation-detail]")).toBeVisible();
@@ -630,4 +630,23 @@ test("stopped unfinished project can be archived and restored without running or
  },id);
  expect(after.project.lifecycle).toBe("stopped");
  expect(after.tasks).toEqual(before);
+});
+
+test("an evaluated pre-start project stays 待启动 until explicit confirmation",async({page})=>{
+ await openProjects(page);
+ const row=page.locator('tr[data-project-id="suite-review-project-evaluating"]');
+ await expect(row.locator('[data-status="待启动"]')).toBeVisible();
+ await page.getByRole("button",{name:"待启动",exact:true}).click();
+ await expect(row).toBeVisible();
+ await expect(page.locator('tr[data-project-id="suite-review-project-growth"]')).toHaveCount(0);
+ await row.getByRole("button",{name:"查看详情"}).click();
+ const dialog=page.getByRole("dialog",{name:"项目详情"});
+ await expect(dialog.locator('[data-evaluation-detail]')).toBeVisible();
+ await expect(dialog.getByRole("button",{name:"确认执行方案"})).toBeVisible();
+ const before=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]").find((p:{id:string})=>p.id==="suite-review-project-evaluating"));
+ expect(before.started).toBe(false);
+ expect(before.startedAt).toBeFalsy();
+ // Viewing and rechecking the plan is not equivalent to starting the project.
+ await dialog.getByRole("button",{name:"重新评估"}).click();
+ await expect(row.locator('[data-status="待启动"]')).toBeVisible();
 });

@@ -96,8 +96,10 @@ export function confirmPlannedProject(org:string,member:string,id:string):{ok:bo
   resourceIds:(project.links??[]).filter(x=>x.kind!=="store"&&(!stage.resourceIds||stage.resourceIds.includes(x.id))).map(x=>x.id),
   resourceRefs:(project.links??[]).filter(x=>x.kind!=="store"&&(!stage.resourceIds||stage.resourceIds.includes(x.id))).map(x=>({id:x.id,kind:x.kind})),
   resourceSnapshots:snapshots.filter(snapshot=>!stage.resourceIds||stage.resourceIds.includes(snapshot.id))
- })).filter(task=>!prior.some(old=>old.id===task.id));
+ })).filter(task=>!prior.some(old=>old.id===task.id||(old.sequence===task.sequence&&old.name===task.name)));
+ // Planned demo tasks may already exist as source-linked records before the
+ // start confirmation. Reuse those exact records instead of creating duplicates.
  if(inserted.length)saveShowcaseTaskCenterTasks(org,member,[...all,...inserted]);
- savePreviewProject({...project,...(project.evaluationAwaitingConfirmation?confirmEvaluation(project,[])??{}:{}),started:true,status:"待确认",milestone:stages[0].title,updated:Date.now()},org,member);
+ savePreviewProject({...project,...(project.evaluationAwaitingConfirmation?confirmEvaluation(project,[])??{}:{}),started:true,startedAt:project.startedAt??Date.now(),status:"待确认",milestone:stages[0].title,updated:Date.now()},org,member);
  return {ok:true,message:"项目计划已确认，已按顺序建立 "+stages.length+" 个待确认任务；尚未调用模型、技能或平台接口。业务操作由原业务模块负责"};
 }

@@ -23,7 +23,7 @@ export function SectionPageTabs({section,showHelp=false,activeHref,onSelect}:{se
  return <section className={styles.shell} data-section={section} aria-label={group.title+"页面导航"}>
   {showHelp?<p className={styles.help}>{group.description}</p>:null}
   <nav className={styles.tabs} aria-label={group.title+"分类"}>
-   {(section==="tasks"&&onSelect?[group.tabs[0],{label:"评估中",href:"/workbench/ai/tasks/evaluating"},...group.tabs.slice(1)]:group.tabs).map(tab=>onSelect
+   {(section==="tasks"&&onSelect?[group.tabs[0],{label:"待启动",href:"/workbench/ai/tasks/evaluating"},...group.tabs.slice(1)]:group.tabs).map(tab=>onSelect
     ?<button key={tab.href} data-section-tab type="button" onClick={()=>onSelect(tab.href)} aria-current={activePath===tab.href?"page":undefined}>{tab.label}</button>
     :<Link key={tab.href} href={tab.href+(preview?"?preview=1":"")} prefetch={false} aria-current={activePath===tab.href?"page":undefined}>{tab.label}</Link>)}
   </nav>
