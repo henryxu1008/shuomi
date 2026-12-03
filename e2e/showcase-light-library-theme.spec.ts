@@ -230,7 +230,9 @@ test("knowledge landing has exactly two compact entries at desktop and mobile wi
   await expect(root.getByText("最近更新")).toHaveCount(0);
   await expect(root.getByText("让 AI 有知识可参考，更准确地理解你的业务需求。")).toBeVisible();
   await expect(root.getByText("官方知识和我的知识库都可以被 AI 引用，区别在于来源和管理方式。")).toBeVisible();
-  await expect(root.getByText("做 SHEIN 商品优化时，可引用平台规则、运营方法和合规参考。")).toBeVisible();
+  const official=cards.filter({has:page.getByRole("heading",{name:"官方知识库",exact:true})});
+  await expect(official.getByText("做 SHEIN 商品优化时，可引用电商运营方法。",{exact:true})).toBeVisible();
+  await expect(official.locator('[aria-label="官方知识库内容"] span')).toHaveText(["运营方法"]);
   await expect(root.getByText("保存品牌规范、商品资料和企业要求，让 AI 结合你的业务规则完成工作。")).toBeVisible();
   const steps=root.locator('aside[aria-label="知识引用说明"] ol li');
   await expect(steps).toHaveCount(3);
