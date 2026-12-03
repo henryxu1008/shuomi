@@ -285,7 +285,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [taskEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("taskMode"));
   const [knowledgeEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("knowledgeMode"));
   const [reportEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("reportMode"));
-  const [modeIndex, setModeIndex] = useState(resourceEdit?editModeIndex:taskEntry==="task"?6:taskEntry==="scheduled"?1:reportEntry==="create"?5:knowledgeEntry==="create"?3:(["create","plan","copy","rerun"].includes(projectEntry.mode??""))?2:skillEntry.mode==="create"||skillEntry.mode==="edit"?4:typeof resumed?.modeIndex==="number"&&Number.isInteger(resumed.modeIndex)&&resumed.modeIndex>=0&&resumed.modeIndex<modes.length?resumed.modeIndex:0);
+  const [modeIndex, setModeIndex] = useState(resourceEdit?0:taskEntry==="task"?6:taskEntry==="scheduled"?1:reportEntry==="create"?5:knowledgeEntry==="create"?3:(["create","plan","copy","rerun"].includes(projectEntry.mode??""))?2:skillEntry.mode==="create"||skillEntry.mode==="edit"?4:typeof resumed?.modeIndex==="number"&&Number.isInteger(resumed.modeIndex)&&resumed.modeIndex>=0&&resumed.modeIndex<modes.length?resumed.modeIndex:0);
   const [draft, setDraft] = useState(resourceEdit&&explicitEntry?"":evaluationEntry?.draft??projectEvaluationEntry?.draft??(skillEntry.mode==="edit"&&readPersonalPreviewSkills(organizationId,memberId).some(s=>s.name===skillEntry.name)?"编辑技能："+skillEntry.name:projectEntry.template?projectEntry.template.description:projectEntry.project?(projectEntry.mode==="plan"?"请根据项目目标重新规划任务顺序与所需资源："+projectEntry.project.goal:["copy","rerun"].includes(projectEntry.mode??"")?"": "继续推进："+projectEntry.project.name):referencedResourceDraft(organizationId,memberId)||resumed?.draft||""));
 
   const [planningGoal,setPlanningGoal]=useState(["plan","copy","rerun"].includes(projectEntry.mode??"")?projectEntry.project?.goal||"":resumed?.planningGoal||(resumed?.confirmation?resumed?.draft:"")||"");
@@ -449,6 +449,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     setter(values.includes(value) ? values.filter(item => item !== value) : [...values, value]);
   };
   const choosePrompt = (prompt: string) => {
+    if(resourceEdit){onAction("请在输入区描述对已引用资源的修改要求。");document.getElementById("chat-new-prompt")?.focus();return;}
     setDraft(prompt);setProjectSteps(null);setTaskTitle("");setTaskSteps([]);setConfirmation(false);setProjectResourceExcluded([]);setShowExistingProject(false);
     if(modeIndex===1){
       const clock=prompt.match(/\b([01]\d|2[0-3]):[0-5]\d\b/)?.[0];if(clock)setScheduleTime(clock);
@@ -1125,7 +1126,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         {feedback && <p role="status" className={styles.threadEmpty}>{feedback}</p>}
         </div>
         <label className={styles.srOnly} htmlFor="chat-new-prompt">描述你的业务目标</label>
-        <textarea id="chat-new-prompt" maxLength={2000} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submit(); } }} placeholder={resourceEdit?"请输入希望修改的内容…":modeIndex===0?"向硕米提问，或描述你想完成的任务…":mode.placeholder} />
+        <textarea id="chat-new-prompt" maxLength={2000} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submit(); } }} placeholder={modeIndex===0?"向硕米提问，或描述你想完成的任务…":mode.placeholder} />
         {resourceEdit&&<div className={styles.selectedTags} data-edit-reference={resourceEdit.kind}><span>已引用{resourceEditLabel(resourceEdit.kind)} · {resourceEdit.original.title} · V{resourceEdit.version}</span></div>}
         {(selectedResources.length > 0 || selectedStores.length > 0 || files.length > 0) && <div className={styles.selectedTags}>
           {selectedStores.map(item => <span key={`store-${item}`}>店铺 · {item}<button aria-label={`移除${item}`} onClick={() => setSelectedStores(selectedStores.filter(value => value !== item))}>×</button></span>)}
@@ -1143,12 +1144,12 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
             <button onClick={() => { setPendingResources(normalizeChatResources(resourceCatalog,selectedResources)); setDrawer("resources"); }}>资源与能力</button>
             <button onClick={() => { setPendingStores(selectedStores); setDrawer("stores"); }}>关联店铺{selectedStores.length ? ` · ${selectedStores.length}` : ""}</button>
           </div>
-          <div className={styles.sendGroup}><button className={styles.primary} onClick={submit}>{resourceEdit?"发送修改要求":modeIndex===0?"发送消息":mode.action}</button></div>
+          <div className={styles.sendGroup}><button className={styles.primary} onClick={submit}>{modeIndex===0?"发送消息":mode.action}</button></div>
         </footer>
       </section>
       <aside className={styles.modePanel} aria-label="选择执行方式">
-        {resourceEdit?<section className={styles.modePicker}><header className={styles.modePickerIntro}><h2>修改上下文</h2><p>基于原资源修订，不另建资源</p></header><div className={styles.contextBody}><section><span>资源类型</span><strong>{resourceEditLabel(resourceEdit.kind)}</strong></section><section><span>当前资源</span><strong>{resourceEdit.original.title}</strong></section><section><span>引用版本</span><strong>V{resourceEdit.version}</strong></section><section><span>保存方式</span><strong>确认后保存新版本</strong></section></div></section>:<><section className={styles.modePicker}><header className={styles.modePickerIntro}><h2>选择工作方式</h2><p>选择最符合当前需求的入口</p></header><div className={styles.modeList}>{modeOrder.map(index => {const item=modes[index];return <div key={item.title} className={styles.modeOptionRow}>
-          <button type="button" className={index === modeIndex ? styles.modeSelected : ""} onClick={() => {setModeIndex(index);setConfirmation(false)}} aria-pressed={index === modeIndex}>
+        <section className={styles.modePicker}><header className={styles.modePickerIntro}><h2>选择工作方式</h2><p>选择最符合当前需求的入口</p></header><div className={styles.modeList}>{modeOrder.map(index => {const item=modes[index];return <div key={item.title} className={styles.modeOptionRow}>
+          <button type="button" className={index === modeIndex ? styles.modeSelected : ""} onClick={() => {if(resourceEdit&&index!==0){onAction("当前会话正在修改已引用资源。如需开展其他工作，请新建会话。");return;}setModeIndex(index);setConfirmation(false)}} aria-pressed={index === modeIndex}>
             <i data-tone={index} /><span><strong>{item.title}</strong></span>
           </button>
           <button type="button" className={styles.modeViewButton} aria-label={"介绍"+item.title} onClick={()=>setGuideFor(index)}>介绍</button>
@@ -1157,7 +1158,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         <div>{mode.examples.map(([title, detail, prompt], index) => <button key={title} onClick={() => choosePrompt(prompt)}>
           <b data-tone={index}>0{index + 1}</b><span><strong>{title}</strong><small>{detail}</small></span>
         </button>)}</div>
-      </section></>}
+      </section>
       </aside>
 
 
