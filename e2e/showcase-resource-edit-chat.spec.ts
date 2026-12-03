@@ -43,7 +43,7 @@ test("My Knowledge edits the exact referenced V1 in normal Chat, then stores V2 
 
 test("My Skills edits from the More menu in Chat and saves a new version of the same skill",async({page})=>{
  await page.goto(root+"/agents/skills/mine");
- const before=await page.evaluate(scope=>JSON.parse(sessionStorage.getItem("shuomi-preview-personal-skills-clean-v1:"+scope)||"[]").map((r:{id:string;version?:number})=>({id:r.id,version:r.version||1})),scope);
+ const before=await page.evaluate(scope=>JSON.parse(sessionStorage.getItem("shuomi-preview-personal-skills-clean-v1")||"[]").map((r:{id:string;version?:number})=>({id:r.id,version:r.version||1})),scope);
  await page.getByRole("button",{name:/的更多操作/}).first().click();
  await page.getByRole("menuitem",{name:"编辑技能",exact:true}).click();
  await editInChat(page,"skill","请完善技能的验收规则，其他输入输出及执行边界不要修改。");
@@ -52,7 +52,7 @@ test("My Skills edits from the More menu in Chat and saves a new version of the 
  await editor.getByRole("textbox",{name:"技能验收规则"}).fill("必须验证输入来源、逐步骤执行记录和输出字段；人工未确认时不能自动发布商品。");
  await editor.getByRole("button",{name:"确认保存新版本"}).click();
  await expect(page.getByText(/已保存原技能 · V2/)).toBeVisible();
- const after=await page.evaluate(scope=>JSON.parse(sessionStorage.getItem("shuomi-preview-personal-skills-clean-v1:"+scope)||"[]").map((r:{id:string;version?:number})=>({id:r.id,version:r.version||1})),scope);
+ const after=await page.evaluate(scope=>JSON.parse(sessionStorage.getItem("shuomi-preview-personal-skills-clean-v1")||"[]").map((r:{id:string;version?:number})=>({id:r.id,version:r.version||1})),scope);
  expect(after.map(x=>x.id).sort()).toEqual(before.map(x=>x.id).sort());
  const oldById=new Map(before.map(x=>[x.id,x.version]));
  expect(after.filter(x=>x.version!==oldById.get(x.id)).map(x=>x.version)).toEqual([2]);
