@@ -94,7 +94,7 @@ test("task center dual theme surfaces, grid alignment and modal visibility",asyn
     expect(geometry[1].left-geometry[0].right).toBeGreaterThanOrEqual(10);
     expect(geometry[2].left-geometry[1].right).toBeGreaterThanOrEqual(10);
     await expect(modal.getByRole("heading",{name:"基础信息",exact:true})).toBeVisible();
-    await expect(modal.getByRole("heading",{name:"任务执行情况",exact:true})).toBeVisible();
+    await expect(modal.getByRole("heading",{name:"任务摘要",exact:true})).toBeVisible();
     await expect(modal.locator("[data-task-steps]")).toBeVisible();
    }
    const uncovered=await modal.evaluate(el=>{const r=el.getBoundingClientRect();const top=document.elementFromPoint(r.x+r.width/2,r.y+20);return !!top&&el.contains(top)});
@@ -137,14 +137,14 @@ test("task lifecycle preserves review conversation, handles retry and retains co
  const task=page.locator('[class*="taskRow"]').filter({hasText:"美国站潜力商品分析"});
  await expect(task).toBeVisible();
  await taskAction(task);
- await expect(dialog.getByText("已取得成果",{exact:true}).locator("..")).toContainText("演示执行记录");
+ await expect(dialog.getByText("已完成事项",{exact:true}).locator("..")).toContainText("演示执行记录");
  await dialog.getByRole("button",{name:"执行记录",exact:true}).click();
  await expect(dialog).toHaveAccessibleName("执行记录");
  await expect(dialog.getByLabel("执行前核查记录")).toContainText("已就绪");
  await expect(dialog.getByText("处理记录",{exact:true})).toBeVisible();
  await expect(dialog.getByText("演示：先核对商品筛选规则",{exact:false})).toBeVisible();
  await dialog.getByRole("button",{name:"返回任务详情",exact:true}).click();
- await expect(dialog.getByText("已取得成果",{exact:true}).locator("..")).toContainText("演示执行记录");
+ await expect(dialog.getByText("已完成事项",{exact:true}).locator("..")).toContainText("演示执行记录");
  await dialog.getByRole("button",{name:"关闭弹窗"}).click();
  // Inject an isolated executor failure to exercise retry independently.
  await executorEvent(page,"e2e-pending",{state:"errors",progress:0,result:undefined,description:"演示授权异常"},"执行器报告异常");
@@ -159,7 +159,7 @@ test("task lifecycle preserves review conversation, handles retry and retains co
  await expect(dialog).toHaveCount(0);
  await page.goto(base+"/completed");
  await taskAction(task);
- await expect(dialog.getByText("已取得成果",{exact:true}).locator("..")).toContainText("演示执行记录");
+ await expect(dialog.getByText("已完成事项",{exact:true}).locator("..")).toContainText("演示执行记录");
  await dialog.getByRole("button",{name:"执行记录",exact:true}).click();
  await expect(dialog).toHaveAccessibleName("执行记录");
  await expect(dialog.getByLabel("执行前核查记录")).toContainText("已就绪");
@@ -198,11 +198,11 @@ test("schedule exposes an independent executor record in plan history",async({pa
  await expect(dialog.getByText("周期执行记录",{exact:true})).toBeVisible();
  await dialog.getByRole("button",{name:/每日店铺经营简报 · 本次执行 · 已完成/}).click();
  await expect(dialog).toHaveAccessibleName("任务详情");
- await expect(dialog.getByText("已取得成果",{exact:true}).locator("..")).toContainText("演示经营简报");
+ await expect(dialog.getByText("已完成事项",{exact:true}).locator("..")).toContainText("演示经营简报");
  await dialog.getByRole("button",{name:"执行记录",exact:true}).click();
  await expect(dialog.getByText("执行器报告完成",{exact:false})).toBeVisible();
  await dialog.getByRole("button",{name:"返回任务详情",exact:true}).click();
- await expect(dialog.getByText("已取得成果",{exact:true}).locator("..")).toContainText("演示经营简报");
+ await expect(dialog.getByText("已完成事项",{exact:true}).locator("..")).toContainText("演示经营简报");
 });
 
 test("task guide keeps four capability cards aligned and task content within its canvas",async({page})=>{

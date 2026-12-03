@@ -10,13 +10,17 @@ async function editInChat(page:import("@playwright/test").Page,kind:"knowledge"|
  const ref=page.locator('[data-edit-reference="'+kind+'"]');
  await expect(ref).toBeVisible();
  await expect(ref).toContainText("V1");
- await expect(page.getByText("修改上下文",{exact:true})).toBeVisible();
- await expect(page.getByText("确认后保存新版本",{exact:true})).toBeVisible();
+ const original=page.locator('[aria-label="聊天记录"]').locator("details").filter({hasText:"查看原始内容 · V1"});
+ await expect(original.locator("summary")).toBeVisible();
+ await original.locator("summary").click();
+ await expect(original.locator("section").first()).toBeVisible();
+ await original.locator("summary").click();
+ await expect(page.getByRole("button",{name:"查看当前草稿",exact:true})).toBeEnabled();
  await expect(page.getByRole("dialog",{name:"编辑知识内容"})).toHaveCount(0);
  await expect(page.getByRole("dialog",{name:"编辑技能内容"})).toHaveCount(0);
  await expect(page.getByRole("dialog",{name:"修改报告"})).toHaveCount(0);
  await page.locator("#chat-new-prompt").fill(request);
- await page.getByRole("button",{name:"发送修改要求",exact:true}).click();
+ await page.getByRole("button",{name:"发送消息",exact:true}).click();
  await expect(page.getByText("已保留完整原稿和本次修改要求。当前为本地交互演示，未调用 AI 生成服务；请打开草稿手动调整后确认保存。")).toBeVisible();
  await page.getByRole("button",{name:"查看并修改"}).last().click();
 }
