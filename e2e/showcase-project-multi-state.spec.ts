@@ -9,8 +9,15 @@ const openProjects=async(page:import("@playwright/test").Page)=>{
 };
 // Only isolated Playwright contexts can opt into the existing source-backed fixture.
 // Production continues to honor the v10 empty-workspace marker.
-test.beforeEach(async({page},info)=>{
- if(info.title==="new admin demo initializes eight projects once and preserves unmodified business keys"||info.title.startsWith("explicit assessment demo"))return;
+test.beforeEach(async({page,context},info)=>{
+ if(info.title.startsWith("explicit assessment demo")){
+  // Opt in the isolated Playwright context, including tabs opened later.
+  await context.addInitScript(()=>{
+   sessionStorage.setItem("shuomi-assessment-demo-opt-in-v11:SM-ENT-000001:admin","done");
+  });
+  return;
+ }
+ if(info.title==="new admin demo initializes eight projects once and preserves unmodified business keys")return;
  await seedSourceBackedWorkbench(page);
 });
 test("new admin demo initializes eight projects once and preserves unmodified business keys",async({page})=>{
@@ -343,9 +350,9 @@ test("project resource badges and names align in one compact column without over
 
 test.describe("fresh browser automatic assessment demo",()=>{
  test.use({storageState:{cookies:[],origins:[]}});
-test("explicit assessment demo automatically initializes on ordinary entry and is idempotent",async({page})=>{
+test("explicit assessment demo initializes only with opt-in and is idempotent",async({page})=>{
  await openProjects(page);
- // Ordinary navigation already creates the suite; the old explicit link remains idempotent.
+ // The opt-in context creates the legacy assessment suite; repeated entry remains idempotent.
  await expect(page.locator('tr[data-project-id^="assessment-v11-project-"]')).toHaveCount(6);
  await page.goto(root+"/ai/projects/mine?assessmentDemo=1");
  await expect(page.getByRole("status").filter({hasText:"本批演示项目已初始化"})).toBeVisible();

@@ -99,7 +99,17 @@ export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
   }catch{/* Browser storage may be disabled; empty demo defaults remain available. */}
   // Prepare the approved administrator demo before children mount; retain existing records.
   let dispose=()=>{};
-  try{if(org==="SM-ENT-000001"&&member==="admin")dispose=prepareAssessmentDemoWorkspace(org,member);else ensureRebuiltDemoSuite(org,member)}catch(error){console.error("AI 演示空间初始化失败",error)}
+  try{
+   // The requested eight-project acceptance suite is the one default admin
+   // workspace. A separate six-state assessment fixture is test-only and
+   // must never suppress or replace the newly rebuilt five-module data.
+   const assessmentOptIn="shuomi-assessment-demo-opt-in-v11:"+org+":"+member;
+   if(org==="SM-ENT-000001"&&member==="admin"&&sessionStorage.getItem(assessmentOptIn)==="done"){
+    // The legacy six-state assessment suite is only used by explicit isolated
+    // regression tests; never mix it with the requested eight-project dataset.
+    dispose=prepareAssessmentDemoWorkspace(org,member);
+   }else ensureRebuiltDemoSuite(org,member);
+  }catch(error){console.error("AI 演示空间初始化失败",error)}
   setAiReadyScope(aiScope);
   return dispose;
  },[org,member,aiScope]);
