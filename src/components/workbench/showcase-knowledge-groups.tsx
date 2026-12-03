@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {useRouter} from "next/navigation";
+import {resourceEditPath} from "./resource-edit-handoff";
 import styles from "./showcase-knowledge-groups.module.css";
 import {cleanResourceHeading,resourceSectionRole} from "./resource-reader-format";
 import {decodeResourceText,validateResourceDefinition,encodeResourceDefinition,resourceReadiness,type ResourceDefinition} from "./resource-definition-schema";
@@ -235,7 +236,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse,archived
    updateItem(editItem,{...next,group:editGroup},versionNumber(next)>versionNumber(editItem)?"已保存 V"+versionNumber(next)+"；请核对已引用项目的规则影响":"已保存知识基本信息");
    setEditor(null);
   }}>
-   <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 编辑内容</small><h2>编辑知识条目</h2><p className={styles.editorIntro}>修改知识的名称、分组和各章节内容。保存后更新原知识，现有引用 ID 不变。</p></div><button type="button" aria-label="关闭知识编辑" onClick={()=>setEditor(null)}>×</button></header>
+   <header className={styles.dialogHeader}><div><small className={styles.dialogEyebrow}>我的知识库 / 编辑内容</small><div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}><h2>编辑知识条目</h2><button type="button" onClick={()=>{try{const original=editItem.definition??decodeResourceText("knowledge",editItem.name,editItem.description);const draft=decodeResourceText("knowledge",editName,editSections.map(part=>"【"+part.title+"】\n"+part.body).join("\n\n"));router.push(resourceEditPath(organizationId,memberId,{kind:"knowledge",id:editItem.id,version:versionNumber(editItem),original,draft,group:editGroup}));setEditor(null)}catch{setEditError("无法携带当前草稿，请检查浏览器存储权限")}}}>去硕米 Chat 修改</button></div><p className={styles.editorIntro}>修改内容后生成新版本，现有引用 ID 不变；当前草稿可随 Chat 跳转。</p></div><button type="button" aria-label="关闭知识编辑" onClick={()=>setEditor(null)}>×</button></header>
    <div className={styles.editorBody}>
     <section className={styles.editorSection}><div className={styles.editorHeading}><span className={styles.editorStep}>01</span><div><h3>基本信息</h3><small>先确认这份知识的名称与分类</small></div></div>
      <div className={styles.editorFields}><label className={styles.editField}>知识库名称<input aria-label="知识库名称" maxLength={80} value={editName} onChange={e=>setEditName(e.target.value)} placeholder="输入明确、易于查找的名称" required/></label><label className={styles.editField}>所属分组<select aria-label="编辑知识所属分组" value={editGroup} onChange={e=>setEditGroup(e.target.value)}><option value="">未分组</option>{state.groups.map(group=><option key={group} value={group}>{group}</option>)}</select></label></div>

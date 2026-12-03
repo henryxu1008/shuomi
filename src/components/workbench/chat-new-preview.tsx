@@ -18,9 +18,11 @@ import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTas
 import {readPreviewProjects, createPreviewProject, savePreviewProject, projectTemplates, type ProjectResourceLink} from "./showcase-project-data";
 import {prepareProjectReuse} from "./project-reuse";
 import {readEnabledPreviewSkills,readPersonalPreviewSkills,savePersonalPreviewSkill,officialSkills} from "./showcase-skill-library";
-import {savePersonalKnowledge,readKnowledgeState} from "./showcase-knowledge-groups";
-import {savePreviewReport,readPreviewReports} from "./showcase-report-center";
-import {decodeResourceSections,validateResourceDefinition,prepareGeneratedArtifact,resourceReadiness,resourceFields,type ResourceDefinition} from "./resource-definition-schema";
+import {savePersonalKnowledge,readKnowledgeState,writeKnowledgeState} from "./showcase-knowledge-groups";
+import {savePreviewReport,readPreviewReports,writePreviewReports} from "./showcase-report-center";
+import {decodeResourceSections,decodeResourceText,encodeResourceDefinition,validateResourceDefinition,prepareGeneratedArtifact,resourceReadiness,resourceFields,type ResourceDefinition} from "./resource-definition-schema";
+import {updateKnowledgeVersion,versionNumber} from "./knowledge-version-history";
+import {readResourceEdit,resourceEditLabel,type ResourceEditTarget} from "./resource-edit-handoff";
 import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
 
 // Stable mode indices are used by existing tasks, schedules and project links.
@@ -60,8 +62,8 @@ type Props = { organizationId?:string;memberId?:string };
 type ApprovalKind = "knowledge" | "skill" | "report";
 type OutcomeSection={heading:string;content:string};
 type OutcomeJobStatus="waiting"|"running"|"ready"|"blocked"|"failed";
-type PreviewMessage = { evaluationTarget?:EvaluationGenerationTarget; automaticEvaluation?:boolean; id: number; role: "user" | "assistant"; text: string; approval?: ApprovalKind; jobId?:string; jobStatus?:OutcomeJobStatus; outcomeSections?:OutcomeSection[]; artifactTitle?:string; projectId?:string; request?:string; createdProjectId?:string };
-type SavedChat=Omit<import("./showcase-chat-history").ChatSnapshot,"messages"> & {messages:PreviewMessage[];planningGoal?:string};
+type PreviewMessage = { resourceEdit?:ResourceEditTarget; evaluationTarget?:EvaluationGenerationTarget; automaticEvaluation?:boolean; id: number; role: "user" | "assistant"; text: string; approval?: ApprovalKind; jobId?:string; jobStatus?:OutcomeJobStatus; outcomeSections?:OutcomeSection[]; artifactTitle?:string; projectId?:string; request?:string; createdProjectId?:string };
+type SavedChat=Omit<import("./showcase-chat-history").ChatSnapshot,"messages"> & {messages:PreviewMessage[];planningGoal?:string;resourceEdit?:ResourceEditTarget|null};
 const outcomeApi=configuredEvaluationOutcomeApi();
 const chatStorageKey=activeChatKey;
 function readChatState(key:string):SavedChat|null{if(typeof window==="undefined")return null;try{const raw=localStorage.getItem(key);if(!raw)return null;const value=JSON.parse(raw) as import("./showcase-chat-history").ChatSnapshot;if(!value||!Array.isArray(value.messages))return null;return {...value,messages:value.messages.filter((m):m is PreviewMessage=>{if(!m||typeof m!=="object")return false;const item=m as Partial<PreviewMessage>;return typeof item.id==="number"&&(item.role==="user"||item.role==="assistant")&&typeof item.text==="string"}),chatActive:Boolean(value.chatActive)}}catch{return null}}
@@ -272,16 +274,19 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
  const [versionReference]=useState(()=>{const q=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));return (["knowledge","skill","report"] as const).map(kind=>({kind,id:q.get(kind+"Id"),version:q.get(kind+"Version")})).find(row=>q.get(row.kind+"Mode")==="reference"&&row.id&&row.version)||null});
   const [explicitEntry]=useState(()=>{const q=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));return ["projectMode","projectId","skillMode","taskMode","knowledgeMode","reportMode"].some(k=>q.has(k))});
   const resumed=explicitEntry?null:initialChat;
-  const [conversationId,setConversationId]=useState(()=>referenceEntry?crypto.randomUUID():initialChat?.id||crypto.randomUUID());
-  const [linkedProjectId,setLinkedProjectId]=useState(referenceEntry||["copy","rerun"].includes(projectEntry.mode??"")?"":projectEntry.project?.id||initialChat?.projectId||"");
+  const [resourceEdit,setResourceEdit]=useState<ResourceEditTarget|null>(()=>explicitEntry?readResourceEdit(organizationId,memberId,new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"))):initialChat?.resourceEdit??null);
+  const [resourceEditSaved,setResourceEditSaved]=useState(false);
+  const editModeIndex=resourceEdit?.kind==="knowledge"?3:resourceEdit?.kind==="skill"?4:5;
+  const [conversationId,setConversationId]=useState(()=>referenceEntry||resourceEdit&&explicitEntry?crypto.randomUUID():initialChat?.id||crypto.randomUUID());
+  const [linkedProjectId,setLinkedProjectId]=useState(referenceEntry||resourceEdit||["copy","rerun"].includes(projectEntry.mode??"")?"":projectEntry.project?.id||initialChat?.projectId||"");
   const [projectName,setProjectName]=useState(projectEntry.project&&["copy","rerun"].includes(projectEntry.mode??"")?(projectEntry.mode==="copy"?projectEntry.project.name+"（副本）":projectEntry.project.name+" · 再次执行"):projectEntry.project?.name||projectEntry.template?.name||resumed?.projectName||"");
   const [existingProjectId,setExistingProjectId]=useState(["copy","rerun"].includes(projectEntry.mode??"")?"":projectEntry.project?.id||resumed?.existingProjectId||"");
   const [skillEntry] = useState(()=>{const query=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const mode=query.get("skillMode");const name=query.get("skill")||query.get("skillName")||"";const id=query.get("skillId")||"";return {mode,name,id}});
   const [taskEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("taskMode"));
   const [knowledgeEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("knowledgeMode"));
   const [reportEntry] = useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("reportMode"));
-  const [modeIndex, setModeIndex] = useState(taskEntry==="task"?6:taskEntry==="scheduled"?1:reportEntry==="create"?5:knowledgeEntry==="create"?3:(["create","plan","copy","rerun"].includes(projectEntry.mode??""))?2:skillEntry.mode==="create"||skillEntry.mode==="edit"?4:typeof resumed?.modeIndex==="number"&&Number.isInteger(resumed.modeIndex)&&resumed.modeIndex>=0&&resumed.modeIndex<modes.length?resumed.modeIndex:0);
-  const [draft, setDraft] = useState(evaluationEntry?.draft??projectEvaluationEntry?.draft??(skillEntry.mode==="edit"&&readPersonalPreviewSkills(organizationId,memberId).some(s=>s.name===skillEntry.name)?"编辑技能："+skillEntry.name:projectEntry.template?projectEntry.template.description:projectEntry.project?(projectEntry.mode==="plan"?"请根据项目目标重新规划任务顺序与所需资源："+projectEntry.project.goal:["copy","rerun"].includes(projectEntry.mode??"")?"": "继续推进："+projectEntry.project.name):referencedResourceDraft(organizationId,memberId)||resumed?.draft||""));
+  const [modeIndex, setModeIndex] = useState(resourceEdit?editModeIndex:taskEntry==="task"?6:taskEntry==="scheduled"?1:reportEntry==="create"?5:knowledgeEntry==="create"?3:(["create","plan","copy","rerun"].includes(projectEntry.mode??""))?2:skillEntry.mode==="create"||skillEntry.mode==="edit"?4:typeof resumed?.modeIndex==="number"&&Number.isInteger(resumed.modeIndex)&&resumed.modeIndex>=0&&resumed.modeIndex<modes.length?resumed.modeIndex:0);
+  const [draft, setDraft] = useState(resourceEdit&&explicitEntry?"":evaluationEntry?.draft??projectEvaluationEntry?.draft??(skillEntry.mode==="edit"&&readPersonalPreviewSkills(organizationId,memberId).some(s=>s.name===skillEntry.name)?"编辑技能："+skillEntry.name:projectEntry.template?projectEntry.template.description:projectEntry.project?(projectEntry.mode==="plan"?"请根据项目目标重新规划任务顺序与所需资源："+projectEntry.project.goal:["copy","rerun"].includes(projectEntry.mode??"")?"": "继续推进："+projectEntry.project.name):referencedResourceDraft(organizationId,memberId)||resumed?.draft||""));
 
   const [planningGoal,setPlanningGoal]=useState(["plan","copy","rerun"].includes(projectEntry.mode??"")?projectEntry.project?.goal||"":resumed?.planningGoal||(resumed?.confirmation?resumed?.draft:"")||"");
   const planningText=planningGoal||draft;
@@ -321,18 +326,18 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [scheduleTime, setScheduleTime] = useState(resumed?.scheduleTime||"09:00");
   const [scheduleWeekday, setScheduleWeekday] = useState(resumed?.scheduleWeekday||"1");
   const [scheduleMonthday, setScheduleMonthday] = useState(resumed?.scheduleMonthday||"1");
-  const [selectedResources, setSelectedResources] = useState<string[]>(()=>{const params=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const linkedKnowledge=params.get("knowledgeMode")==="reference"?params.get("knowledgeName"):null;const knowledgeId=params.get("knowledgeId");const matchingKnowledge=knowledgeId?readKnowledgeState(organizationId,memberId).items.find(item=>item.id===knowledgeId):null;const matchingSkill=skillEntry.id?readPersonalPreviewSkills(organizationId,memberId).find(item=>item.id===skillEntry.id||item.name===skillEntry.id):null;const reportId=params.get("reportMode")==="reference"?params.get("reportId"):null;const matchingReport=reportId?readPreviewReports(organizationId,memberId).reports.find(item=>item.id===reportId):null;return evaluationEntry||projectEvaluationEntry?[]:versionReference?(()=>{const source=versionReference;const prefix=source.kind==="knowledge"?"knowledge-history":source.kind==="skill"?"skill-history":"report-history";const record=readChatResourceCatalog(organizationId,memberId).find(row=>row.type===prefix&&row.id.endsWith("@V"+source.version)&&(row.id===source.id+"@V"+source.version||(source.kind==="skill"&&row.id==="personal:"+source.id+"@V"+source.version)));return record?[chatResourceToken(record)]:[]})():["copy","rerun"].includes(projectEntry.mode??"")&&projectEntry.project?(projectEntry.project.links??[]).filter(link=>link.kind!=="store").map(link=>link.label):matchingKnowledge?[matchingKnowledge.name]:matchingSkill&&skillEntry.mode==="reference"?[matchingSkill.name]:matchingReport?[matchingReport.title]:linkedKnowledge&&readKnowledgeState(organizationId,memberId).items.some(item=>item.name===linkedKnowledge)?[linkedKnowledge]:skillEntry.mode==="reference"&&[...readEnabledPreviewSkills(organizationId,memberId),...readPersonalPreviewSkills(organizationId,memberId).map(s=>s.name)].includes(skillEntry.name)?[skillEntry.name]:projectEntry.project?[projectEntry.project.name]:initialChat?.resources||[]});
-  const [selectedStores, setSelectedStores] = useState<string[]>(referenceEntry?[]:projectEntry.project?(projectEntry.project.links??[]).filter(link=>link.kind==="store").map(link=>link.label.split(" · ")[0]):initialChat?.stores||[]);
+  const [selectedResources, setSelectedResources] = useState<string[]>(()=>{const params=new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));const linkedKnowledge=params.get("knowledgeMode")==="reference"?params.get("knowledgeName"):null;const knowledgeId=params.get("knowledgeId");const matchingKnowledge=knowledgeId?readKnowledgeState(organizationId,memberId).items.find(item=>item.id===knowledgeId):null;const matchingSkill=skillEntry.id?readPersonalPreviewSkills(organizationId,memberId).find(item=>item.id===skillEntry.id||item.name===skillEntry.id):null;const reportId=params.get("reportMode")==="reference"?params.get("reportId"):null;const matchingReport=reportId?readPreviewReports(organizationId,memberId).reports.find(item=>item.id===reportId):null;return resourceEdit?[]:evaluationEntry||projectEvaluationEntry?[]:versionReference?(()=>{const source=versionReference;const prefix=source.kind==="knowledge"?"knowledge-history":source.kind==="skill"?"skill-history":"report-history";const record=readChatResourceCatalog(organizationId,memberId).find(row=>row.type===prefix&&row.id.endsWith("@V"+source.version)&&(row.id===source.id+"@V"+source.version||(source.kind==="skill"&&row.id==="personal:"+source.id+"@V"+source.version)));return record?[chatResourceToken(record)]:[]})():["copy","rerun"].includes(projectEntry.mode??"")&&projectEntry.project?(projectEntry.project.links??[]).filter(link=>link.kind!=="store").map(link=>link.label):matchingKnowledge?[matchingKnowledge.name]:matchingSkill&&skillEntry.mode==="reference"?[matchingSkill.name]:matchingReport?[matchingReport.title]:linkedKnowledge&&readKnowledgeState(organizationId,memberId).items.some(item=>item.name===linkedKnowledge)?[linkedKnowledge]:skillEntry.mode==="reference"&&[...readEnabledPreviewSkills(organizationId,memberId),...readPersonalPreviewSkills(organizationId,memberId).map(s=>s.name)].includes(skillEntry.name)?[skillEntry.name]:projectEntry.project?[projectEntry.project.name]:initialChat?.resources||[]});
+  const [selectedStores, setSelectedStores] = useState<string[]>(referenceEntry||resourceEdit?[]:projectEntry.project?(projectEntry.project.links??[]).filter(link=>link.kind==="store").map(link=>link.label.split(" · ")[0]):initialChat?.stores||[]);
   const [pendingResources, setPendingResources] = useState<string[]>([]);
   const [pendingStores, setPendingStores] = useState<string[]>([]);
   const [files, setFiles] = useState<string[]>([]);
   const [confirmation, setConfirmation] = useState(["plan","copy","rerun"].includes(projectEntry.mode??"")&&!!projectEntry.project||Boolean(resumed?.confirmation&&(resumed?.planningGoal||resumed?.draft)));
   const [planDetailExpanded,setPlanDetailExpanded]=useState(["plan","copy","rerun"].includes(projectEntry.mode??"")&&!!projectEntry.project);
   const lastPlanningPrompt=useRef("");
-  const [chatActive, setChatActive] = useState(()=>referenceEntry?false:Boolean(readChatState(chatStorageKey(organizationId,memberId))?.chatActive));
+  const [chatActive, setChatActive] = useState(()=>resourceEdit?true:referenceEntry?false:Boolean(readChatState(chatStorageKey(organizationId,memberId))?.chatActive));
   
   const storageKey=chatStorageKey(organizationId,memberId);
-  const [messages, setMessages] = useState<PreviewMessage[]>(()=>referenceEntry?[]:readChatState(storageKey)?.messages||[]);
+  const [messages, setMessages] = useState<PreviewMessage[]>(()=>resourceEdit&&explicitEntry?[]:referenceEntry?[]:readChatState(storageKey)?.messages||[]);
 
   const [feedback,onAction]=useState("");
   const [guideFor,setGuideFor]=useState<number|null>(null);
@@ -368,11 +373,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const modeGuide=guideFor===null?null:modeGuides[guideFor];
   const jobMessages=messages.filter(message=>message.jobId&&message.jobStatus!=="ready"&&message.jobStatus!=="failed"&&message.jobStatus!=="blocked");
   useEffect(()=>{try{
-    const snapshot={id:conversationId,messages:messages.slice(-100),chatActive,projectId:linkedProjectId||undefined,stores:selectedStores,resources:selectedResources,modeIndex,draft,planningGoal,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday};
+    const snapshot={id:conversationId,resourceEdit,messages:messages.slice(-100),chatActive,projectId:linkedProjectId||undefined,stores:selectedStores,resources:selectedResources,modeIndex,draft,planningGoal,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday};
     localStorage.setItem(storageKey,JSON.stringify(snapshot));
     const first=messages.find(m=>m.role==="user");
     if(first)recordChatHistory(organizationId,memberId,conversationId,snapshot,first.text.split("\n")[0].slice(0,60),messages.filter(m=>m.role==="user").at(-1)?.text.slice(0,160)||first.text.slice(0,160));
-  }catch{/* Browser storage may be disabled. */}},[storageKey,conversationId,messages,chatActive,linkedProjectId,selectedStores,selectedResources,organizationId,memberId,modeIndex,draft,planningGoal,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday]);
+  }catch{/* Browser storage may be disabled. */}},[storageKey,conversationId,resourceEdit,messages,chatActive,linkedProjectId,selectedStores,selectedResources,organizationId,memberId,modeIndex,draft,planningGoal,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday]);
   // Initialize the first demo only through the explicit Chat action, never on route entry.
   // This preserves task/report/knowledge entry modes and the cleared workspace.
   // A configured service owns the work, and is polled by job id. Closing the dialog
@@ -405,15 +410,20 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   // Depend only on the pending id list to avoid restarting polling on status text changes.
   },[jobMessages.map(m=>m.jobId).join("|")]);
   const requestOutcome=async(index:number,request:string,auto=false)=>{
-    const kind:ApprovalKind=index===3?"knowledge":index===4?"skill":"report";
+    const kind:ApprovalKind=resourceEdit?.kind??(index===3?"knowledge":index===4?"skill":"report");
     const id=Date.now()+1;
     const title=kind==="skill"?"技能":kind==="report"?"报告":"知识条目";
     const input:PreviewMessage={id:id-1,role:"user",text:request};
-    const placeholder:PreviewMessage={id,role:"assistant",evaluationTarget,automaticEvaluation:auto,approval:kind,projectId:linkedProjectId||undefined,request,jobStatus:"waiting",text:"已收到"+title+"生成请求，准备提交生成服务。"};
-    setMessages(current=>[...current,input,placeholder]);
+    const placeholder:PreviewMessage={id,role:"assistant",resourceEdit:resourceEdit??undefined,artifactTitle:resourceEdit?.draft.title,evaluationTarget,automaticEvaluation:auto,approval:kind,projectId:linkedProjectId||undefined,request,jobStatus:"waiting",text:"已收到"+title+"生成请求，准备提交生成服务。"};
+    const preceding=resourceEdit?messages.filter(m=>m.resourceEdit?.id===resourceEdit.id&&m.jobStatus==="ready"&&m.outcomeSections?.length).at(-1):undefined;
+    const baseDraft=preceding?.outcomeSections?decodeResourceSections(kind,preceding.artifactTitle||resourceEdit!.draft.title,preceding.outcomeSections):resourceEdit?.draft;
+    setMessages(current=>[...current.map(m=>resourceEdit&&m.resourceEdit?.id===resourceEdit.id?{...m,approval:undefined}:m),input,placeholder]);
     setChatActive(true);setDraft("");
+    if(resourceEdit&&!outcomeApi){
+      setMessages(current=>current.map(m=>m.id===id?{...m,jobStatus:"ready",outcomeSections:baseDraft!.fields.map(f=>({heading:f.label,content:f.value})),text:"已保留完整原稿和本次修改要求。当前为本地交互演示，未调用 AI 生成服务；请打开草稿手动调整后确认保存。"}:m));return;
+    }
     if(auto&&!outcomeApi){setMessages(current=>current.map(m=>m.id===id?{...m,jobStatus:"blocked",text:"当前未配置正式 AI 生成服务，不能自动补齐资源。原评估仍保留。"}:m));return;}
-    if(!auto&&(!outcomeApi||modes[index].examples.some(([, ,prompt])=>prompt===request))){
+    if(!resourceEdit&&!auto&&(!outcomeApi||modes[index].examples.some(([, ,prompt])=>prompt===request))){
       const sections=createLocalReviewDraft(kind,request,selectedResourceNames,selectedStores);
       setMessages(current=>current.map(m=>m.id===id?{...m,jobStatus:sections?"ready":"blocked",outcomeSections:sections||undefined,text:sections
         ?"已生成可审核的"+(kind==="knowledge"?"知识条目":kind==="skill"?"技能流程":"报告内容")+"交互预览。你可以查看草案，审核修改后确认保存（演示数据）。"
@@ -421,7 +431,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       return;
     }
     try{
-      const response=await fetch(outcomeApi,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,prompt:request,organizationId,memberId,stores:selectedStores,resources:selectedResourceNames})});
+      const response=await fetch(outcomeApi,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,prompt:resourceEdit?"修订原"+resourceEditLabel(kind)+" V"+resourceEdit.version+"，保留未要求修改的字段、来源和事实。返回完整章节，不另建资源。\n原始内容：\n"+encodeResourceDefinition(resourceEdit.original)+"\n当前草稿：\n"+encodeResourceDefinition(baseDraft!)+"\n修改要求：\n"+request:request,organizationId,memberId,stores:selectedStores,resources:selectedResourceNames})});
       if(!response.ok)throw new Error("HTTP "+response.status);
       const data=await response.json() as {jobId?:string};
       if(!data.jobId)throw new Error("未返回任务编号");
@@ -479,6 +489,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       document.getElementById("chat-new-prompt")?.focus();
       return;
     }
+    if(resourceEdit){if(messages.some(m=>m.resourceEdit?.id===resourceEdit.id&&m.approval&&(m.jobStatus==="waiting"||m.jobStatus==="running"))){onAction("当前修改正在生成，请先核对结果");return;}void requestOutcome(editModeIndex,draft.trim());return;}
     if (chatActive) {
       // Work modes remain available in the same right-hand panel. Operations that
       // need confirmation must continue in this composer, even after prior turns.
@@ -729,7 +740,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");
     if(original)void requestOutcome(index,original.text);
   };
-  const startNewConversation = () => { onAction(""); setChatActive(false); setConversationId(crypto.randomUUID());setMessages([]);setGuideFor(null);setExpandedDraftId(null);setConfirmDetailsOpen(false); setDraft(""); setConfirmation(false); setModeIndex(0); setSelectedResources([]); setSelectedStores([]); setFiles([]); setLinkedProjectId("");setExistingProjectId("");setProjectName("");setProjectSteps(null);setTaskTitle("");setScheduledName("");setScheduleReview(null);setSummaryNameEditing(false);setTaskSteps([]);setProjectResourceExcluded([]);setShowExistingProject(false);setPrepareProjectResources(false);setProjectResourceDraft(null);setProjectResourceDraftNotice(""); };
+  const startNewConversation = () => { setResourceEdit(null);setResourceEditSaved(false);onAction(""); setChatActive(false); setConversationId(crypto.randomUUID());setMessages([]);setGuideFor(null);setExpandedDraftId(null);setConfirmDetailsOpen(false); setDraft(""); setConfirmation(false); setModeIndex(0); setSelectedResources([]); setSelectedStores([]); setFiles([]); setLinkedProjectId("");setExistingProjectId("");setProjectName("");setProjectSteps(null);setTaskTitle("");setScheduledName("");setScheduleReview(null);setSummaryNameEditing(false);setTaskSteps([]);setProjectResourceExcluded([]);setShowExistingProject(false);setPrepareProjectResources(false);setProjectResourceDraft(null);setProjectResourceDraftNotice(""); };
   const openOutcomePreview=(message:PreviewMessage)=>{
     setExpandedDraftId(message.id);
     setKnowledgeDraftError("");
@@ -740,7 +751,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         const all=(message.outcomeSections||[]).map(row=>({...row}));
         const title=message.artifactTitle||(kind==="report"?draftField(message.text,"报告主题")||message.request?.split("\n")[0]:message.request?.split("\n")[0].replace(/^(?:帮我创建一个|帮我创建|创建)/,"").trim())||"未命名"+(kind==="skill"?"技能":"报告");
         const sections=all.map((row,index)=>index===0&&kind==="report"&&(row.heading===title||row.heading===message.request?.split("\n")[0]||row.heading==="报告主题")?{...row,heading:"报告说明"}:index===0&&kind==="skill"&&row.heading===title?{...row,heading:"技能说明"}:row);
-        setArtifactDraft(prepareGeneratedArtifact(kind,title,sections));
+        setArtifactDraft(message.resourceEdit?decodeResourceSections(kind,title,sections):prepareGeneratedArtifact(kind,title,sections));
       }return;
     }
     setArtifactDraft(null);
@@ -749,7 +760,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const raw=message.outcomeSections||[];
     const content=raw.filter((row,i)=>!(i===0&&row.heading===title));
     const def=decodeResourceSections("knowledge",title,content);
-    setKnowledgeDraftSections(def.fields.map(field=>({heading:field.label,content:field.key==="source"&&!field.value.trim()?"来源待核验：本内容是 AI 生成草案，未提供原始资料或官方链接。":field.value})));
+    setKnowledgeDraftSections(def.fields.map(field=>({heading:field.label,content:!message.resourceEdit&&field.key==="source"&&!field.value.trim()?"来源待核验：本内容是 AI 生成草案，未提供原始资料或官方链接。":field.value})));
 
   };
   const updateKnowledgeDraft=(index:number,field:"heading"|"content",value:string)=>{
@@ -785,6 +796,38 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const label = labels[message.approval];
     let savedResourceName="";let savedResourceId="";
     const projectId=message.projectId;
+    if(confirm&&message.resourceEdit){
+      const target=message.resourceEdit;
+      const title=(message.artifactTitle||target.draft.title).trim().slice(0,target.kind==="knowledge"?80:100);
+      const definition=decodeResourceSections(target.kind,title,message.outcomeSections||[]);
+      const errors=validateResourceDefinition(definition);
+      if(errors.length){onAction(errors.join("；"));return false;}
+      const description=encodeResourceDefinition(definition);
+      try{
+       let savedVersion=target.version;
+       if(target.kind==="knowledge"){
+        const state=readKnowledgeState(organizationId,memberId);const item=state.items.find(row=>row.id===target.id&&row.origin==="我的"&&!row.archivedAt);
+        if(!item||versionNumber(item)!==target.version)throw Error("原知识版本已变化，请重新打开最新版本修改");
+        if(state.items.some(row=>row.id!==item.id&&row.origin==="我的"&&row.name===title))throw Error("已有同名知识");
+        const next=updateKnowledgeVersion(item,{name:title,description,definition});savedVersion=versionNumber(next);
+        writeKnowledgeState(organizationId,memberId,{...state,items:state.items.map(row=>row.id===item.id?{...next,group:target.group!==undefined&&(target.group===""||state.groups.includes(target.group))?target.group:item.group}:row)});
+       }else if(target.kind==="skill"){
+        const rows=readPersonalPreviewSkills(organizationId,memberId);const item=rows.find(row=>(row.id||row.name)===target.id&&!row.archivedAt);
+        if(!item||versionNumber(item)!==target.version)throw Error("原技能版本已变化，请重新打开最新版本修改");
+        if(!item.id&&title!==item.name)throw Error("旧技能没有独立 ID，请保留原名称");
+        if(rows.some(row=>row!==item&&row.name===title))throw Error("已有同名技能");
+        const next=updateKnowledgeVersion(item,{name:title,description,definition});savedVersion=versionNumber(next);
+        if(!savePersonalPreviewSkill(next,organizationId,memberId))throw Error("技能保存失败");
+       }else{
+        const state=readPreviewReports(organizationId,memberId);const item=state.reports.find(row=>row.id===target.id&&!row.deletedAt);
+        if(!item||Math.max(1,item.version??1)!==target.version)throw Error("原报告版本已变化，请重新打开最新版本修改");
+        const next=updateKnowledgeVersion({name:item.title,description:item.summary,definition:item.definition,updated:item.updated??item.createdAt,version:item.version,versions:item.versions},{name:title,description,definition});savedVersion=versionNumber(next);
+        writePreviewReports(organizationId,memberId,{...state,reports:state.reports.map(row=>row.id===item.id?{...row,title:next.name,summary:next.description,definition:next.definition,version:next.version,versions:next.versions,updated:next.updated}:row)});
+       }
+       setMessages(current=>current.map(row=>row.id===message.id?{...row,approval:undefined}:row).concat({id:Date.now(),role:"assistant",text:"已保存原"+label+" · V"+savedVersion+"。原资源 ID 不变，历史引用版本保留。"}));
+       setResourceEditSaved(true);setResourceEdit(null);setModeIndex(0);onAction("已保存 V"+savedVersion);return true;
+      }catch(error){onAction(error instanceof Error?error.message:"保存修订失败");setKnowledgeDraftError(error instanceof Error?error.message:"保存修订失败");return false;}
+    }
     if(confirm&&message.approval==="report"){
       const title=(message.artifactTitle||message.outcomeSections?.[0]?.heading||message.text.split("\n").find(line=>line.startsWith("报告主题："))?.slice(5).trim());
       if(title){try{
@@ -938,7 +981,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   return <><div ref={workspaceRef} className={styles.workspace} data-chat-active={chatActive} data-chat-expanded={expanded} style={{"--chat-reclaimed-height":`${reclaimedHeight}px`} as CSSProperties}>
       <section className={styles.composer} aria-label={chatActive ? "会话消息与输入区" : "新建会话输入区"} data-conversation-composer="stable">
         <header className={styles.composerIntro}><div><h2>有什么想交给硕米？</h2><p>{chatActive ? "当前会话的消息和处理结果在这里继续显示，不切换页面。" : "直接描述问题或工作目标，硕米协助整理并回复。"}</p></div><ShowcaseChatNavigation active="new" onNew={startNewConversation} expanded={expanded} onToggleExpanded={toggleExpanded}/></header>
-        <div className={styles.thread} ref={threadRef} aria-label="聊天记录" aria-live="polite">{automaticEvaluation&&evaluationTarget&&<article className={styles.assistantTurn}><span>AI 自动完成资源补齐</span><p>将使用原任务或项目的要求生成资源草案。成果必须审核后才会关联，原评估不会提前通过。</p>{outcomeApi?<button type="button" disabled={messages.some(m=>m.automaticEvaluation&&m.approval&&(m.jobStatus==="waiting"||m.jobStatus==="running"||m.jobStatus==="ready"))} onClick={()=>{const entry=evaluationEntry||projectEvaluationEntry;const index=evaluationGenerationMode(entry?.need.kind||"");if(entry&&index!==null)void requestOutcome(index,draft.trim()||entry.draft,true)}}>确认 AI 生成</button>:<p role="status">当前未配置正式生成服务，AI 自动完成不可用。可选择已有资源或通过硕米 Chat 定制草案。</p>}</article>}{projectEvaluationEntry&&<article className={styles.assistantTurn}><span>项目评估问题处理</span><p>当前关联：{projectEvaluationEntry.need.name}。确认保存后将尝试关联回原项目，仍需重新评估。</p><a href={"#/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(projectEvaluationEntry.projectId)}>返回原项目评估详情</a></article>}{evaluationEntry&&<article className={styles.assistantTurn}><span>评估问题处理</span><p>当前关联：{evaluationEntry.need.name}。请补充你的具体约束，确认保存后将尝试关联回原任务；仍需重新评估。</p><a href={"#/workbench/ai/tasks/evaluating?preview=1&taskId="+encodeURIComponent(evaluationEntry.taskId)}>返回原任务评估详情</a></article>}{!chatActive && !confirmation && <p className={styles.threadEmpty}>在下方输入需求，消息和处理结果会持续显示在这里。</p>}{messages.map(item => <article key={item.id} className={item.role === "user" ? styles.userTurn : styles.assistantTurn}><span>{item.role === "user" ? "我" : "硕米 AI · 交互演示"}</span><p>{item.text}</p>{item.createdProjectId&&(()=>{const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===item.createdProjectId);return project?<div className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>{project.name}</strong><span>{project.evaluationRequired?"评估中":project.started?"已启动":"待启动"}</span></div><p>当前阶段：{project.milestone} · 进度 {project.progress}%</p><div className={styles.projectProgress}><i style={{width:project.progress+"%"}}/></div><p>下一步：{project.stages?.[0]?.detail||"确认首阶段任务"}</p><footer className={styles.projectPlanFooter}><a href={"#/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(project.id)}>查看项目</a>{!project.evaluationRequired&&!project.started&&project.status!=="已归档"&&<button type="button" className={styles.primary} onClick={()=>startProject(project.id)}>启动项目</button>}</footer></div>:null})()}{item.approval && <div className={styles.approvalActions}><span>{item.jobStatus==="ready"?"草案已就绪，请打开预览审核":item.jobStatus==="running"?"服务端正在生成，可关闭页面后回来查看":item.jobStatus==="blocked"?"需要补充资料原文":item.jobStatus==="failed"?"生成失败，需要重试":"生成请求待处理"}</span><div>{item.jobStatus==="ready"?<><button className={styles.approveButton} onClick={()=>openOutcomePreview(item)}>查看并修改</button></>:item.jobStatus==="blocked"?item.approval==="knowledge"?<button onClick={()=>{const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");setModeIndex(3);setDraft((original?.text||"整理商品适配规则")+"\n资料原文：");document.getElementById("chat-new-prompt")?.focus()}}>补充资料原文</button>:<span>生成服务未接入</span>:item.jobStatus==="failed"?<button onClick={()=>resumeGeneration(item)}>重试生成</button>:<button type="button" disabled>生成中</button>}</div></div>}</article>)}
+        <div className={styles.thread} ref={threadRef} aria-label="聊天记录" aria-live="polite">{resourceEdit&&<article className={styles.assistantTurn}><span>修改{resourceEditLabel(resourceEdit.kind)}</span><p>已读取「{resourceEdit.original.title}」 V{resourceEdit.version}，并携带当前编辑草稿。请告诉我希望修改哪些内容。</p><div className={styles.approvalActions}><details><summary>查看原始内容 · V{resourceEdit.version}</summary>{resourceEdit.original.fields.map(f=><section key={f.key}><strong>{f.label}</strong><p style={{whiteSpace:"pre-wrap"}}>{f.value}</p></section>)}</details><button type="button" onClick={()=>{const id=Date.now();const item:PreviewMessage={id,role:"assistant",text:"当前修订草稿，尚未保存到原资源。",approval:resourceEdit.kind,resourceEdit,artifactTitle:resourceEdit.draft.title,jobStatus:"ready",outcomeSections:resourceEdit.draft.fields.map(f=>({heading:f.label,content:f.value}))};setMessages(old=>[...old.map(m=>m.resourceEdit?.id===resourceEdit.id?{...m,approval:undefined}:m),item]);openOutcomePreview(item)}} disabled={messages.some(m=>m.resourceEdit?.id===resourceEdit.id&&m.approval)}>查看当前草稿</button></div></article>}{resourceEditSaved&&<p className={styles.threadEmpty}>本次修订已保存。可返回资源库查看新版本。</p>}{automaticEvaluation&&evaluationTarget&&<article className={styles.assistantTurn}><span>AI 自动完成资源补齐</span><p>将使用原任务或项目的要求生成资源草案。成果必须审核后才会关联，原评估不会提前通过。</p>{outcomeApi?<button type="button" disabled={messages.some(m=>m.automaticEvaluation&&m.approval&&(m.jobStatus==="waiting"||m.jobStatus==="running"||m.jobStatus==="ready"))} onClick={()=>{const entry=evaluationEntry||projectEvaluationEntry;const index=evaluationGenerationMode(entry?.need.kind||"");if(entry&&index!==null)void requestOutcome(index,draft.trim()||entry.draft,true)}}>确认 AI 生成</button>:<p role="status">当前未配置正式生成服务，AI 自动完成不可用。可选择已有资源或通过硕米 Chat 定制草案。</p>}</article>}{projectEvaluationEntry&&<article className={styles.assistantTurn}><span>项目评估问题处理</span><p>当前关联：{projectEvaluationEntry.need.name}。确认保存后将尝试关联回原项目，仍需重新评估。</p><a href={"#/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(projectEvaluationEntry.projectId)}>返回原项目评估详情</a></article>}{evaluationEntry&&<article className={styles.assistantTurn}><span>评估问题处理</span><p>当前关联：{evaluationEntry.need.name}。请补充你的具体约束，确认保存后将尝试关联回原任务；仍需重新评估。</p><a href={"#/workbench/ai/tasks/evaluating?preview=1&taskId="+encodeURIComponent(evaluationEntry.taskId)}>返回原任务评估详情</a></article>}{!chatActive && !confirmation && <p className={styles.threadEmpty}>在下方输入需求，消息和处理结果会持续显示在这里。</p>}{messages.map(item => <article key={item.id} className={item.role === "user" ? styles.userTurn : styles.assistantTurn}><span>{item.role === "user" ? "我" : "硕米 AI · 交互演示"}</span><p>{item.text}</p>{item.createdProjectId&&(()=>{const project=readPreviewProjects(organizationId,memberId).find(p=>p.id===item.createdProjectId);return project?<div className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>{project.name}</strong><span>{project.evaluationRequired?"评估中":project.started?"已启动":"待启动"}</span></div><p>当前阶段：{project.milestone} · 进度 {project.progress}%</p><div className={styles.projectProgress}><i style={{width:project.progress+"%"}}/></div><p>下一步：{project.stages?.[0]?.detail||"确认首阶段任务"}</p><footer className={styles.projectPlanFooter}><a href={"#/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(project.id)}>查看项目</a>{!project.evaluationRequired&&!project.started&&project.status!=="已归档"&&<button type="button" className={styles.primary} onClick={()=>startProject(project.id)}>启动项目</button>}</footer></div>:null})()}{item.approval && <div className={styles.approvalActions}><span>{item.jobStatus==="ready"?"草案已就绪，请打开预览审核":item.jobStatus==="running"?"服务端正在生成，可关闭页面后回来查看":item.jobStatus==="blocked"?"需要补充资料原文":item.jobStatus==="failed"?"生成失败，需要重试":"生成请求待处理"}</span><div>{item.jobStatus==="ready"?<><button className={styles.approveButton} onClick={()=>openOutcomePreview(item)}>查看并修改</button></>:item.jobStatus==="blocked"?item.approval==="knowledge"?<button onClick={()=>{const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");setModeIndex(3);setDraft((original?.text||"整理商品适配规则")+"\n资料原文：");document.getElementById("chat-new-prompt")?.focus()}}>补充资料原文</button>:<span>生成服务未接入</span>:item.jobStatus==="failed"?<button onClick={()=>resumeGeneration(item)}>重试生成</button>:<button type="button" disabled>生成中</button>}</div></div>}</article>)}
         {confirmation && <section className={styles.inlineConfirmation} aria-label="会话内确认任务">
         {(modeIndex===1||modeIndex===2||modeIndex===6)&&<button type="button" className={styles.taskPlanClose} aria-label={modeIndex===1?"关闭定时规划":modeIndex===2?"关闭项目规划":"关闭任务规划"} title="关闭规划" onClick={()=>{setConfirmation(false);setPlanDetailExpanded(false);setProjectResourceDraft(null);document.getElementById("chat-new-prompt")?.focus()}}>×</button>}
         {modeIndex!==6&&modeIndex!==1&&modeIndex!==2&&<header><div><h2 id="chat-confirm-title">{modeIndex===2?"项目方案":`确认${mode.title}`}</h2><p>{modeIndex===2?"已根据你的目标整理计划，请审核后确认。":"请核对当前内容和关联范围，再继续下一步。"}</p></div><button aria-label="关闭" onClick={() => setConfirmation(false)}>×</button></header>}
@@ -1077,7 +1120,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         {feedback && <p role="status" className={styles.threadEmpty}>{feedback}</p>}
         </div>
         <label className={styles.srOnly} htmlFor="chat-new-prompt">描述你的业务目标</label>
-        <textarea id="chat-new-prompt" maxLength={2000} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submit(); } }} placeholder={modeIndex===0?"向硕米提问，或描述你想完成的任务…":mode.placeholder} />
+        <textarea id="chat-new-prompt" maxLength={2000} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submit(); } }} placeholder={resourceEdit?"请输入希望修改的内容…":modeIndex===0?"向硕米提问，或描述你想完成的任务…":mode.placeholder} />
         {(selectedResources.length > 0 || selectedStores.length > 0 || files.length > 0) && <div className={styles.selectedTags}>
           {selectedStores.map(item => <span key={`store-${item}`}>店铺 · {item}<button aria-label={`移除${item}`} onClick={() => setSelectedStores(selectedStores.filter(value => value !== item))}>×</button></span>)}
           {selectedResources.map(item => <span key={`resource-${item}`}>资源 · {chatResourceName(resourceCatalog,item)}{!findChatResource(resourceCatalog,item)?.available?"（不可用）":""}<button aria-label={`移除${chatResourceName(resourceCatalog,item)}`} onClick={() => setSelectedResources(selectedResources.filter(value => value !== item))}>×</button></span>)}
@@ -1094,11 +1137,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
             <button onClick={() => { setPendingResources(normalizeChatResources(resourceCatalog,selectedResources)); setDrawer("resources"); }}>资源与能力</button>
             <button onClick={() => { setPendingStores(selectedStores); setDrawer("stores"); }}>关联店铺{selectedStores.length ? ` · ${selectedStores.length}` : ""}</button>
           </div>
-          <div className={styles.sendGroup}><button className={styles.primary} onClick={submit}>{modeIndex===0?"发送消息":mode.action}</button></div>
+          <div className={styles.sendGroup}><button className={styles.primary} onClick={submit}>{resourceEdit?"发送修改要求":modeIndex===0?"发送消息":mode.action}</button></div>
         </footer>
       </section>
       <aside className={styles.modePanel} aria-label="选择执行方式">
-        <><section className={styles.modePicker}><header className={styles.modePickerIntro}><h2>选择工作方式</h2><p>选择最符合当前需求的入口</p></header><div className={styles.modeList}>{modeOrder.map(index => {const item=modes[index];return <div key={item.title} className={styles.modeOptionRow}>
+        {resourceEdit?<section className={styles.modePicker}><header className={styles.modePickerIntro}><h2>修改上下文</h2><p>基于原资源修订，不另建资源</p></header><div className={styles.contextBody}><section><span>资源类型</span><strong>{resourceEditLabel(resourceEdit.kind)}</strong></section><section><span>当前资源</span><strong>{resourceEdit.original.title}</strong></section><section><span>引用版本</span><strong>V{resourceEdit.version}</strong></section><section><span>保存方式</span><strong>确认后保存新版本</strong></section></div></section>:<><section className={styles.modePicker}><header className={styles.modePickerIntro}><h2>选择工作方式</h2><p>选择最符合当前需求的入口</p></header><div className={styles.modeList}>{modeOrder.map(index => {const item=modes[index];return <div key={item.title} className={styles.modeOptionRow}>
           <button type="button" className={index === modeIndex ? styles.modeSelected : ""} onClick={() => {setModeIndex(index);setConfirmation(false)}} aria-pressed={index === modeIndex}>
             <i data-tone={index} /><span><strong>{item.title}</strong></span>
           </button>
@@ -1108,7 +1151,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         <div>{mode.examples.map(([title, detail, prompt], index) => <button key={title} onClick={() => choosePrompt(prompt)}>
           <b data-tone={index}>0{index + 1}</b><span><strong>{title}</strong><small>{detail}</small></span>
         </button>)}</div>
-      </section></>
+      </section></>}
       </aside>
 
 
@@ -1120,8 +1163,9 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         {editing?<textarea rows={2} ref={node=>{if(node){node.style.height="auto";node.style.height=node.scrollHeight+"px"}}} onInput={event=>{event.currentTarget.style.height="auto";event.currentTarget.style.height=event.currentTarget.scrollHeight+"px"}} id="outcome-preview-title" className={styles.artifactReaderTitleInput} aria-label={kind==="knowledge"?"知识名称":kind==="skill"?"技能名称":"报告名称"} value={kind==="knowledge"?knowledgeDraftTitle:artifactDraft?.title||""} onChange={event=>{if(kind==="knowledge")setKnowledgeDraftTitle(event.target.value.replace(/\r?\n/g,""));else setArtifactDraft(old=>old?{...old,title:event.target.value.replace(/\r?\n/g,"")}:null);setKnowledgeDraftError("")}}/>:<h2 id="outcome-preview-title">{previewTitle||"未命名草案"}</h2>}
       </div><button type="button" aria-label="关闭成果预览" onClick={()=>setExpandedDraftId(null)}>×</button>
     </header>
-    <div className={styles.artifactReaderMeta}><span>{kind==="knowledge"?"知识条目":kind==="skill"?"技能定义":"分析报告"}</span><span>硕米 Chat 生成</span><span>待审核 · 可编辑</span></div>
+    <div className={styles.artifactReaderMeta}><span>{kind==="knowledge"?"知识条目":kind==="skill"?"技能定义":"分析报告"}</span><span>{item.resourceEdit?"基于 V"+item.resourceEdit.version+" 修改":"硕米 Chat 生成"}</span><span>待审核 · 可编辑</span></div>
     <div className={styles.outcomeBody}>
+      {item.resourceEdit&&<details className={styles.artifactCheck}><summary>对比原版本 V{item.resourceEdit.version}</summary>{item.resourceEdit.original.fields.map(field=>{const next=editing?.find(f=>f.heading===field.label)?.content??"";return <section key={field.key}><strong>{field.label} · {next===field.value?"未修改":"已修改"}</strong><p style={{whiteSpace:"pre-wrap"}}>原内容：{field.value}</p>{next!==field.value&&<p style={{whiteSpace:"pre-wrap"}}>草稿：{next}</p>}</section>})}</details>}
       {editing?kind==="report"?<div className={styles.artifactReportLayout}>
         <aside className={styles.artifactReportOutline}><strong>报告目录</strong><nav aria-label="报告章节目录">{editing.map((section,index)=><button type="button" key={index} onClick={()=>document.getElementById("chat-report-section-"+index)?.scrollIntoView({behavior:"smooth",block:"start"})}><span>{String(index+1).padStart(2,"0")}</span>{cleanResourceHeading(section.heading)}</button>)}</nav></aside>
         <div className={styles.artifactReportPaper}><div className={styles.artifactReportSectionHeading}><strong>报告正文</strong><span>{editing.length} 个章节</span></div>
@@ -1148,7 +1192,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       {editing&&(()=>{const definition=kind==="knowledge"?decodeResourceSections("knowledge",knowledgeDraftTitle,knowledgeDraftSections||[]):artifactDraft;if(!definition)return null;const missing=validateResourceDefinition(definition);const check=resourceReadiness(definition);return <div className={styles.artifactCheck} role="status" aria-live="polite"><strong>内容检查 · {missing.length?"需补充字段":check.warnings.length?"待人工核验":"结构完整"}</strong>{missing.map((issue,i)=><p key={"missing-"+i}>{issue}</p>)}{check.warnings.map((warning,i)=><p key={"review-"+i}>{warning}</p>)}</div>})()}
       <p className={styles.knowledgeDraftNotice}>{kind==="knowledge"?"请核实资料来源和有效版本后保存。":kind==="skill"?"保存技能定义不代表已接入执行器；实际调用仍须校验权限与验收规则。":"报告应保留可核验的数据来源与统计口径，不将演示内容当作真实经营结果。"}</p>
     </div>
-    <footer>{knowledgeDraftError&&<span className={styles.knowledgeDraftError} role="alert">{knowledgeDraftError}</span>}<button type="button" onClick={()=>setExpandedDraftId(null)}>关闭</button><button type="button" onClick={()=>kind==="knowledge"?saveKnowledgeDraft(item,false):saveArtifactDraft(item,false)}>保存修改</button><button className={styles.primary} type="button" onClick={()=>kind==="knowledge"?saveKnowledgeDraft(item,true):saveArtifactDraft(item,true)}>{kind==="knowledge"?"确认加入知识库":kind==="skill"?"确认保存技能":"确认加入报告"}</button></footer></section></div>})()}
+    <footer>{knowledgeDraftError&&<span className={styles.knowledgeDraftError} role="alert">{knowledgeDraftError}</span>}<button type="button" onClick={()=>setExpandedDraftId(null)}>关闭</button><button type="button" onClick={()=>kind==="knowledge"?saveKnowledgeDraft(item,false):saveArtifactDraft(item,false)}>保存修改</button><button className={styles.primary} type="button" onClick={()=>kind==="knowledge"?saveKnowledgeDraft(item,true):saveArtifactDraft(item,true)}>{item.resourceEdit?"确认保存新版本":kind==="knowledge"?"确认加入知识库":kind==="skill"?"确认保存技能":"确认加入报告"}</button></footer></section></div>})()}
 
     {modeGuide&&guideFor!==null&&<div className={styles.guideBackdrop} onMouseDown={event=>{if(event.target===event.currentTarget)setGuideFor(null)}}>
       <section className={styles.guideDialog} role="dialog" aria-modal="true" aria-label={modes[guideFor].title+"功能介绍"}>
