@@ -4,6 +4,12 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 describe("Figma Console navigation contract", () => {
+  it("places Project Center immediately before Task Center in the AI workspace", () => {
+    const ai = consoleNavigation.find(node => node.href === "/workbench/ai");
+    expect(ai?.children?.map(node => node.label)).toEqual(["硕米Chat", "项目中心", "任务中心", "知识库", "技能库", "我的报告"]);
+    expect(findConsoleRoute("/workbench/ai/projects")?.node.label).toBe("项目中心");
+    expect(findConsoleRoute("/workbench/ai/tasks")?.node.label).toBe("任务中心");
+  });
   it("keeps the existing exact-version product selector in the AI workbench breadcrumb", () => {
     const route = findConsoleRoute("/workbench/agents/skills/official/use");
     expect(route?.trail.map(node => node.label)).toEqual(["AI工作台", "技能库", "官方模板", "选择已有商品"]);
