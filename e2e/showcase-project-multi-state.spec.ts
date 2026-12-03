@@ -372,7 +372,7 @@ test("explicit assessment demo automatically initializes on ordinary entry and i
 test("explicit assessment demo six states, versioned references and exact business navigation",async({page})=>{
  await openProjects(page);
  await expect(page.locator('tr[data-project-id^="assessment-v11-project-"]')).toHaveCount(6);
- const cases=[["assessment","评估中"],["review","待确认"],["running","进行中"],["paused","已暂停"],["stopped","已停止"],["completed","已完成"]];
+ const cases=[["assessment","待确认"],["review","待确认"],["running","进行中"],["paused","已暂停"],["stopped","已停止"],["completed","已完成"]];
  for(const [key,status] of cases){
   const row=page.locator('tr[data-project-id="assessment-v11-project-'+key+'"]');
   await expect(row.locator('[data-status="'+status+'"]')).toBeVisible();
@@ -424,10 +424,11 @@ test("explicit assessment demo six states, versioned references and exact busine
  await expect(dialog.getByRole("button",{name:"前往硕米 Chat 完善项目方案",exact:true})).toHaveCount(0);
 
  await expect(dialog.getByRole("button",{name:"重新评估",exact:true})).toBeVisible();
- await expect(dialog.getByRole("button",{name:"确认计划并启动"})).toHaveCount(0);
- await dialog.getByRole("button",{name:"重新评估",exact:true}).click();
+ await expect(dialog.getByRole("region",{name:"评估结论"})).toContainText("评估通过");
  await expect(assessment.getByText("待确认",{exact:true})).toBeVisible();
- await expect(dialog.getByRole("button",{name:"确认计划并启动",exact:true})).toBeVisible();
+ await expect(dialog.getByRole("button",{name:"确认执行方案",exact:true})).toBeEnabled();
+ expect(snapshot.projects.find((p:{id:string})=>p.id==="assessment-v11-project-assessment")).toMatchObject({started:false,evaluationRequired:false,evaluationAwaitingConfirmation:true});
+ expect(snapshot.tasks.filter((t:{projectId:string})=>t.projectId==="assessment-v11-project-assessment")).toHaveLength(0);
  await dialog.getByRole("button",{name:"关闭",exact:true}).last().click();
  const runningProject=page.locator('tr[data-project-id="assessment-v11-project-running"]');
  await expect(runningProject.getByRole("cell").nth(3)).toContainText("任务2 · ");

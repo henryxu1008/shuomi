@@ -1,8 +1,20 @@
 import {describe,it,expect} from "vitest";
-import {evaluationRevision,confirmEvaluation,preserveEvaluationGate} from "./evaluation-journal";
+import {evaluationRevision,confirmEvaluation,preserveEvaluationGate,settleAutomaticEvaluation} from "./evaluation-journal";
 import {projectSequentialProgress} from "./project-step-order";
 const issue={key:"store",title:"授权异常",detail:"重新授权",kind:"store"};
 describe("assessment confirmation barrier",()=>{
+ it("automatically records a passed check once without changing execution state",()=>{
+  const original:{id:string;state:string;progress:number;result:string}&import("./evaluation-journal").EvaluationJournalOwner={id:"a",evaluationRequired:true,state:"running",progress:30,result:"原结果"};
+  const passed=settleAutomaticEvaluation(original,[]);
+  expect(passed).toMatchObject({evaluationRequired:false,evaluationAwaitingConfirmation:true,state:"running",progress:30,result:"原结果"});
+  expect(passed.evaluationHistory?.at(-1)).toMatchObject({outcome:"passed",trigger:"automatic",version:1});
+  expect(settleAutomaticEvaluation(passed,[])).toBe(passed);
+  const blocked={...original,...evaluationRevision(original,[issue],"condition-change")};
+  expect(settleAutomaticEvaluation(blocked,[issue])).toBe(blocked);
+  const recovered=settleAutomaticEvaluation(blocked,[]);
+  expect(recovered.evaluationHistory?.map(e=>e.outcome)).toEqual(["blocked","passed"]);
+  expect(recovered.evaluationAwaitingConfirmation).toBe(true);
+ });
  it("requires explicit confirmation and retains original version history",()=>{
   const checked=evaluationRevision({},[],"manual");
   expect(checked.evaluationAwaitingConfirmation).toBe(true);

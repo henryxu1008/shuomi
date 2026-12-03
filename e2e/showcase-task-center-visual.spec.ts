@@ -14,7 +14,7 @@ async function seedTaskTestData(page:import("@playwright/test").Page){
  await page.evaluate(()=>{
   const now="演示时间";
   const rows=[
-   {id:"e2e-evaluating",name:"测试评估中任务",description:"等待资源核查",scope:"演示店铺",state:"pending",evaluationRequired:true,time:now},
+   {id:"e2e-evaluating",name:"测试评估中任务",description:"等待资源核查",scope:"演示店铺",state:"pending",resourceIds:["e2e-missing-resource"],evaluationRequired:true,time:now},
    {id:"e2e-pending",name:"美国站潜力商品分析",description:"等待审核",scope:"美国站",state:"pending",time:now},
    {id:"e2e-running",name:"测试进行中任务",description:"执行中",scope:"演示店铺",state:"running",progress:30,time:now},
    {id:"e2e-completed",name:"测试已完成任务",description:"已完成",scope:"演示店铺",state:"completed",progress:100,time:now},
@@ -218,3 +218,14 @@ test("new task opens the task-specific new Chat conversation and keeps task guid
  await expect(page).toHaveURL(/workbench\/ai\/chat\/new/);
  await expect(page.getByRole("button",{name:"发起任务",exact:true})).toHaveAttribute("aria-pressed","true");
 });
+
+ test("clean evaluation automatically awaits confirmation without executing task",async({page})=>{
+ await seedTaskTestData(page);
+ await page.evaluate(()=>{const key="shuomi-task-center-clean-v1:SM-ENT-000001:admin";const rows=JSON.parse(sessionStorage.getItem(key)??"[]");rows.unshift({id:"e2e-auto-evaluation",name:"自动评估通过任务",description:"核对商品资料",scope:"通用业务",state:"pending",progress:0,evaluationRequired:true,time:"演示时间"});sessionStorage.setItem(key,JSON.stringify(rows));});
+ await page.reload();await page.goto("/shuomi/#/workbench/ai/tasks/pending");
+ const row=page.locator('[data-task-state]').filter({hasText:"自动评估通过任务"});await expect(row).toBeVisible();await taskAction(row);
+ const dialog=page.getByRole("dialog");await expect(dialog.getByRole("region",{name:"评估结论"})).toContainText("评估通过");await expect(dialog.getByRole("button",{name:"确认执行方案",exact:true})).toBeEnabled();
+ const read=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")??"[]").find((r:{id:string})=>r.id==="e2e-auto-evaluation"));
+ expect(await read()).toMatchObject({evaluationAwaitingConfirmation:true,state:"pending",progress:0});
+ await dialog.getByRole("button",{name:"确认执行方案",exact:true}).click();await expect.poll(async()=> (await read()).evaluationAwaitingConfirmation).toBe(false);expect(await read()).toMatchObject({state:"pending",progress:0});
+ });
