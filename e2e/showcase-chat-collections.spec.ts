@@ -235,6 +235,10 @@ test("seven work modes persist reviewable records without pretending to run an A
  await expect(reportReader.getByText("来源与说明",{exact:true})).toBeVisible();
  await expect(reportReader.getByRole("button",{name:"下载报告",exact:true})).toBeVisible();
  await reportReader.getByRole("button",{name:"修订报告",exact:true}).click();
+ const localReportEditor=page.getByRole("dialog",{name:"修改报告",exact:true});
+ await expect(localReportEditor).toBeVisible();
+ expect(page.url()).toBe(readerURL);
+ await localReportEditor.getByRole("button",{name:"去硕米 Chat 修改",exact:true}).click();
  await expect(page).toHaveURL(/ai\/chat\/new.*resourceEditToken=/);
  await expect(page.locator('[data-edit-reference="report"]')).toContainText("美国站经营表现分析");
  await page.getByRole("button",{name:"查看当前草稿"}).click();
