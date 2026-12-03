@@ -290,3 +290,7 @@
  min-width:1190px;
 }
 .root .projectCell{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Equal available grid width for headers and rows, regardless of intrinsic content. */
+.root .columns[data-task-columns],.root .taskRow[data-task-columns]{width:100%;box-sizing:border-box;justify-self:stretch;margin-inline:0;border-width:1px;border-style:solid;}
+.root .columns[data-task-columns]{border-color:transparent}

@@ -360,7 +360,7 @@ test("explicit assessment demo automatically initializes on ordinary entry and i
   tasks:JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")||"[]")
  }));
  const before=await read();
- expect(before.projects.find((p:{id:string})=>p.id==="assessment-v11-project-assessment")).toMatchObject({started:false,evaluationRequired:true});
+ expect(before.projects.find((p:{id:string})=>p.id==="assessment-v11-project-assessment")).toMatchObject({started:false,evaluationRequired:false,evaluationAwaitingConfirmation:true});
  expect(before.tasks.every((t:{projectId?:string;sourceId?:string;sourceStoreId?:string;sourceKind?:string})=>!t.projectId?.startsWith("assessment-v11-")||Boolean(t.sourceId&&t.sourceStoreId&&t.sourceKind))).toBe(true);
  await page.reload();
  await expect(page.getByRole("status").filter({hasText:"本批演示项目已初始化"})).toBeVisible();

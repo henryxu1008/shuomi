@@ -185,7 +185,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
  const rows=visible.slice((currentPage-1)*10,currentPage*10);
  function open(t:ShowcaseTask,kind:"detail"|"review"|"ai"="detail"){setSelected(t.id);setDialog(evaluating(t)||t.evaluationAwaitingConfirmation||blockedByEarlierStep(t)?"detail":kind);setNote("");setSuggestion("");setMessages(t.conversation??[]);setResolved(false)}
  const formatStart=(value?:string,state?:ShowcaseTask["state"])=>{if(!value)return state==="pending"||state==="revision"||state==="scheduled"?"未开始":"历史未记录";const date=new Date(value);return Number.isNaN(date.getTime())?"—":date.toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,"-")};
- const taskStoreScope=(task:ShowcaseTask)=>{const ids=new Set(task.storeIds??[]);if(task.projectId){const project=readPreviewProjects(organizationId,memberId).find(row=>row.id===task.projectId);for(const link of project?.links??[])if(link.kind==="store")ids.add(link.id)}const names=readDemoStoreBindings(organizationId).filter(store=>ids.has(store.id)).map(store=>store.name);return names.length?names[0]+(names.length>1?` 等${names.length}家`:""):"无关联"};
+ const taskStoreScope=(task:ShowcaseTask)=>{const ids=new Set(task.storeIds??[]);const names=readDemoStoreBindings(organizationId).filter(store=>ids.has(store.id)).map(store=>store.name);return names.length?names[0]+(names.length>1?` 等${names.length}家`:""):"无关联"};
  const taskDeletionReason=(item:ShowcaseTask)=>{
   if(!item.archivedAt)return "必须先归档才能删除";
   if(item.projectId)return "任务仍属于项目，必须保留任务历史和执行进度";
