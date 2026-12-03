@@ -306,7 +306,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const visible=tab==="home"?view.slice(0,4):view.slice((currentPage-1)*10,currentPage*10);
  const templates=projectTemplates.filter(p=>(filter==="全部"||p.category===filter)&&[p.name,p.description].join(" ").includes(search));
  const archivedCategories=[...new Set(records.filter(p=>p.status==="已归档").map(p=>p.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
- const filters=tab==="templates"?["全部","店铺经营","商品开发","商品优化","OPC创业"]:tab==="archived"?(archivedCategories.length>1?["全部",...archivedCategories]:[]):tab==="active"?["全部","待启动","进行中","待确认","已暂停","已停止"]:["全部","待启动","进行中","待确认","已暂停","已停止","已完成"];
+ const filters=tab==="templates"?["全部",...new Set(projectTemplates.map(p=>p.category))]:tab==="archived"?(archivedCategories.length>1?["全部",...archivedCategories]:[]):tab==="active"?["全部","待启动","进行中","待确认","已暂停","已停止"]:["全部","待启动","进行中","待确认","已暂停","已停止","已完成"];
  return <main className={s.page} data-project-showcase="true">
  <header className={s.hero}><div><div className={s.breadcrumb}>AI工作台 / 项目中心</div><h1>项目中心</h1><p>查看项目目标、当前进度、待处理事项和成果。</p></div><button className={s.primary} onClick={()=>chat("create")}><Plus size={16}/>新建项目</button></header>
  {tabNavigation}

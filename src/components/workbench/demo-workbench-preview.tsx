@@ -62,7 +62,7 @@ const pages: Record<string, PageSpec> = {
   "/workbench/ai/tasks/archived": { section: "AI工作台 / 任务中心 / 已归档", title: "已归档任务", description: "查看归档任务、恢复历史记录并清理没有业务关联的无效任务。", layout: "tasks" },
   "/workbench/ai/tasks/pending": { section: "AI工作台 / 任务中心 / 待确认任务", title: "待确认任务", description: "只显示需要人工决定或补充信息的事项，避免误执行。", layout: "tasks" },
   "/workbench/ai/projects": { section: "AI工作台 / 项目中心", title: "项目中心", description: "围绕店铺、商品开发或创业计划持续管理目标、任务与阶段成果。", layout: "libraryHub", metrics: [["进行中项目", "3", "持续跟进执行进度"], ["待确认事项", "2", "需要补充或确认"], ["项目模板", "4", "可用于快速创建"]], filters: ["全部项目", "全部店铺", "搜索项目名称或关键词"], rows: [] },
-  "/workbench/ai/knowledge": { section: "AI工作台 / 知识库", title: "知识库", description: "归集官方规则与个人业务资料，在会话或任务中按需查阅和引用。", layout: "libraryHub", metrics: [["官方知识", "4", "平台规则与运营参考"], ["我的知识库", "0", "可保存个人资料"], ["最近更新", "本周", "内容持续整理"]], cards: [["官方知识库", "查找平台规则、运营方法与跨境合规参考，查看介绍后按需启用。", "浏览官方知识"], ["我的知识库", "管理已启用的官方知识与自行整理的资料，需要时关联到会话或任务。", "管理我的知识库"]], rows: [{title:"跨境平台规则",detail:"官方知识 · 平台政策、入驻要求与限制",value:"查看内容",state:"可启用"},{title:"电商运营方法",detail:"官方知识 · 选品、商品与店铺运营实践",value:"查看内容",state:"可启用"},{title:"跨境合规参考",detail:"官方知识 · 知识产权与税务合规资料",value:"查看内容",state:"可启用"},{title:"AI电商应用指南",detail:"官方知识 · AI工具与任务使用方法",value:"查看内容",state:"可启用"}] },
+  "/workbench/ai/knowledge": { section: "AI工作台 / 知识库", title: "知识库", description: "归集官方规则与个人业务资料，在会话或任务中按需查阅和引用。", layout: "libraryHub", metrics: [["官方知识", "1", "电商运营方法"], ["我的知识库", "0", "可保存个人资料"], ["最近更新", "本周", "内容持续整理"]], cards: [["官方知识库", "查找电商运营方法，查看介绍后按需启用。", "浏览官方知识"], ["我的知识库", "管理已启用的官方知识与自行整理的资料，需要时关联到会话或任务。", "管理我的知识库"]], rows: [{title:"电商运营方法",detail:"官方知识 · 选品、商品与店铺运营实践",value:"查看内容",state:"可启用"}] },
   "/workbench/agents/skills": { section: "智能市场 / 技能库", title: "技能库", description: "统一查看官方模板、管理我的技能及团队技能；技能的创建、复制、共享与使用以当前权限为准。", layout: "libraryHub", metrics: [["官方模板", "按权限查看", "平台提供的技能模板"], ["我的技能", "个人管理", "创建、版本与共享申请"], ["团队技能", "企业管理", "审批及准入受权限控制"]], cards: [["官方模板", "浏览可读取的官方技能模板；无数据时显示真实空态，不预设模板数量。", "浏览官方模板"], ["我的技能", "管理本人技能及版本，按权限提交团队共享申请。", "管理我的技能"], ["团队技能", "查看当前企业的技能；审批与个人技能准入仅对有权限的成员开放。", "查看团队技能"]], rows: [] },
   "/workbench/ai/reports": { section: "AI工作台 / 我的报告", title: "我的报告", description: "集中查找 AI 任务与会话生成的报告、方案及业务成果，支持收藏与复用。", layout: "libraryHub", metrics: [["最近生成", "0", "暂无新报告"], ["已收藏", "0", "暂无收藏报告"], ["全部成果", "0", "暂无报告记录"]], filters: ["全部类型", "全部时间", "搜索报告名称或关键词"], rows: [] },
   "/workbench/store-center": { section: "店铺中心", title: "统一管理店铺、商品与订单，让经营链路更清晰", description: "围绕店铺授权、商品同步和订单交付形成业务闭环，经营分析及 AI 执行由对应模块负责。", layout: "storeCenter" },
@@ -538,9 +538,9 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
               <p>平台提前整理并预设好的知识，可直接选择，让 AI 在会话、任务或智能体中按需引用。</p>
             </div>
           </div>
-          <div className={styles.knowledgeIntroExample}><strong>例如：</strong><p>做 SHEIN 商品优化时，可引用平台规则、运营方法和合规参考。</p></div>
+          <div className={styles.knowledgeIntroExample}><strong>例如：</strong><p>做 SHEIN 商品优化时，可引用电商运营方法。</p></div>
           <div className={styles.knowledgeIntroTags} aria-label="官方知识库内容">
-            {["平台规则","运营方法","合规参考","AI应用"].map(tag=><span key={tag}>{tag}</span>)}
+            {["运营方法"].map(tag=><span key={tag}>{tag}</span>)}
           </div>
           <button type="button" className={styles.primary} onClick={()=>navigateInline("/workbench/ai/knowledge/official?preview=1")}>浏览官方知识</button>
         </article>

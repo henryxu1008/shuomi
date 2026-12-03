@@ -1,4 +1,4 @@
-import {beforeEach,describe,expect,it,vi} from "vitest";
+import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 const stores=vi.hoisted(()=>[
  {id:"SIM-ADMIN-01",name:"管理员演示店铺01",ownerMemberId:"admin",platform:"SHEIN",region:"美国站",platformStoreId:"SIM-1",archived:false},
  {id:"SIM-ADMIN-02",name:"管理员演示店铺02",ownerMemberId:"admin",platform:"SHEIN",region:"加拿大站",platformStoreId:"SIM-2",archived:false},
@@ -8,10 +8,10 @@ vi.mock("./store-binding-demo",()=>({readDemoStoreBindings:()=>stores,demoStoreS
 vi.mock("./showcase-collection-batches",()=>({readDemoCollectionBatches:()=>[{id:"SIM-SDS-POD-TWO-20261126",name:"POD 服装演示批次",products:[{id:"tee"}]}]}));
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey,ensureCleanProjectTaskWorkspace,repairLegacyIndependentArchive,clearLegacyAIShowcaseOnce} from "./showcase-suite-reset-2026";
 import {activeChatKey,chatHistoryKey} from "./showcase-chat-history";
-import {eightBackupKey,eightResetKey,restoreAdminEightSuiteSnapshot} from "./admin-eight-project-workspace";
+import {eightBackupKey,eightResetKey,restoreAdminEightSuiteSnapshot,prepareAdminEmptyWorkspaceOnce,EMPTY_BACKUP_PREFIX,EMPTY_WORKSPACE_PREFIX,WORKBENCH_FIXTURE_OPT_IN} from "./admin-eight-project-workspace";
 const org="SM-ENT-000001",member="admin",scope=org+":"+member;
 const load=(key:string)=>JSON.parse(sessionStorage.getItem(key)??"null");
-beforeEach(()=>{sessionStorage.clear();localStorage.removeItem(eightBackupKey(org,member));localStorage.removeItem(eightResetKey(org,member));});
+beforeEach(()=>{sessionStorage.clear();localStorage.setItem(WORKBENCH_FIXTURE_OPT_IN,"done");localStorage.removeItem(eightBackupKey(org,member));localStorage.removeItem(eightResetKey(org,member));});
 describe("eight-project acceptance suite",()=>{
  it("backs up and resets five admin workspace domains then seeds eight source-checked projects",()=>{
   sessionStorage.setItem("shuomi-preview-projects-clean-v1:"+scope,'[{"id":"suite-review-project-old"}]');
@@ -184,4 +184,20 @@ describe("approved empty AI showcase migration",()=>{
   expect(localStorage.getItem(chatHistoryKey(org,member))).toBe('[{"id":"new-chat"}]');
   localStorage.removeItem(marker);
  });
+});
+
+afterEach(()=>{localStorage.removeItem(WORKBENCH_FIXTURE_OPT_IN);localStorage.removeItem(EMPTY_BACKUP_PREFIX+scope);localStorage.removeItem(EMPTY_WORKSPACE_PREFIX+scope);});
+it("v12 clears only admin data, retains backup and new work, and does not reseed",()=>{
+ localStorage.removeItem(WORKBENCH_FIXTURE_OPT_IN);
+ const projectKey="shuomi-preview-projects-clean-v1:"+scope;
+ const businessKey="shuomi:store-product-snapshot-demo:v1:"+org+":SIM-ADMIN-01";
+ const otherKey="shuomi-preview-projects-clean-v1:other:member";
+ sessionStorage.setItem(projectKey,'[{"id":"old"}]');sessionStorage.setItem(businessKey,"untouched");sessionStorage.setItem(otherKey,"untouched");
+ localStorage.setItem(chatHistoryKey(org,member),'[{"id":"old-chat"}]');localStorage.setItem(activeChatKey(org,member),'{"messages":[]}');
+ expect(prepareAdminEmptyWorkspaceOnce("other","member")).toBe(false);
+ expect(prepareAdminEmptyWorkspaceOnce(org,member)).toBe(true);
+ expect(load(projectKey)).toEqual([]);expect(sessionStorage.getItem(businessKey)).toBe("untouched");expect(sessionStorage.getItem(otherKey)).toBe("untouched");
+ expect(localStorage.getItem(chatHistoryKey(org,member))).toBe("[]");expect(localStorage.getItem(activeChatKey(org,member))).toBeNull();
+ expect(JSON.parse(localStorage.getItem(EMPTY_BACKUP_PREFIX+scope)!).session[projectKey]).toBe('[{"id":"old"}]');
+ sessionStorage.setItem(projectKey,'[{"id":"new"}]');expect(ensureRebuiltDemoSuite(org,member)).toBe(false);expect(load(projectKey)).toEqual([{id:"new"}]);
 });

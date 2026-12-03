@@ -17,7 +17,7 @@ test.beforeEach(async({page,context},info)=>{
   });
   return;
  }
- if(info.title==="new admin demo initializes eight projects once and preserves unmodified business keys")return;
+ if(info.title==="new admin demo initializes eight projects once and preserves unmodified business keys"||info.title==="default workbench starts empty and retains the two requested official entries")return;
  await seedSourceBackedWorkbench(page);
 });
 test("new admin demo initializes eight projects once and preserves unmodified business keys",async({page})=>{
@@ -649,4 +649,17 @@ test("an evaluated pre-start project stays 待启动 until explicit confirmation
  // Viewing and rechecking the plan is not equivalent to starting the project.
  await dialog.getByRole("button",{name:"重新评估"}).click();
  await expect(row.locator('[data-status="待启动"]')).toBeVisible();
+});
+
+test.describe("v12 default administrator clean workspace",()=>{
+ test.use({storageState:{cookies:[],origins:[]}});
+ test("default workbench starts empty and retains the two requested official entries",async({page})=>{
+  await page.goto(root+"/ai/projects/mine");
+  await expect(page.locator('[data-project-showcase="true"]')).toBeVisible();
+  await expect(page.locator('tr[data-project-id]')).toHaveCount(0);
+  const state=await page.evaluate(()=>{const s="SM-ENT-000001:admin";const read=(k:string)=>JSON.parse(sessionStorage.getItem(k)||"null");return {projects:read("shuomi-preview-projects-clean-v1:"+s),tasks:read("shuomi-task-center-clean-v1:"+s),knowledge:read("shuomi-showcase-knowledge-groups-clean-v1:"+s),skills:read("shuomi-preview-personal-skills-clean-v1"),reports:read("shuomi-reports-clean-v1:"+s),backup:!!localStorage.getItem("shuomi:admin-empty-workbench-backup-v12:"+s)}});
+  expect(state).toEqual({projects:[],tasks:[],knowledge:{groups:[],items:[]},skills:[],reports:{groups:[],reports:[]},backup:true});
+  await page.goto(root+"/ai/projects/templates");await expect(page.getByRole("heading",{name:"新品开发与选品",exact:true})).toBeVisible();await expect(page.getByRole("heading",{name:"店铺经营增长",exact:true})).toHaveCount(0);
+  await page.goto(root+"/ai/knowledge/official");await expect(page.getByRole("heading",{name:"电商运营方法",exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"启用",exact:true})).toHaveCount(1);
+ });
 });

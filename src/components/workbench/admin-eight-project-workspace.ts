@@ -94,3 +94,45 @@ export function restoreAdminEightSuiteSnapshot(org:string,member:string):boolean
   return true;
  }catch{return false}
 }
+
+/** v12: reset the admin showcase only. Regression fixtures are opt-in, not default content. */
+export const EMPTY_WORKSPACE_PREFIX="shuomi:admin-empty-workbench-v12:";
+export const EMPTY_BACKUP_PREFIX="shuomi:admin-empty-workbench-backup-v12:";
+export const WORKBENCH_FIXTURE_OPT_IN="shuomi:workbench-test-fixtures-v12";
+export function wantsWorkbenchFixtures(org:string,member:string):boolean{
+ if(!allowed(org,member)||typeof sessionStorage==="undefined"||typeof localStorage==="undefined")return false;
+ return localStorage.getItem(WORKBENCH_FIXTURE_OPT_IN)==="done"||sessionStorage.getItem("shuomi-assessment-demo-opt-in-v11:"+org+":"+member)==="done";
+}
+export function prepareAdminEmptyWorkspaceOnce(org:string,member:string):boolean{
+ if(!allowed(org,member)||typeof sessionStorage==="undefined"||typeof localStorage==="undefined"||wantsWorkbenchFixtures(org,member))return false;
+ const s=scope(org,member),marker=EMPTY_WORKSPACE_PREFIX+s,backup=EMPTY_BACKUP_PREFIX+s;
+ if(sessionStorage.getItem(marker)==="done"&&localStorage.getItem(marker)==="done")return true;
+ const keys=eightWorkspaceKeys(org,member);
+ const replacements=["[]","[]",JSON.stringify({groups:[],items:[]}),"[]","[]",JSON.stringify({groups:[],assignments:{}}),JSON.stringify({groups:[],reports:[]})];
+ const sessionKeys=[...keys,"shuomi-ai-workbench-verified-reset-v8:"+s,"shuomi-independent-archive-repair-v9:"+s,"shuomi-project-multi-state-fixtures-v1:"+s,"shuomi-project-final-acceptance-fixtures-v3:"+s,"shuomi-ai-showcase-empty-v10:"+s,"shuomi:traceable-eight-project-v11:"+s,eightResetKey(org,member),marker];
+ const localKeys=["shuomi-showcase-chat-history-v2:"+s,"shuomi-chat-outcomes-clean-v1:"+s,"shuomi-assessment-demo-v11-durable:"+s,marker];
+ const read=(storage:Storage,all:readonly string[])=>Object.fromEntries(all.map(key=>[key,storage.getItem(key)])) as Record<string,string|null>;
+ const restore=(storage:Storage,entries:Record<string,string|null>)=>{for(const [key,value] of Object.entries(entries)){try{if(value===null)storage.removeItem(key);else storage.setItem(key,value)}catch{}}};
+ const previousSession=read(sessionStorage,sessionKeys),previousLocal=read(localStorage,localKeys);
+ try{
+  const snapshot=JSON.stringify({version:12,org,member,savedAt:new Date().toISOString(),session:previousSession,local:previousLocal});
+  // First durable snapshot plus per-tab recovery copy; never overwrite the first backup.
+  if(localStorage.getItem(backup)===null)localStorage.setItem(backup,snapshot);
+  if(sessionStorage.getItem(backup)===null)sessionStorage.setItem(backup,snapshot);
+  const saved=JSON.parse(localStorage.getItem(backup)||"null");
+  if(saved?.version!==12||saved.org!==org||saved.member!==member||!saved.session||!saved.local)return false;
+  try{
+   if(sessionStorage.getItem(marker)!=="done"){
+    keys.forEach((key,i)=>sessionStorage.setItem(key,replacements[i]!));
+    sessionKeys.slice(keys.length).forEach(key=>sessionStorage.setItem(key,"done"));
+   }
+   if(localStorage.getItem(marker)!=="done"){
+    localStorage.setItem(localKeys[0]!,"[]");
+    localStorage.removeItem(localKeys[1]!);
+    localStorage.removeItem(localKeys[2]!);
+    localStorage.setItem(marker,"done");
+   }
+  }catch(error){restore(sessionStorage,previousSession);restore(localStorage,previousLocal);throw error}
+  return true;
+ }catch{return false}
+}

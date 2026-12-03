@@ -4,6 +4,6 @@ export default defineConfig({
  timeout:90000,expect:{timeout:12000},retries:0,reporter:"line",
  // Existing regression scenarios deliberately start with an already-initialized empty demo workspace.
  // The fresh-browser automatic initialization tests explicitly override this storage state.
- use:{storageState:{cookies:[],origins:[{origin:"http://127.0.0.1:4173",localStorage:[{name:"shuomi-assessment-demo-v11-durable:SM-ENT-000001:admin",value:JSON.stringify({version:1,collections:{projects:[],tasks:[],knowledge:[],skills:[],reports:[]}})}]}]},baseURL:"http://127.0.0.1:4173",screenshot:"only-on-failure",trace:"retain-on-failure",...devices["Desktop Chrome"]},
+ use:{storageState:{cookies:[],origins:[{origin:"http://127.0.0.1:4173",localStorage:[{name:"shuomi:workbench-test-fixtures-v12",value:"done"},{name:"shuomi-assessment-demo-v11-durable:SM-ENT-000001:admin",value:JSON.stringify({version:1,collections:{projects:[],tasks:[],knowledge:[],skills:[],reports:[]}})}]}]},baseURL:"http://127.0.0.1:4173",screenshot:"only-on-failure",trace:"retain-on-failure",...devices["Desktop Chrome"]},
  webServer:{command:"pnpm exec vite preview --config vite.pages.config.ts --host 127.0.0.1 --port 4173",url:"http://127.0.0.1:4173/shuomi/",reuseExistingServer:false,timeout:45000},
 });

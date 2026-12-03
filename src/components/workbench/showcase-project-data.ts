@@ -138,10 +138,7 @@ export const demoProjectTasks:DemoProjectTask[]=[
  {id:"demo-task-market-summary",resourceIds:["demo-knowledge-research","demo-report-market"],projectId:"demo-project-market-research",name:"选品阶段复盘与归档",description:"保存演示结论；完整报告尚待真实数据来源",scope:"美国站 新品调研",state:"completed",time:"演示已归档",progress:100,result:"演示归档记录完成；未生成真实市场调查报告"}
 ];
 export const projectTemplates=[
-{name:"店铺经营增长",category:"店铺经营",description:"结合经营诊断、商品优化与复盘，围绕店铺目标组织持续改进任务。",milestones:["经营诊断","优化计划","效果复盘"]},
-{name:"新品开发与选品",category:"商品开发",description:"从市场机会、选品验证到上新准备，集中管理商品开发过程与阶段成果。",milestones:["市场机会","选品验证","上新准备"]},
-{name:"商品内容优化",category:"商品优化",description:"围绕标题、图片及详情文案梳理任务，记录内容优化与审核发布进度。",milestones:["资料检查","内容优化","审核发布"]},
-{name:"跨境 OPC 创业",category:"OPC创业",description:"梳理创业目标、平台与商品方向，将启动准备和阶段验证纳入项目。",milestones:["创业规划","启动准备","阶段验证"]}
+{name:"新品开发与选品",category:"商品开发",description:"从市场机会、选品验证到上新准备，集中管理商品开发过程与阶段成果。",milestones:["市场机会","选品验证","上新准备"]}
 ] as const;
 const seed:PreviewProject[]=[];
 const projectKey=(org:string,member:string)=>KEY+":"+encodeURIComponent(org)+":"+encodeURIComponent(member);

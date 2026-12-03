@@ -4,7 +4,7 @@ import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {readBusinessSourceRecords,type BusinessSourceRecord} from "./project-business-source";
 import type {ExecutionStepRecord} from "./task-execution-steps";
 import {activeChatKey,chatHistoryKey} from "./showcase-chat-history";
-import {prepareAdminEightSuiteOnce,eightResetKey} from "./admin-eight-project-workspace";
+import {prepareAdminEightSuiteOnce,eightResetKey,prepareAdminEmptyWorkspaceOnce,wantsWorkbenchFixtures} from "./admin-eight-project-workspace";
 import type {PreviewProject,ProjectResourceLink,ProjectFinalAcceptance} from "./showcase-project-data";
 import type {ShowcaseTask,ProjectResourceSnapshot} from "./showcase-task-center";
 import type {KnowledgeItem} from "./showcase-knowledge-groups";
@@ -65,6 +65,7 @@ export function repairLegacyIndependentArchive(task:ShowcaseTask):ShowcaseTask{
  * Real store, product, and order records are intentionally preserved. */
 export function ensureCleanProjectTaskWorkspace(org:string,member:string):void{
  if(typeof sessionStorage==="undefined"||org!==ORG||member!==MEMBER)return;
+ if(!wantsWorkbenchFixtures(org,member)){prepareAdminEmptyWorkspaceOnce(org,member);return;}
  if(!prepareAdminEightSuiteOnce(org,member))return;
  const scope=encodeURIComponent(org)+":"+encodeURIComponent(member);
  const suffix=org==="SM-ENT-000001"&&member==="admin"?"":":"+scope;
@@ -145,6 +146,7 @@ export function clearLegacyAIShowcaseOnce(org:string,member:string):boolean{
 
 export function ensureRebuiltDemoSuite(org:string,member:string):boolean{
  if(org!==ORG||member!==MEMBER||typeof sessionStorage==="undefined")return false;
+ if(!wantsWorkbenchFixtures(org,member)){prepareAdminEmptyWorkspaceOnce(org,member);return false;}
  if(!prepareAdminEightSuiteOnce(org,member))return false;
  ensureCleanProjectTaskWorkspace(org,member);
  const marker=rebuiltSuiteKey(org,member);
