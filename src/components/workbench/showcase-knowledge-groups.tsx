@@ -130,6 +130,13 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse,archived
   return {title:match?.[1]||"知识内容",body:part.replace(/^【[^】]+】\s*/,"").trim()};
  }).filter(part=>part.body)||[];
  const editItem=state.items.find(x=>x.id===editor);
+ const editKnowledgeInChat=(item:KnowledgeItem)=>{
+  try{
+   const original=item.definition?.kind==="knowledge"?item.definition:decodeResourceText("knowledge",item.name,item.description);
+   router.push(resourceEditPath(organizationId,memberId,{kind:"knowledge",id:item.id,version:versionNumber(item),original,draft:original,group:item.group}));
+   setMore(null);
+  }catch{setNotice("无法打开硕米 Chat 修改，请检查当前浏览器的会话存储权限");}
+ };
  const updateItem=(item:KnowledgeItem,changes:Partial<KnowledgeItem>,message:string)=>save({...state,items:state.items.map(x=>x.id===item.id?{...x,...changes,updated:Date.now()}:x)},message);
  const countKnowledgeUsers=(id:string)=>activeResourceUsage(organizationId,memberId,"knowledge",id);
  const managedVersions=state.items.find(x=>x.id===versionPanel);
@@ -166,7 +173,7 @@ export function KnowledgeGroupManager({organizationId,memberId,onBrowse,archived
       <button type="button" aria-label={item.name+"的更多操作"} aria-expanded={more===item.id} aria-haspopup="menu" onClick={()=>{setMore(more===item.id?null:item.id);setMoveTarget(item.group)}}>更多</button>
       {more===item.id&&<div role="menu" aria-label={item.name+"的操作"} className={styles.knowledgeMoreMenu}>
        <button type="button" role="menuitem" onClick={()=>{setReading(item.id);setMore(null)}}>查看知识</button>
-       {item.origin==="我的"&&<button type="button" role="menuitem" onClick={()=>{setEditor(item.id);setEditName(item.name);setEditSections((item.definition?.kind==="knowledge"?item.definition:decodeResourceText("knowledge",item.name,item.description)).fields.map(field=>({key:field.key,title:field.label,body:field.value})));setEditGroup(item.group);setEditError("");setMore(null)}}>编辑知识</button>}
+       {item.origin==="我的"&&<button type="button" role="menuitem" onClick={()=>editKnowledgeInChat(item)}>编辑知识</button>}
        <button type="button" role="menuitem" onClick={()=>{setVersionPanel(item.id);setHistoryPage(1);setMore(null)}}>版本记录</button>
        <button type="button" role="menuitem" onClick={()=>{setMoveTarget(item.group);setNewMoveKnowledgeGroup("");setMoveKnowledgeError("");setMoveKnowledgeId(item.id);setMore(null)}}>移动分组</button>
        {item.origin==="我的"&&<><div className={styles.knowledgeMenuDivider}/><button type="button" role="menuitem" className={styles.knowledgeMenuDanger} onClick={()=>{setRemoveKnowledgeId(item.id);setMore(null)}}>归档</button></>}

@@ -115,9 +115,13 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  useEffect(()=>{if(intro&&!dialog.current?.open)dialog.current?.showModal();else if(!intro&&dialog.current?.open)dialog.current.close()},[intro]);
  const go=(p:string)=>{const href=root+(p?"/"+p:"");if(onSectionSelect)onSectionSelect(href);else router.push(href+"?preview=1")};
  const openSkillEditor=(name:string)=>{
-  const skill=personal.find(item=>item.name===name);if(!skill)return;
-  setEditSkillId(skill.id||skill.name);setEditSkillName(skill.name);
-  setEditParts((skill.definition?.kind==="skill"?skill.definition:decodeResourceText("skill",skill.name,skill.description)).fields.map(field=>({key:field.key,title:field.label,body:field.value})));setEditError("");setMoreSkill(null);setDetailSkill(null);
+  const selected=personal.find(item=>item.name===name&&!item.archivedAt);
+  if(!selected){setGroupNotice("未找到可修改的我的技能");return;}
+  try{
+   const original=selected.definition?.kind==="skill"?selected.definition:decodeResourceText("skill",selected.name,selected.description);
+   router.push(resourceEditPath(organizationId,memberId,{kind:"skill",id:selected.id||selected.name,version:versionNumber(selected),original,draft:original}));
+   setMoreSkill(null);setDetailSkill(null);
+  }catch{setGroupNotice("无法打开硕米 Chat 修改，请检查当前浏览器的会话存储权限");}
  };
  const saveSkillEdit=()=>{
   if(!editingSkill)return;const name=editSkillName.trim();
@@ -161,7 +165,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
   const next=personal.filter(item=>item!==skill);
   try{sessionStorage.setItem(scopedKey(personalKey,organizationId,memberId),JSON.stringify(next));setPersonal(next);setGroupNotice("已永久删除技能");setDeleteArchivedSkill(null);window.dispatchEvent(new CustomEvent("shuomi-skills-changed",{detail:{organizationId,memberId}}))}catch{setGroupNotice("删除失败")}
  };
- const chat=(mode:string,name="")=>{const skill=personal.find(item=>item.name===name);router.push("/workbench/ai/chat/new?preview=1&skillMode="+mode+"&skill="+encodeURIComponent(name)+(skill?.id?"&skillId="+encodeURIComponent(skill.id):""))};
+ const chat=(mode:string,name="")=>{if(mode==="edit"){openSkillEditor(name);return;}const skill=personal.find(item=>item.name===name);router.push("/workbench/ai/chat/new?preview=1&skillMode="+mode+"&skill="+encodeURIComponent(name)+(skill?.id?"&skillId="+encodeURIComponent(skill.id):""))};
  const toggle=(name:string)=>{const next=enabled.includes(name)?enabled.filter(x=>x!==name):[...enabled,name];setEnabled(next);try{sessionStorage.setItem(scopedKey(enabledKey,organizationId,memberId),JSON.stringify(next))}catch{}};
  const commitGroups=(next:SkillGroups,notice:string)=>{try{saveSkillGroups(organizationId,memberId,next);setGroupState(next);setGroupNotice(notice)}catch{setGroupNotice("保存分组失败，请检查浏览器存储权限")}};
  const addGroup=()=>{const n=groupDraft.trim();if(!n||n.length>40||groupState.groups.includes(n))return;commitGroups({...groupState,groups:[...groupState.groups,n]},"分组已创建");setGroupDraft("")};

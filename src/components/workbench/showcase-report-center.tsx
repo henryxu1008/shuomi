@@ -207,7 +207,11 @@ export function ShowcaseReportCenter({pathname,organizationId,memberId,tabNaviga
  const save=(next:ReportStore,message:string):boolean=>{try{writePreviewReports(organizationId,memberId,next);setStore(next);setNotice(message);return true}catch{setNotice("演示数据保存失败，请检查浏览器存储权限");return false}};
  const updateReport=(id:string,changes:Partial<PreviewReport>)=>save({...store,reports:store.reports.map(r=>r.id===id?{...r,...changes}:r)},"已更新报告");
  const beginReportEdit=(report:PreviewReport)=>{
-  setDetail(null);setEditReportId(report.id);setEditReportTitle(report.title);setEditReportDefinition(report.definition?.kind==="report"?report.definition:decodeResourceText("report",report.title,parseReportSections(report.summary).map(section=>"【"+section.heading.replace(/[【】]/g,"")+"】\n"+section.body).join("\n\n")));setEditReportError("");
+  try{
+   const original=report.definition?.kind==="report"?report.definition:decodeResourceText("report",report.title,report.summary);
+   router.push(resourceEditPath(organizationId,memberId,{kind:"report",id:report.id,version:versionNumber({name:report.title,description:report.summary,version:report.version}),original,draft:original}));
+   setDetail(null);setMoreId(null);
+  }catch{setNotice("无法打开硕米 Chat 修改，请检查当前浏览器的会话存储权限");}
  };
  const saveReportEdit=()=>{
   if(!editReportId)return;

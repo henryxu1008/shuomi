@@ -803,6 +803,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       const errors=validateResourceDefinition(definition);
       if(errors.length){onAction(errors.join("；"));return false;}
       const description=encodeResourceDefinition(definition);
+      if(definition.title===target.original.title&&description===encodeResourceDefinition(target.original)){
+       onAction("当前草稿与原版本相同，请先提出修改要求或在草稿中修改内容");
+       setKnowledgeDraftError("内容未发生变化，未生成新版本");
+       return false;
+      }
       try{
        let savedVersion=target.version;
        if(target.kind==="knowledge"){
@@ -1121,6 +1126,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         </div>
         <label className={styles.srOnly} htmlFor="chat-new-prompt">描述你的业务目标</label>
         <textarea id="chat-new-prompt" maxLength={2000} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submit(); } }} placeholder={resourceEdit?"请输入希望修改的内容…":modeIndex===0?"向硕米提问，或描述你想完成的任务…":mode.placeholder} />
+        {resourceEdit&&<div className={styles.selectedTags} data-edit-reference={resourceEdit.kind}><span>已引用{resourceEditLabel(resourceEdit.kind)} · {resourceEdit.original.title} · V{resourceEdit.version}</span></div>}
         {(selectedResources.length > 0 || selectedStores.length > 0 || files.length > 0) && <div className={styles.selectedTags}>
           {selectedStores.map(item => <span key={`store-${item}`}>店铺 · {item}<button aria-label={`移除${item}`} onClick={() => setSelectedStores(selectedStores.filter(value => value !== item))}>×</button></span>)}
           {selectedResources.map(item => <span key={`resource-${item}`}>资源 · {chatResourceName(resourceCatalog,item)}{!findChatResource(resourceCatalog,item)?.available?"（不可用）":""}<button aria-label={`移除${chatResourceName(resourceCatalog,item)}`} onClick={() => setSelectedResources(selectedResources.filter(value => value !== item))}>×</button></span>)}
