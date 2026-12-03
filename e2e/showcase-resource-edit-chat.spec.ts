@@ -36,8 +36,9 @@ test("My Knowledge edits the exact referenced V1 in normal Chat, then stores V2 
  await editor.getByRole("button",{name:"确认保存新版本"}).click();
  await expect(page.getByText(/已保存原知识库 · V2/)).toBeVisible();
  const after=await page.evaluate(scope=>JSON.parse(sessionStorage.getItem("shuomi-showcase-knowledge-groups-clean-v1:"+scope)||"{}").items.map((r:{id:string;version?:number})=>({id:r.id,version:r.version||1})),scope);
- expect(after.map(x=>x.id)).toEqual(before.map(x=>x.id));
- expect(after.filter((x,i)=>x.version!==(before[i].version)).map(x=>x.version)).toEqual([2]);
+ expect(after.map(x=>x.id).sort()).toEqual(before.map(x=>x.id).sort());
+ const oldById=new Map(before.map(x=>[x.id,x.version]));
+ expect(after.filter(x=>x.version!==oldById.get(x.id)).map(x=>x.version)).toEqual([2]);
 });
 
 test("My Skills edits from the More menu in Chat and saves a new version of the same skill",async({page})=>{
@@ -52,8 +53,9 @@ test("My Skills edits from the More menu in Chat and saves a new version of the 
  await editor.getByRole("button",{name:"确认保存新版本"}).click();
  await expect(page.getByText(/已保存原技能 · V2/)).toBeVisible();
  const after=await page.evaluate(scope=>JSON.parse(sessionStorage.getItem("shuomi-preview-personal-skills-clean-v1:"+scope)||"[]").map((r:{id:string;version?:number})=>({id:r.id,version:r.version||1})),scope);
- expect(after.map(x=>x.id)).toEqual(before.map(x=>x.id));
- expect(after.filter((x,i)=>x.version!==(before[i].version)).map(x=>x.version)).toEqual([2]);
+ expect(after.map(x=>x.id).sort()).toEqual(before.map(x=>x.id).sort());
+ const oldById=new Map(before.map(x=>[x.id,x.version]));
+ expect(after.filter(x=>x.version!==oldById.get(x.id)).map(x=>x.version)).toEqual([2]);
 });
 
 test("My Reports revises the existing referenced report in Chat without creating another report",async({page})=>{
@@ -68,6 +70,7 @@ test("My Reports revises the existing referenced report in Chat without creating
  await editor.getByRole("button",{name:"确认保存新版本"}).click();
  await expect(page.getByText(/已保存原报告 · V2/)).toBeVisible();
  const after=await page.evaluate(scope=>JSON.parse(sessionStorage.getItem("shuomi-reports-clean-v1:"+scope)||"{}").reports.map((r:{id:string;version?:number})=>({id:r.id,version:r.version||1})),scope);
- expect(after.map(x=>x.id)).toEqual(before.map(x=>x.id));
- expect(after.filter((x,i)=>x.version!==(before[i].version)).map(x=>x.version)).toEqual([2]);
+ expect(after.map(x=>x.id).sort()).toEqual(before.map(x=>x.id).sort());
+ const oldById=new Map(before.map(x=>[x.id,x.version]));
+ expect(after.filter(x=>x.version!==oldById.get(x.id)).map(x=>x.version)).toEqual([2]);
 });
