@@ -276,3 +276,17 @@
 .taskDetailColumns{min-height:0;grid-template-columns:minmax(200px,1fr) minmax(300px,1.75fr) minmax(230px,1.15fr)}
 .resourceRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:center;font-size:13px;overflow-wrap:anywhere}.resourceRow>strong{grid-column:1/-1}.modal .resourceRow>button{min-height:30px;padding:3px 8px;font-size:12px;white-space:nowrap}.recordBody{display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
 @media(max-width:940px){.taskDetailColumns{grid-template-columns:1fr}}@media(max-width:700px){.guideSteps{grid-template-columns:1fr}}
+
+/* Keep the existing table density and theme. Separate task ownership from the
+   shop scope, using the same grid tracks for headers and every task row. */
+.root .columns[data-task-columns="standard"],
+.root .taskRow[data-task-columns="standard"]{
+ grid-template-columns:minmax(200px,2.2fr) minmax(185px,1.5fr) minmax(135px,1.15fr) minmax(140px,1.05fr) minmax(115px,.9fr) minmax(115px,.9fr)!important;
+ min-width:1050px;
+}
+.root .columns[data-task-columns="scheduled"],
+.root .taskRow[data-task-columns="scheduled"]{
+ grid-template-columns:minmax(195px,2.15fr) minmax(180px,1.4fr) minmax(125px,1.1fr) minmax(140px,1fr) minmax(110px,.9fr) minmax(140px,1.1fr) minmax(105px,.85fr)!important;
+ min-width:1190px;
+}
+.root .projectCell{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

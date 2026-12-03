@@ -1,4 +1,5 @@
 import {expect,test} from "@playwright/test";
+import {seedSourceBackedWorkbench} from "./helpers/source-backed-workbench";
 async function taskAction(row:import("@playwright/test").Locator,name?:string){
  const menu=row.locator("details");
  if(await menu.count()&&await menu.getAttribute("open")===null)await menu.locator("summary").click();
@@ -229,3 +230,50 @@ test("new task opens the task-specific new Chat conversation and keeps task guid
  expect(await read()).toMatchObject({evaluationAwaitingConfirmation:true,state:"pending",progress:0});
  await dialog.getByRole("button",{name:"确认执行方案",exact:true}).click();await expect.poll(async()=> (await read()).evaluationAwaitingConfirmation).toBe(false);expect(await read()).toMatchObject({state:"pending",progress:0});
  });
+
+test("task tables display a separate associated project column and search tasks by project name",async({page})=>{
+ await seedSourceBackedWorkbench(page);
+ await page.setViewportSize({width:1800,height:1000});
+ const project=await page.evaluate(()=>{
+  const key="shuomi-preview-projects-clean-v1:SM-ENT-000001:admin";
+  const projects=JSON.parse(sessionStorage.getItem(key)||"[]");
+  const selected=projects.find((row:{id:string;name:string})=>row.id&&row.name);
+  if(!selected)throw Error("No project exists in the seeded task test scope");
+  const taskKey="shuomi-task-center-clean-v1:SM-ENT-000001:admin";
+  const tasks=JSON.parse(sessionStorage.getItem(taskKey)||"[]");
+  const common={description:"任务列表的项目关联检索测试",scope:"测试店铺",time:"模拟",state:"completed",startedAt:"2026-12-02T13:00:00.000Z"};
+  tasks.unshift({...common,id:"task-search-independent",name:"项目检索测试独立任务"});
+  tasks.unshift({...common,id:"task-search-associated",name:"项目检索测试关联任务",projectId:selected.id});
+  sessionStorage.setItem(taskKey,JSON.stringify(tasks));
+  return {id:selected.id,name:selected.name};
+ });
+ await page.goto("/shuomi/#/workbench/ai/tasks/completed");
+ const heading=page.locator('[data-task-columns="standard"][class*="taskColumns"]');
+ const row=page.locator('[data-task-state="completed"][data-associated-project="'+project.id+'"]').filter({hasText:"项目检索测试关联任务"});
+ await expect(heading).toBeVisible();
+ await expect(heading.locator("b")).toHaveText(["任务名称","关联项目","关联范围","开始时间","执行状态","操作"]);
+ await expect(row.locator('[class*="projectCell"]')).toHaveText(project.name);
+ await expect(row.locator('[class*="scopeCell"]')).toHaveText("无关联");
+ const independent=page.locator('[data-task-state="completed"][data-associated-project="none"]').filter({hasText:"项目检索测试独立任务"});
+ await expect(independent.locator('[class*="projectCell"]')).toHaveText("无关联");
+ const tracks=await heading.evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(" ").length);
+ const rowTracks=await row.evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(" ").length);
+ expect(tracks).toBe(6);expect(rowTracks).toBe(tracks);
+ const box=page.getByRole("textbox",{name:"搜索任务名称、店铺或项目"});
+ await box.fill(project.name);
+ await page.getByRole("button",{name:"确定",exact:true}).click();
+ await expect(row).toBeVisible();
+ await expect(independent).toHaveCount(0);
+ const matches=page.locator('[data-task-state="completed"]');
+ expect(await matches.count()).toBeGreaterThanOrEqual(1);
+ for(const ref of await matches.all())expect(await ref.getAttribute("data-associated-project")).toBe(project.id);
+ await box.fill("项目检索测试独立任务");await page.getByRole("button",{name:"确定",exact:true}).click();
+ await expect(independent).toBeVisible();
+ await expect(row).toHaveCount(0);
+ await page.goto("/shuomi/#/workbench/ai/tasks/scheduled");
+ const scheduleHeading=page.locator('[data-task-columns="scheduled"][class*="taskColumns"]');
+ await expect(scheduleHeading.locator("b")).toHaveText(["计划名称与周期","关联项目","关联范围","开始时间","计划状态","下次执行","操作"]);
+ await expect(page.locator('[data-task-columns="scheduled"][class*="taskRow"]').first()).toBeVisible();
+ const scheduleTracks=await scheduleHeading.evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(" ").length);
+ expect(scheduleTracks).toBe(7);
+});
