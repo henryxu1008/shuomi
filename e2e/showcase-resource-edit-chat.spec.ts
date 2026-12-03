@@ -26,6 +26,11 @@ test("My Knowledge edits the exact referenced V1 in normal Chat, then stores V2 
  const before=await page.evaluate(scope=>JSON.parse(sessionStorage.getItem("shuomi-showcase-knowledge-groups-clean-v1:"+scope)||"{}").items.map((r:{id:string;version?:number})=>({id:r.id,version:r.version||1})) as Array<{id:string;version:number}>,scope);
  await page.getByRole("button",{name:/的更多操作/}).first().click();
  await page.getByRole("menuitem",{name:"编辑知识",exact:true}).click();
+ const localEditor=page.getByRole("dialog",{name:"编辑知识内容",exact:true});
+ await expect(localEditor).toBeVisible();
+ await expect(page).toHaveURL(root+"/ai/knowledge/mine");
+ await expect(localEditor.getByRole("textbox",{name:"知识库名称",exact:true})).not.toHaveValue("");
+ await localEditor.getByRole("button",{name:"去硕米 Chat 修改",exact:true}).click();
  await editInChat(page,"knowledge","请更新这份知识库的正文，保留来源信息和原有适用范围。");
  const editor=page.getByRole("dialog",{name:"知识条目编辑与审核"});
  await expect(editor).toBeVisible();
@@ -41,11 +46,16 @@ test("My Knowledge edits the exact referenced V1 in normal Chat, then stores V2 
  expect(after.filter(x=>x.version!==oldById.get(x.id)).map(x=>x.version)).toEqual([2]);
 });
 
-test("My Skills edits from the More menu in Chat and saves a new version of the same skill",async({page})=>{
+test("My Skills opens its local editor before optional Chat revision and saves a new version of the same skill",async({page})=>{
  await page.goto(root+"/agents/skills/mine");
  const before=await page.evaluate(scope=>JSON.parse(sessionStorage.getItem("shuomi-preview-personal-skills-clean-v1")||"[]").map((r:{id:string;version?:number})=>({id:r.id,version:r.version||1})) as Array<{id:string;version:number}>,scope);
  await page.getByRole("button",{name:/的更多操作/}).first().click();
  await page.getByRole("menuitem",{name:"编辑技能",exact:true}).click();
+ const localEditor=page.getByRole("dialog",{name:"编辑技能内容",exact:true});
+ await expect(localEditor).toBeVisible();
+ await expect(page).toHaveURL(root+"/agents/skills/mine");
+ await expect(localEditor.getByRole("textbox",{name:"技能名称",exact:true})).not.toHaveValue("");
+ await localEditor.getByRole("button",{name:"去硕米 Chat 修改",exact:true}).click();
  await editInChat(page,"skill","请完善技能的验收规则，其他输入输出及执行边界不要修改。");
  const editor=page.getByRole("dialog",{name:"技能定义编辑与审核"});
  await expect(editor).toBeVisible();
@@ -63,6 +73,11 @@ test("My Reports revises the existing referenced report in Chat without creating
  const before=await page.evaluate(scope=>JSON.parse(sessionStorage.getItem("shuomi-reports-clean-v1:"+scope)||"{}").reports.map((r:{id:string;version?:number})=>({id:r.id,version:r.version||1})) as Array<{id:string;version:number}>,scope);
  await page.getByRole("button",{name:/的更多操作/}).first().click();
  await page.getByRole("menuitem",{name:"修订报告",exact:true}).click();
+ const localEditor=page.getByRole("dialog",{name:"修改报告",exact:true});
+ await expect(localEditor).toBeVisible();
+ await expect(page).toHaveURL(root+"/ai/reports/all");
+ await expect(localEditor.getByRole("textbox",{name:"编辑报告名称",exact:true})).not.toHaveValue("");
+ await localEditor.getByRole("button",{name:"去硕米 Chat 修改",exact:true}).click();
  await editInChat(page,"report","请改善报告结论和建议部分，保留原始证据和所有数据来源。");
  const editor=page.getByRole("dialog",{name:"报告编辑与审核"});
  await expect(editor).toBeVisible();
@@ -74,3 +89,16 @@ test("My Reports revises the existing referenced report in Chat without creating
  const oldById=new Map(before.map(x=>[x.id,x.version]));
  expect(after.filter(x=>x.version!==oldById.get(x.id)).map(x=>x.version)).toEqual([2]);
 });
+
+ test("resource editors retain local manual save and never require Chat",async({page})=>{
+  for(const [path,menu,dialogName,field,save] of [
+   ["/ai/knowledge/mine","编辑知识","编辑知识内容","第1章节正文","保存修改"],
+   ["/agents/skills/mine","编辑技能","编辑技能内容","技能","保存修改"],
+   ["/ai/reports/all","修订报告","修改报告","报告章节正文0","保存修订"]
+  ]){
+   await page.goto(root+path);await page.getByRole("button",{name:/的更多操作/}).first().click();await page.getByRole("menuitem",{name:menu,exact:true}).click();
+   const dialog=page.getByRole("dialog",{name:dialogName,exact:true});await expect(dialog).toBeVisible();
+   const body=dialog.locator("textarea").first();await expect(body).toBeVisible();const original=await body.inputValue();await body.fill(original+"\n手动修订：执行前核对原始资料。");
+   await dialog.getByRole("button",{name:save,exact:true}).click();await expect(dialog).toHaveCount(0);await expect(page).toHaveURL(root+path);
+  }
+ });

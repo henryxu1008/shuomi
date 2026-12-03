@@ -117,11 +117,8 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const openSkillEditor=(name:string)=>{
   const selected=personal.find(item=>item.name===name&&!item.archivedAt);
   if(!selected){setGroupNotice("未找到可修改的我的技能");return;}
-  try{
-   const original=selected.definition?.kind==="skill"?selected.definition:decodeResourceText("skill",selected.name,selected.description);
-   router.push(resourceEditPath(organizationId,memberId,{kind:"skill",id:selected.id||selected.name,version:versionNumber(selected),original,draft:original}));
-   setMoreSkill(null);setDetailSkill(null);
-  }catch{setGroupNotice("无法打开硕米 Chat 修改，请检查当前浏览器的会话存储权限");}
+  const original=selected.definition?.kind==="skill"?selected.definition:decodeResourceText("skill",selected.name,selected.description);
+  setEditSkillId(selected.id||selected.name);setEditSkillName(selected.name);setEditParts(original.fields.map(field=>({key:field.key,title:field.label,body:field.value})));setEditError("");setMoreSkill(null);setDetailSkill(null);
  };
  const saveSkillEdit=()=>{
   if(!editingSkill)return;const name=editSkillName.trim();
