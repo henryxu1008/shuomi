@@ -40,7 +40,7 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await page.goto(base+"/ai/projects/active");
  const row=page.locator("tr").filter({hasText:"演示增长项目"});
  await expect(row).toBeVisible();
- await expect(row.getByText("评估中",{exact:true})).toBeVisible();
+ await expect(row.getByText("待启动",{exact:true})).toBeVisible();
  await expect(row.getByRole("button")).toHaveCount(1);
  await projectAction(row,"查看详情");
  const detail=page.getByRole("dialog",{name:"项目详情"});
