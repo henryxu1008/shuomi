@@ -536,7 +536,7 @@ test("explicit assessment demo preserves current records and restores changed de
 
 });
 
-test("project assessment has consistent three-column panels and no oversized lower blank",async({page})=>{
+test("explicit assessment demo project has consistent three-column panels and no oversized lower blank",async({page})=>{
  await page.setViewportSize({width:1600,height:900});
  await openProjects(page);
  await page.locator('tr[data-project-id="assessment-v11-project-assessment"]').getByRole("button",{name:"查看详情"}).click();
@@ -558,7 +558,7 @@ test("project assessment has consistent three-column panels and no oversized low
  await expect(dialog.getByRole("button",{name:"重新评估"})).toBeVisible();
 });
 
-test("running project footer groups close, management and edit buttons together",async({page})=>{
+test("explicit assessment demo running project footer groups close, management and edit buttons together",async({page})=>{
  await page.setViewportSize({width:1480,height:880});
  await openProjects(page);
  await page.locator('tr[data-project-id="assessment-v11-project-running"]').getByRole("button",{name:"查看详情"}).click();
