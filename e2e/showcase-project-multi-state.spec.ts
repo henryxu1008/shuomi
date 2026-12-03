@@ -535,3 +535,91 @@ test("explicit assessment demo preserves current records and restores changed de
 });
 
 });
+
+test("project assessment has consistent three-column panels and no oversized lower blank",async({page})=>{
+ await page.setViewportSize({width:1600,height:900});
+ await openProjects(page);
+ await page.locator('tr[data-project-id="assessment-v11-project-assessment"]').getByRole("button",{name:"查看详情"}).click();
+ const dialog=page.getByRole("dialog",{name:"项目详情"});
+ const evaluation=dialog.locator('[data-evaluation-layout="three"]');
+ await expect(evaluation).toBeVisible();
+ const panels=evaluation.locator('[class*="columns"] > *');
+ await expect(panels).toHaveCount(3);
+ const geometries=await panels.evaluateAll(nodes=>nodes.map(node=>{
+  const style=getComputedStyle(node),r=node.getBoundingClientRect();
+  return {top:r.top,left:r.left,width:r.width,border:style.borderTopWidth,radius:style.borderTopLeftRadius,bg:style.backgroundColor};
+ }));
+ expect(geometries.every(x=>x.border!=="0px"&&x.radius!=="0px"&&x.bg!=="rgba(0, 0, 0, 0)")).toBe(true);
+ expect(new Set(geometries.map(x=>x.bg)).size).toBe(1);
+ expect(Math.max(...geometries.map(x=>x.top))-Math.min(...geometries.map(x=>x.top))).toBeLessThan(3);
+ const modal=await dialog.boundingBox();
+ expect(modal).not.toBeNull();
+ expect(modal!.height).toBeLessThan(790);
+ await expect(dialog.getByRole("button",{name:"重新评估"})).toBeVisible();
+});
+
+test("running project footer groups close, management and edit buttons together",async({page})=>{
+ await page.setViewportSize({width:1480,height:880});
+ await openProjects(page);
+ await page.locator('tr[data-project-id="assessment-v11-project-running"]').getByRole("button",{name:"查看详情"}).click();
+ const dialog=page.getByRole("dialog",{name:"项目详情"});
+ const actions=dialog.locator('[class*="projectDialogActions"]');
+ await expect(actions).toBeVisible();
+ const buttons=[
+  actions.getByRole("button",{name:"关闭",exact:true}),
+  actions.getByRole("button",{name:"项目管理",exact:true}),
+  actions.getByRole("button",{name:"修改项目",exact:true})
+ ];
+ for(const button of buttons)await expect(button).toBeVisible();
+ const rects=await Promise.all(buttons.map(b=>b.boundingBox()));
+ for(let index=1;index<rects.length;index++){
+  expect(rects[index]!.x-(rects[index-1]!.x+rects[index-1]!.width)).toBeGreaterThanOrEqual(0);
+  expect(rects[index]!.x-(rects[index-1]!.x+rects[index-1]!.width)).toBeLessThanOrEqual(16);
+ }
+ const footer=dialog.locator('footer[class*="projectDialogFooter"]');
+ const footerRect=await footer.boundingBox();
+ expect((footerRect!.x+footerRect!.width)-(rects[2]!.x+rects[2]!.width)).toBeLessThan(45);
+});
+
+test("stopped unfinished project can be archived and restored without running or erasing tasks",async({page})=>{
+ await openProjects(page);
+ const id="suite-review-project-stopped";
+ const row=page.locator('tr[data-project-id="'+id+'"]');
+ await expect(row.locator('[data-status="已停止"]')).toBeVisible();
+ const before=await page.evaluate(id=>{
+  const tasks=JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")||"[]");
+  return tasks.filter((task:{projectId?:string})=>task.projectId===id).map((task:{id:string;state:string})=>({id:task.id,state:task.state}));
+ },id);
+ expect(before.length).toBeGreaterThan(0);
+ await row.getByRole("button",{name:"查看详情"}).click();
+ const dialog=page.getByRole("dialog",{name:"项目详情"});
+ await dialog.getByRole("button",{name:"项目管理"}).click();
+ const archive=dialog.getByRole("menuitem",{name:"归档项目",exact:true});
+ await expect(archive).toBeVisible();
+ await archive.click();
+ await expect(dialog.getByText(/未完成任务不会被标记为完成/)).toBeVisible();
+ await dialog.getByRole("button",{name:"确认归档"}).click();
+ await expect(row).toHaveCount(0);
+ await page.goto(root+"/ai/projects/archived");
+ const archived=page.locator('tr[data-project-id="'+id+'"]');
+ await expect(archived).toBeVisible();
+ const during=await page.evaluate(id=>{
+  const projects=JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]");
+  const tasks=JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")||"[]");
+  return {project:projects.find((p:{id:string})=>p.id===id),tasks:tasks.filter((t:{projectId?:string})=>t.projectId===id).map((t:{id:string;state:string})=>({id:t.id,state:t.state}))};
+ },id);
+ expect(during.project).toMatchObject({status:"已归档",lifecycle:"stopped"});
+ expect(during.tasks).toEqual(before);
+ await archived.locator("summary").click();
+ await archived.getByRole("button",{name:"恢复项目",exact:true}).click();
+ await dialog.getByRole("button",{name:"确认恢复"}).click();
+ await page.goto(root+"/ai/projects/mine");
+ await expect(page.locator('tr[data-project-id="'+id+'"] [data-status="已停止"]')).toBeVisible();
+ const after=await page.evaluate(id=>{
+  const projects=JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]");
+  const tasks=JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")||"[]");
+  return {project:projects.find((p:{id:string})=>p.id===id),tasks:tasks.filter((t:{projectId?:string})=>t.projectId===id).map((t:{id:string;state:string})=>({id:t.id,state:t.state}))};
+ },id);
+ expect(after.project.lifecycle).toBe("stopped");
+ expect(after.tasks).toEqual(before);
+});

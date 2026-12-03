@@ -11,3 +11,32 @@
 .body[data-evaluation-layout="two"] .columns{grid-template-columns:minmax(280px,1fr) minmax(0,1.5fr)}.body[data-evaluation-layout="two"] .sidebar{grid-row:1/3}.body[data-evaluation-layout="two"] .planColumn,.body[data-evaluation-layout="two"] .results{grid-column:2}
 @media(max-width:1050px){.body[data-evaluation-layout="three"] .columns{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}.body[data-evaluation-layout="three"] .results{grid-column:1/-1}}
 @media(max-width:700px){.body[data-evaluation-layout="three"],.body[data-evaluation-layout="two"]{padding:12px}.body[data-evaluation-layout="three"] .columns,.body[data-evaluation-layout="two"] .columns{grid-template-columns:minmax(0,1fr)}.body[data-evaluation-layout="two"] .sidebar,.body[data-evaluation-layout="two"] .planColumn,.body[data-evaluation-layout="two"] .results{grid-column:auto;grid-row:auto}}
+
+/* The project assessment uses three consistent Vuexy panels; task assessment remains two columns. */
+.body[data-evaluation-layout="three"]{flex:0 1 auto;gap:12px;padding:16px 20px 12px}
+.body[data-evaluation-layout="three"] .columns{align-items:stretch;gap:12px}
+.body[data-evaluation-layout="three"] .sidebar,
+.body[data-evaluation-layout="three"] .planColumn,
+.body[data-evaluation-layout="three"] .results{
+ display:grid;align-content:start;gap:12px;min-width:0;
+ padding:14px;border:1px solid var(--ev-border);border-radius:8px;background:var(--ev-panel);
+}
+.body[data-evaluation-layout="three"] .sectionHead{min-height:28px;align-items:center}
+.body[data-evaluation-layout="three"] .sectionHead h3,
+.body[data-evaluation-layout="three"] .sidebar h3{margin:0;font-size:16px;line-height:1.4}
+.body[data-evaluation-layout="three"] .sectionHead>span{font-size:12px;white-space:nowrap}
+.body[data-evaluation-layout="three"] .goal{padding:0 0 12px}
+.body[data-evaluation-layout="three"] .plan{gap:8px}
+.body[data-evaluation-layout="three"] .plan article,
+.body[data-evaluation-layout="three"] .issue,
+.body[data-evaluation-layout="three"] .empty{background:var(--ev-bg)}
+.body[data-evaluation-layout="three"] .next{margin-top:0;padding-top:12px}
+.body[data-evaluation-layout="three"] .historyDisclosure{padding-top:10px}
+@media(max-width:1050px){.body[data-evaluation-layout="three"] .results{grid-column:1/-1}}
+@media(max-width:700px){
+ .body[data-evaluation-layout="three"]{padding:12px}
+ .body[data-evaluation-layout="three"] .sidebar,
+ .body[data-evaluation-layout="three"] .planColumn,
+ .body[data-evaluation-layout="three"] .results{padding:12px}
+ .body[data-evaluation-layout="three"] .results{grid-column:auto}
+}

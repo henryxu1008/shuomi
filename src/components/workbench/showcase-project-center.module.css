@@ -454,3 +454,21 @@
 
 /* Assessment dialogs size to their actual content. Execution detail dimensions remain unchanged. */
 .projectDialog:has(> [data-evaluation-layout="three"]){height:auto;min-height:0;max-height:min(900px,calc(100dvh - 30px))}.projectDialog:has(> [data-evaluation-layout="three"])>div[data-evaluation-layout="three"]{flex:0 1 auto;min-height:0;overflow:auto}@media(max-width:850px){.projectDialog:has(> [data-evaluation-layout="three"]){max-height:calc(100dvh - 20px)}}
+
+/* Evaluation content determines dialog height; no oversized lower blank area. */
+.projectDialog[open]:has([data-evaluation-layout="three"]){
+ height:fit-content;min-height:0;max-height:calc(100dvh - 32px);
+}
+.projectDialog[open]:has([data-evaluation-layout="three"]) > [data-evaluation-layout="three"]{
+ flex:0 1 auto;overflow:auto;min-height:0;
+}
+/* Close, Project Management, Edit Project remain adjacent at the right edge. */
+.projectDialogFooter .projectDialogActions{
+ display:flex;align-items:center;justify-content:flex-end;gap:8px;
+ flex:0 0 auto;margin-left:auto;flex-wrap:wrap;
+}
+.projectDialogFooter .projectUserEditHint{margin:0;flex:1 1 230px;max-width:none;line-height:1.5}
+@media(max-width:700px){
+ .projectDialogFooter .projectDialogActions{width:100%;justify-content:flex-end}
+ .projectDialogFooter .projectUserEditHint{flex-basis:100%}
+}
