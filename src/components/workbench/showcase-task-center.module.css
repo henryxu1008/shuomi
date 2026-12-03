@@ -294,3 +294,64 @@
 /* Equal available grid width for headers and rows, regardless of intrinsic content. */
 .root .columns[data-task-columns],.root .taskRow[data-task-columns]{width:100%;box-sizing:border-box;justify-self:stretch;margin-inline:0;border-width:1px;border-style:solid;}
 .root .columns[data-task-columns]{border-color:transparent}
+
+/* Project Center parity: independent task detail panels, a visually primary
+   execution column, and the existing light/dark token palette. */
+.modal.detailModal{--detail-surface:#393d55;--detail-background:#2f3349;--detail-border:#52576e;--detail-muted:#acabc1}
+:global(.light) .modal.detailModal{--detail-surface:#f7fafd;--detail-background:#fff;--detail-border:#dfe7ef;--detail-muted:#64768a}
+.modal.detailModal:not(:has([data-evaluation-detail])) .taskDetailColumns{
+ grid-template-columns:minmax(220px,.9fr) minmax(380px,1.75fr) minmax(250px,.95fr);
+ gap:14px;border:0;border-radius:0;min-height:0;overflow:visible;align-items:start;
+}
+.modal.detailModal:not(:has([data-evaluation-detail])) .taskDetailColumn,
+.modal.detailModal:not(:has([data-evaluation-detail])) .taskStepsColumn{
+ min-width:0;max-height:65dvh;overflow:auto;align-content:start;
+ border:1px solid var(--detail-border)!important;border-radius:8px;
+ background:var(--detail-surface);padding:18px;
+}
+.modal.detailModal:not(:has([data-evaluation-detail])) .taskStepsColumn{
+ background:var(--detail-background);min-height:0;
+}
+.modal.detailModal:not(:has([data-evaluation-detail])) .taskDetailColumn h3{
+ font-size:16px;line-height:1.45;font-weight:650;margin:0;
+ padding-bottom:14px;border-bottom:1px solid var(--detail-border);
+}
+.taskDetailGroup{display:grid;gap:10px;min-width:0}
+.taskDetailGroup+.taskDetailGroup{border-top:1px solid var(--detail-border);padding-top:14px}
+.taskDetailGroup h4{font-size:13px;line-height:1.5;font-weight:650;margin:0;color:var(--detail-muted)}
+.modal.detailModal .taskDetailGroup p{margin:0;padding:0;gap:4px;font-size:14px;line-height:1.65}
+.modal.detailModal .taskDetailGroup p>strong{color:var(--detail-muted);font-size:12px;font-weight:600}
+.taskDetailQuiet{color:var(--detail-muted)}
+.taskDetailSummary{display:grid;gap:0;min-width:0}
+.modal.detailModal .taskDetailSummary p{
+ padding:12px 0;margin:0!important;line-height:1.65;font-size:14px;
+ border-bottom:1px solid var(--detail-border);
+}
+.modal.detailModal .taskDetailSummary p:first-child{padding-top:0}
+.modal.detailModal .taskDetailSummary p:last-child{border-bottom:0;padding-bottom:0}
+.modal.detailModal .taskDetailSummary p>strong{font-size:12px;color:var(--detail-muted);font-weight:650}
+.modal.detailModal .resourceRow{
+ grid-template-columns:minmax(0,1fr) auto;align-items:center;
+ gap:6px 10px;padding:9px 0;border-bottom:1px solid var(--detail-border);
+}
+.modal.detailModal .resourceRow>strong{font-size:12px;color:var(--detail-muted)}
+.modal.detailModal .resourceRow>span{font-size:13px;line-height:1.5;min-width:0;overflow-wrap:anywhere}
+.modal.detailModal .resourceRow:last-of-type{border-bottom:0}
+.modal.detailModal:has([data-evaluation-detail]){
+ height:fit-content;min-height:0;max-height:calc(100dvh - 30px);
+}
+.modal.detailModal:has([data-evaluation-detail])>div[data-evaluation-detail]{
+ flex:0 1 auto;min-height:0;overflow:auto;
+}
+@media(max-width:1100px){
+ .modal.detailModal:not(:has([data-evaluation-detail])) .taskDetailColumns{grid-template-columns:minmax(220px,1fr) minmax(350px,1.65fr)}
+ .modal.detailModal:not(:has([data-evaluation-detail])) .taskDetailColumn:last-child{grid-column:1/-1}
+ .modal.detailModal:not(:has([data-evaluation-detail])) .taskDetailColumn,
+ .modal.detailModal:not(:has([data-evaluation-detail])) .taskStepsColumn{max-height:none}
+}
+@media(max-width:750px){
+ .modal.detailModal:not(:has([data-evaluation-detail])) .taskDetailColumns{grid-template-columns:minmax(0,1fr);gap:10px}
+ .modal.detailModal:not(:has([data-evaluation-detail])) .taskDetailColumn:last-child{grid-column:auto}
+ .modal.detailModal:not(:has([data-evaluation-detail])) .taskDetailColumn,
+ .modal.detailModal:not(:has([data-evaluation-detail])) .taskStepsColumn{padding:14px}
+}

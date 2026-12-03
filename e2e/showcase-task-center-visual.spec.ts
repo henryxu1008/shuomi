@@ -65,12 +65,37 @@ test("task center dual theme surfaces, grid alignment and modal visibility",asyn
    await taskAction(row);
    const modal=page.getByRole("dialog");await expect(modal).toBeVisible();
    if(route==="/evaluating"){
+    await expect(modal.locator('[data-evaluation-layout="three"]')).toBeVisible();
+    const assessmentPanels=modal.locator('[data-evaluation-layout="three"] [class*="columns"] > *');
+    await expect(assessmentPanels).toHaveCount(3);
+    const panelStyle=await assessmentPanels.evaluateAll(nodes=>nodes.map(node=>{
+     const r=node.getBoundingClientRect(),style=getComputedStyle(node);
+     return {y:r.top,border:style.borderTopWidth,bg:style.backgroundColor};
+    }));
+    expect(new Set(panelStyle.map(x=>x.bg)).size).toBe(1);
+    expect(panelStyle.every(x=>x.border!=="0px")).toBe(true);
+    expect(Math.max(...panelStyle.map(x=>x.y))-Math.min(...panelStyle.map(x=>x.y))).toBeLessThan(3);
+    await expect(modal.getByRole("heading",{name:"下一步安排",exact:true})).toBeVisible();
+    await expect(modal.locator('[class*="results"] summary').filter({hasText:"评估历史"})).toBeVisible();
     await expect(modal.getByRole("heading",{name:"任务目标",exact:true})).toBeVisible();
     await expect(modal.getByRole("heading",{name:"任务执行步骤",exact:true})).toBeVisible();
     await expect(modal.getByRole("heading",{name:"关联资源",exact:true})).toBeVisible();
     await expect(modal.getByRole("heading",{name:"评估结论",exact:true})).toBeVisible();
     await expect(modal.getByRole("heading",{name:"需要处理的问题",exact:true})).toBeVisible();
     await expect(modal.getByRole("heading",{name:"评估进度",exact:true})).toHaveCount(0);
+   }else{
+    const detailPanels=modal.locator('[class*="taskDetailColumns"] > *');
+    await expect(detailPanels).toHaveCount(3);
+    const geometry=await detailPanels.evaluateAll(nodes=>nodes.map(node=>{
+     const r=node.getBoundingClientRect(),style=getComputedStyle(node);
+     return {left:r.left,right:r.right,top:r.top,border:style.borderTopWidth,radius:style.borderTopLeftRadius};
+    }));
+    expect(geometry.every(x=>x.border!=="0px"&&x.radius!=="0px")).toBe(true);
+    expect(geometry[1].left-geometry[0].right).toBeGreaterThanOrEqual(10);
+    expect(geometry[2].left-geometry[1].right).toBeGreaterThanOrEqual(10);
+    await expect(modal.getByRole("heading",{name:"基础信息",exact:true})).toBeVisible();
+    await expect(modal.getByRole("heading",{name:"任务执行情况",exact:true})).toBeVisible();
+    await expect(modal.locator("[data-task-steps]")).toBeVisible();
    }
    const uncovered=await modal.evaluate(el=>{const r=el.getBoundingClientRect();const top=document.elementFromPoint(r.x+r.width/2,r.y+20);return !!top&&el.contains(top)});
    expect(uncovered).toBeTruthy();
