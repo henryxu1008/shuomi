@@ -94,7 +94,7 @@ test("task center scenario states are reachable without creating unexpected reco
   if(tab==="evaluating"||tab==="completed"||tab==="scheduled")await expect(page.locator('[class*="taskRow"]').first()).toBeVisible();
  }
  const retained=await page.evaluate((scope)=>JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:"+scope)||"[]").length,scope);
- expect(retained).toBe(19);
+ expect(retained).toBe(23);
 });
 
 test("archived project has guarded delete entry",async({page})=>{
@@ -242,8 +242,8 @@ test("archived stand-alone task can be restored and removed without touching pro
  page.once("dialog",dialog=>dialog.accept());
  await archived.getByRole("button",{name:"删除任务"}).click();
  await expect(archived).toHaveCount(0);
- const stillThere=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]").length);
- expect(stillThere).toBe(6);
+ const stillThere=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]").map((p:{id:string})=>p.id).sort());
+ expect(stillThere).toEqual([...ids].sort());
 });
 test("Chat creates an independent pending task which appears in task center",async({page})=>{
  await page.goto(root+"/ai/chat/new");
@@ -354,6 +354,8 @@ test("explicit assessment demo initializes only with opt-in and is idempotent",a
  await openProjects(page);
  // The opt-in context creates the legacy assessment suite; repeated entry remains idempotent.
  await expect(page.locator('tr[data-project-id^="assessment-v11-project-"]')).toHaveCount(6);
+ await expect(page.locator('tr[data-project-id^="suite-review-project-"]')).toHaveCount(0);
+ expect(await page.evaluate(()=>localStorage.getItem("shuomi:admin-eight-project-backup-v11:SM-ENT-000001:admin"))).toBeNull();
  await page.goto(root+"/ai/projects/mine?assessmentDemo=1");
  await expect(page.getByRole("status").filter({hasText:"本批演示项目已初始化"})).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")||"[]").filter((p:{id:string})=>p.id.startsWith("assessment-v11-project-")).length)).toBe(6);

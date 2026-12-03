@@ -25,6 +25,9 @@ export const eightWorkspaceKeys=(org:string,member:string)=>[
 
 export function prepareAdminEightSuiteOnce(org:string,member:string):boolean{
  if(!allowed(org,member)||typeof sessionStorage==="undefined"||typeof localStorage==="undefined")return false;
+ // The explicitly opted-in legacy assessment workspace must not be reset by
+ // nested project/task/resource mounts. The default admin still uses eight scenarios.
+ if(sessionStorage.getItem("shuomi-assessment-demo-opt-in-v11:"+org+":"+member)==="done")return false;
  const marker=eightResetKey(org,member);
  if(sessionStorage.getItem(marker)==="done")return true;
  // A later fresh browser tab must not discard user changes made after the
