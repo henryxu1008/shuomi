@@ -48,7 +48,7 @@ describe("eight-project acceptance suite",()=>{
   expect(new Set(projects.map((p:{status:string})=>p.status))).toEqual(new Set(["待确认","进行中","已完成","已归档"]));
   expect(["pending","completed","scheduled","revision"].every(value=>tasks.some((t:{state:string})=>t.state===value))).toBe(true);
   expect(tasks.filter((t:{state:string})=>t.state==="scheduled").every((t:{paused?:boolean})=>t.paused===true)).toBe(true);
-  expect(projects.every((p:{startedAt?:number})=>typeof p.startedAt==="number")).toBe(true);
+  expect(projects.every((p:{id:string;startedAt?:number;started?:boolean})=>p.id==="suite-review-project-evaluating"?!p.started&&p.startedAt===undefined:typeof p.startedAt==="number")).toBe(true);
   const known=new Set([...knowledge.items,...skills,...reports].map((x:{id:string})=>x.id).concat(["SIM-SDS-POD-TWO-20261126"]));
   for(const project of projects){
    const related=tasks.filter((t:{projectId:string})=>t.projectId===project.id);
