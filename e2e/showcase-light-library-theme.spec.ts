@@ -381,8 +381,15 @@ test("archived and active projects retain shared creation without unnecessary gr
  await expect(root.getByRole("button",{name:"新建项目"})).toBeVisible();
  await expect(root.getByRole("button",{name:"管理分组"})).toHaveCount(0);
  await expect(root.getByRole("combobox",{name:"按项目分组筛选"})).toHaveCount(0);
- await expect(root.locator('tr[data-project-id]')).toHaveCount(0);
+ const rows=root.locator('tr[data-project-id]');
+ await expect(rows).toHaveCount(7);
+ expect((await rows.evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-project-id")))).sort()).toEqual(["evaluating","errors","pod","growth","paused","stopped","finished"].map(key=>"suite-review-project-"+key).sort());
+ await root.getByRole("textbox",{name:"搜索项目名称、业务或店铺"}).fill("不存在的项目-验收");
+ await root.getByRole("button",{name:"确定",exact:true}).click();
+ await expect(rows).toHaveCount(0);
  await expect(root.getByText("暂无匹配项目，可重置筛选或新建项目。")).toBeVisible();
+ await root.getByRole("button",{name:"重置",exact:true}).click();
+ await expect(rows).toHaveCount(7);
 });
 
 test("knowledge creation stays visible on all tabs; personal groups manage enabled knowledge",async({page})=>{
@@ -504,7 +511,12 @@ test("My Knowledge toolbar stays in one row and its table has no vertical scroll
  const table=root.getByRole("table");
  const dimensions=await table.evaluate(el=>({height:el.getBoundingClientRect().height,rows:el.querySelectorAll("tbody tr").length}));
  await expect(root.getByText("SHEIN 美国站经营数据核验规范（演示）",{exact:true})).toBeVisible();
- expect(dimensions.rows).toBe(5);expect(dimensions.height).toBeGreaterThan(85);
+ expect(dimensions.rows).toBe(6);expect(dimensions.height).toBeGreaterThan(85);
+ const stored=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-showcase-knowledge-groups-clean-v1:SM-ENT-000001:admin")||"{}").items as {id:string;name:string}[]);
+ expect(stored.filter(item=>item.id.startsWith("suite-review-knowledge-"))).toHaveLength(5);
+ const enabled=stored.filter(item=>item.id.startsWith("official:"));
+ expect(enabled).toHaveLength(1);
+ await expect(table.getByText(enabled[0].name,{exact:true})).toBeVisible();
  const scroll=await root.locator('[class*="tableWrap"]').evaluate(el=>({height:el.clientHeight,scrollHeight:el.scrollHeight,overflowY:getComputedStyle(el).overflowY}));
  expect(scroll.scrollHeight-scroll.height).toBeLessThanOrEqual(2);
  expect(scroll.overflowY).not.toBe("scroll");
