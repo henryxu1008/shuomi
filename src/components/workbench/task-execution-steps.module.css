@@ -9,3 +9,11 @@
 .details p,.details small{margin:0;font-size:12px;line-height:1.65;overflow-wrap:anywhere}.details p,.details small{color:var(--muted,#aaa9ba)}.details .result{border-top:1px solid var(--line,#555a73);padding-top:8px;white-space:pre-wrap}
 .logs{display:grid;gap:4px}.details button{justify-self:end;border:1px solid var(--primary,#7367f0);border-radius:6px;background:var(--primary,#7367f0);color:#fff;padding:8px 13px;cursor:pointer}
 .legacy{line-height:1.6}.root[data-compact="true"] .step{padding:10px}.root[data-compact="true"] .header strong{font-size:14px}
+
+/* Content-driven step cards: no artificial vertical spacing or empty separators. */
+.root{align-content:start;--step-text:var(--foreground,#d7d5e5);--step-muted:var(--muted-foreground,#aaa9ba);--step-line:var(--border,#555a73);color:var(--step-text)}
+.root .steps{align-content:start;grid-auto-rows:max-content}.root .step{align-items:start;min-height:0;height:auto;align-content:start;background:var(--secondary,#393d55);border-color:var(--step-line)}
+.root .step[data-current="true"]{border-color:var(--primary,#7367f0)}.root .step[data-future="true"]{border-color:var(--step-line);background:transparent}.root .step[data-current="false"]{padding-block:10px}.root .details{align-self:start;gap:10px;color:var(--step-text)}
+.root .stepTitle{min-height:0;align-items:center}.root .stepTitle strong{color:var(--step-text)}.root .header small,.root .details p,.root .details small{color:var(--step-muted)}
+.root .contentBlock,.root .result{display:grid;gap:4px;min-width:0;white-space:pre-wrap}.root .contentBlock>strong,.root .result>strong{font-size:12px;font-weight:650;color:var(--step-text)}.root .details .result{border:1px solid var(--step-line);border-radius:6px;padding:10px 12px;background:var(--card,#2f3349);margin:0}.root .step[data-step-state="completed"] .result{background:transparent;border:0;padding:0}.root .step[data-future="true"] .stepTitle span{color:var(--step-muted)}
+:global(.light) .root .stepTitle [data-status="running"]{color:#235ca5}:global(.light) .root .stepTitle [data-status="completed"]{color:#147a61}:global(.light) .root .stepTitle [data-status="errors"]{color:#b73535}:global(.light) .root .stepTitle [data-status="pending"]{color:#976000}
