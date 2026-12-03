@@ -536,6 +536,8 @@ test("explicit assessment demo preserves current records and restores changed de
 
 });
 
+test.describe("fresh browser assessment layout checks",()=>{
+ test.use({storageState:{cookies:[],origins:[]}});
 test("explicit assessment demo project has consistent three-column panels and no oversized lower blank",async({page})=>{
  await page.setViewportSize({width:1600,height:900});
  await openProjects(page);
@@ -581,6 +583,7 @@ test("explicit assessment demo running project footer groups close, management a
  expect((footerRect!.x+footerRect!.width)-(rects[2]!.x+rects[2]!.width)).toBeLessThan(45);
 });
 
+});
 test("stopped unfinished project can be archived and restored without running or erasing tasks",async({page})=>{
  await openProjects(page);
  const id="suite-review-project-stopped";
