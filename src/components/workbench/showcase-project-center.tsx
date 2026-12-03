@@ -18,6 +18,7 @@ import {projectStoreDestination} from "./project-store-destination";
 import {resolveProjectOperation,type ProjectRoute} from "./project-operation-router";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
+import {wantsWorkbenchFixtures} from "./admin-eight-project-workspace";
 import {reconcileSixDemoProjects} from "./showcase-project-reconcile";
 import {orderedProjectTasks,firstIncompleteTaskIndex,isFiniteExecutionTask,confirmPlannedProject} from "./project-execution-plan";
 import {projectSequentialProgress} from "./project-step-order";
@@ -193,6 +194,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  useEffect(()=>{
   if(organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
   const initializeFromUrl=()=>{
+   if(!wantsWorkbenchFixtures(organizationId,memberId))return;
    const [path,query=""]=location.hash.slice(1).split("?");
    if(location.hash&&!path.startsWith("/workbench/ai/projects"))return;
    if(new URLSearchParams(query||location.search.slice(1)).get("assessmentDemo")!=="1")return;

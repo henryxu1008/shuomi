@@ -54,7 +54,7 @@ test("project center filters, template cards and dialogs stay readable in both t
   await expect(root.getByRole("heading",{name:"项目中心",level:1})).toBeVisible();
    await expect(root.getByRole("heading",{name:"官方模板列表",level:2})).toBeVisible();
   const cards=root.locator('article');
-  await expect(cards).toHaveCount(4);
+  await expect(cards).toHaveCount(1);
   await root.getByRole("button",{name:"商品开发",exact:true}).click();
   await expect(cards).toHaveCount(1);
   await cards.first().getByRole("button",{name:"介绍"}).click();

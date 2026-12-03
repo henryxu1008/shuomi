@@ -101,7 +101,7 @@ export const EMPTY_BACKUP_PREFIX="shuomi:admin-empty-workbench-backup-v12:";
 export const WORKBENCH_FIXTURE_OPT_IN="shuomi:workbench-test-fixtures-v12";
 export function wantsWorkbenchFixtures(org:string,member:string):boolean{
  if(!allowed(org,member)||typeof sessionStorage==="undefined"||typeof localStorage==="undefined")return false;
- return localStorage.getItem(WORKBENCH_FIXTURE_OPT_IN)==="done"||sessionStorage.getItem("shuomi-assessment-demo-opt-in-v11:"+org+":"+member)==="done";
+ return localStorage.getItem(WORKBENCH_FIXTURE_OPT_IN)==="done";
 }
 export function prepareAdminEmptyWorkspaceOnce(org:string,member:string):boolean{
  if(!allowed(org,member)||typeof sessionStorage==="undefined"||typeof localStorage==="undefined"||wantsWorkbenchFixtures(org,member))return false;

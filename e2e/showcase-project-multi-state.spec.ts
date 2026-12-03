@@ -13,6 +13,7 @@ test.beforeEach(async({page,context},info)=>{
  if(info.title.startsWith("explicit assessment demo")){
   // Opt in the isolated Playwright context, including tabs opened later.
   await context.addInitScript(()=>{
+   localStorage.setItem("shuomi:workbench-test-fixtures-v12","done");
    sessionStorage.setItem("shuomi-assessment-demo-opt-in-v11:SM-ENT-000001:admin","done");
   });
   return;

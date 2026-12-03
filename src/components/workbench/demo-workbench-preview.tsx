@@ -12,6 +12,7 @@ import { hasRouteDetailPreview, RouteDetailPreview } from "./route-detail-previe
 import {ShowcaseSelectedMarket} from "./showcase-selected-market";
 import {ChatNewPreview} from "./chat-new-preview";
 import {ensureRebuiltDemoSuite} from "./showcase-suite-reset-2026";
+import {wantsWorkbenchFixtures} from "./admin-eight-project-workspace";
 import {prepareAssessmentDemoWorkspace} from "./assessment-demo-persistence";
 import { ShowcaseActionDialog, type DemoGoal, type DemoDraft, type DemoDetail } from "./showcase-action-dialog";
 import { ShowcaseUploadedPreview } from "./showcase-uploaded-preview";
@@ -104,7 +105,7 @@ export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
    // workspace. A separate six-state assessment fixture is test-only and
    // must never suppress or replace the newly rebuilt five-module data.
    const assessmentOptIn="shuomi-assessment-demo-opt-in-v11:"+org+":"+member;
-   if(org==="SM-ENT-000001"&&member==="admin"&&sessionStorage.getItem(assessmentOptIn)==="done"){
+   if(org==="SM-ENT-000001"&&member==="admin"&&wantsWorkbenchFixtures(org,member)&&sessionStorage.getItem(assessmentOptIn)==="done"){
     // The legacy six-state assessment suite is only used by explicit isolated
     // regression tests; never mix it with the requested eight-project dataset.
     dispose=prepareAssessmentDemoWorkspace(org,member);
