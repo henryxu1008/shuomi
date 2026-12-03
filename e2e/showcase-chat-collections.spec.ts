@@ -262,7 +262,7 @@ test("seven work modes persist reviewable records without pretending to run an A
  await expect(thread).toContainText("已保存定时计划到任务中心");
  await page.goto("/shuomi/#/workbench/ai/tasks/evaluating");
  const scheduleRow=page.locator('[data-task-state]').filter({hasText:"每周核对待审核的商品"});
- await expect(scheduleRow.getByText("评估中",{exact:true})).toBeVisible();
+ await expect(scheduleRow.getByText("待启动",{exact:true})).toBeVisible();
  const savedPlan=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")||"[]").find((t:{name:string})=>t.name==="每周核对待审核的商品"));
  expect(savedPlan).toMatchObject({state:"scheduled",paused:true,evaluationRequired:true});
  await expect(scheduleRow.getByRole("button",{name:"查看详情",exact:true})).toBeVisible();

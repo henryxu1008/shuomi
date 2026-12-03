@@ -13,10 +13,10 @@ test("task and project creation produce visible local drafts",async({page})=>{
  await page.locator("#chat-new-prompt").fill("演示自定义任务");
  await page.getByRole("button",{name:"确认任务草案",exact:true}).click();
  await page.getByRole("region",{name:"会话内确认任务"}).getByRole("button",{name:/^(保存任务草案|确认创建任务)$/}).click();
- await page.goto(base+"/ai/tasks/pending");
+ await page.goto(base+"/ai/tasks/evaluating");
  const taskRow=page.locator("[data-task-state]").filter({hasText:"演示自定义任务"});
  await expect(taskRow.getByText("演示自定义任务",{exact:true})).toBeVisible();
- await expect(taskRow.getByText("待确认",{exact:true})).toBeVisible();
+ await expect(taskRow.getByText("待启动",{exact:true})).toBeVisible();
  await expect(taskRow.getByRole("button")).toHaveCount(1);
  await page.goto(base+"/ai/projects");
  await page.getByRole("button",{name:/新建项目/}).click();

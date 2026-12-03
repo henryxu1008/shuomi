@@ -15,7 +15,8 @@ export function isPreStartProject(project:PreStartProject){
  return project.started===false&&project.status!=="已归档"&&project.status!=="已完成"&&project.lifecycle!=="paused"&&project.lifecycle!=="stopped";
 }
 export function isPreStartTask(task:PreStartTask,projectStarted=false){
- if(task.archivedAt||task.startedAt||projectStarted||task.state==="completed"||task.state==="scheduled")return false;
+ if(task.archivedAt||task.startedAt||projectStarted||task.state==="completed")return false;
+ if(task.state==="scheduled")return Boolean(task.evaluationRequired||task.evaluationAwaitingConfirmation);
  if(task.state==="errors")return Boolean(task.evaluationRequired||task.evaluationAwaitingConfirmation);
  return task.state==="pending"||task.state==="revision"||Boolean(task.evaluationRequired||task.evaluationAwaitingConfirmation);
 }

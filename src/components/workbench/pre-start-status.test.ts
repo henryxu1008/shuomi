@@ -22,6 +22,9 @@ describe("startup vs execution status",()=>{
   expect(isPreStartTask({state:"pending",startedAt:"2026-12-02T22:00:00Z"})).toBe(false);
   expect(isPreStartTask({state:"running",evaluationRequired:true,startedAt:"2026-12-02T22:00:00Z"})).toBe(false);
   expect(isPreStartTask({state:"completed"})).toBe(false);
+  expect(isPreStartTask({state:"scheduled",evaluationRequired:true})).toBe(true);
+  expect(isPreStartTask({state:"scheduled"})).toBe(false);
+  expect(isPreStartTask({state:"scheduled",evaluationAwaitingConfirmation:true})).toBe(true);
   expect(isPreStartTask({state:"errors"})).toBe(false);
   expect(isPreStartTask({state:"errors",evaluationRequired:true})).toBe(true);
  });
