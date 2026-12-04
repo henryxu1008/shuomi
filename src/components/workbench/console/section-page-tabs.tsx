@@ -14,7 +14,7 @@ const groups:Record<string,{title:string;description:string;tabs:Tab[]}>={
  catalogs:{title:"货盘集成",description:"先浏览可用货盘；需要新的货盘时再发起对接申请。",tabs:[{label:"货盘总览",href:"/workbench/supply/catalogs"},{label:"货盘选品",href:"/workbench/supply/catalogs/selection"},{label:"申请对接",href:"/workbench/supply/catalogs/apply"}]}
 };
 export type SectionTabsKey=keyof typeof groups;
-export function sectionForPath(path:string):SectionTabsKey|undefined {if(path==="/workbench/ai/tasks/evaluating")return "tasks";if(path==="/workbench/ai/reports/all")return "reports";return (Object.keys(groups) as SectionTabsKey[]).find(key=>groups[key].tabs.some(tab=>path===tab.href));}
+export function sectionForPath(path:string):SectionTabsKey|undefined {if(["/workbench/ai/tasks/evaluating","/workbench/ai/tasks/paused","/workbench/ai/tasks/stopped"].includes(path))return "tasks";if(path==="/workbench/ai/reports/all")return "reports";return (Object.keys(groups) as SectionTabsKey[]).find(key=>groups[key].tabs.some(tab=>path===tab.href));}
 export function SectionPageTabs({section,showHelp=false,activeHref,onSelect}:{section:SectionTabsKey;showHelp?:boolean;activeHref?:string;onSelect?:(href:string)=>void}){
  const pathname=usePathname(),query=useSearchParams();
  const group=groups[section];
@@ -23,7 +23,7 @@ export function SectionPageTabs({section,showHelp=false,activeHref,onSelect}:{se
  return <section className={styles.shell} data-section={section} aria-label={group.title+"页面导航"}>
   {showHelp?<p className={styles.help}>{group.description}</p>:null}
   <nav className={styles.tabs} aria-label={group.title+"分类"}>
-   {(section==="tasks"&&onSelect?[group.tabs[0],{label:"待启动",href:"/workbench/ai/tasks/evaluating"},...group.tabs.slice(1)]:group.tabs).map(tab=>onSelect
+   {(section==="tasks"&&onSelect?[group.tabs[0],{label:"待启动",href:"/workbench/ai/tasks/evaluating"},...group.tabs.slice(1,-2),{label:"已暂停",href:"/workbench/ai/tasks/paused"},{label:"已停止",href:"/workbench/ai/tasks/stopped"},...group.tabs.slice(-2)]:group.tabs).map(tab=>onSelect
     ?<button key={tab.href} data-section-tab type="button" onClick={()=>onSelect(tab.href)} aria-current={activePath===tab.href?"page":undefined}>{tab.label}</button>
     :<Link key={tab.href} href={tab.href+(preview?"?preview=1":"")} prefetch={false} aria-current={activePath===tab.href?"page":undefined}>{tab.label}</Link>)}
   </nav>

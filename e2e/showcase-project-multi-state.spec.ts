@@ -727,4 +727,23 @@ test.describe("v13 source-backed administrator workspace",()=>{
   expect(state.project.stages[0].resourceIds).toEqual(expect.arrayContaining(["SIM-ADMIN-01","official:商品标题整理"]));
   expect(state.task.storeIds).toEqual(["SIM-ADMIN-01"]);expect(state.task.executionSteps[0].resourceVersionIds).toContainEqual({id:"official:商品标题整理",kind:"skill",version:1});
  });
+
+ test("default administrator source-backed paused and stopped tasks have dedicated lists",async({page})=>{
+  await page.goto(root+"/ai/tasks/pending");
+  await expect(page.locator('[data-task-center-preview="pending"]')).toBeVisible();
+  await expect(page.locator('[data-associated-project="wb13-project-listing"]').getByRole("button",{name:"去确认",exact:true})).toBeVisible();
+  await expect(page.locator('[data-associated-project="wb13-project-pod"],[data-associated-project="wb13-project-stopped"]')).toHaveCount(0);
+  for(const [tab,project,status] of [["paused","pod","已暂停"],["stopped","stopped","已停止"]]){
+   await page.getByRole("button",{name:status,exact:true}).click();
+   await expect(page.locator('[data-task-center-preview="'+tab+'"]')).toBeVisible();
+   const rows=page.locator('[data-associated-project="wb13-project-'+project+'"]');
+   await expect(rows).toHaveCount(2);
+   await expect(rows.locator('[data-state="'+status+'"]')).toHaveCount(2);
+   await expect(rows.getByRole("button",{name:"去确认",exact:true})).toHaveCount(0);
+   await expect(rows.getByRole("button",{name:"查看详情",exact:true})).toHaveCount(2);
+  }
+  await page.goto(root+"/ai/tasks/completed");
+  await expect(page.locator('[data-associated-project="wb13-project-pod"] [data-state="已完成"]')).toHaveCount(1);
+  await expect(page.locator('[data-associated-project="wb13-project-stopped"] [data-state="已完成"]')).toHaveCount(1);
+ });
 });

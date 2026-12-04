@@ -16,7 +16,7 @@ export const showcaseExplicitRoutes=new Set([
  "/workbench/store-center","/workbench/stores","/workbench/store-products","/workbench/store-orders","/workbench/store-purchases",
  "/workbench/ai/knowledge/archived","/workbench/agents/skills/archived","/workbench/ai/chat","/workbench/ai/chat/new","/workbench/ai/chat/recent","/workbench/ai/chat/saved","/workbench/ai/chat/archived",
  "/workbench/ai/projects","/workbench/ai/projects/mine","/workbench/ai/projects/active","/workbench/ai/projects/recent","/workbench/ai/projects/templates","/workbench/ai/projects/archived",
- "/workbench/ai/tasks","/workbench/ai/tasks/evaluating","/workbench/ai/tasks/archived","/workbench/ai/tasks/pending","/workbench/ai/tasks/running","/workbench/ai/tasks/completed","/workbench/ai/tasks/errors","/workbench/ai/tasks/scheduled",
+ "/workbench/ai/tasks","/workbench/ai/tasks/evaluating","/workbench/ai/tasks/archived","/workbench/ai/tasks/pending","/workbench/ai/tasks/running","/workbench/ai/tasks/completed","/workbench/ai/tasks/errors","/workbench/ai/tasks/paused","/workbench/ai/tasks/stopped","/workbench/ai/tasks/scheduled",
  "/workbench/ai/knowledge","/workbench/ai/knowledge/mine","/workbench/ai/knowledge/official",
  "/workbench/agents/skills","/workbench/agents/skills/mine","/workbench/agents/skills/official","/workbench/agents/skills/team",
  "/workbench/ai/reports","/workbench/ai/reports/all","/workbench/ai/reports/favorites","/workbench/ai/reports/recent","/workbench/ai/reports/deleted","/workbench/ai/reports/archived",

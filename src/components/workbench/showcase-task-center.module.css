@@ -355,3 +355,6 @@
  .modal.detailModal:not(:has([data-evaluation-detail])) .taskDetailColumn,
  .modal.detailModal:not(:has([data-evaluation-detail])) .taskStepsColumn{padding:14px}
 }
+
+.root .stateCell>b[data-state="已停止"]{background:#44485e;color:#cfcde4}
+:global(.light) .root .stateCell>b[data-state="已停止"]{background:#eeedf2;color:#625d70}
