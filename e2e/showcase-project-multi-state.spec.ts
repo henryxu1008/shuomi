@@ -704,7 +704,7 @@ test.describe("v13 source-backed administrator workspace",()=>{
    sessionStorage.setItem(tk,JSON.stringify([{id:"picker-check-task",name:"资源选择验收任务",description:"优化商品标题",scope:"",state:"pending",time:"待启动",createdAt:new Date().toISOString(),evaluationRequired:true,evaluationNeeds:[{key:"store",kind:"store",name:"目标店铺",reason:"选择店铺"},need],executionSteps:[{id:"picker-check-step",title:"优化标题",state:"pending"}]},...JSON.parse(sessionStorage.getItem(tk)||"[]")]));
    const sk="shuomi-preview-enabled-skills-clean-v1";sessionStorage.setItem(sk,JSON.stringify([...new Set([...JSON.parse(sessionStorage.getItem(sk)||"[]"),"商品标题整理"])]));
   });
-  await page.goto(root+"/ai/projects/mine?projectId=picker-check-project");
+  await page.goto(root+"/ai/projects/mine?projectId=picker-check-project");await page.reload();
   const project=page.getByRole("dialog",{name:"项目详情",exact:true});await expect(project).toBeVisible();
   await project.getByRole("button",{name:"选择店铺",exact:true}).first().click();
   let drawer=page.locator('[data-shared-chat-reference-picker="stores"]');

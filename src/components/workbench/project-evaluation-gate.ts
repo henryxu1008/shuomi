@@ -54,7 +54,7 @@ export function projectEvaluationResourcePath(projectId:string,need:EvaluationNe
  * task-scoped change, never silently replace a frozen execution plan. */
 export function attachProjectEvaluationResource(project:PreviewProject,key:string,resource:ExecutionResource&{version?:string}):PreviewProject|null{
  const replacement=(project.links??[]).find(l=>key==="replace:"+l.kind+":"+l.id&&["knowledge","skill","report"].includes(l.kind));
- const need=project.evaluationNeeds?.find(n=>n.key===key)??(replacement?{key,kind:replacement.kind as "knowledge"|"skill"|"report",name:replacement.label,reason:"原引用失效",replaceResourceId:replacement.id,replaceResourceKind:replacement.kind}:undefined);
+ const need:EvaluationNeed|undefined=project.evaluationNeeds?.find(n=>n.key===key)??(replacement?{key,kind:replacement.kind as "knowledge"|"skill"|"report",name:replacement.label,reason:"原引用失效",replaceResourceId:replacement.id,replaceResourceKind:replacement.kind}:undefined);
  if(!need||project.started||project.status==="已归档"||project.status==="已完成"||project.lifecycle==="stopped"||!evaluationNeedAccepts(need,resource)||!["knowledge","skill","report"].includes(resource.kind))return null;
  const link:NonNullable<PreviewProject["links"]>[number]={kind:resource.kind as "knowledge"|"skill"|"report",id:resource.id,label:resource.name,status:"演示可引用",path:resource.path,version:resource.version,note:"评估补齐，待重新评估"};
  const replacedId=need.replaceResourceId??(need.resourceId!==link.id?need.resourceId:undefined);
