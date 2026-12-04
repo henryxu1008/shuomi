@@ -11,10 +11,11 @@ import {demoTraffic,summarizeTraffic,localDay,orderCnyCents,formatDemoGmv} from 
 import {deriveLiveRisks} from "./cockpit/showcase-live-risks";
 import type {DemoProjectTask} from "./showcase-project-data";
 
+export type BusinessMilestone="listing-filled"|"listing-reviewed"|"listing-submitted"|"order-shipped"|"order-delivered"|"inventory-restored"|"pod-approved";
 export type BusinessSourceKind="listing"|"order"|"goal"|"analysis"|"inventory"|"store"|"podPrint";
 export type BusinessSourceRecord={
  kind:BusinessSourceKind;id:string;storeId:string;name:string;subtitle:string;
- path:string;state:DemoProjectTask["state"];progress:number;summary:string;platformProductId?:string;sku?:string;printId?:string;printVersion?:number;listingStage?:"missing"|"review"|"overview";
+ path:string;state:DemoProjectTask["state"];progress:number;summary:string;platformProductId?:string;sku?:string;printId?:string;printVersion?:number;listingStage?:"missing"|"review"|"submit"|"overview";listingStatus?:string;orderStage?:number;orderTrackingNumber?:string;inventoryStock?:number;
 };
 export const businessSourceEvents=[showcaseUploadTasksEvent,"shuomi:demo-orders-updated","shuomi:store-product-snapshot-updated","shuomi:cockpit-goals-updated","storage","focus"] as const;
 const goalKey=(org:string,member:string)=>"shuomi:cockpit-demo-goals-v2:"+org+":"+member;
@@ -53,7 +54,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
    const resolved=Boolean(row.demoEditedAt)&&stock>3;
    const id="stock:"+store.id+":"+row.platformProductId+":"+row.sku;
    return {kind:"inventory" as const,id,storeId:store.id,name:row.name+" · "+row.sku,subtitle:store.name+" · 库存 "+stock,
-    path:"/workbench/store-products",platformProductId:row.platformProductId,sku:row.sku,
+    path:"/workbench/store-products",platformProductId:row.platformProductId,sku:row.sku,inventoryStock:stock,
     state:resolved?"completed" as const:"errors" as const,progress:resolved?100:25,
     summary:resolved?"演示库存异常已在店铺商品中调整；SKU "+row.sku+" 的模拟库存为 "+stock+"，不代表 SHEIN 平台库存已更新。":
      "SKU "+row.sku+" 模拟库存为 "+stock+"，需进入原店铺商品模块检查并修改。尚无真实平台回执。"};
@@ -63,7 +64,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
   const state:DemoProjectTask["state"]=task.status==="模拟已提交"&&task.demoSubmission?"completed":task.status==="待补全"?"revision":task.status==="待执行智能体"?"running":"pending";
   const progress=state==="completed"?100:state==="revision"?20:state==="running"?40:task.status==="待平台提交"?85:70;
   return {kind:"listing" as const,id:task.id,storeId:task.storeId,name:task.batchName+" · "+task.storeName,
-   subtitle:task.status+" · "+task.productCount+" 款商品",listingStage:task.status==="待补全"?"missing" as const:task.status==="待审核"?"review" as const:"overview" as const,path:(task.status==="待补全"?"/workbench/listing/missing":task.status==="待审核"?"/workbench/listing/review":"/workbench/listing")+"?taskId="+encodeURIComponent(task.id),
+   subtitle:task.status+" · "+task.productCount+" 款商品",listingStatus:task.status,listingStage:task.status==="待补全"?"missing" as const:task.status==="待审核"?"review" as const:task.status==="待平台提交"&&task.id.startsWith("WB13-LIST-")?"submit" as const:"overview" as const,path:(task.status==="待补全"?"/workbench/listing/missing":task.status==="待审核"?"/workbench/listing/review":"/workbench/listing")+"?taskId="+encodeURIComponent(task.id),
    state,progress,summary:"商品刊登记录状态："+task.status+"。"+(task.demoSubmission?"仅为演示提交，非外部平台正式成功。":"审核和提交仍在原刊登管理模块处理。")};
  });
  const allOrders=readDemoOrders(org,stores).filter(o=>allowed.has(o.storeId));
@@ -73,7 +74,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
   return {kind:"order" as const,id:order.id,storeId:order.storeId,name:order.id+" · "+order.name,
    subtitle:["待处理","待采购 / 收货","待装箱 / 发货","物流运输中","已完成"][order.stage]||"履约待核对",
    path:"/workbench/store-orders?orderId="+encodeURIComponent(order.id)+"&storeId="+encodeURIComponent(order.storeId),
-   state,progress,summary:"订单履约阶段："+(["待处理","待采购 / 收货","待装箱 / 发货","物流运输中","已完成"][order.stage]||"待核对")+
+   state,progress,orderStage:order.stage,orderTrackingNumber:order.trackingNumber,summary:"订单履约阶段："+(["待处理","待采购 / 收货","待装箱 / 发货","物流运输中","已完成"][order.stage]||"待核对")+
    (order.trackingNumber?"；运单号已记录":"；暂无运单记录")+"。此处为店铺订单演示数据，未执行真实物流交接。"};
  });
  let goals:DemoGoal[]=[];
@@ -122,9 +123,44 @@ export function projectBusinessSourceTask(record:BusinessSourceRecord,projectId:
  sourceKind:record.kind,sourceId:record.id,sourceStoreId:record.storeId,businessPath:record.path,
  businessLabel:record.kind==="inventory"?"店铺商品":record.kind==="store"?"店铺中心":record.kind==="podPrint"?"POD 素材管理":record.kind==="listing"?"刊登管理":record.kind==="order"?"店铺订单":"运营驾驶舱"};
 }
+/** A workflow task owns a specific milestone, not the entire lifecycle of the business row.
+ * Process new project tasks sequentially; never re-project historical completed
+ * steps or a paused, stopped, archived or not-yet-started project. */
+export function projectMilestoneSatisfied(milestone:BusinessMilestone,source:BusinessSourceRecord):boolean{
+ switch(milestone){
+  case "listing-filled":return source.kind==="listing"&&["待审核","待平台提交","模拟已提交"].includes(source.listingStatus??"");
+  case "listing-reviewed":return source.kind==="listing"&&["待平台提交","模拟已提交"].includes(source.listingStatus??"");
+  case "listing-submitted":return source.kind==="listing"&&source.listingStatus==="模拟已提交"&&source.state==="completed";
+  case "order-shipped":return source.kind==="order"&&(source.orderStage??0)>=3&&Boolean(source.orderTrackingNumber);
+  case "order-delivered":return source.kind==="order"&&(source.orderStage??0)>=4;
+  case "inventory-restored":return source.kind==="inventory"&&source.state==="completed"&&(source.inventoryStock??0)>3;
+  case "pod-approved":return source.kind==="podPrint"&&source.state==="completed";
+ }
+}
 export function withBusinessSourceState<T extends DemoProjectTask>(tasks:T[],org:string,member:string):T[]{
  const records=readBusinessSourceRecords(org,member);
+ const projected=new Map<string,T>();
+ let projects:{id:string;started?:boolean;status?:string;lifecycle?:string}[]=[];
+ try{projects=JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:"+encodeURIComponent(org)+":"+encodeURIComponent(member))||"[]");}catch{}
+ for(const project of projects.filter(p=>p.id.startsWith("wb13-project-"))){
+  const ordered=tasks.filter(t=>t.projectId===project.id).sort((a,b)=>(a.sequence??0)-(b.sequence??0));
+  if(!project.started||project.lifecycle==="paused"||project.lifecycle==="stopped"||project.status==="已归档"){for(const t of ordered)projected.set(t.id,t);continue;}
+  let blocked=false;
+  for(const t of ordered){
+   if(blocked||t.state==="completed"||!t.sourceMilestone){projected.set(t.id,t);blocked=blocked||t.state!=="completed";continue;}
+   const matches=records.filter(r=>r.kind===t.sourceKind&&r.id===t.sourceId&&r.storeId===t.sourceStoreId);
+   const source=matches.length===1?matches[0]:undefined;
+   if(!source){projected.set(t.id,{...t,state:"errors",progress:0,result:"原业务记录已失效，需要重新评估"} as T);blocked=true;continue;}
+   const complete=projectMilestoneSatisfied(t.sourceMilestone,source);
+   const state=complete?"completed":source.state==="completed"?"pending":source.state;
+   const at=new Date().toISOString();
+   const steps=t.executionSteps?.map(step=>({...step,state,result:source.summary,completedAt:complete?step.completedAt??at:undefined,logs:complete?[...(step.logs??[]),{at,event:"原业务记录已达到本任务的完成条件",sourceRecordId:source.id}]:step.logs}));
+   projected.set(t.id,{...t,state,progress:complete?100:source.progress,description:source.summary,result:source.summary,executionSteps:steps,history:complete?[...(t.history??[]),{time:at,event:"已读取完成证据："+source.id}]:t.history} as T);
+   blocked=!complete;
+  }
+ }
  return tasks.map(original=>{
+  if(projected.has(original.id))return projected.get(original.id)!;
   // Upgrade only the exact seeded UK inventory exercise; never infer a source from arbitrary titles.
   const legacy=org==="SM-ENT-000001"&&member==="admin"&&original.id==="suite-review-task-stopped-1"&&!original.sourceKind;
   const match=legacy?records.find(record=>record.kind==="inventory"&&record.sku==="UK-CLOG-NAVY"&&record.storeId==="SIM-ADMIN-03"):undefined;

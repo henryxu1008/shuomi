@@ -18,7 +18,7 @@ test.beforeEach(async({page,context},info)=>{
   });
   return;
  }
- if(info.title==="new admin demo initializes eight projects once and preserves unmodified business keys"||info.title==="default workbench starts empty and retains the two requested official entries")return;
+ if(info.title==="new admin demo initializes eight projects once and preserves unmodified business keys"||info.title.startsWith("default administrator source-backed"))return;
  await seedSourceBackedWorkbench(page);
 });
 test("new admin demo initializes eight projects once and preserves unmodified business keys",async({page})=>{
@@ -652,15 +652,44 @@ test("an evaluated pre-start project stays 待启动 until explicit confirmation
  await expect(row.locator('[data-status="待启动"]')).toBeVisible();
 });
 
-test.describe("v12 default administrator clean workspace",()=>{
+
+test.describe("v13 source-backed administrator workspace",()=>{
  test.use({storageState:{cookies:[],origins:[]}});
- test("default workbench starts empty and retains the two requested official entries",async({page})=>{
+ test("default administrator source-backed projects open and process exact business records",async({page})=>{
   await page.goto(root+"/ai/projects/mine");
   await expect(page.locator('[data-project-showcase="true"]')).toBeVisible();
-  await expect(page.locator('tr[data-project-id]')).toHaveCount(0);
-  const state=await page.evaluate(()=>{const s="SM-ENT-000001:admin";const read=(k:string)=>JSON.parse(sessionStorage.getItem(k)||"null");return {projects:read("shuomi-preview-projects-clean-v1:"+s),tasks:read("shuomi-task-center-clean-v1:"+s),knowledge:read("shuomi-showcase-knowledge-groups-clean-v1:"+s),skills:read("shuomi-preview-personal-skills-clean-v1"),reports:read("shuomi-reports-clean-v1:"+s),backup:!!localStorage.getItem("shuomi:admin-empty-workbench-backup-v12:"+s)}});
-  expect(state).toEqual({projects:[],tasks:[],knowledge:{groups:[],items:[]},skills:[],reports:{groups:[],reports:[]},backup:true});
+  const rows=page.locator('tr[data-project-id^="wb13-project-"]');
+  await expect(rows).toHaveCount(7);
+  for(const [key,label] of [["selection","待启动"],["fulfillment","进行中"],["listing","待确认"],["inventory","异常"],["pod","已暂停"],["stopped","已停止"],["finished","已完成"]])await expect(rows.filter({has:page.locator('[data-status="'+label+'"]')}).filter({has:page.locator('strong')}).and(page.locator('tr[data-project-id="wb13-project-'+key+'"]'))).toHaveCount(1);
+  const state=await page.evaluate(()=>{const s="SM-ENT-000001:admin";const read=(k:string)=>JSON.parse(sessionStorage.getItem(k)||"null");return {projects:read("shuomi-preview-projects-clean-v1:"+s),tasks:read("shuomi-task-center-clean-v1:"+s),diagnostics:read("shuomi:source-backed-workbench-v13:"+s+":diagnostics"),reports:read("shuomi-reports-clean-v1:"+s),backup:!!localStorage.getItem("shuomi:admin-empty-workbench-backup-v12:"+s)}});
+  expect(state.projects).toHaveLength(8);expect(state.diagnostics.skipped).toEqual([]);expect(state.backup).toBe(true);expect(state.reports.reports).toHaveLength(2);
+  expect(state.tasks.every((t:{executionSteps?:unknown[]})=>Boolean(t.executionSteps?.length))).toBe(true);
+  await page.goto(root+"/ai/tasks/errors");
+  const task=page.locator('[data-associated-project="wb13-project-inventory"]');
+  await task.getByRole("button",{name:"去处理",exact:true}).click();
+  await expect(page).toHaveURL(/store-products.*UK-CLOG-NAVY/);
+  const row=page.locator('tr[data-inventory-target="true"]');await expect(row).toContainText("UK-CLOG-NAVY");
+  await row.getByRole("button",{name:"编辑"}).click();const dialog=page.getByRole("dialog",{name:"修改商品售价和库存"});
+  await dialog.getByRole("textbox",{name:"编辑商品库存"}).fill("9");await dialog.getByRole("button",{name:"保存修改"}).click();
+  await page.goto(root+"/ai/projects/mine");
+  await expect(page.locator('tr[data-project-id="wb13-project-inventory"] [data-status="已完成"]')).toBeVisible();
+  await page.reload();await expect(page.locator('tr[data-project-id^="wb13-project-"]')).toHaveCount(7);
+  await page.goto(root+"/ai/projects/archived");await expect(page.locator('tr[data-project-id="wb13-project-archived"]')).toBeVisible();
   await page.goto(root+"/ai/projects/templates");await expect(page.getByRole("heading",{name:"新品开发与选品",exact:true})).toBeVisible();await expect(page.getByRole("heading",{name:"店铺经营增长",exact:true})).toHaveCount(0);
   await page.goto(root+"/ai/knowledge/official");await expect(page.getByRole("heading",{name:"电商运营方法",exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"启用",exact:true})).toHaveCount(1);
+ });
+ test("default administrator source-backed listing review and submission advance the same source",async({page})=>{
+  await page.goto(root+"/ai/tasks/pending");
+  const row=page.locator('[data-associated-project="wb13-project-listing"]').filter({hasText:"审核商品资料"});
+  await row.getByRole("button",{name:"去确认",exact:true}).click();
+  await expect(page).toHaveURL(/listing\/review.*WB13-LIST-US-REVIEW/);
+  const review=page.getByRole("dialog",{name:"审核智能体建议"});await expect(review).toBeVisible();
+  await review.getByRole("button",{name:"审核通过",exact:true}).click();
+  await page.goto(root+"/ai/tasks/pending");
+  const submit=page.locator('[data-associated-project="wb13-project-listing"]').filter({hasText:"提交商品刊登"});
+  await submit.getByRole("button",{name:"去确认",exact:true}).click();
+  await expect(page.getByRole("button",{name:"确认模拟提交",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"确认模拟提交",exact:true}).click();
+  await page.goto(root+"/ai/projects/mine");await expect(page.locator('tr[data-project-id="wb13-project-listing"] [data-status="已完成"]')).toBeVisible();
  });
 });

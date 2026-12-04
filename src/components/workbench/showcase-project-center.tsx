@@ -300,15 +300,16 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
   // Re-checks of an already started project require attention, but do not
   // return it to the pre-start bucket or reset any execution progress.
   if(evaluatingProject(p)||p.evaluationAwaitingConfirmation)return "待确认";
+  if(p.id.startsWith("wb13-project-")&&projectSequentialProgress(readShowcaseTaskCenterTasks(organizationId,memberId).filter(t=>t.projectId===p.id)).current?.state==="errors")return "异常";
   return status;
  };
- const view=records.filter(p=>tab==="archived"?p.status==="已归档":tab==="recent"?p.status!=="已归档"&&p.visited>0:tab==="active"?["待启动","进行中","待确认","已暂停","已停止"].includes(projectDisplayStatus(p)):p.status!=="已归档").filter(p=>(filter==="全部"||(projectDisplayStatus(p)===filter||p.category===filter))&&[p.name,p.goal,p.scope,p.category,p.milestone].join(" ").includes(search)).sort((a,b)=>(tab==="recent"||filter==="最近访问")?b.visited-a.visited:b.updated-a.updated);
+ const view=records.filter(p=>tab==="archived"?p.status==="已归档":tab==="recent"?p.status!=="已归档"&&p.visited>0:tab==="active"?["待启动","进行中","待确认","异常","已暂停","已停止"].includes(projectDisplayStatus(p)):p.status!=="已归档").filter(p=>(filter==="全部"||(projectDisplayStatus(p)===filter||p.category===filter))&&[p.name,p.goal,p.scope,p.category,p.milestone].join(" ").includes(search)).sort((a,b)=>(tab==="recent"||filter==="最近访问")?b.visited-a.visited:b.updated-a.updated);
  const totalPages=Math.max(1,Math.ceil(view.length/10));
  const currentPage=Math.min(page,totalPages);
  const visible=tab==="home"?view.slice(0,4):view.slice((currentPage-1)*10,currentPage*10);
  const templates=projectTemplates.filter(p=>(filter==="全部"||p.category===filter)&&[p.name,p.description].join(" ").includes(search));
  const archivedCategories=[...new Set(records.filter(p=>p.status==="已归档").map(p=>p.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
- const filters=tab==="templates"?["全部",...new Set(projectTemplates.map(p=>p.category))]:tab==="archived"?(archivedCategories.length>1?["全部",...archivedCategories]:[]):tab==="active"?["全部","待启动","进行中","待确认","已暂停","已停止"]:["全部","待启动","进行中","待确认","已暂停","已停止","已完成"];
+ const filters=tab==="templates"?["全部",...new Set(projectTemplates.map(p=>p.category))]:tab==="archived"?(archivedCategories.length>1?["全部",...archivedCategories]:[]):tab==="active"?["全部","待启动","进行中","待确认","异常","已暂停","已停止"]:["全部","待启动","进行中","待确认","异常","已暂停","已停止","已完成"];
  return <main className={s.page} data-project-showcase="true">
  <header className={s.hero}><div><div className={s.breadcrumb}>AI工作台 / 项目中心</div><h1>项目中心</h1><p>查看项目目标、当前进度、待处理事项和成果。</p></div><button className={s.primary} onClick={()=>chat("create")}><Plus size={16}/>新建项目</button></header>
  {tabNavigation}

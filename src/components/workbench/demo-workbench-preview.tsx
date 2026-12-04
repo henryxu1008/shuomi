@@ -13,6 +13,7 @@ import {ShowcaseSelectedMarket} from "./showcase-selected-market";
 import {ChatNewPreview} from "./chat-new-preview";
 import {ensureRebuiltDemoSuite} from "./showcase-suite-reset-2026";
 import {wantsWorkbenchFixtures} from "./admin-eight-project-workspace";
+import {initializeSourceBackedAdminProjects} from "./source-backed-admin-projects-v13";
 import {prepareAssessmentDemoWorkspace} from "./assessment-demo-persistence";
 import { ShowcaseActionDialog, type DemoGoal, type DemoDraft, type DemoDetail } from "./showcase-action-dialog";
 import { ShowcaseUploadedPreview } from "./showcase-uploaded-preview";
@@ -80,6 +81,8 @@ export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
  // task/conversation effects cannot write the old example data back.
  const [aiReadyScope,setAiReadyScope]=useState("");
  const org=props.organizationId??accountTenant.id,member=props.memberId??"admin",aiScope=org+":"+member;
+ const aiRoute=props.pathname.startsWith("/workbench/ai")||props.pathname.startsWith("/workbench/agents/skills");
+ const readyScope=aiScope+":"+String(aiRoute);
  useEffect(()=>{
   try{
    const marker="shuomi-ai-workbench-reset-20261125-v1";
@@ -109,18 +112,18 @@ export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
     // The legacy six-state assessment suite is only used by explicit isolated
     // regression tests; never mix it with the requested eight-project dataset.
     dispose=prepareAssessmentDemoWorkspace(org,member);
-   }else ensureRebuiltDemoSuite(org,member);
+   }else {ensureRebuiltDemoSuite(org,member);if(aiRoute)initializeSourceBackedAdminProjects(org,member);}
   }catch(error){console.error("AI 演示空间初始化失败",error)}
-  setAiReadyScope(aiScope);
+  setAiReadyScope(readyScope);
   return dispose;
- },[org,member,aiScope]);
+ },[org,member,aiScope,aiRoute,readyScope]);
  const [currentPath,setCurrentPath]=useState(props.pathname);
  useEffect(()=>setCurrentPath(props.pathname),[props.pathname]);
  const section=sectionForPath(currentPath);
  // The header and tabs remain the same height on every selected view.
  const onSectionSelect=(href:string)=>setCurrentPath(href.split("?")[0]);
  const tabNavigation=section?<SectionPageTabs section={section} activeHref={currentPath} onSelect={onSectionSelect}/>:null;
- if(aiReadyScope!==aiScope)return null;
+ if(aiReadyScope!==readyScope)return null;
  return <DemoWorkbenchPreviewContent {...props} pathname={currentPath} onSectionSelect={onSectionSelect} tabNavigation={tabNavigation}/>;
 }
 function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId=accountTenant.id,organizationName=accountTenant.name,onSectionSelect,tabNavigation }: ShowcasePreviewProps & {onSectionSelect:(path:string)=>void;tabNavigation?:React.ReactNode}) {

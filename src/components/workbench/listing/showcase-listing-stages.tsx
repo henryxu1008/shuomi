@@ -6,7 +6,7 @@ import {readReusableOptimizedDatasets,optimizedDatasetsChanged,readOriginalPrici
 import {readDemoCollectionBatches} from "../showcase-collection-batches";
 import {readShowcaseEnabledAgents,readShowcaseAgentTemplates,showcaseAgentId,showcaseAgentStateChanged} from "../showcase-agent-demo-state";
 import {useDemoStoreBindings,demoStoreServiceActive} from "../store-binding-demo";
-import {addShowcaseUploadTask,readShowcaseUploadTasks,refreshAmazonFiveDemoPhotos,simulateAmazonFiveListingWorkflow,simulateAmazonMultiVariantListingWorkflow,simulateApprovedLodgeSubmission,simulateApprovedKindleListing,saveListingVariantPhoto,saveShowcaseGalleryEdits,listingVariantPhotoRoles,listingVariantGalleryCards,variantGroupReady,type ListingVariantPhotoRole,completeShowcaseUploadTask,approveShowcaseUploadTask,saveShowcaseListingTextEdits,showcaseUploadTasksEvent,showcaseUploadBatchKey,showcaseUploadBatchLabel,showcaseUploadBatchPreferenceKey,type ShowcaseUploadTask} from "./showcase-upload-tasks";
+import {submitWorkBenchDemoListing,addShowcaseUploadTask,readShowcaseUploadTasks,refreshAmazonFiveDemoPhotos,simulateAmazonFiveListingWorkflow,simulateAmazonMultiVariantListingWorkflow,simulateApprovedLodgeSubmission,simulateApprovedKindleListing,saveListingVariantPhoto,saveShowcaseGalleryEdits,listingVariantPhotoRoles,listingVariantGalleryCards,variantGroupReady,type ListingVariantPhotoRole,completeShowcaseUploadTask,approveShowcaseUploadTask,saveShowcaseListingTextEdits,showcaseUploadTasksEvent,showcaseUploadBatchKey,showcaseUploadBatchLabel,showcaseUploadBatchPreferenceKey,type ShowcaseUploadTask} from "./showcase-upload-tasks";
 import {useRouter} from "next/navigation";
 import {AdaptationRulesDialog} from "./showcase-adaptation-rules-dialog";
 import {fieldSchemaMatches,scopedFieldKey,findUnambiguousEnumOption,type FieldScope} from "./showcase-platform-field-schema";
@@ -159,7 +159,8 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
  },[]);
  const chooseStageBatch=(batchId:string,versionId:string)=>{const key=JSON.stringify([stagePickSource,batchId,versionId]);setBatchFilter(key);setAppliedBatch(key);setListPage(1);sessionStorage.setItem(showcaseUploadBatchPreferenceKey(organizationId,memberId),key);setStageBatchDialog(false)};
 
- const taskItems:Item[]=savedTasks.filter(task=>stage==="missing"?task.status==="待补全":task.status==="待审核").flatMap(task=>task.productIds.map((id,i)=>({sku:id+" · "+task.id.slice(-8),name:task.demoProduct?.optimizedName??task.batchName+(task.productCount>1?` · 商品 ${i+1}`:""),source:task.source,store:task.storeName,status:task.status,missing:task.demoProduct?.missingFields??(task.status==="待补全"?["商品必填资料"]:[]),ai:Boolean(task.agentId),taskId:task.id,originalName:task.demoProduct?.sourceName,originalDescription:task.demoProduct?.sourceDescription,originalImages:task.demoProduct?.sourceImages,optimizedDescription:task.demoProduct?.optimizedDescription,optimizedImages:task.demoProduct?.optimizedImages,batchKey:showcaseUploadBatchKey(task),batchName:currentBatchName(task),sourceVersionId:task.sourceVersionId||"original",targetPlatform:task.platform,targetRegion:task.region,targetStoreType:task.storeType})));
+ const targetProjectListing=typeof window==="undefined"?"":new URLSearchParams(window.location.hash.split("?").slice(1).join("?")||window.location.search.slice(1)).get("taskId")||"";
+ const taskItems:Item[]=savedTasks.filter(task=>stage==="missing"?task.status==="待补全":task.status==="待审核"||(task.id===targetProjectListing&&task.id.startsWith("WB13-LIST-")&&task.status==="待平台提交")).flatMap(task=>task.productIds.map((id,i)=>({sku:id+" · "+task.id.slice(-8),name:task.demoProduct?.optimizedName??task.batchName+(task.productCount>1?` · 商品 ${i+1}`:""),source:task.source,store:task.storeName,status:task.status,missing:task.demoProduct?.missingFields??(task.status==="待补全"?["商品必填资料"]:[]),ai:Boolean(task.agentId),taskId:task.id,originalName:task.demoProduct?.sourceName,originalDescription:task.demoProduct?.sourceDescription,originalImages:task.demoProduct?.sourceImages,optimizedDescription:task.demoProduct?.optimizedDescription,optimizedImages:task.demoProduct?.optimizedImages,batchKey:showcaseUploadBatchKey(task),batchName:currentBatchName(task),sourceVersionId:task.sourceVersionId||"original",targetPlatform:task.platform,targetRegion:task.region,targetStoreType:task.storeType})));
  const applyBatchFilter=()=>{setListPage(1);const next=batchOptions.some(option=>option.key===batchFilter)?batchFilter:"";setApplied(filter.trim());setAppliedBatch(next);sessionStorage.setItem(showcaseUploadBatchPreferenceKey(organizationId,memberId),next);};
  const resetBatchFilter=()=>{setListPage(1);setFilter("");setApplied("");setBatchFilter("");setAppliedBatch("");sessionStorage.removeItem(showcaseUploadBatchPreferenceKey(organizationId,memberId));};
 
@@ -839,7 +840,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
    </div>:null}
   <footer className={styles.productDetailFooter}>
    <span>{stage==="missing"?"补齐必填资料后提交检查":"核对优化结果；需要调整可直接修改或使用分组AI重构"}</span>
-   <div><button type="button" onClick={()=>setSelected(null)}>取消</button><button type="button" onClick={saveTextOnly}>保存修改</button>
+   <div><button type="button" onClick={()=>setSelected(null)}>取消</button>{selectedTask?.status==="待平台提交"&&selectedTask.id.startsWith("WB13-LIST-")?<button type="button" className={styles.primary} onClick={()=>{try{submitWorkBenchDemoListing(organizationId,memberId,selectedTask.id);setSelected(null);setNotice("已保存本地模拟刊登提交记录，未发送SHEIN请求。")}catch(e){setNotice(e instanceof Error?e.message:"模拟提交失败")}}}>确认模拟提交</button>:<><button type="button" onClick={saveTextOnly}>保存修改</button>
     <button type="button" className={styles.primary} onClick={()=>{
      if(stage==="missing"){save();return}
      if(!selectedItem?.taskId){setNotice("当前任务缺少可审核的记录");return}
@@ -851,7 +852,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
       approveShowcaseUploadTask(organizationId,memberId,selectedItem.taskId);
       setSelected(null);setNotice("审核通过，已进入待平台提交；本次没有执行真实平台上传。");
      }catch(e){setNotice(e instanceof Error?e.message:"审核失败，请核对必填资料和图片")}
-    }}>{stage==="missing"?"提交检查":"审核通过"}</button></div>
+    }}>{stage==="missing"?"提交检查":"审核通过"}</button></>}</div>
   </footer>
  </section>
 </div>:null}
