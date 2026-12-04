@@ -34,3 +34,5 @@ it("resolves a dynamic replacement only while the original issue is open",()=>{
  expect(openEvaluationNeed(next,key,[fresh],[],[])).toBeUndefined();
  expect(openEvaluationNeed({...t,state:"completed"},key,[],[],[])).toBeUndefined();
 });
+
+it("adds a newly selected skill version to the relevant unfinished task step",()=>{const need={key:"title",kind:"skill" as const,name:"标题优化",reason:"补齐"};const draft:ShowcaseTask={...t,resourceIds:[],resourceRefs:[],resourceSnapshots:[],evaluationNeeds:[need],executionSteps:[{id:"a",title:"标题优化",state:"pending"},{id:"b",title:"图片制作",state:"pending"}]};const next=bindEvaluationResource(draft,need,{...fresh,name:"标题整理"},[{...snapshot,id:"new",version:2,name:"标题整理"}]);expect(next?.executionSteps?.[0].resourceVersionIds).toEqual([{id:"new",kind:"skill",version:2}]);expect(next?.executionSteps?.[1].resourceVersionIds).toEqual([]);});

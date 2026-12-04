@@ -692,4 +692,39 @@ test.describe("v13 source-backed administrator workspace",()=>{
   await page.getByRole("button",{name:"确认模拟提交",exact:true}).click();
   await page.goto(root+"/ai/projects/mine");await expect(page.locator('tr[data-project-id="wb13-project-listing"] [data-status="已完成"]')).toBeVisible();
  });
+
+ test("default administrator source-backed evaluation uses the shared Chat store and skill picker",async({page})=>{
+  await openProjects(page);
+  await page.evaluate(()=>{
+   const scope="SM-ENT-000001:admin";
+   const pk="shuomi-preview-projects-clean-v1:"+scope,tk="shuomi-task-center-clean-v1:"+scope;
+   const need={key:"skill-title",kind:"skill",name:"亚马逊高质量标题技能",reason:"需要选择标题技能"};
+   const draft={id:"picker-check-project",name:"资源选择验收项目",goal:"优化商品标题",scope:"",category:"商品开发",milestone:"待启动",progress:0,status:"待确认",updated:Date.now(),visited:Date.now(),reports:[],resources:[],links:[],stages:[{title:"优化标题",detail:"关键词与商品属性",state:"待开始",resourceIds:[]}],started:false,evaluationRequired:true,evaluationNeeds:[need]};
+   sessionStorage.setItem(pk,JSON.stringify([draft,...JSON.parse(sessionStorage.getItem(pk)||"[]")]));
+   sessionStorage.setItem(tk,JSON.stringify([{id:"picker-check-task",name:"资源选择验收任务",description:"优化商品标题",scope:"",state:"pending",time:"待启动",createdAt:new Date().toISOString(),evaluationRequired:true,evaluationNeeds:[{key:"store",kind:"store",name:"目标店铺",reason:"选择店铺"},need],executionSteps:[{id:"picker-check-step",title:"优化标题",state:"pending"}]},...JSON.parse(sessionStorage.getItem(tk)||"[]")]));
+   const sk="shuomi-preview-enabled-skills-clean-v1";sessionStorage.setItem(sk,JSON.stringify([...new Set([...JSON.parse(sessionStorage.getItem(sk)||"[]"),"商品标题整理"])]));
+  });
+  await page.goto(root+"/ai/projects/mine?projectId=picker-check-project");
+  const project=page.getByRole("dialog",{name:"项目详情",exact:true});await expect(project).toBeVisible();
+  await project.getByRole("button",{name:"选择店铺",exact:true}).first().click();
+  let drawer=page.locator('[data-shared-chat-reference-picker="stores"]');
+  await expect(drawer).toBeVisible();await drawer.getByRole("checkbox",{name:"管理员演示店铺01",exact:true}).check();await drawer.getByRole("button",{name:"确认关联",exact:true}).click();
+  await expect(project).toBeVisible();
+  await project.getByRole("button",{name:"选择技能",exact:true}).click();
+  drawer=page.locator('[data-shared-chat-reference-picker="resources"]');await expect(drawer).toBeVisible();
+  await drawer.getByRole("checkbox",{name:"商品标题整理",exact:true}).check();await drawer.getByRole("button",{name:"确认引用",exact:true}).click();
+  await project.getByRole("button",{name:"重新评估",exact:true}).click();
+  await expect(project.getByRole("region",{name:"评估结论"})).toContainText("评估通过");
+  await page.goto(root+"/ai/tasks/evaluating?taskId=picker-check-task");
+  const task=page.getByRole("dialog",{name:"任务详情",exact:true});await expect(task).toBeVisible();
+  await task.getByRole("button",{name:"选择店铺",exact:true}).first().click();
+  drawer=page.locator('[data-shared-chat-reference-picker="stores"]');await drawer.getByRole("checkbox",{name:"管理员演示店铺01",exact:true}).check();await drawer.getByRole("button",{name:"确认关联",exact:true}).click();
+  await task.getByRole("button",{name:"选择技能",exact:true}).click();
+  drawer=page.locator('[data-shared-chat-reference-picker="resources"]');await drawer.getByRole("checkbox",{name:"商品标题整理",exact:true}).check();await drawer.getByRole("button",{name:"确认引用",exact:true}).click();
+  await task.getByRole("button",{name:"重新评估",exact:true}).click();await expect(task.getByRole("region",{name:"评估结论"})).toContainText("评估通过");
+  const state=await page.evaluate(()=>{const s="SM-ENT-000001:admin";return {project:JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:"+s)||"[]").find((p:{id:string})=>p.id==="picker-check-project"),task:JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:"+s)||"[]").find((t:{id:string})=>t.id==="picker-check-task")}});
+  expect(state.project.links).toEqual(expect.arrayContaining([expect.objectContaining({id:"SIM-ADMIN-01",kind:"store"}),expect.objectContaining({id:"official:商品标题整理",kind:"skill",version:"V1"})]));
+  expect(state.project.stages[0].resourceIds).toEqual(expect.arrayContaining(["SIM-ADMIN-01","official:商品标题整理"]));
+  expect(state.task.storeIds).toEqual(["SIM-ADMIN-01"]);expect(state.task.executionSteps[0].resourceVersionIds).toContainEqual({id:"official:商品标题整理",kind:"skill",version:1});
+ });
 });

@@ -53,14 +53,16 @@ export function projectEvaluationResourcePath(projectId:string,need:EvaluationNe
 /** Only attach to the same unfinished, unstarted plan; started tasks need a
  * task-scoped change, never silently replace a frozen execution plan. */
 export function attachProjectEvaluationResource(project:PreviewProject,key:string,resource:ExecutionResource&{version?:string}):PreviewProject|null{
- const need=project.evaluationNeeds?.find(n=>n.key===key);
+ const replacement=(project.links??[]).find(l=>key==="replace:"+l.kind+":"+l.id&&["knowledge","skill","report"].includes(l.kind));
+ const need=project.evaluationNeeds?.find(n=>n.key===key)??(replacement?{key,kind:replacement.kind as "knowledge"|"skill"|"report",name:replacement.label,reason:"原引用失效",replaceResourceId:replacement.id,replaceResourceKind:replacement.kind}:undefined);
  if(!need||project.started||project.status==="已归档"||project.status==="已完成"||project.lifecycle==="stopped"||!evaluationNeedAccepts(need,resource)||!["knowledge","skill","report"].includes(resource.kind))return null;
  const link:NonNullable<PreviewProject["links"]>[number]={kind:resource.kind as "knowledge"|"skill"|"report",id:resource.id,label:resource.name,status:"演示可引用",path:resource.path,version:resource.version,note:"评估补齐，待重新评估"};
- const links=[...(project.links??[]).filter(l=>l.id!==link.id||l.kind!==link.kind),link];
+ const replacedId=need.replaceResourceId??(need.resourceId!==link.id?need.resourceId:undefined);
+ const links=[...(project.links??[]).filter(l=>(l.id!==link.id||l.kind!==link.kind)&&!(replacedId&&l.id===replacedId&&l.kind===link.kind)),link];
  const stages=project.stages??[];
  const match=(stage:typeof stages[number])=>evaluationStepMatches(stage.title+" "+stage.detail,need.name,resource.name);
  const specific=stages.some(match);
- return {...project,evaluationRequired:true,evaluationAwaitingConfirmation:false,evaluationConfirmedAt:undefined,evaluationNeeds:(project.evaluationNeeds??[]).map(n=>n.key===key?{...n,resourceId:link.id,resourceKind:link.kind}:n),links,resources:[...new Set([...project.resources,link.label])],stages:stages.map(stage=>({...stage,resourceIds:[...new Set([...(stage.resourceIds??(project.links??[]).map(l=>l.id)),...(!specific||match(stage)?[link.id]:[])])]})),updated:Date.now()};
+ return {...project,evaluationRequired:true,evaluationAwaitingConfirmation:false,evaluationConfirmedAt:undefined,evaluationNeeds:(project.evaluationNeeds??[]).map(n=>n.key===key||Boolean(replacedId&&n.resourceId===replacedId&&n.resourceKind===link.kind)?{...n,resourceId:link.id,resourceKind:link.kind}:n),links,resources:links.map(l=>l.label),stages:stages.map(stage=>{const prior=stage.resourceIds??(project.links??[]).map(l=>l.id);return {...stage,resourceIds:[...new Set([...prior.filter(id=>id!==replacedId),...(Boolean(replacedId&&prior.includes(replacedId))||!specific||match(stage)?[link.id]:[])])]}}),updated:Date.now()};
 }
 
 /** Attach verified existing stores before project start, never rewrite execution history. */
