@@ -12,7 +12,7 @@ vi.mock("./showcase-task-center",()=>({
  saveShowcaseTaskCenterTasks:(_org:string,_member:string,tasks:Array<Record<string,unknown>>)=>{store.tasks=tasks}
 }));
 vi.mock("./showcase-knowledge-groups",()=>({readKnowledgeState:()=>({items:[{id:"known-1",name:"平台规则",description:"测试知识",version:1},{id:"known-history",name:"最新规则",description:"新正文V3",version:3,versions:[{version:2,name:"旧规则V2",description:"锁定的旧正文V2"}]}]})}));
-vi.mock("./showcase-skill-library",()=>({readPersonalPreviewSkills:()=>[{id:"skill-1",name:"测试技能",description:"测试步骤",version:1}]}));
+vi.mock("./showcase-skill-library",()=>({readPersonalPreviewSkills:()=>[{id:"skill-1",name:"测试技能",description:"测试步骤",version:1}],readEnabledPreviewSkills:()=>["商品标题整理"],officialSkills:[["商品标题整理","标题整理流程"]]}));
 vi.mock("./showcase-report-center",()=>({readPreviewReports:()=>({reports:[{id:"report-1",title:"测试报告",summary:"测试结论",version:1}]})}));
 import {confirmPlannedProject,suggestStageResourceIds,freezeLinkedResourceSnapshots} from "./project-execution-plan";
 beforeEach(()=>{
@@ -123,3 +123,5 @@ describe("project stage input resource suggestions",()=>{
   expect(suggestStageResourceIds({title:"分析趋势",detail:"形成结论"},resources)).toEqual(["data1"]);
  });
 });
+
+it("freezes enabled official skills at their supported version",()=>{expect(freezeLinkedResourceSnapshots("org","admin",[{kind:"skill",id:"official:商品标题整理",label:"商品标题整理",version:"V1",status:"演示可引用"}])).toMatchObject({missing:[],snapshots:[{kind:"skill",id:"official:商品标题整理",version:1}]});});

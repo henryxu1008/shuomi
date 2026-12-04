@@ -2,7 +2,7 @@
 import {readPreviewProjects,savePreviewProject,type PreviewProject} from "./showcase-project-data";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask,type ProjectResourceSnapshot} from "./showcase-task-center";
 import {readKnowledgeState} from "./showcase-knowledge-groups";
-import {readPersonalPreviewSkills} from "./showcase-skill-library";
+import {readPersonalPreviewSkills,readEnabledPreviewSkills,officialSkills} from "./showcase-skill-library";
 import {readPreviewReports} from "./showcase-report-center";
 import {projectEvaluationIssues,isProjectEvaluating} from "./project-evaluation-gate";
 import {confirmEvaluation} from "./evaluation-journal";
@@ -49,6 +49,7 @@ export function freezeLinkedResourceSnapshots(org:string,member:string,links:Non
   const historyId=link.id.match(/^(.*)@V(\d+)$/i);
   const pinnedVersion=explicit?Number(explicit[1]):historyId?Number(historyId[2]):null;
   const sourceId=historyId?.[1]??link.id;
+  if(link.kind==="skill"&&sourceId.startsWith("official:")){const name=sourceId.slice("official:".length),item=officialSkills.find(s=>s[0]===name);return item&&readEnabledPreviewSkills(org,member).includes(name)&&(pinnedVersion===null||pinnedVersion===1)?[{kind:"skill" as const,id:link.id,name:item[0],description:item[1],version:1}]:[];}
   const resolveItem=()=>{
    if(link.kind==="knowledge")return knowledge.find(item=>item.id===sourceId);
    if(link.kind==="skill")return skills.find(item=>item.id===sourceId||item.name===sourceId||"personal:"+item.name===sourceId);

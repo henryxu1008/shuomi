@@ -1,4 +1,7 @@
 import {evaluationRevision} from "./evaluation-journal";
+import {evaluationStepMatches} from "./evaluation-step-reference";
+import {inspectExecutionRequest} from "./task-execution-preflight";
+import type {DemoStoreBinding} from "./store-binding-demo";
 import type {PreviewProject} from "./showcase-project-data";
 import type {EvaluatableTask,EvaluationIssue,EvaluationNeed} from "./task-evaluation-gate";
 import {taskEvaluationIssues,isTaskEvaluating,evaluationNeedAccepts} from "./task-evaluation-gate";
@@ -53,5 +56,19 @@ export function attachProjectEvaluationResource(project:PreviewProject,key:strin
  const need=project.evaluationNeeds?.find(n=>n.key===key);
  if(!need||project.started||project.status==="已归档"||project.status==="已完成"||project.lifecycle==="stopped"||!evaluationNeedAccepts(need,resource)||!["knowledge","skill","report"].includes(resource.kind))return null;
  const link:NonNullable<PreviewProject["links"]>[number]={kind:resource.kind as "knowledge"|"skill"|"report",id:resource.id,label:resource.name,status:"演示可引用",path:resource.path,version:resource.version,note:"评估补齐，待重新评估"};
- return {...project,evaluationRequired:true,evaluationNeeds:(project.evaluationNeeds??[]).map(n=>n.key===key?{...n,resourceId:link.id,resourceKind:link.kind}:n),links:[...(project.links??[]).filter(l=>l.id!==link.id||l.kind!==link.kind),link],resources:[...new Set([...project.resources,link.label])],updated:Date.now()};
+ const links=[...(project.links??[]).filter(l=>l.id!==link.id||l.kind!==link.kind),link];
+ const stages=project.stages??[];
+ const match=(stage:typeof stages[number])=>evaluationStepMatches(stage.title+" "+stage.detail,need.name,resource.name);
+ const specific=stages.some(match);
+ return {...project,evaluationRequired:true,evaluationAwaitingConfirmation:false,evaluationConfirmedAt:undefined,evaluationNeeds:(project.evaluationNeeds??[]).map(n=>n.key===key?{...n,resourceId:link.id,resourceKind:link.kind}:n),links,resources:[...new Set([...project.resources,link.label])],stages:stages.map(stage=>({...stage,resourceIds:[...new Set([...(stage.resourceIds??(project.links??[]).map(l=>l.id)),...(!specific||match(stage)?[link.id]:[])])]})),updated:Date.now()};
+}
+
+/** Attach verified existing stores before project start, never rewrite execution history. */
+export function attachProjectEvaluationStores(project:PreviewProject,ids:string[],stores:readonly DemoStoreBinding[]):PreviewProject|null{
+ if(project.started||project.status==="已完成"||project.status==="已归档"||project.lifecycle==="stopped"||!ids.length)return null;
+ const unique=[...new Set(ids)],picked=unique.map(id=>stores.find(s=>s.id===id));
+ if(picked.some(s=>!s)||!inspectExecutionRequest({storeIds:unique},[],stores,{executorAvailable:true}).allowed)return null;
+ const oldStoreIds=(project.links??[]).filter(l=>l.kind==="store").map(l=>l.id);
+ const links:NonNullable<PreviewProject["links"]>=[...(project.links??[]).filter(l=>l.kind!=="store"),...picked.map(s=>({kind:"store" as const,id:s!.id,label:s!.name+" · "+s!.region,status:"演示可引用" as const,path:"/workbench/stores?storeId="+encodeURIComponent(s!.id)}))];
+ return {...project,links,scope:picked.map(s=>s!.name+" · "+s!.region).join("、"),resources:links.map(l=>l.label),stages:project.stages?.map(stage=>({...stage,resourceIds:[...new Set([...(stage.resourceIds??(project.links??[]).map(l=>l.id)).filter(id=>!oldStoreIds.includes(id)),...unique])]})),evaluationRequired:true,evaluationAwaitingConfirmation:false,evaluationConfirmedAt:undefined,updated:Date.now()};
 }
