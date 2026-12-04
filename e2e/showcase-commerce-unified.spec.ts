@@ -542,9 +542,12 @@ test("business ledgers keep short consistent rows, Beijing timestamps and audita
  for(const value of timestamps)expect(value).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
  const heights=await table.evaluateAll(rows=>rows.map(row=>row.getBoundingClientRect().height));
  expect(new Set(heights.map(Math.round)).size).toBe(1);
- const data=table.filter({hasText:"模拟数据交付"});
+ const data=table.filter({has:page.getByText("交付",{exact:true})});
  await expect(data).toHaveCount(1);
- await expect(data).toContainText("3 条");
+ await expect(data.locator("span").nth(3)).toHaveText("交付");
+ await expect(data.locator("span").nth(4)).toHaveText("-3 条");
+ await expect(data.locator("span").nth(5)).toContainText("49,997 条");
+ await expect(data.locator("span").nth(5)).toContainText("可分配");
  await expect(data).not.toContainText("DC-DEMO-");
  await data.getByRole("button",{name:"详情",exact:true}).click();
  const detail=page.getByRole("dialog",{name:"流水详情"});

@@ -26,27 +26,40 @@ export function ledgerDay(raw:string):string {
 export function ledgerCategory(type:string):string {
  return ({"店铺费用":"店铺服务","token 积分":"AI 积分","数据额度":"数据服务","数据资源":"数据服务","账户充值":"钱包充值"} as Record<string,string>)[type]??type;
 }
-const quantity=(change:string)=>change.replace(/^[+-]/,"");
+/** Strip only insignificant decimal zeroes in quantities, never in currency. */
+export function compactLedgerQuantity(value:string):string {
+ return value.replace(/(\d+)\.(\d+)(?=\s*(?:GiB|MiB|KiB|B)\b)/g,(_match,whole:string,decimal:string)=>{
+  const trimmed=decimal.replace(/0+$/,"");return whole+(trimmed?"."+trimmed:"");
+ });
+}
+/** Preserve the actual measurement basis: a historic grant total is not spendable balance. */
+export function usageBalancePresentation(raw:string):{value:string;basis:string}{
+ if(raw.startsWith("累计到账 "))return {value:compactLedgerQuantity(raw.slice("累计到账 ".length)),basis:"累计"};
+ if(raw.startsWith("购买容量 "))return {value:compactLedgerQuantity(raw.slice("购买容量 ".length)),basis:"总量"};
+ if(raw.endsWith(" 可分配"))return {value:compactLedgerQuantity(raw.slice(0,-" 可分配".length)),basis:"可分配"};
+ if(raw.startsWith("—"))return {value:"—",basis:"未记录"};
+ return {value:compactLedgerQuantity(raw),basis:""};
+}
 const numeric=(value:string)=>value.match(/\d[\d,]*(?:\.\d+)?\s*(?:积分|条数据|条|期|GiB)/g)?.at(-1);
 export function usagePresentation(row:readonly string[]):string[] {
  const [time,type,object,detail,change,balance]=row;
  const category=ledgerCategory(type);
- let subject=object,summary="查看变动详情";
+ let subject=object,summary="变动";
  if(category==="店铺服务"){
-  if(change.startsWith("+")){subject="店铺服务";summary="购买 "+quantity(change)+(detail.match(/已购买 (¥[\d,.]+)/)?.[1]?" · "+detail.match(/已购买 (¥[\d,.]+)/)![1]:"");}
-  else{summary=(detail.startsWith("续费")?"店铺续费":detail.startsWith("开通")?"店铺开通":"店铺服务使用")+" · "+quantity(change);}
+  if(change.startsWith("+")){subject="店铺服务";summary="购买";}
+  else{summary=detail.startsWith("续费")?"续费":detail.startsWith("开通")?"开通":"使用";}
  }else if(category==="AI 积分"){
-  if(change.startsWith("+")){subject="AI 积分";summary="充值 "+quantity(change);}
-  else{subject=object.startsWith("硕米 AI")?"硕米 Chat":object;summary=(object.includes("摘要")?"模拟数据摘要生成":"模拟 AI 调用")+" · "+quantity(change);}
+  if(change.startsWith("+")){subject="AI 积分";summary="充值";}
+  else{subject=/^硕米 (?:AI|Chat)/.test(object)?"硕米 Chat":object;summary="调用";}
  }else if(category==="数据服务"){
-  subject="数据服务";summary=change.startsWith("-")?"模拟数据交付 · "+quantity(change):"购买 "+quantity(change);
+  subject="数据服务";summary=change.startsWith("-")?"交付":"购买";
  }else if(category==="企业存储"){
   subject="企业存储";
-  summary=detail.includes("释放模拟交付")?"释放交付副本 · "+quantity(change):detail.includes("保存模拟交付")?"存储交付副本 · "+quantity(change):detail.includes("赠送")?"免费容量 · "+quantity(change):"扩容 "+quantity(change)+" · 30 天";
+  summary=detail.includes("释放模拟交付")?"释放":detail.includes("保存模拟交付")?"存储":detail.includes("赠送")?"赠送":"扩容";
  }else if(category==="钱包充值"){
-  subject="企业钱包";summary="模拟充值 "+quantity(change);
+  subject="企业钱包";summary="充值";
  }
- return [ledgerTime(time),category,subject,summary,change,balance];
+ return [ledgerTime(time),category,subject,summary,compactLedgerQuantity(change),usageBalancePresentation(balance).value];
 }
 export function orderPresentation(row:readonly string[]):string[] {
  const [time,type,detail,amount,status]=row;
