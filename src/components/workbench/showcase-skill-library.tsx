@@ -1,5 +1,6 @@
 "use client";
 import type {ReactNode} from "react";
+import {useAdminDemoReleases,readAdminDemoReleases,adminDemoVersionName,type AdminDemoRelease} from "./admin-demo-catalog";
 import {useState,useEffect,useRef} from "react";
 import {useRouter} from "next/navigation";
 import {resourceEditPath} from "./resource-edit-handoff";
@@ -85,6 +86,21 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  const category=pathname.endsWith("/official")?"official":pathname.endsWith("/mine")?"mine":pathname.endsWith("/team")?"team":pathname.endsWith("/archived")?"archived":"home";
  const [enabled,setEnabled]=useState(()=>readEnabledPreviewSkills(organizationId,memberId));
  const [personal,setPersonal]=useState(()=>readPersonalPreviewSkills(organizationId,memberId));
+ const adminSkills=useAdminDemoReleases("skills");
+ const [adminIntro,setAdminIntro]=useState<AdminDemoRelease|null>(null);
+ const adminSkillId=(item:AdminDemoRelease)=>"admin-skill:"+item.id+":v"+item.version;
+ const enableAdminSkill=(item:AdminDemoRelease)=>{
+  const latest=readAdminDemoReleases("skills").find(x=>x.id===item.id&&x.version===item.version);
+  if(!latest){setGroupNotice("该版本已下架或更新，请选择当前版本");return}
+  const id=adminSkillId(latest),name=adminDemoVersionName(latest);
+  const current=readPersonalPreviewSkills(organizationId,memberId);
+  if(current.some(x=>x.id===id&&!x.archivedAt)){setGroupNotice("该版本已启用");return}
+  // Version names are unique in the existing name-based resource picker; never replace another snapshot.
+  if(current.some(x=>x.name===name&&x.id!==id)){setGroupNotice("同名版本已存在，请先核对技能名称");return}
+  const record={id,name,description:latest.description,version:latest.version,updated:Date.now()};
+  if(savePersonalPreviewSkill(record,organizationId,memberId)){setPersonal(readPersonalPreviewSkills(organizationId,memberId));setGroupNotice("已保存 "+name+"，可在我的技能中引用")}else setGroupNotice("保存失败，请检查浏览器存储权限");
+ };
+
  const [filter,setFilter]=useState("全部"),[query,setQuery]=useState(""),[search,setSearch]=useState("");
  const [intro,setIntro]=useState<string|null>(null);
  const [detailSkill,setDetailSkill]=useState<string|null>(null);
@@ -297,8 +313,8 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
   </div>}
  </>:<section className={styles.toolbar} data-skill-management={category}>
  <h2 className={styles.sectionTitle}>{category==="official"?"官方技能列表":"已启用技能"}</h2>{category==="official"&&<p className={styles.sectionSub}>按分类浏览技能，查看介绍后启用需要的能力</p>}
- <div className={styles.filterRow}><nav className={styles.filterTabs} aria-label="技能筛选">{(category==="official"?["全部","标题优化","图片制作"]:["全部","官方技能","我的创建"]).map(x=><button key={x} className={filter===x?styles.active:styles.tab} aria-pressed={filter===x} onClick={()=>setFilter(x)}>{x}</button>)}</nav><form className={styles.searchForm} onSubmit={e=>{e.preventDefault();setSearch(query.trim())}}><input className={styles.search} aria-label="技能名称或关键词" placeholder="输入技能名称或关键词…" value={query} onChange={e=>setQuery(e.target.value)}/><button type="button" className={styles.secondary} onClick={()=>{setFilter("全部");setQuery("");setSearch("")}}>重置</button><button className={styles.primary}>搜索</button></form></div>
- <div className={styles.grid}>{cards.map(s=><article key={s[0]} className={styles.feature} data-skill-name={s[0]}><h3>{s[0]}</h3><p>{s[1]}</p><div className={styles.chips}><span>{s[2]}</span></div><div className={styles.cardActions}><span className={enabled.includes(s[0])?styles.enabled:styles.status}>{enabled.includes(s[0])?"已启用":"未启用"}</span><button className={styles.primary} onClick={()=>toggle(s[0])}>{enabled.includes(s[0])?"停用":"启用"}</button><button className={styles.secondary} onClick={()=>category==="official"?setIntro(s[0]):chat("reference",s[0])}>{category==="official"?"介绍":"去会话引用"}</button></div></article>)}
+ <div className={styles.filterRow}><nav className={styles.filterTabs} aria-label="技能筛选">{(category==="official"?["全部",...new Set(["标题优化","图片制作",...adminSkills.map(x=>x.fields[0]).filter(Boolean)])]:["全部","官方技能","我的创建"]).map(x=><button key={x} className={filter===x?styles.active:styles.tab} aria-pressed={filter===x} onClick={()=>setFilter(x)}>{x}</button>)}</nav><form className={styles.searchForm} onSubmit={e=>{e.preventDefault();setSearch(query.trim())}}><input className={styles.search} aria-label="技能名称或关键词" placeholder="输入技能名称或关键词…" value={query} onChange={e=>setQuery(e.target.value)}/><button type="button" className={styles.secondary} onClick={()=>{setFilter("全部");setQuery("");setSearch("")}}>重置</button><button className={styles.primary}>搜索</button></form></div>
+ <div className={styles.grid}>{category==="official"&&adminSkills.filter(item=>(filter==="全部"||item.fields[0]===filter)&&match(item.name+" "+item.description)).map(item=><article key={item.id} className={styles.feature} data-skill-name={adminDemoVersionName(item)}><h3>{adminDemoVersionName(item)}</h3><p>{item.description}</p><div className={styles.chips}><span>{item.fields[0]||"官方技能"}</span></div><div className={styles.cardActions}><span className={styles.status}>{personal.some(x=>x.id===adminSkillId(item)&&!x.archivedAt)?"已启用":"未启用"}</span><button className={styles.primary} onClick={()=>enableAdminSkill(item)}>启用</button><button className={styles.secondary} onClick={()=>setAdminIntro(item)}>介绍</button></div></article>)}{cards.map(s=><article key={s[0]} className={styles.feature} data-skill-name={s[0]}><h3>{s[0]}</h3><p>{s[1]}</p><div className={styles.chips}><span>{s[2]}</span></div><div className={styles.cardActions}><span className={enabled.includes(s[0])?styles.enabled:styles.status}>{enabled.includes(s[0])?"已启用":"未启用"}</span><button className={styles.primary} onClick={()=>toggle(s[0])}>{enabled.includes(s[0])?"停用":"启用"}</button><button className={styles.secondary} onClick={()=>category==="official"?setIntro(s[0]):chat("reference",s[0])}>{category==="official"?"介绍":"去会话引用"}</button></div></article>)}
  {mine.map(s=><article key={s.name} className={styles.feature} data-skill-name={s.name}><h3>{s.name}</h3><small>来源：我的技能 · 示例技能可继续编辑</small><p>{s.description}</p><div className={styles.chips}><span>我的技能</span></div><div className={styles.cardActions}><span className={styles.enabled}>已启用</span><button onClick={()=>chat("edit",s.name)}>编辑技能</button><button onClick={()=>chat("reference",s.name)}>去会话引用</button></div></article>)}</div>
  {!cards.length&&!mine.length&&<p className={styles.emptyText}>{search?"未找到匹配技能":filter==="我的创建"?"还没有自建技能":"暂无已启用的技能"}</p>}
  </section>}
@@ -328,6 +344,7 @@ export function ShowcaseSkillLibrary({pathname,organizationId="SM-ENT-000001",me
  </form></div>}
  {removeSkillKey&&<div className={styles.groupOverlay}><section className={styles.groupDialog} role="alertdialog" aria-modal="true" aria-label="移出技能确认"><header><h2>归档技能？</h2></header><p>归档后可从「已归档」恢复，归档不会删除内容。</p><footer><button type="button" onClick={()=>setRemoveSkillKey(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={()=>{if(removeSkillKey)archiveSkill(removeSkillKey)}}>确认归档</button></footer></section></div>}
  {deleteArchivedSkill&&<div className={styles.groupOverlay}><section className={styles.groupDialog} role="alertdialog" aria-modal="true" aria-label="确认永久删除技能"><header><h2>永久删除技能？</h2></header><p>只有关联项目和任务均已完成时才可删除。删除后无法恢复。</p><footer><button type="button" onClick={()=>setDeleteArchivedSkill(null)}>取消</button><button type="button" className={styles.dangerButton} onClick={removeSkill}>确认删除</button></footer></section></div>}
+ {adminIntro&&<div className={styles.groupOverlay}><section className={styles.groupDialog} role="dialog" aria-modal="true" aria-label="管理端发布技能介绍"><header><h2>{adminDemoVersionName(adminIntro)}</h2><button type="button" aria-label="关闭" onClick={()=>setAdminIntro(null)}>×</button></header><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{adminIntro.description}</p><p>硕米管理端发布 · 本地演示</p><footer><button type="button" onClick={()=>setAdminIntro(null)}>关闭</button><button type="button" className={styles.primary} onClick={()=>{enableAdminSkill(adminIntro);setAdminIntro(null)}}>启用</button></footer></section></div>}
  <dialog ref={dialog} className={styles.introDialog} onClose={()=>setIntro(null)} aria-label="官方技能介绍">{selected&&<><header><div><small>我的技能 / 官方技能</small><h2>{selected[0]}</h2></div><button type="button" onClick={()=>setIntro(null)} aria-label="关闭官方技能介绍">×</button></header><div className={styles.officialDialogBody}><section><h3>技能简介</h3><p>{selected[1]}</p></section><section><h3>适用范围</h3><p>{selected[2]}</p></section><section><h3>使用提醒与限制</h3><p>{selected[4]}</p></section><p className={styles.skillCaution}>技能已启用不代表已接入真实业务执行服务。</p></div><footer className={styles.skillDialogFooter}><button type="button" onClick={()=>setIntro(null)}>关闭</button><button type="button" className={styles.primary} onClick={()=>{chat("reference",selected[0]);setIntro(null)}}>使用技能</button></footer></>}</dialog>
  </main>
 }
