@@ -4,6 +4,7 @@ import {useRouter} from "next/navigation";
 import {Store, Sparkles, Database, HardDrive} from "lucide-react";
 import {showcaseTenant as tenant} from "./showcase-tenant";
 import {useDemoPurchases} from "../showcase-purchases";
+import {GIB} from "../showcase-meter-state";
 import {useDemoStoreBindings,countConsumedStorePeriods,countPoolConsumedStorePeriods,demoStoreServiceActive,saveDemoStoreBindings,startDemoStoreService,type DemoStoreBinding} from "../store-binding-demo";
 import {useShowcaseSuite,useMemberReferralPortfolio,addAudit,totalEarnings,availableEarnings,permissionTree,permissionKey,permissionSummary,normalizeRolePermissions,toggleRolePermission,togglePermissionGroup,descendants,type PermissionMode,type Member,type SuiteState} from "./showcase-account-state";
 import type {ConsoleNavNode} from "@/lib/workbench/console-navigation";
@@ -37,7 +38,7 @@ function PermissionBranch({node,depth,grants,onChange}:{node:ConsoleNavNode;dept
 export function ShowcaseAccountSuite({pathname,memberId="admin",organizationId=tenant.id,organizationName=tenant.name}:{pathname:string;memberId?:string;organizationId?:string;organizationName?:string}){
  const router=useRouter();
  const primary=useShowcaseSuite();
- const {totals:enterpriseTotals}=useDemoPurchases();
+ const {totals:enterpriseTotals,usage:metered}=useDemoPurchases(organizationId);
  const boundStores=useDemoStoreBindings(organizationId,memberId,memberId==="admin");
  const scoped=useMemberReferralPortfolio(memberId,organizationId);
  const colleagueReferral=pathname.includes("/referrals")&&(memberId!=="admin"||organizationId!==tenant.id);
@@ -67,7 +68,7 @@ export function ShowcaseAccountSuite({pathname,memberId="admin",organizationId=t
  const pagedMembers=filteredMembers.slice((currentMemberPage-1)*memberPageSize,currentMemberPage*memberPageSize);
  const balance=availableEarnings(state);
  const usedStorage=Object.values(state.allocations).reduce((sum,n)=>sum+(Number(n)||0),0);
- const storageRemaining=Math.max(0,enterpriseTotals.storageGiB-usedStorage);
+ const storageRemaining=Math.max(0,enterpriseTotals.storageGiB-usedStorage-metered.storageBytes/GIB);
   const storeQuota=enterpriseTotals.renewalPeriods;
   const usedStores=Object.values(state.storeAllocations).reduce((sum,n)=>sum+(Number(n)||0),0);
   const consumedStorePeriods=countPoolConsumedStorePeriods(boundStores.all);

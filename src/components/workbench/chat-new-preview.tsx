@@ -1,5 +1,6 @@
 "use client";
 
+import {recordDemoAiCall} from "./showcase-metering";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import styles from "./chat-new-preview.module.css";
 import {ChatReferencePicker} from "./chat-reference-picker";
@@ -491,12 +492,16 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       const sent = draft.trim();
       const nextId = Date.now();
       if(modeIndex===3||modeIndex===4||modeIndex===5){void requestOutcome(modeIndex,sent);return;}
-      setMessages(current => [...current,{id:nextId,role:"user",text:sent},{id:nextId+1,role:"assistant",text:conversationDemoReply(sent,current)+resourceContext()}]);
+      const reply=conversationDemoReply(sent,messages)+resourceContext();
+      if(!recordDemoAiCall(organizationId,memberId,"chat:"+conversationId+":"+crypto.randomUUID(),"硕米 Chat · "+conversationId,sent,reply)){onAction("演示积分不足或流水保存失败，本次模拟调用未执行。");return;}
+      setMessages(current => [...current,{id:nextId,role:"user",text:sent},{id:nextId+1,role:"assistant",text:reply}]);
       setDraft("");return;
     }
     if (modeIndex === 0) {
       const sent = draft.trim();
-      setMessages(current => [...current, { id: Date.now(), role: "user", text: sent }, { id: Date.now() + 1, role: "assistant", text: conversationDemoReply(sent,messages)+resourceContext() }]);
+      const reply=conversationDemoReply(sent,messages)+resourceContext();
+      if(!recordDemoAiCall(organizationId,memberId,"chat:"+conversationId+":"+crypto.randomUUID(),"硕米 Chat · "+conversationId,sent,reply)){onAction("演示积分不足或流水保存失败，本次模拟调用未执行。");return;}
+      setMessages(current => [...current, { id: Date.now(), role: "user", text: sent }, { id: Date.now() + 1, role: "assistant", text: reply }]);
       setChatActive(true);
       setDraft("");
       onAction("演示对话已继续");

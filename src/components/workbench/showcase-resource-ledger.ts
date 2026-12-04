@@ -1,11 +1,12 @@
 import {plansDemoFacts,plansDemoRates,plansDemoPurchases,plansDemoWalletCredit} from "./plans-demo-facts";
 import type {DemoPurchase} from "./showcase-purchases";
 import type {DemoStoreBinding} from "./store-binding-demo";
+import {emptyMeter,meterUsage,formatMeterBytes,type MeterState} from "./showcase-meter-state";
 const money=(n:number)=>"¥"+n.toFixed(2);
 const count=(n:number)=>n.toLocaleString("zh-CN");
 const time=(s:string)=>Date.parse(s.replace(/\//g,"-").replace(/^(\d{4})-(\d{1,2})-(\d{1,2})\s+/,"$1-$2-$3 "));
 export type UsageRow=[string,string,string,string,string,string];
-export function buildShowcaseResourceLedger(org:string,purchases:readonly DemoPurchase[],stores:readonly DemoStoreBinding[],admin:boolean,member:string,now=Date.now()){
+export function buildShowcaseResourceLedger(org:string,purchases:readonly DemoPurchase[],stores:readonly DemoStoreBinding[],admin:boolean,member:string,now=Date.now(),meter:MeterState=emptyMeter()){
  const primary=org==="SM-ENT-000001",rows:UsageRow[]=[];
  const period={storeFees:0,allFees:0};
  const month=new Date(now);
@@ -36,6 +37,8 @@ export function buildShowcaseResourceLedger(org:string,purchases:readonly DemoPu
    rows.push([event.at,"店铺费用",s.name,event.kind+" · "+s.id+" · "+event.id+"（已购期数扣减）","-1 期","—（未记录历史余额）"]);
   }
  }
+ const events=meter.events.filter(e=>admin||e.member===member);
+ for(const e of events){const unit=e.kind==="ai"?" 积分":e.kind==="data"?" 条":"";const change=e.kind==="storage"?formatMeterBytes(Math.abs(e.delta)):count(Math.abs(e.delta))+unit;rows.push([e.at,e.kind==="ai"?"token 积分":e.kind==="data"?"数据额度":"企业存储",e.object,e.detail+" · "+e.sourceId,(e.delta<0?"-":"+")+change,e.kind==="storage"?formatMeterBytes(e.balance)+" 可分配":count(e.balance)+unit+" 可分配"]);}
  rows.sort((a,b)=>(time(b[0])||0)-(time(a[0])||0));
- return {rows,storeFeesThisMonth:period.storeFees,allFeesThisMonth:period.allFees,recordedAiConsumption:0,recordedDataConsumption:0,storageUsedGiB:null as number|null,storageCapacityGiB:admin?capacity:null,hasUnmeteredUsage:true};
+ return {rows,storeFeesThisMonth:period.storeFees,allFeesThisMonth:period.allFees,recordedAiConsumption:events.filter(e=>e.kind==="ai"&&inMonth(e.at)).reduce((s,e)=>s-e.delta,0),recordedDataConsumption:events.filter(e=>e.kind==="data"&&inMonth(e.at)).reduce((s,e)=>s-e.delta,0),storageUsedGiB:events.length&&admin?meterUsage(meter).storageBytes/1024**3:null,storageCapacityGiB:admin?capacity:null,hasUnmeteredUsage:true};
 }

@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {plansDemoFacts,plansDemoRates} from "./plans-demo-facts";
+import {useShowcaseMeter,meterUsage} from "./showcase-meter-state";
 
 /** Shared ledger for the single configured showcase tenant. Not a real payment system. */
 export const DEMO_PURCHASES_KEY="shuomi-showcase-plans-direct-purchases-v1";
@@ -35,6 +36,7 @@ export function demoResourceTotals(purchases:readonly DemoPurchase[],organizatio
 }
 export function useDemoPurchases(organizationId=PRIMARY_DEMO_ORG){
  const [purchases,setPurchases]=useState<DemoPurchase[]>([]);
+ const meter=useShowcaseMeter(organizationId);
  useEffect(()=>{
   const refresh=()=>setPurchases(readDemoPurchases(organizationId));
   refresh();
@@ -44,5 +46,6 @@ export function useDemoPurchases(organizationId=PRIMARY_DEMO_ORG){
   window.addEventListener(DEMO_PURCHASES_EVENT,onChange);
   return()=>{window.removeEventListener("storage",onStorage);window.removeEventListener(DEMO_PURCHASES_EVENT,onChange)};
  },[organizationId]);
- return {purchases,setPurchases,totals:demoResourceTotals(purchases,organizationId)};
+ const gross=demoResourceTotals(purchases,organizationId),usage=meterUsage(meter);
+ return {purchases,setPurchases,meter,usage,gross,totals:{...gross,aiPoints:Math.max(0,gross.aiPoints-usage.aiPoints),dataRows:Math.max(0,gross.dataRows-usage.dataRows)}};
 }
