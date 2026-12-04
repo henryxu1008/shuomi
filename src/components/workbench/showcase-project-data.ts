@@ -1,3 +1,4 @@
+import {readAdminDemoReleases,adminDemoManaged,adminDemoVersionName} from "./admin-demo-catalog";
 import {projectSequentialProgress} from "./project-step-order";
 import {ensureCleanProjectTaskWorkspace,ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 export type ProjectStatus="进行中"|"待确认"|"已完成"|"已归档";
@@ -5,7 +6,7 @@ export type ProjectFinalAcceptance={
  confirmedAt:number;confirmedBy:string;conclusion:string;
  taskFingerprint:string;reportIds:string[];
 };
-export type PreviewProject={lifecycleChangedAt?:number;lifecycleReason?:string;evaluationAwaitingConfirmation?:boolean;evaluationConfirmedAt?:string;evaluationNeeds?:import("./task-evaluation-gate").EvaluationNeed[];evaluationHistory?:import("./evaluation-journal").EvaluationJournalEntry[];evaluationRequired?:boolean;evaluationCheckedAt?:string;lifecycle?:"active"|"paused"|"stopped";finalAcceptance?:ProjectFinalAcceptance;id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[];started?:boolean;startedAt?:number;sourceProjectId?:string;reuseMode?:"rerun"|"copy";executionRound?:number;duration?:string;expectedOutcomes?:string[]};
+export type PreviewProject={lifecycleChangedAt?:number;lifecycleReason?:string;evaluationAwaitingConfirmation?:boolean;evaluationConfirmedAt?:string;evaluationNeeds?:import("./task-evaluation-gate").EvaluationNeed[];evaluationHistory?:import("./evaluation-journal").EvaluationJournalEntry[];evaluationRequired?:boolean;evaluationCheckedAt?:string;lifecycle?:"active"|"paused"|"stopped";finalAcceptance?:ProjectFinalAcceptance;id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;templateRelease?:{id:string;version:number;name:string;description:string;milestones:readonly string[]};group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[];started?:boolean;startedAt?:number;sourceProjectId?:string;reuseMode?:"rerun"|"copy";executionRound?:number;duration?:string;expectedOutcomes?:string[]};
 export const PROJECT_ROOT="/workbench/ai/projects";
 const KEY="shuomi-preview-projects-clean-v1";
 const RETIRED_DEMO_IDS=new Set(["demo-project-supplier","demo-project-shein-sync"]);
@@ -140,6 +141,11 @@ export const demoProjectTasks:DemoProjectTask[]=[
 export const projectTemplates=[
 {name:"新品开发与选品",category:"商品开发",description:"从市场机会、选品验证到上新准备，集中管理商品开发过程与阶段成果。",milestones:["市场机会","选品验证","上新准备"]}
 ] as const;
+export type ShowcaseProjectTemplate={name:string;category:string;description:string;milestones:readonly string[];releaseId?:string;releaseVersion?:number};
+export function readProjectTemplates():ShowcaseProjectTemplate[]{
+ const defaults=adminDemoManaged("templates","templates-01")?[]:[...projectTemplates];
+ return [...defaults,...readAdminDemoReleases("templates").map(r=>({name:adminDemoVersionName(r),category:r.fields[0]||"官方项目模板",description:r.description,milestones:r.description.split(/\r?\n/).filter(line=>/^\s*\d+[.、．)]\s*\S/.test(line)).map(line=>line.replace(/^\s*\d+[.、．)]\s*/,"").slice(0,160)).slice(0,20),releaseId:r.id,releaseVersion:r.version}))];
+}
 const seed:PreviewProject[]=[];
 const projectKey=(org:string,member:string)=>KEY+":"+encodeURIComponent(org)+":"+encodeURIComponent(member);
 export function readPreviewProjects(org="SM-ENT-000001",member="admin"):PreviewProject[]{
@@ -235,9 +241,9 @@ export function savePreviewProject(p:PreviewProject,org="SM-ENT-000001",member="
  const records=readPreviewProjects(org,member);
  writePreviewProjects(records.some(x=>x.id===p.id)?records.map(x=>x.id===p.id?p:x):[p,...records],org,member);return p;
 }
-export function createPreviewProject(input:{name:string;goal:string;scope:string;template?:string;resources:string[]},org="SM-ENT-000001",member="admin"){
- const template=projectTemplates.find(x=>x.name===input.template);const now=Date.now();
- return savePreviewProject({id:crypto.randomUUID(),name:input.name.trim(),goal:input.goal.trim(),scope:input.scope||"通用业务",category:template?.category||"自定义项目",milestone:template?.milestones[0]||"明确目标和执行计划",progress:0,status:"进行中",updated:now,visited:now,reports:[],resources:input.resources,template:template?.name},org,member);
+export function createPreviewProject(input:{name:string;goal:string;scope:string;template?:string;templateSnapshot?:ShowcaseProjectTemplate;resources:string[]},org="SM-ENT-000001",member="admin"){
+ const template=input.templateSnapshot??readProjectTemplates().find(x=>x.name===input.template);const now=Date.now();
+ return savePreviewProject({id:crypto.randomUUID(),name:input.name.trim(),goal:input.goal.trim(),scope:input.scope||"通用业务",category:template?.category||"自定义项目",milestone:template?.milestones[0]||"明确目标和执行计划",progress:0,status:"进行中",updated:now,visited:now,reports:[],resources:input.resources,template:template?.name,...(template?.releaseId&&template.releaseVersion?{templateRelease:{id:template.releaseId,version:template.releaseVersion,name:template.name,description:template.description,milestones:template.milestones}}:{})},org,member);
 }
 export function projectChatUrl(mode:"create"|"reference",value=""){return "/workbench/ai/chat/new?preview=1&projectMode="+mode+(mode==="create"?"&projectTemplate=":"&projectId=")+encodeURIComponent(value)}
 
