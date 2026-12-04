@@ -1,7 +1,7 @@
 "use client";
-import {useAdminDemoReleases,type AdminDemoRelease} from "./admin-demo-catalog";
+import {useAdminDemoReleases,readAdminDemoManagedNames,type AdminDemoRelease} from "./admin-demo-catalog";
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import styles from "./showcase-tool-market.module.css";
 import {PodManagementWorkspace} from "./showcase-pod-management-dialog";
 import {ShowcaseOwnProductListingDialog} from "./showcase-own-product-listing-dialog";
@@ -354,7 +354,8 @@ export function ShowcaseToolMarket({pathname,navigate,organizationId,memberId}:{
   const goto=(x:string)=>navigate("/workbench/tools"+x+"?preview=1");
   const persist=(names:string[])=>{setEnabled(names);try{saveShowcaseEnabledTools(organizationId,memberId,names);}catch{}};
   const enable=(name:string)=>{persist([...enabled.filter(x=>x!==name),name]);setNotice(name+"：仅在此浏览器的演示列表中启用。");};
-  const visible=useMemo(()=>tools.filter(x=>(category==="全部"||x.category===category)&&[x.name,x.description,...x.tags].join(" ").toLowerCase().includes(applied.trim().toLowerCase())),[category,applied]);
+  const managedToolNames=new Set([...readAdminDemoManagedNames("officialTools")].map(mappedName));
+  const visible=tools.filter(x=>(!managedToolNames.has(x.name)||releases.some(item=>mappedName(item.name)===x.name))&&(category==="全部"||x.category===category)&&[x.name,x.description,...x.tags].join(" ").toLowerCase().includes(applied.trim().toLowerCase()));
   const myTools=tools.filter(x=>enabled.includes(x.name));
   const header=(title:string,subtitle:string,right?:ReactNode)=><header className={styles.header}><div><small>工具市场 / {title}</small><h1>{title}</h1><p>{subtitle}</p></div><div className={styles.headerActions}>{right}</div></header>;
   return <div className={styles.page} data-tool-market-page={pathname}>
