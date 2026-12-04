@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 
 // Shared showcase-only store register. Binding is not platform authorization or a paid subscription.
 // demoPassword is a clearly synthetic fixture value, never a production credential.
-export type DemoStoreBinding={id:string;name:string;platform:"SHEIN";region:string;type:string;status:"已绑定";createdAt:string;group?:string;owner?:string;ownerMemberId:string;serviceStartedAt?:string;serviceExpiresAt?:string;servicePeriods?:number;platformStoreId?:string;bindingAccount?:string;demoPassword?:string;authorizationMethod?:string;fixedIpPreference?:boolean;proxyIpAddress?:string;proxyIpPort?:string;proxyIpUser?:string;platformIdStatus?:"已激活"|"获取失败";connectionIssue?:"授权失效"|"连接失败"|"平台接口异常";archived?:boolean};
+export type DemoStoreBinding={id:string;name:string;platform:"SHEIN";region:string;type:string;status:"已绑定";createdAt:string;group?:string;owner?:string;ownerMemberId:string;serviceStartedAt?:string;serviceExpiresAt?:string;servicePeriods?:number;serviceEvents?:{id:string;at:string;kind:"开通"|"续费"}[];platformStoreId?:string;bindingAccount?:string;demoPassword?:string;authorizationMethod?:string;fixedIpPreference?:boolean;proxyIpAddress?:string;proxyIpPort?:string;proxyIpUser?:string;platformIdStatus?:"已激活"|"获取失败";connectionIssue?:"授权失效"|"连接失败"|"平台接口异常";archived?:boolean};
 const prefix="shuomi-store-center-demo-ten-v2";
 const eventName="shuomi-demo-store-bindings-changed";
 const mainTenant="SM-ENT-000001";
@@ -41,7 +41,7 @@ export function countPoolConsumedStorePeriods(stores:readonly DemoStoreBinding[]
 export function startDemoStoreService(store:DemoStoreBinding,now=Date.now()):DemoStoreBinding{
  const wasActive=demoStoreServiceActive(store,now);
  const end=wasActive?Date.parse(store.serviceExpiresAt!):now;
- return {...store,serviceStartedAt:wasActive?(store.serviceStartedAt||new Date(now).toISOString()):new Date(now).toISOString(),serviceExpiresAt:new Date(end+periodMs).toISOString(),servicePeriods:(store.servicePeriods||0)+1};
+ return {...store,serviceStartedAt:wasActive?(store.serviceStartedAt||new Date(now).toISOString()):new Date(now).toISOString(),serviceExpiresAt:new Date(end+periodMs).toISOString(),servicePeriods:(store.servicePeriods||0)+1,serviceEvents:[...(store.serviceEvents??[]),{id:store.id+":period:"+((store.servicePeriods||0)+1),at:new Date(now).toISOString(),kind:store.servicePeriods?"续费":"开通"}]};
 }
 
 function seeds(organizationId:string):DemoStoreBinding[]{
