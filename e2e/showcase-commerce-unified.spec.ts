@@ -435,7 +435,7 @@ test("user-defined conversion rates credit demo AI 10m points and data 50k rows 
  await expect(page.locator('[data-account-suite]')).toContainText("50,000");
 });
 
-test("plans entitlement cards show balanced two-value store renewal and three-row storage breakdown",async({page})=>{
+test("plans entitlement cards show balanced two-value store renewal and five-row simulated storage breakdown",async({page})=>{
  await page.goto(root+"/plans/entitlements");
  const cards=page.locator('[data-commerce-unified="plans"] [class*="planEntitlementCards"] article');
  await expect(cards).toHaveCount(4);
@@ -446,10 +446,13 @@ test("plans entitlement cards show balanced two-value store renewal and three-ro
  await expect(cards.nth(1)).toContainText("10,000,000");
  await expect(cards.nth(2)).toContainText("50,000");
  await expect(cards.nth(3)).toContainText("8.00 GiB");
- for(const label of ["免费容量","扩容容量","实际已用"])await expect(cards.nth(3).getByText(label)).toBeVisible();
- await expect(cards.nth(3)).toContainText("5.00 GiB");
- await expect(cards.nth(3)).toContainText("3.00 GiB");
- await expect(cards.nth(3)).toContainText("0.00 GiB");
+ const storageRows=cards.nth(3).locator('[class*="planEntitlementStorageDetails"] > div');
+ await expect(storageRows).toHaveCount(5);
+ const expectedStorage=[["免费容量","5.00 GiB"],["扩容容量","3.00 GiB"],["已分配上限","0.00 GiB"],["模拟交付占用","0 B"],["模拟剩余空间","8.000 GiB"]];
+ for(const [i,[label,value]] of expectedStorage.entries()){
+  await expect(storageRows.nth(i).locator("span")).toHaveText(label);
+  await expect(storageRows.nth(i).locator("strong")).toHaveText(value);
+ }
 });
 
 
