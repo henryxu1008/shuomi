@@ -439,7 +439,7 @@ test("explicit assessment demo six states, versioned references and exact busine
  await expect(runningProject.getByRole("cell").nth(3)).toContainText("任务2 · ");
  await runningProject.getByRole("button",{name:"查看详情"}).click();
  await expect(dialog.getByText("项目目标",{exact:true})).toBeVisible();
- await expect(dialog.getByText("已取得成果",{exact:true})).toBeVisible();
+ await expect(dialog.getByText("已取得成果",{exact:true})).toHaveCount(0);
  await expect(dialog.getByText("当前情况",{exact:true})).toBeVisible();
  await expect(dialog.getByText("下一步安排",{exact:true})).toBeVisible();
  await expect(dialog.getByText("已执行任务与历史结果保留，仅修改尚未执行部分",{exact:true})).toBeVisible();
