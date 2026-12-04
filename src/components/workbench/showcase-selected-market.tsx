@@ -1,4 +1,5 @@
 "use client";
+import {useAdminDemoReleases,type AdminDemoRelease} from "./admin-demo-catalog";
 import {useEffect,useMemo,useState,useRef} from "react";
 import {useRouter} from "next/navigation";
 import {PackageSearch,Search,ShieldCheck,CheckCircle2} from "lucide-react";
@@ -57,8 +58,25 @@ function toCollected(product:SelectedCatalogProduct,mode:CollectionMode,selected
   status:"演示数据"
  };
 }
+function PublishedSupplyCatalog({items,kind}:{items:AdminDemoRelease[];kind:"owned"|"selected"}){
+ const [detail,setDetail]=useState<AdminDemoRelease|null>(null);
+ const dialog=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{if(detail&&!dialog.current?.open)dialog.current?.showModal()},[detail]);
+ useEffect(()=>{if(detail&&!items.some(x=>x.id===detail.id&&x.version===detail.version)){setDetail(null);dialog.current?.close()}},[items,detail]);
+ if(!items.length)return null;
+ const labels=kind==="owned"?["商品类目","SKU数量","供货类型"]:["供货商","供货类型","起订量"];
+ return <section className={css.products} aria-label="管理端发布商品"><div className={css.toolbar}><div><h2>最新发布商品</h2><p>平台目录演示 · 供货资料待核验，不可直接采集或采购</p></div></div><div className={css.grid}>{items.map(item=><article key={item.id} className={css.product}><div className={css.placeholder}><PackageSearch size={32}/><small>商品图片待配置</small></div><div className={css.details}><h3>{item.name}</h3><div className={css.cardBadges}><span className={css.typeUnknown}>目录已发布</span><span className={css.countryTag}>V{item.version}</span></div><p>{item.description}</p><div className={css.offerInfo}>{item.fields.slice(0,3).map((value,i)=><span key={i}>{labels[i]}：{value||"待核验"}</span>)}</div><div className={css.price}>供货价待核</div><div className={css.cardActions}><button type="button" onClick={()=>setDetail(item)}>查看详情</button></div></div></article>)}</div><dialog ref={dialog} className={css.modal} aria-label="发布商品详情" onClose={()=>setDetail(null)}>{detail&&<><header><h2>{detail.name} · V{detail.version}</h2><button type="button" onClick={()=>dialog.current?.close()}>关闭</button></header><div className={css.productOverview} style={{padding:20}}><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{detail.description}</p><dl>{labels.map((label,i)=><div key={label}><dt>{label}</dt><dd>{detail.fields[i]||"待核验"}</dd></div>)}</dl><p>未绑定可核验的SKU、库存、供货价格、图片及配送报价，不生成采集批次或采购订单。</p></div></>}</dialog></section>
+}
+export function ShowcaseOwnedMarket(){
+ const releases=useAdminDemoReleases("owned");
+ const [query,setQuery]=useState("");
+ const [applied,setApplied]=useState("");
+ const items=releases.filter(x=>(x.name+" "+x.description+" "+x.fields.join(" ")).toLowerCase().includes(applied.toLowerCase()));
+ return <main className={css.page} aria-label="硕米自营"><header className={css.header}><div><small>供应市场 / 硕米自营</small><h1>硕米自营</h1><p>查看平台发布的自营商品及供货资料。</p></div></header><section className={css.products}><div className={css.toolbar}><div><h2>自营商品目录</h2><p>共 {releases.length} 件已发布商品 · 本地演示</p></div></div><form className={css.search} onSubmit={e=>{e.preventDefault();setApplied(query.trim())}}><Search size={17}/><input aria-label="搜索自营商品" placeholder="搜索商品名称或关键词" value={query} onChange={e=>setQuery(e.target.value)}/><button type="submit">确定</button></form></section>{items.length?<PublishedSupplyCatalog items={items} kind="owned"/>:<div className={css.empty}><PackageSearch size={30}/><h3>{releases.length?"没有匹配商品":"暂无已发布自营商品"}</h3><p>在管理后台发布后同步显示商品资料。</p></div>}</main>
+}
 export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId:string;memberId:string}){
  const router=useRouter();
+ const releasedSelected=useAdminDemoReleases("selected");
  const [revision,setRevision]=useState(0);
  const [query,setQuery]=useState(""),[appliedQuery,setAppliedQuery]=useState("");
  const [category,setCategory]=useState("全部类目"),[page,setPage]=useState(1);
@@ -241,6 +259,7 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
    </div><div className={css.pagination}><span>共 {filtered.length} 件商品</span><div><button type="button" disabled={page<=1} onClick={()=>setPage(v=>v-1)}>上一页</button><span>{Math.min(page,totalPages)} / {totalPages}</span><button type="button" disabled={page>=totalPages} onClick={()=>setPage(v=>v+1)}>下一页</button></div></div></>:
    <div className={css.empty}><PackageSearch size={30}/><h3>没有找到符合条件的商品</h3><p>请调整货源、配送国家、供货类型或搜索条件。</p></div>}
   </section>
+  <PublishedSupplyCatalog kind="selected" items={releasedSelected.filter(item=>(item.name+" "+item.description+" "+item.fields.join(" ")).toLowerCase().includes(appliedQuery.toLowerCase())&&(supplyType==="全部"||item.fields[1]===supplyType)&&country==="全部货源"&&destination==="全部国家"&&category==="全部类目"&&!singleOnly&&!dropshipOnly)}/>
   {notice?<div className={css.notice} role="status"><CheckCircle2 size={18}/>{notice}<button type="button" onClick={()=>router.push("/workbench/data/mine?preview=1")}>前往我的数据</button></div>:null}
   {chosen.length?<div className={css.bulk}><span>已选择 {chosen.length} 件商品</span><button type="button" className={css.primary} onClick={()=>{setExcludedSkus([]);setTargetCountry("");setCollectOpen(true);setError("")}}>加入我的采集批次</button><button type="button" onClick={()=>setChosen([])}>取消选择</button></div>:null}
   <p className={css.disclaimer}>本页为前端演示货盘。模拟审核、供应商、价格、库存和配送范围不代表真实认证；正式跨企业共享及供货交易须接入服务端权限、审核、库存和结算接口。当前只创建个人采集副本，不自动上架或采购。加入硕米优选不保证订单。</p>
