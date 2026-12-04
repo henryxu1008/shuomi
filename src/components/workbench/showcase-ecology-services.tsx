@@ -1,4 +1,5 @@
 "use client";
+import {useAdminDemoReleases,type AdminDemoRelease} from "./admin-demo-catalog";
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { BadgeCheck, Building2, ChartNoAxesCombined, CheckCircle2, ClipboardCheck, Clock3, Search, Store, X } from "lucide-react";
@@ -75,6 +76,8 @@ export function ShowcaseEcologyServices({ pathname, navigate }: {
   const isMarket = pathname.endsWith("/market");
   const isMine = pathname.endsWith("/mine");
   const isJoin = pathname.endsWith("/join");
+  const releases=useAdminDemoReleases("services");
+  const [releaseDetail,setReleaseDetail]=useState<AdminDemoRelease|null>(null);
   const [category, setCategory] = useState("全部服务");
   const [status, setStatus] = useState("全部服务");
   const [draftSearch, setDraftSearch] = useState("");
@@ -114,6 +117,7 @@ export function ShowcaseEcologyServices({ pathname, navigate }: {
   const filteredServices = useMemo(() => marketServices.filter(s =>
     (category === "全部服务" || category === s.category) &&
     [s.name, s.description, s.category, ...s.points].join(" ").toLowerCase().includes(search.trim().toLowerCase())), [category, search, marketServices]);
+  const visibleReleases=releases.filter(item=>(category==="全部服务"||category===item.fields[0])&&(item.name+" "+item.description+" "+item.fields.join(" ")).toLowerCase().includes(search.trim().toLowerCase()));
   const filteredRecords = useMemo(() => allRecords.filter(r =>
     (status === "全部服务" || r.status === status) &&
     (serviceType === "全部类型" || r.service === serviceType) &&
@@ -153,14 +157,15 @@ export function ShowcaseEcologyServices({ pathname, navigate }: {
       <Header section="服务市场" title="服务市场" description="围绕企业设立、品牌保护、店铺开通和日常运营，提供专业服务支持。" />
       <div className={styles.marketControls}>
         <div className={styles.segmentRow}><div><strong>服务分类</strong><small>按业务类型筛选专业服务</small></div>
-          <div className={styles.segments}>{["全部服务","企业服务","店铺服务"].map(v=>[v,v+" "+marketServices.filter(s=>v==="全部服务"||s.category===v).length]).map(([value,label])=><button type="button" key={value} aria-pressed={category===value} onClick={()=>setCategory(value)}>{label}</button>)}</div>
+          <div className={styles.segments}>{["全部服务",...new Set(["企业服务","店铺服务",...releases.map(x=>x.fields[0]).filter(Boolean)])].map(v=>[v,v+" "+(marketServices.filter(s=>v==="全部服务"||s.category===v).length+releases.filter(x=>v==="全部服务"||x.fields[0]===v).length)]).map(([value,label])=><button type="button" key={value} aria-pressed={category===value} onClick={()=>setCategory(value)}>{label}</button>)}</div>
         </div>
         <form className={styles.filterBar} onSubmit={e=>{e.preventDefault();setSearch(draftSearch);}}>
           <label className={styles.searchBox}><Search size={16} aria-hidden="true" /><input aria-label="搜索服务名称或关键词" placeholder="搜索服务名称或关键词" value={draftSearch} onChange={e=>setDraftSearch(e.target.value)}/></label>
           <button type="button" onClick={reset}>重置</button><button type="submit" className={styles.primary}>确认</button>
         </form>
       </div>
-      {filteredServices.length ? <section className={styles.serviceGrid} aria-label="服务列表">
+      {filteredServices.length||visibleReleases.length ? <section className={styles.serviceGrid} aria-label="服务列表">
+        {visibleReleases.map(item=><article key={"admin:"+item.id} className={styles.serviceCard} style={{"--accent":"#7367f0"} as CSSProperties}><div className={styles.serviceCardTop}><span className={styles.serviceIcon}><Building2 size={23} aria-hidden="true"/></span><div><div className={styles.serviceCardTitle}><h2>{item.name}</h2></div><p>{item.description}</p></div></div><div className={styles.points}><strong>目录已发布 · V{item.version}</strong><ul>{item.fields.filter(Boolean).map((point,i)=><li key={i}>{point}</li>)}</ul></div><button type="button" onClick={()=>setReleaseDetail(item)}>查看详情</button></article>)}
         {filteredServices.map(s => <article key={s.id} className={styles.serviceCard} style={{ "--accent": s.color } as CSSProperties}>
           <div className={styles.serviceCardTop}><span className={styles.serviceIcon}><s.Icon size={23} aria-hidden="true" /></span><div><div className={styles.serviceCardTitle}><h2>{s.name}</h2></div><p>{s.description}</p></div></div>
           <div className={styles.points}><strong>服务要点</strong><ul>{s.points.map(point=><li key={point}>{point}</li>)}</ul></div>
@@ -223,6 +228,7 @@ export function ShowcaseEcologyServices({ pathname, navigate }: {
       </section>
     </>}
 
+    {releaseDetail&&<AccessibleDialog key={"admin-service:"+releaseDetail.id} title={releaseDetail.name+" · V"+releaseDetail.version} onClose={()=>setReleaseDetail(null)}><div className={styles.serviceDetailPanel}><h3>服务介绍</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{releaseDetail.description}</p></div><div className={styles.serviceDetailPanel}><h3>服务范围</h3><ul className={styles.dialogList}>{["服务分类","交付方式","服务范围"].map((label,i)=><li key={label}>{label}：{releaseDetail.fields[i]||"待确认"}</li>)}</ul></div><p className={styles.disclaimer}>平台发布目录 · 本地演示。尚未绑定审核通过的服务商、报价及交付条件，不可直接提交订单。</p><footer className={styles.dialogActions}><button type="button" onClick={()=>setReleaseDetail(null)}>关闭</button></footer></AccessibleDialog>}
     {dialog?.kind==="service" && <AccessibleDialog key={"service:"+dialog.service.id} title={dialog.service.name+" · 服务详情"} onClose={()=>setDialog(null)}>
       <div className={styles.serviceDetailLead}>
         <span className={styles.serviceDetailIcon} style={{"--service-accent":dialog.service.color} as CSSProperties}><dialog.service.Icon size={27} aria-hidden="true"/></span>
