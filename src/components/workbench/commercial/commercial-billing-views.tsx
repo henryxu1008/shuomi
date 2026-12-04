@@ -8,6 +8,7 @@ import { ConsoleState } from "../console/console-page";
 import styles from "./commercial.module.css";
 import { WalletTopUpEntry } from "./wallet-topup";
 import {WorkbenchDateRange} from "../workbench-date-picker";
+import {ledgerTime} from "@/lib/workbench/business-ledger-display";
 
 const entryLabels: Record<string, string> = { TOP_UP_CREDIT: "钱包充值", PURCHASE_RESERVE: "资源购买预留", PURCHASE_COMMIT: "资源购买", PURCHASE_RELEASE: "购买释放", REFUND_RESERVE: "退款冻结", REFUND_CONFIRM: "退款确认", REFUND_RELEASE: "退款冻结释放", REFUND_REVERSAL: "退款冲正", CHARGEBACK_REVERSAL: "拒付冲正", DEBT_REPAYMENT: "欠款偿还" };
 const orderKindLabels: Record<CommercialOrder["kind"], string> = { WALLET_TOP_UP: "钱包充值", RESOURCE_PURCHASE: "资源购买", STORAGE_CAPACITY_PURCHASE:"存储扩容" };
@@ -23,7 +24,7 @@ function minorAmount(minor: string, currency = "CNY") {
 }
 
 function timeLabel(value: string) {
-  return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Shanghai" }).format(new Date(value));
+  return ledgerTime(value);
 }
 
 function shanghaiDayBoundary(value: string, dayOffset = 0) {

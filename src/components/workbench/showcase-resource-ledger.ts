@@ -1,16 +1,17 @@
 import {plansDemoFacts,plansDemoRates,plansDemoPurchases,plansDemoWalletCredit} from "./plans-demo-facts";
+import {ledgerTimestamp,ledgerDay} from "@/lib/workbench/business-ledger-display";
 import type {DemoPurchase} from "./showcase-purchases";
 import type {DemoStoreBinding} from "./store-binding-demo";
 import {emptyMeter,meterUsage,formatMeterBytes,type MeterState} from "./showcase-meter-state";
 const money=(n:number)=>"¥"+n.toFixed(2);
 const count=(n:number)=>n.toLocaleString("zh-CN");
-const time=(s:string)=>Date.parse(s.replace(/\//g,"-").replace(/^(\d{4})-(\d{1,2})-(\d{1,2})\s+/,"$1-$2-$3 "));
+const time=ledgerTimestamp;
 export type UsageRow=[string,string,string,string,string,string];
 export function buildShowcaseResourceLedger(org:string,purchases:readonly DemoPurchase[],stores:readonly DemoStoreBinding[],admin:boolean,member:string,now=Date.now(),meter:MeterState=emptyMeter()){
  const primary=org==="SM-ENT-000001",rows:UsageRow[]=[];
  const period={storeFees:0,allFees:0};
- const month=new Date(now);
- const inMonth=(s:string)=>{const d=new Date(time(s));return d.getFullYear()===month.getFullYear()&&d.getMonth()===month.getMonth()&&d.getTime()<=now};
+ const month=ledgerDay(new Date(now).toISOString()).slice(0,7);
+ const inMonth=(s:string)=>ledgerDay(s).slice(0,7)===month&&time(s)<=now;
  let points=0,data=0,capacity=5,periods=0;
  const grants=(id:string,at:string,type:string,q:number,fee:number,detail:string)=>{
   if(inMonth(at)){period.allFees+=fee;if(type==="店铺服务")period.storeFees+=fee;}

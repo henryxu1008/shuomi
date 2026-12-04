@@ -180,7 +180,7 @@ test("plans usage flow filters and top-up estimates work without issuing real ch
  await page.goto(root+"/plans/usage");
  const rootEl=page.locator('[data-commerce-unified="plans"]');
  await expect(rootEl.getByRole("button",{name:"全部流水"})).toBeVisible();
- await expect(rootEl.getByRole("button",{name:"店铺费用"})).toBeVisible();
+ await expect(rootEl.getByRole("button",{name:"店铺服务",exact:true})).toBeVisible();
  await rootEl.getByRole("button",{name:"用量筛选条件"}).click();
  await expect(rootEl.getByRole("group",{name:"用量高级筛选"})).toBeVisible();
  await expect(rootEl.getByRole("group",{name:"关联店铺选项"})).toContainText("全部店铺");
@@ -383,7 +383,7 @@ test("four simulated service purchases debit the 10k wallet and update entitleme
  await expect(ledger).toContainText("模拟购买");
  await page.goto(root+"/plans/orders");
  const orders=page.locator('[data-commerce-unified="plans"]');
- for(const name of ["店铺服务","token 积分","数据资源","企业存储"])await expect(orders).toContainText(name);
+ for(const name of ["店铺服务","AI 积分","数据服务","企业存储"])await expect(orders).toContainText(name);
  await expect(orders.locator('[class*="planOrderColumns"][class*="serviceRow"]')).toHaveCount(5);
  await expect(orders).toContainText("模拟购买成功");
  await expect(orders).toContainText("10,000,000 积分");
@@ -532,4 +532,36 @@ test("demo metering links delivery, storage release and Chat usage without dupli
  await page.goto(root+"/plans/usage");
  await expect(nav).toContainText("共 10 条记录");
  const final=await read();expect(final.events.filter(e=>e.kind==="ai")).toHaveLength(2);
+});
+
+test("business ledgers keep short consistent rows, Beijing timestamps and auditable details",async({page})=>{
+ await page.goto(root+"/plans/usage");
+ const table=page.locator('[data-commerce-unified="plans"] [class*="planUsageColumns"][class*="serviceRow"]');
+ await expect(table).toHaveCount(8);
+ const timestamps=await table.evaluateAll(rows=>rows.map(row=>row.querySelector("span")?.textContent));
+ for(const value of timestamps)expect(value).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+ const heights=await table.evaluateAll(rows=>rows.map(row=>row.getBoundingClientRect().height));
+ expect(new Set(heights.map(Math.round)).size).toBe(1);
+ const data=table.filter({hasText:"模拟数据交付"});
+ await expect(data).toHaveCount(1);
+ await expect(data).toContainText("3 条");
+ await expect(data).not.toContainText("DC-DEMO-");
+ await data.getByRole("button",{name:"详情",exact:true}).click();
+ const detail=page.getByRole("dialog",{name:"流水详情"});
+ await expect(detail).toContainText("原始记录");
+ await expect(detail).toContainText("DC-DEMO-");
+ await expect(detail).toContainText("Amazon 美国站保温杯商品选品数据集");
+ await detail.getByRole("button",{name:"关闭流水详情"}).click();
+ await page.getByRole("button",{name:"数据服务",exact:true}).click();
+ await expect(table).toHaveCount(2);
+ await page.goto(root+"/plans/orders");
+ const orders=page.locator('[data-commerce-unified="plans"] [class*="planOrderColumns"][class*="serviceRow"]');
+ await expect(orders).toHaveCount(5);
+ for(const value of await orders.evaluateAll(rows=>rows.map(row=>row.querySelector("span")?.textContent)))expect(value).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+ await orders.filter({hasText:"企业存储"}).getByRole("button",{name:"详情",exact:true}).click();
+ await expect(page.getByRole("dialog",{name:"订单详情"})).toContainText("SIM-BUY-STORAGE-3");
+ await page.goto(root+"/plans/top-up");
+ const wallet=page.getByRole("region",{name:"模拟钱包充值流水"});
+ await wallet.getByRole("button",{name:"详情",exact:true}).first().click();
+ await expect(page.getByRole("dialog",{name:"钱包流水详情"})).toContainText("原始记录");
 });

@@ -4,6 +4,7 @@ import {useEffect,useRef,useState} from "react";
 import styles from "./showcase-data-service-dialog.module.css";
 import {simulateDatasetDelivery,releaseDemoDelivery,SAMPLE_DELIVERY_ID} from "./showcase-metering";
 import {useShowcaseMeter,formatMeterBytes,utf8Bytes} from "./showcase-meter-state";
+import {ledgerTime} from "@/lib/workbench/business-ledger-display";
 
 type View="catalog"|"details"|"api";
 type ApiTab="access"|"records";
@@ -12,7 +13,7 @@ type ApiTab="access"|"records";
 export function ShowcaseDataServiceDialog({category,onClose,organizationId="",memberId=""}:{category:string;onClose:()=>void;organizationId?:string;memberId?:string}){
  const meter=useShowcaseMeter(organizationId),[meterNotice,setMeterNotice]=useState("");
  const allowSimulation=organizationId==="SM-ENT-000001"&&memberId==="admin";
- const delivered=meter.events.some(e=>e.id===SAMPLE_DELIVERY_ID),copy=meter.copies[SAMPLE_DELIVERY_ID];
+ const delivery=meter.events.find(e=>e.id===SAMPLE_DELIVERY_ID),delivered=Boolean(delivery),copy=meter.copies[SAMPLE_DELIVERY_ID];
  const ref=useRef<HTMLDialogElement>(null);
  const [view,setView]=useState<View>("catalog");
  const [apiTab,setApiTab]=useState<ApiTab>("access");
@@ -68,7 +69,7 @@ export function ShowcaseDataServiceDialog({category,onClose,organizationId="",me
       <div><dt>授权与费用</dt><dd>按服务权限和实际计费配置</dd></div>
      </dl>
      <p className={styles.note}>当前为 GitHub Pages 演示页面，不会生成真实 API 密钥、发送请求或产生费用；正式接入后，这里再提供密钥创建与接入文档。</p>
-    </div>:<><div className={styles.empty}><h4>暂无真实调用记录</h4><p>正式接口未接入，以下演示调用不会访问 Amazon 或产生真实费用。</p></div>{allowSimulation&&<div className={styles.apiContent}><h4>演示交付记录</h4><p>{delivered?"已模拟交付 3 条样本数据 · "+(copy?"副本 "+formatMeterBytes(utf8Bytes(copy)):"副本已释放"):"可使用现有保温杯数据集模拟交付 3 条数据。"}</p><div className={styles.inlineActions}><button type="button" disabled={delivered} onClick={()=>setMeterNotice(simulateDatasetDelivery(organizationId,memberId)?"模拟交付成功，数据扣减及存储已同步。":"额度不足或保存失败，未扣减。")}>模拟交付 3 条</button><button type="button" disabled={!copy} onClick={()=>setMeterNotice(releaseDemoDelivery(organizationId,memberId)?"已释放演示副本，原数据集未删除。":"释放失败。")}>释放演示副本</button></div>{meterNotice&&<p role="status">{meterNotice}</p>}</div>}</>}
+    </div>:<><div className={styles.empty}><h4>暂无真实调用记录</h4><p>正式接口未接入，以下演示调用不会访问 Amazon 或产生真实费用。</p></div>{allowSimulation&&<div className={styles.apiContent}><h4>演示交付记录</h4>{delivery&&<p>交付时间（北京时间）：{ledgerTime(delivery.at)}</p>}<p>{delivered?"已模拟交付 3 条样本数据 · "+(copy?"副本 "+formatMeterBytes(utf8Bytes(copy)):"副本已释放"):"可使用现有保温杯数据集模拟交付 3 条数据。"}</p><div className={styles.inlineActions}><button type="button" disabled={delivered} onClick={()=>setMeterNotice(simulateDatasetDelivery(organizationId,memberId)?"模拟交付成功，数据扣减及存储已同步。":"额度不足或保存失败，未扣减。")}>模拟交付 3 条</button><button type="button" disabled={!copy} onClick={()=>setMeterNotice(releaseDemoDelivery(organizationId,memberId)?"已释放演示副本，原数据集未删除。":"释放失败。")}>释放演示副本</button></div>{meterNotice&&<p role="status">{meterNotice}</p>}</div>}</>}
     <div className={styles.inlineActions}><button type="button" onClick={()=>setView("catalog")}>返回服务列表</button><button type="button" onClick={()=>setView("details")}>服务详情</button></div>
    </section>}
   </div>
