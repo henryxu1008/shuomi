@@ -1,4 +1,5 @@
 "use client";
+import {useAdminDemoReleases,type AdminDemoRelease} from "./admin-demo-catalog";
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import styles from "./showcase-tool-market.module.css";
@@ -344,6 +345,11 @@ export function ShowcaseToolMarket({pathname,navigate,organizationId,memberId}:{
   const [category,setCategory]=useState("全部"),[search,setSearch]=useState(""),[applied,setApplied]=useState(""),[dialog,setDialog]=useState<Dialog|null>(null);
   const [enabled,setEnabled]=useState<string[]>(()=>readShowcaseEnabledTools(organizationId,memberId));
   const [notice,setNotice]=useState("");
+  const releases=useAdminDemoReleases("officialTools");
+  const [publishedToolDetail,setPublishedToolDetail]=useState<AdminDemoRelease|null>(null);
+  const mappedName=(name:string)=>name==="自有商品快速上传工具"?"自有商品刊登工具":name;
+  const catalogOnly=releases.filter(item=>!tools.some(t=>t.name===mappedName(item.name))&&(category==="全部"||item.fields[0]===category)&&(item.name+" "+item.description+" "+item.fields.join(" ")).toLowerCase().includes(applied.trim().toLowerCase()));
+
   useEffect(()=>{if(!pathname.endsWith("/mine"))return;const params=new URLSearchParams(window.location.hash.split("?").slice(1).join("?")||window.location.search.slice(1));if(params.get("tool")==="pod")setDialog({type:"launch",name:"POD素材管理工具"});},[pathname]);
   const goto=(x:string)=>navigate("/workbench/tools"+x+"?preview=1");
   const persist=(names:string[])=>{setEnabled(names);try{saveShowcaseEnabledTools(organizationId,memberId,names);}catch{}};
@@ -357,9 +363,9 @@ export function ShowcaseToolMarket({pathname,navigate,organizationId,memberId}:{
       <section className={styles.sectionHeading}><h2>官方工具列表</h2><p>按分类查找所需工具，查看详情后按需启用。</p></section>
       <div className={styles.toolbar} data-shuomi-filter="balanced" aria-label="官方工具筛选">
         <div data-shuomi-filter-left><div className={styles.searchTools}><input aria-label="搜索官方工具" placeholder="输入工具名称或关键词…" value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")setApplied(search)}}/></div></div>
-        <div data-shuomi-filter-right><div className={styles.categories}>{["全部","采集","图片","环境","数据","流程","其他"].map(x=><button type="button" key={x} aria-pressed={category===x} onClick={()=>setCategory(x)}>{x}</button>)}</div><button type="button" onClick={()=>{setSearch("");setApplied("");setCategory("全部");}}>重置</button><button type="button" className={styles.primary} onClick={()=>setApplied(search)}>确认</button></div>
+        <div data-shuomi-filter-right><div className={styles.categories}>{["全部",...new Set(["采集","图片","环境","数据","流程","其他",...releases.map(x=>x.fields[0]).filter(Boolean)])].map(x=><button type="button" key={x} aria-pressed={category===x} onClick={()=>setCategory(x)}>{x}</button>)}</div><button type="button" onClick={()=>{setSearch("");setApplied("");setCategory("全部");}}>重置</button><button type="button" className={styles.primary} onClick={()=>setApplied(search)}>确认</button></div>
       </div>
-      {visible.length?<div className={styles.toolGrid}>{visible.map(x=><article key={x.name} style={{"--accent":x.color} as React.CSSProperties} className={styles.toolCard}><h3>{x.name}</h3><p>{x.description}</p><div className={styles.tags}>{x.tags.map(tag=><span key={tag}>{tag}</span>)}</div><footer>{x.status==="development"?<span className={styles.developing}>开发中</span>:<><span className={enabled.includes(x.name)?styles.enabled:styles.disabled}>{enabled.includes(x.name)?"已启用":"未启用"}</span><button type="button" className={styles.primary} onClick={()=>enabled.includes(x.name)?goto("/mine"):enable(x.name)}>{enabled.includes(x.name)?"管理":"启用"}</button><button type="button" onClick={()=>setDialog({type:x.name==="商品采集插件"?"download":"intro",name:x.name})}>介绍</button></>}</footer></article>)}</div>:<div className={styles.empty}>没有匹配的官方工具，请修改关键词或重置条件。</div>}
+      {visible.length||catalogOnly.length?<div className={styles.toolGrid}>{catalogOnly.map(item=><article key={"admin:"+item.id} style={{"--accent":"#7367f0"} as React.CSSProperties} className={styles.toolCard}><h3>{item.name}</h3><p>{item.description}</p><div className={styles.tags}><span>V{item.version}</span>{item.fields.slice(0,2).filter(Boolean).map((x,i)=><span key={i}>{x}</span>)}</div><footer><span className={styles.developing}>目录已发布</span><button type="button" onClick={()=>setPublishedToolDetail(item)}>介绍</button></footer></article>)}{visible.map(x=>{const release=releases.find(item=>mappedName(item.name)===x.name);return <article key={x.name} style={{"--accent":x.color} as React.CSSProperties} className={styles.toolCard}><h3>{x.name}</h3><p>{release?.description||x.description}</p><div className={styles.tags}>{release&&<span>V{release.version}</span>}{x.tags.map(tag=><span key={tag}>{tag}</span>)}</div><footer>{x.status==="development"?<span className={styles.developing}>开发中</span>:<><span className={enabled.includes(x.name)?styles.enabled:styles.disabled}>{enabled.includes(x.name)?"已启用":"未启用"}</span><button type="button" className={styles.primary} onClick={()=>enabled.includes(x.name)?goto("/mine"):enable(x.name)}>{enabled.includes(x.name)?"管理":"启用"}</button><button type="button" onClick={()=>setDialog({type:x.name==="商品采集插件"?"download":"intro",name:x.name})}>介绍</button></>}</footer></article>})}</div>:<div className={styles.empty}>没有匹配的官方工具，请修改关键词或重置条件。</div>}
     </>:pathname.endsWith("/mine")?<div className={styles.figmaMine}>
       {header("我的工具","管理已启用工具，选择本地插件或在线服务快速使用。",<button type="button" className={styles.primary} onClick={()=>goto("/official")}>前往官方工具</button>)}
       <div className={styles.mineBar} data-shuomi-filter="balanced" aria-label="我的工具筛选">
@@ -423,6 +429,7 @@ export function ShowcaseToolMarket({pathname,navigate,organizationId,memberId}:{
         )}</div>
         :<div className={styles.empty}>当前没有匹配的已启用工具。你可以前往官方工具启用。</div>}
       </div>:null}
+    {publishedToolDetail&&<div style={{position:"fixed",inset:0,zIndex:1000,display:"grid",placeItems:"center",background:"#14152899",padding:20}} onMouseDown={e=>{if(e.target===e.currentTarget)setPublishedToolDetail(null)}}><section role="dialog" aria-modal="true" aria-label="发布工具介绍" className={styles.mineCard} style={{width:"min(680px,100%)",maxHeight:"85vh",overflow:"auto",padding:24}}><header><h2>{publishedToolDetail.name} · V{publishedToolDetail.version}</h2><button type="button" aria-label="关闭" onClick={()=>setPublishedToolDetail(null)}>×</button></header><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{publishedToolDetail.description}</p><p>硕米管理端发布 · 本地演示。尚未绑定可执行工具，不自动授权。</p><footer><button type="button" onClick={()=>setPublishedToolDetail(null)}>关闭</button></footer></section></div>}
     {dialog?<ToolModal key={dialog.type+dialog.name} info={dialog} organizationId={organizationId} memberId={memberId} onClose={()=>setDialog(null)} onConfirm={()=>{persist(enabled.filter(x=>x!==dialog.name));setDialog(null);setNotice(dialog.name+"：已在当前演示中停用。");}}/>:null}
   </div>;
 }
