@@ -186,7 +186,7 @@ test("plans usage flow filters and top-up estimates work without issuing real ch
  await expect(rootEl.getByRole("group",{name:"关联店铺选项"})).toContainText("全部店铺");
  await rootEl.getByRole("group",{name:"用量变动类型"}).getByRole("button",{name:"扣减",exact:true}).click();
  await rootEl.getByRole("textbox",{name:"搜索流水"}).fill("商品优化");
- await expect(rootEl.locator('[class*="serviceRow"]')).toHaveCount(0);
+ await expect(rootEl.locator('[class*="serviceRow"]')).toHaveCount(8);
  await rootEl.getByRole("button",{name:"确定",exact:true}).click();
  await expect(rootEl.locator('[class*="serviceRow"]')).toHaveCount(0);
  await rootEl.getByRole("button",{name:"重置"}).click();
@@ -211,13 +211,15 @@ test("plans usage flow filters and top-up estimates work without issuing real ch
 });
 
 
-test("plans empty usage and orders retain aligned headers without fabricating transactions",async({page})=>{
+test("plans source-backed demo usage and orders retain aligned headers and export",async({page})=>{
  await page.goto(root+"/plans/usage");
  const usage=page.locator('[data-commerce-unified="plans"]');
  await expect(usage.locator('[class*="planUsageColumns"]').first().locator("span")).toHaveCount(7);
- await expect(usage.getByText("暂无用量流水。充值或使用资源后将在此显示记录。")).toBeVisible();
- await expect(usage.getByRole("button",{name:"详情"})).toHaveCount(0);
- await expect(usage.getByRole("button",{name:"导出明细"})).toBeDisabled();
+ await expect(usage.getByRole("button",{name:"详情",exact:true})).toHaveCount(8);
+ await expect(usage.getByRole("button",{name:"导出明细"})).toBeEnabled();
+ await usage.getByRole("button",{name:"详情",exact:true}).first().click();
+ await expect(page.getByRole("dialog",{name:"流水详情"})).toContainText("演示流水");
+ await page.getByRole("button",{name:"关闭流水详情"}).click();
  await page.goto(root+"/plans/orders");
  const orders=page.locator('[data-commerce-unified="plans"]');
  await expect(orders.locator('[class*="planOrderColumns"]').first().locator("span")).toHaveCount(6);
@@ -268,19 +270,19 @@ test("plans seeded store count and free 5 GiB storage agree across all pages",as
  await expect(overviewCards).toHaveCount(4);
  for (const card of await overviewCards.all()) await expect(card).toContainText("剩余可分配");
  await expect(plans).toContainText("已分配 0");
- await expect(plans).toContainText("实际已用 0.00 GiB");
+ await expect(plans).toContainText("模拟交付占用 0 B");
  await expect(plans).not.toContainText("8,650");
  await expect(plans).not.toContainText("300,000 条");
  await page.goto(root+"/plans/entitlements");
  plans=page.locator('[data-commerce-unified="plans"]');
  await expect(plans).toContainText("免费容量");
  await expect(plans).toContainText("5.00 GiB");
- await expect(plans).toContainText("实际已用");
+ await expect(plans).toContainText("模拟交付占用");
  await expect(plans).toContainText("0.00 GiB");
  await expect(plans.getByRole("button",{name:"前往资源与额度"})).toBeVisible();
  await page.goto(root+"/plans/usage");
  plans=page.locator('[data-commerce-unified="plans"]');
- await expect(plans).toContainText("本月使用 0 条数据");
+ await expect(plans).toContainText("本月模拟交付扣减");
  await page.goto(root+"/plans/top-up");
  plans=page.locator('[data-commerce-unified="plans"]');
  await expect(plans).toContainText("¥8,161.00");
@@ -297,8 +299,8 @@ test("plans visual polish keeps five accessible entries and a grounded storage u
  await expect(cards).toHaveCount(5);
  for(const name of ["套餐方案","我的权益","用量明细","充值中心","账单与订单"])
   await expect(cards.getByRole("button",{name:"进入"+name})).toBeVisible();
- await expect(plans).toContainText("已用 0.00 GiB");
- await expect(plans).toContainText("剩余 8.00 GiB");
+ await expect(plans).toContainText("模拟交付占用 0 B");
+ await expect(plans).toContainText("剩余模拟容量 8.000 GiB");
  await expect(plans.locator('[class*="usageBar"]')).toHaveCount(4);
  await cards.getByRole("button",{name:"进入我的权益"}).click();
  await expect(page.locator('[data-commerce-unified="plans"] [class*="planEntitlementCards"] article')).toHaveCount(4);
@@ -320,7 +322,7 @@ test("plans premium cards, empty transactions and purchase controls remain usabl
    await expect(purchase.nth(i).getByRole("spinbutton")).toBeVisible();
   }
   await page.goto(root+"/plans/usage");
-  await expect(page.locator('[data-commerce-unified="plans"]').getByText("暂无用量流水。充值或使用资源后将在此显示记录。")).toBeVisible();
+  await expect(page.locator('[data-commerce-unified="plans"]').getByRole("button",{name:"导出明细",exact:true})).toBeEnabled();
   await expect(page.getByRole("dialog",{name:"流水详情"})).toHaveCount(0);
  }
 });
@@ -400,7 +402,7 @@ test("four simulated service purchases debit the 10k wallet and update entitleme
  await expect(rights).toContainText("扩容容量");
  await expect(rights).toContainText("3.00 GiB");
  await expect(rights).toContainText("8.00 GiB");
- await expect(rights).toContainText("实际已用");
+ await expect(rights).toContainText("模拟交付占用");
  await expect(rights).toContainText("0.00 GiB");
  await page.goto(root+"/account/organization");
  await expect(page.locator('[data-account-suite]')).toContainText("8 GiB");
@@ -493,6 +495,38 @@ test("wallet billing and usage ledgers paginate independently with 10/20/50 reco
  await expect(orderRows).toHaveCount(0);
  await page.goto(root+"/plans/usage");
  const usageNav=page.getByRole("navigation",{name:"流水明细分页"});
- await expect(usageNav).toContainText("共 0 条记录");
+ await expect(usageNav).toContainText("共 39 条记录");
+ await expect(usageNav.getByRole("button",{name:"流水明细下一页"})).toBeEnabled();
+ await usageNav.getByRole("combobox",{name:"流水明细每页显示"}).selectOption("50");
  await expect(usageNav.getByRole("button",{name:"流水明细下一页"})).toBeDisabled();
+});
+
+test("demo metering links delivery, storage release and Chat usage without duplicate charges",async({page})=>{
+ await page.goto(root+"/plans/usage");
+ const nav=page.getByRole("navigation",{name:"流水明细分页"});
+ await expect(nav).toContainText("共 8 条记录");
+ const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:demo-meter-v1:SM-ENT-000001")||"null") as {events:{id:string;kind:string;delta:number}[];copies:Record<string,string>});
+ const first=await read();
+ expect(first.events.filter(e=>e.kind==="data").map(e=>e.delta)).toEqual([-3]);
+ expect(first.events.filter(e=>e.kind==="ai")[0].delta).toBeLessThan(0);
+ expect(first.events.filter(e=>e.kind==="storage")[0].delta).toBe(new TextEncoder().encode(Object.values(first.copies)[0]).byteLength);
+ await page.reload();await expect(nav).toContainText("共 8 条记录");expect(await read()).toEqual(first);
+ await page.goto(root+"/plans/entitlements");await expect(page.locator('[class*="planEntitlementValue"]').filter({hasText:"49,997 条"})).toBeVisible();
+ await page.goto(root+"/data/market");
+ await page.locator("article").filter({has:page.getByRole("heading",{name:"商品数据",exact:true})}).getByRole("button",{name:"查看详情",exact:true}).click();
+ const api=page.getByRole("dialog",{name:"商品数据相关数据服务"});
+ await api.getByRole("button",{name:"API管理",exact:true}).click();
+ await api.getByRole("button",{name:"调用记录",exact:true}).click();
+ await expect(api.getByRole("button",{name:"模拟交付 3 条"})).toBeDisabled();
+ await api.getByRole("button",{name:"释放演示副本"}).click();
+ await expect(api).toContainText("副本已释放");
+ await api.getByRole("button",{name:"关闭数据服务弹窗"}).click();
+ await page.goto(root+"/plans/usage");await expect(nav).toContainText("共 9 条记录");
+ const released=await read();expect(Object.keys(released.copies)).toHaveLength(0);expect(released.events.filter(e=>e.kind==="data")).toHaveLength(1);
+ await page.goto(root+"/ai/chat/new");
+ await page.locator("#chat-new-prompt").fill("请整理商品标题");
+ await page.getByRole("button",{name:"发送消息",exact:true}).click();
+ await page.goto(root+"/plans/usage");
+ await expect(nav).toContainText("共 10 条记录");
+ const final=await read();expect(final.events.filter(e=>e.kind==="ai")).toHaveLength(2);
 });

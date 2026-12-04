@@ -187,7 +187,7 @@ function PlanDetail({ pathname, active, setActive, query, setQuery, submit, filt
   const consumedStorePeriods=countPoolConsumedStorePeriods(bindingSummary.all);
   const activeServiceCount=bindingSummary.visible.filter(store=>demoStoreServiceActive(store)).length;
   const availableStorePeriods=organizationAdmin?Math.max(0,demoTotals.renewalPeriods-assignedStorePeriods-consumedStorePeriods):Math.max(0,organizationId==="SM-ENT-000001"?(enterpriseSuite.storeAllocations[memberId]||0):0);
-  // Consumption is intentionally zero until the corresponding business modules are connected.
+  // The demo meter is separate from real provider billing; the same net quota is used across entitlement views.
   const allocated=(items:Record<string,number>)=>Object.values(items).reduce((sum,value)=>sum+(Number(value)||0),0);
   const assignedAi=organizationId==="SM-ENT-000001"?allocated(enterpriseSuite.pointAllocations):0;
   const assignedData=organizationId==="SM-ENT-000001"?allocated(enterpriseSuite.dataAllocations):0;
@@ -293,7 +293,7 @@ function PlanDetail({ pathname, active, setActive, query, setQuery, submit, filt
   const purchaseValue=(label:string)=>Number(purchaseAmounts[label]||0);
   const positivePurchase=(label:string)=>Number.isFinite(purchaseValue(label))&&purchaseValue(label)>0;
   const purchaseEstimate=(label:string)=>!positivePurchase(label)?"请先输入数量或金额":label==="店铺服务"?"预计扣款：¥"+(purchaseValue(label)*168).toFixed(2)+" · 计入企业续费期数余额":label==="企业存储"?"预计费用：¥"+purchaseValue(label).toFixed(2)+" · 有效期 30 天":label==="token 积分"?"可兑换 "+Math.round(purchaseValue(label)*plansDemoRates.aiPointsPerCny).toLocaleString("en-US")+" 积分":label==="数据资源"?"可兑换 "+Math.round(purchaseValue(label)/plansDemoRates.dataCnyPerRow).toLocaleString("en-US")+" 条数据":"按资源规则计算";
-  const usageRowMatches=(r:string[])=>r.join(" ").toLowerCase().includes(appliedUsage.query.toLowerCase())&&(appliedUsage.tab==="全部"||appliedUsage.tab==="全部流水"||r[1].includes(appliedUsage.tab))&&(appliedUsage.movement==="全部变动"||(appliedUsage.movement==="扣减"?r[4].startsWith("-"):appliedUsage.movement==="充值"?r[4].startsWith("+"):r[3].includes("赠送")))&&(appliedUsage.store==="全部店铺"||r.join(" ").includes(appliedUsage.store))&&billDateMatches(r[0],{time:appliedUsage.time,from:appliedUsage.from,until:appliedUsage.until,query:"",types:[]});
+  const usageRowMatches=(r:string[])=>r.join(" ").toLowerCase().includes(appliedUsage.query.toLowerCase())&&(appliedUsage.tab==="全部"||appliedUsage.tab==="全部流水"||r[1].includes(appliedUsage.tab))&&(appliedUsage.movement==="全部变动"||(appliedUsage.movement==="扣减"?(r[4].startsWith("-")&&!(r[1]==="企业存储"&&r[3].includes("释放")))||(r[1]==="企业存储"&&r[3].includes("保存模拟交付")):appliedUsage.movement==="充值"?r[4].startsWith("+")&&!r[3].includes("保存模拟交付"):r[3].includes("赠送")))&&(appliedUsage.store==="全部店铺"||r.join(" ").includes(appliedUsage.store))&&billDateMatches(r[0],{time:appliedUsage.time,from:appliedUsage.from,until:appliedUsage.until,query:"",types:[]});
   const primaryOrganization=organizationId==="SM-ENT-000001";
   const historicalPurchases=primaryOrganization?plansDemoPurchases:[];
   const historicalCredit=primaryOrganization?plansDemoWalletCredit:null;

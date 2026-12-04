@@ -1,5 +1,5 @@
 "use client";
-import {METER_ORG,METER_MEMBER,METER_EVENT,meterKey,emptyMeter,meterUsage,utf8Bytes,GIB,type MeterState,type MeterEvent} from "./showcase-meter-state";
+import {METER_ORG,METER_MEMBER,METER_EVENT,meterKey,emptyMeter,meterUsage,utf8Bytes,GIB,validMeter,type MeterState,type MeterEvent} from "./showcase-meter-state";
 import {readDemoPurchases,demoResourceTotals} from "./showcase-purchases";
 import {readSuite} from "./account/showcase-account-state";
 import {customDeliveryDemo,customDeliveryProducts} from "./showcase-custom-delivery-demo";
@@ -18,7 +18,7 @@ function transact(org:string,member:string,change:(state:MeterState,limit:Limits
  if(!valid(org,member))return false;
  try{
   const raw=localStorage.getItem(meterKey(org)),old=raw?JSON.parse(raw) as MeterState:emptyMeter();
-  if(!Array.isArray(old.events)||!old.copies||typeof old.copies!=="object")return false;
+  if(!validMeter(old))return false;
   const next=change(old,limits(org));
   if(next===old)return true;
   localStorage.setItem(meterKey(org),JSON.stringify(next));window.dispatchEvent(new Event(METER_EVENT));return true;
