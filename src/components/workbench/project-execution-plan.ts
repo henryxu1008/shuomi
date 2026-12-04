@@ -43,7 +43,7 @@ export function freezeLinkedResourceSnapshots(org:string,member:string,links:Non
  const knowledge=readKnowledgeState(org,member).items;
  const skills=readPersonalPreviewSkills(org,member);
  const reports=readPreviewReports(org,member).reports;
- const snapshots:ProjectResourceSnapshot[]=links.flatMap(link=>{
+ const snapshots=links.flatMap<ProjectResourceSnapshot>(link=>{
   if(!["knowledge","skill","report"].includes(link.kind))return [];
   const explicit=link.version?.match(/^V(\d+)$/i);
   const historyId=link.id.match(/^(.*)@V(\d+)$/i);
