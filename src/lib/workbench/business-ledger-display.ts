@@ -33,7 +33,9 @@ export function compactLedgerQuantity(value:string):string {
  });
 }
 /** Preserve the actual measurement basis: a historic grant total is not spendable balance. */
-export function usageBalancePresentation(raw:string):{value:string;basis:string}{
+export function usageBalancePresentation(raw:string=""):{value:string;basis:string}{
+ if(!raw)return {value:"—",basis:"未记录"};
+ if(raw.endsWith(" 成员可用"))return {value:compactLedgerQuantity(raw.slice(0,-" 成员可用".length)),basis:"成员可用"};
  if(raw.startsWith("累计到账 "))return {value:compactLedgerQuantity(raw.slice("累计到账 ".length)),basis:"累计"};
  if(raw.startsWith("购买容量 "))return {value:compactLedgerQuantity(raw.slice("购买容量 ".length)),basis:"总量"};
  if(raw.endsWith(" 可分配"))return {value:compactLedgerQuantity(raw.slice(0,-" 可分配".length)),basis:"可分配"};

@@ -308,8 +308,8 @@ function PlanDetail({ pathname, active, setActive, query, setQuery, submit, filt
     if(orderDraft.time==="自定义"&&(!orderDraft.from||!orderDraft.until||orderDraft.from>orderDraft.until)){setBillFilterError("请选择完整且有效的起止日期。");setOrderAdvancedOpen(true);return;}
     setBillFilterError("");setAppliedOrder({...orderDraft,query:orderDraft.query.trim()});setOrdersPage(v=>({...v,page:1}));setOrderAdvancedOpen(false);
   };
-  const filteredOrderRows=rows.filter(orderMatches);
-  const filteredUsageRows=rows.filter(usageRowMatches);
+  const filteredOrderRows=pathname.endsWith("orders")?rows.filter(orderMatches):[];
+  const filteredUsageRows=pathname.endsWith("usage")?rows.filter(usageRowMatches):[];
   const pageSlice=<T,>(items:T[],pager:TablePageState):T[]=>items.slice((Math.min(pager.page,Math.max(1,Math.ceil(items.length/pager.size)))-1)*pager.size,Math.min(pager.page,Math.max(1,Math.ceil(items.length/pager.size)))*pager.size);
   const updatePage=(set:React.Dispatch<React.SetStateAction<TablePageState>>)=>(page:number)=>set(v=>({...v,page}));
   const updateSize=(set:React.Dispatch<React.SetStateAction<TablePageState>>)=>(size:number)=>set({page:1,size});

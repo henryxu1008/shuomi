@@ -761,6 +761,16 @@ test("binding starts 30-day service only after a provider ID is returned; failur
  expect(created?.id).toMatch(/^SIM-SHEIN-/);
  expect(created?.periods).toBe(1);
  expect(created?.duration).toBe(30*86400000);
+ await page.goto(root+"/plans/usage");
+ const ledger=page.locator('[data-commerce-unified="plans"] [class*="planUsageColumns"][class*="serviceRow"]');
+ const debit=ledger.filter({has:page.getByText("平台ID校验店铺",{exact:true})});
+ await expect(debit).toHaveCount(1);
+ await expect(debit.locator("span").nth(3)).toHaveText("开通");
+ await expect(debit.locator("span").nth(4)).toHaveText("-1 期");
+ await expect(debit.locator("span").nth(5)).toContainText("0 期");
+ await expect(debit.locator("span").nth(5)).toContainText("可分配");
+ await page.reload();
+ await expect(debit).toHaveCount(1);
 });
 
 test("historically paid colleague demo stores survive reload without debiting new allocations",async({page})=>{

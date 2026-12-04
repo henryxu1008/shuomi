@@ -16,6 +16,8 @@ describe("business ledger presentation",()=>{
   expect(usageBalancePresentation(row[5])).toEqual({value:"49,997 条",basis:"可分配"});
   expect(usageBalancePresentation("累计到账 17 期")).toEqual({value:"17 期",basis:"累计"});
   expect(usageBalancePresentation("购买容量 8.00 GiB")).toEqual({value:"8 GiB",basis:"总量"});
+  expect(usageBalancePresentation()).toEqual({value:"—",basis:"未记录"});
+  expect(usageBalancePresentation("0 期 成员可用")).toEqual({value:"0 期",basis:"成员可用"});
   expect(usageBalancePresentation("—（未记录历史余额）")).toEqual({value:"—",basis:"未记录"});
   expect(usagePresentation([row[0],"企业存储",row[2],"保存模拟交付 JSON 副本","+2.36 KiB","7.000 GiB 可分配"]).slice(3)).toEqual(["存储","+2.36 KiB","7 GiB"]);
   expect(usagePresentation([row[0],"企业存储",row[2],"释放模拟交付 JSON 副本","-1 KiB","8 GiB 可分配"])[3]).toBe("释放");

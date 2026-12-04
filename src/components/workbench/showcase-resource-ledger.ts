@@ -35,7 +35,7 @@ export function buildShowcaseResourceLedger(org:string,purchases:readonly DemoPu
  for(const s of stores.filter(s=>admin||s.ownerMemberId===member)){
   for(const event of s.serviceEvents??[]){
    if(seen.has(event.id)||!Number.isFinite(time(event.at)))continue;seen.add(event.id);
-   rows.push([event.at,"店铺费用",s.name,event.kind+" · "+s.id+" · "+event.id+"（已购期数扣减）","-1 期","—（未记录历史余额）"]);
+   rows.push([event.at,"店铺费用",s.name,event.kind+" · "+s.id+" · "+event.id+"（已购期数扣减）","-1 期",typeof event.balanceAfter==="number"&&Number.isSafeInteger(event.balanceAfter)&&event.balanceAfter>=0&&(event.balanceScope==="enterprise"||event.balanceScope==="member")?count(event.balanceAfter)+" 期 "+(event.balanceScope==="member"?"成员可用":"可分配"):"—（未记录历史余额）"]);
   }
  }
  const events=meter.events.filter(e=>admin||e.member===member);

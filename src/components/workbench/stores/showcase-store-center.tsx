@@ -101,9 +101,11 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
   if(!store.platformStoreId||!Number(store.servicePeriods)){setRenewalError("历史记录缺少平台店铺 ID 或已付服务期，不能通过续费补开通。");return;}
   if(!Number.isSafeInteger(quantity)||quantity<1||quantity>100){setRenewalError("请输入 1–100 之间的续费期数。");return;}
   if(availablePeriods<quantity){setRenewalError("当前可用期数不足，请先在套餐与权益购买并完成分配。");return;}
-  if(!consumePeriod(quantity)){setRenewalError("期数扣减失败，服务期未修改。");return;}
   const now=Date.now();
-  setStores(old=>old.map(s=>{if(s.id!==id)return s;let value=s;for(let i=0;i<quantity;i++)value=startDemoStoreService(value,now);return value;}));
+  const next=allStores.map(s=>{if(s.id!==id)return s;let value=s;for(let i=0;i<quantity;i++)value=startDemoStoreService(value,now,{balanceAfter:availablePeriods-i-1,balanceScope:administrator?"enterprise":"member"});return value;});
+  if(!saveDemoStoreBindings(organizationId,next)){setRenewalError("服务期保存失败，未扣期数。");return;}
+  if(!consumePeriod(quantity)){saveDemoStoreBindings(organizationId,allStores);setRenewalError("期数扣减失败，服务期已回滚。");return;}
+  setAllStores(next);
   setRenewalId(null);setRenewalPeriods(1);setRenewalError("");
   setNotice("已为「"+store.name+"」续费 "+quantity+" 期（"+quantity*30+" 天），到期日已更新。");
  }
@@ -285,7 +287,7 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
   if(allStores.some(s=>s.platform==="SHEIN"&&s.platformStoreId===providerId)){setCodeNotice("此平台店铺 ID 已存在绑定记录，不允许重复绑定；请管理原店铺。");return;}
   const bindingOwner=newOwner.trim()?ownerMembers.find(m=>m.name===newOwner.trim()):ownerMembers.find(m=>m.id===memberId);if(!bindingOwner||(!administrator&&bindingOwner.id!==memberId)){setCodeNotice("请选择本组织内有权限的负责人。");return;}
   const n:Store={id:"DEMO-"+crypto.randomUUID().slice(0,8).toUpperCase(),name:name.trim(),platform:"SHEIN",region,type,group:newGroup,owner:bindingOwner.name,status:"已绑定",ownerMemberId:bindingOwner.id,demoPassword:authPassword||undefined,createdAt:new Date().toLocaleString("zh-CN"),platformStoreId:providerId,bindingAccount:authAccount.trim(),authorizationMethod,fixedIpPreference:fixedIp,proxyIpAddress:fixedIp?ipAddress:undefined,proxyIpPort:fixedIp?ipPort:undefined,proxyIpUser:fixedIp?ipUser:undefined};
-  const next=[...allStores,startDemoStoreService(n)];
+  const next=[...allStores,startDemoStoreService(n,Date.now(),{balanceAfter:availablePeriods-1,balanceScope:administrator?"enterprise":"member"})];
   if(!saveDemoStoreBindings(organizationId,next)){setCodeNotice("保存绑定记录失败，未扣期数。");return;}
   if(!consumePeriod()){saveDemoStoreBindings(organizationId,allStores);setCodeNotice("扣减期数失败，店铺绑定已回滚。");return;}
   setAllStores(next);setName("");setDialog(false);
