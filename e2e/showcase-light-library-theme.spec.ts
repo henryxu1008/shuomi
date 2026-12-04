@@ -713,3 +713,66 @@ test("report date range follows the shared click-to-select calendar and filters 
  await calendar.getByRole("button",{name:"全部时间"}).click();
  await expect(root.getByRole("button",{name:"选择报告日期"})).toContainText("全部时间");
 });
+
+
+// Admin V4: public demo catalog must be driven by explicit release snapshots.
+// Fresh browser context per case; do not change any persisted merchant fixture.
+const adminCatalogCases = [
+ ["workbench","knowledge","/ai/knowledge/official","官方知识库"],
+ ["workbench","skills","/agents/skills/official","技能库"],
+ ["workbench","templates","/ai/projects/templates","项目模板"],
+ ["workbench","guides","/ai/projects","项目中心"],
+ ["agents","agentProducts","/agents/market","智能体市场"],
+ ["tools","officialTools","/tools/official","官方工具"],
+ ["data","dataProducts","/data/market","数据市场"],
+ ["supply","owned","/supply/official","硕米自营"],
+ ["supply","selected","/supply/selected","硕米优选"],
+ ["ecosystem","services","/services/market","服务市场"],
+] as const;
+
+for(const [module,section,route,label] of adminCatalogCases){
+ test("admin V4 release lifecycle: "+label,async({page,context})=>{
+  test.setTimeout(90000);
+  const admin=await context.newPage();
+  const name="V4验收-"+section;
+  const v1="验收内容第一版-"+section;
+  const v2="验收内容第二版-"+section;
+  try{
+   await admin.goto("/shuomi/admin/#"+module+"/"+section);
+   await expect(admin.locator("#add")).toBeVisible();
+   await admin.locator("#add").click();
+   await admin.locator("#nameInput").fill(name);
+   await admin.locator("#descInput").fill(v1);
+   await admin.locator("#dialogFoot").getByRole("button",{name:"保存",exact:true}).click();
+   const row=admin.locator("#tablearea tr").filter({hasText:name});
+   await expect(row).toContainText("草稿");
+   await page.goto("/shuomi/#/workbench"+route+"?preview=1");
+   const item=page.getByRole("heading",{name:new RegExp(name)});
+   await expect(item).toHaveCount(0);
+   await row.getByRole("button",{name:"发布",exact:true}).click();
+   await admin.locator("#confirm").click();
+   await expect(row).toContainText("已发布");
+   await expect(item).toBeVisible({timeout:15000});
+   await expect(page.getByText(v1,{exact:true})).toBeVisible();
+   await row.getByRole("button",{name:"编辑",exact:true}).click();
+   await admin.locator("#descInput").fill(v2);
+   await admin.locator("#dialogFoot").getByRole("button",{name:"保存",exact:true}).click();
+   await expect(row).toContainText("草稿");
+   await expect(page.getByText(v1,{exact:true})).toBeVisible();
+   await expect(page.getByText(v2,{exact:true})).toHaveCount(0);
+   await row.getByRole("button",{name:"发布",exact:true}).click();
+   await admin.locator("#confirm").click();
+   await expect(page.getByText(v2,{exact:true})).toBeVisible({timeout:15000});
+   await expect(page.getByText(v1,{exact:true})).toHaveCount(0);
+   await row.getByRole("button",{name:"下架",exact:true}).click();
+   await admin.locator("#confirm").click();
+   await expect(item).toHaveCount(0,{timeout:15000});
+   const saved=await admin.evaluate(({section,name})=>{
+    const catalog=JSON.parse(localStorage.getItem("shuomi-admin-public-catalog-v1")||"{}");
+    const item=(catalog.entries||[]).find((x:{section:string;current?:{name:string}})=>x.section===section&&x.current?.name===name);
+    return item?{active:item.active,history:item.history.map((v:{version:number;description:string})=>({version:v.version,description:v.description}))}:null;
+   },{section,name});
+   expect(saved).toEqual({active:false,history:[{version:1,description:v1},{version:2,description:v2}]});
+  }finally{await admin.close()}
+ });
+}
