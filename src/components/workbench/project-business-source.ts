@@ -64,7 +64,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
   const state:DemoProjectTask["state"]=task.status==="模拟已提交"&&task.demoSubmission?"completed":task.status==="待补全"?"revision":task.status==="待执行智能体"?"running":"pending";
   const progress=state==="completed"?100:state==="revision"?20:state==="running"?40:task.status==="待平台提交"?85:70;
   return {kind:"listing" as const,id:task.id,storeId:task.storeId,name:task.batchName+" · "+task.storeName,
-   subtitle:task.status+" · "+task.productCount+" 款商品",listingStatus:task.status,listingStage:task.status==="待补全"?"missing" as const:task.status==="待审核"?"review" as const:task.status==="待平台提交"&&task.id.startsWith("WB13-LIST-")?"submit" as const:"overview" as const,path:(task.status==="待补全"?"/workbench/listing/missing":task.status==="待审核"?"/workbench/listing/review":"/workbench/listing")+"?taskId="+encodeURIComponent(task.id),
+   subtitle:task.status+" · "+task.productCount+" 款商品",listingStatus:task.status,listingStage:task.status==="待补全"?"missing" as const:task.status==="待审核"?"review" as const:task.status==="待平台提交"&&task.id.startsWith("WB13-LIST-")?"submit" as const:"overview" as const,path:(task.status==="待补全"?"/workbench/listing/missing":task.status==="待审核"||(task.status==="待平台提交"&&task.id.startsWith("WB13-LIST-"))?"/workbench/listing/review":"/workbench/listing")+"?taskId="+encodeURIComponent(task.id),
    state,progress,summary:"商品刊登记录状态："+task.status+"。"+(task.demoSubmission?"仅为演示提交，非外部平台正式成功。":"审核和提交仍在原刊登管理模块处理。")};
  });
  const allOrders=readDemoOrders(org,stores).filter(o=>allowed.has(o.storeId));
@@ -147,10 +147,10 @@ export function withBusinessSourceState<T extends DemoProjectTask>(tasks:T[],org
   if(!project.started||project.lifecycle==="paused"||project.lifecycle==="stopped"||project.status==="已归档"){for(const t of ordered)projected.set(t.id,t);continue;}
   let blocked=false;
   for(const t of ordered){
-   if(blocked||t.state==="completed"||!t.sourceMilestone){projected.set(t.id,t);blocked=blocked||t.state!=="completed";continue;}
+   if(blocked||t.state==="completed"||!t.sourceMilestone||t.evaluationRequired||t.evaluationAwaitingConfirmation){projected.set(t.id,t);blocked=blocked||t.state!=="completed";continue;}
    const matches=records.filter(r=>r.kind===t.sourceKind&&r.id===t.sourceId&&r.storeId===t.sourceStoreId);
    const source=matches.length===1?matches[0]:undefined;
-   if(!source){projected.set(t.id,{...t,state:"errors",progress:0,result:"原业务记录已失效，需要重新评估"} as T);blocked=true;continue;}
+   if(!source){projected.set(t.id,{...t,state:"errors",progress:0,result:"原业务记录已失效，需要重新评估",executionSteps:t.executionSteps?.map(step=>step.state==="completed"?step:{...step,state:"errors",result:"原业务记录已失效，需要重新评估"})} as T);blocked=true;continue;}
    const complete=projectMilestoneSatisfied(t.sourceMilestone,source);
    const state=complete?"completed":source.state==="completed"?"pending":source.state;
    const at=new Date().toISOString();

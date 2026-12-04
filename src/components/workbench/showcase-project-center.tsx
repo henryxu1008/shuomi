@@ -212,7 +212,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  useEffect(()=>{
  if(organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
  ensureRebuiltDemoSuite(organizationId,memberId);
- if(sessionStorage.getItem(rebuiltSuiteKey(organizationId,memberId))==="done"){refresh();return;}
+ if(sessionStorage.getItem(rebuiltSuiteKey(organizationId,memberId))==="done"){refresh();if(!wantsWorkbenchFixtures(organizationId,memberId)){try{const diagnostic=JSON.parse(sessionStorage.getItem("shuomi:source-backed-workbench-v13:"+organizationId+":"+memberId+":diagnostics")||"null");if(diagnostic?.error||diagnostic?.skipped?.length)setNotice("演示项目来源核验未通过："+(diagnostic.error??diagnostic.skipped.join("；")));}catch{}}return;}
  ensureProjectDemoWorkspace(organizationId,memberId);
  upgradeLegacyDemoProjects(organizationId,memberId);
  const marker="shuomi-project-resource-fixtures-v1:"+organizationId+":"+memberId;

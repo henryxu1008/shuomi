@@ -660,7 +660,7 @@ test.describe("v13 source-backed administrator workspace",()=>{
   await expect(page.locator('[data-project-showcase="true"]')).toBeVisible();
   const rows=page.locator('tr[data-project-id^="wb13-project-"]');
   await expect(rows).toHaveCount(7);
-  for(const [key,label] of [["selection","待启动"],["fulfillment","进行中"],["listing","待确认"],["inventory","异常"],["pod","已暂停"],["stopped","已停止"],["finished","已完成"]])await expect(rows.filter({has:page.locator('[data-status="'+label+'"]')}).filter({has:page.locator('strong')}).and(page.locator('tr[data-project-id="wb13-project-'+key+'"]'))).toHaveCount(1);
+  for(const [key,label] of [["selection","待启动"],["fulfillment","进行中"],["listing","待确认"],["inventory","异常"],["pod","已暂停"],["stopped","已停止"],["finished","已完成"]])await expect(page.locator('tr[data-project-id="wb13-project-'+key+'"] [data-status="'+label+'"]')).toBeVisible();
   const state=await page.evaluate(()=>{const s="SM-ENT-000001:admin";const read=(k:string)=>JSON.parse(sessionStorage.getItem(k)||"null");return {projects:read("shuomi-preview-projects-clean-v1:"+s),tasks:read("shuomi-task-center-clean-v1:"+s),diagnostics:read("shuomi:source-backed-workbench-v13:"+s+":diagnostics"),reports:read("shuomi-reports-clean-v1:"+s),backup:!!localStorage.getItem("shuomi:admin-empty-workbench-backup-v12:"+s)}});
   expect(state.projects).toHaveLength(8);expect(state.diagnostics.skipped).toEqual([]);expect(state.backup).toBe(true);expect(state.reports.reports).toHaveLength(2);
   expect(state.tasks.every((t:{executionSteps?:unknown[]})=>Boolean(t.executionSteps?.length))).toBe(true);

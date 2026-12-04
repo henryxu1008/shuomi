@@ -10,7 +10,7 @@ vi.mock("./store-binding-demo",()=>({readDemoStoreBindings:()=>fixtures.stores})
 vi.mock("./listing/showcase-upload-tasks",()=>({readShowcaseUploadTasks:()=>fixtures.listings,showcaseUploadTasksEvent:"shuomi:listing-upload-tasks-updated"}));
 vi.mock("./stores/showcase-order-demo",()=>({readDemoOrders:()=>fixtures.orders}));
 vi.mock("./stores/store-product-snapshot-demo",()=>({readStoreProductSnapshot:()=>fixtures.snapshot,buildAdminStoreSyncDemo:()=>fixtures.snapshot}));
-import {readBusinessSourceRecords,projectBusinessSourceTask,withBusinessSourceState} from "./project-business-source";
+import {readBusinessSourceRecords,projectBusinessSourceTask,withBusinessSourceState,projectMilestoneSatisfied} from "./project-business-source";
 import {summarizeProjectWorkflow,projectTaskFingerprint,type PreviewProject} from "./showcase-project-data";
 
 beforeEach(()=>{
@@ -182,3 +182,16 @@ describe("business source project task projection",()=>{
   expect(withBusinessSourceState(tasks,"org","admin").find(t=>t.sourceKind==="order")?.state).toBe("completed");
  });
 });
+
+ describe("source-backed project milestones",()=>{
+ it("distinguishes review from submission and shipment from delivery",()=>{
+ fixtures.listings=[{id:"WB13-LIST-TEST",storeId:"store-a",status:"待平台提交",productCount:1,batchName:"批次",storeName:"A店"}];
+ const listing=readBusinessSourceRecords("org","admin").find(r=>r.kind==="listing")!;
+ expect(projectMilestoneSatisfied("listing-reviewed",listing)).toBe(true);
+ expect(projectMilestoneSatisfied("listing-submitted",listing)).toBe(false);
+ fixtures.orders=[{id:"order-a",storeId:"store-a",name:"订单",stage:3,trackingNumber:"SIM-123"}];
+ const order=readBusinessSourceRecords("org","admin").find(r=>r.kind==="order")!;
+ expect(projectMilestoneSatisfied("order-shipped",order)).toBe(true);
+ expect(projectMilestoneSatisfied("order-delivered",order)).toBe(false);
+ });
+ });
