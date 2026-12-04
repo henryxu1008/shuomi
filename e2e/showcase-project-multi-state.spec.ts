@@ -746,4 +746,14 @@ test.describe("v13 source-backed administrator workspace",()=>{
   await expect(page.locator('[data-associated-project="wb13-project-pod"] [data-state="已完成"]')).toHaveCount(1);
   await expect(page.locator('[data-associated-project="wb13-project-stopped"] [data-state="已完成"]')).toHaveCount(1);
  });
+
+ test("default administrator source-backed project detail omits duplicate achieved result section",async({page})=>{
+  await page.goto(root+"/ai/projects/mine");
+  await page.locator('tr[data-project-id="wb13-project-listing"]').getByRole("button",{name:"查看详情",exact:true}).click();
+  const detail=page.getByRole("dialog",{name:"项目详情",exact:true});
+  await expect(detail.getByText("已取得成果",{exact:true})).toHaveCount(0);
+  await expect(detail.getByRole("button",{name:"查看结果",exact:true}).first()).toBeVisible();
+  await expect(detail.getByText("当前情况",{exact:true})).toBeVisible();
+  await expect(detail.getByText("下一步安排",{exact:true})).toBeVisible();
+ });
 });
