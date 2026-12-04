@@ -16,6 +16,22 @@ export function readAdminDemoReleases(section:string):AdminDemoRelease[]{
  }
  return result;
 }
+/** Legacy demo capabilities remain available unless explicitly managed by a matching release. */
+export function readAdminDemoManagedNames(section:string):Set<string>{
+ const names=new Set<string>();
+ for(const item of readCatalog()){
+  if(!item||typeof item!=="object")continue;
+  const entry=item as Record<string,unknown>;
+  if(entry.section!==section)continue;
+  const candidates=[entry.current,...(Array.isArray(entry.history)?entry.history:[])];
+  for(const value of candidates){
+   if(!value||typeof value!=="object")continue;
+   const v=value as Record<string,unknown>;
+   if(v.id===entry.id&&v.section===section&&typeof v.name==="string"&&v.name.trim())names.add(v.name);
+  }
+ }
+ return names;
+}
 export function adminDemoManaged(section:string,id:string){return readCatalog().some(x=>Boolean(x&&typeof x==="object"&&"section" in x&&x.section===section&&"id" in x&&x.id===id))}
 export function useAdminDemoReleases(section:string){
  const [items,setItems]=useState<AdminDemoRelease[]>([]);
