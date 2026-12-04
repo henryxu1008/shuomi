@@ -731,6 +731,11 @@ test("binding starts 30-day service only after a provider ID is returned; failur
  await page.getByRole("spinbutton",{name:"购买期数 · 店铺服务"}).fill("1");
  await page.getByRole("button",{name:"购买续费期数"}).click();
  await page.getByRole("dialog",{name:"确认模拟购买"}).getByRole("button",{name:"确认购买并扣除演示余额"}).click();
+ await page.goto(root+"/plans/entitlements");
+ const remaining=page.locator('[class*="planEntitlementStoreSplit"] strong').last();
+ // The empty-store fixture starts with two purchased periods and buys one more.
+ await expect(remaining).toHaveText("3期");
+ const beforeBalance=Number((await remaining.innerText()).replace(/\D/g,""));
  await page.goto(root+"/stores");
  const area=page.locator('[data-store-center-showcase="stores"]');
  const before=await page.evaluate(()=>{
@@ -739,6 +744,7 @@ test("binding starts 30-day service only after a provider ID is returned; failur
  });
  await area.getByRole("button",{name:"绑定新店铺"}).first().click();
  const dlg=page.getByRole("dialog",{name:"绑定新店铺"});
+ await expect(dlg).toContainText(`当前可用店铺服务：${beforeBalance} 期`);
  await dlg.getByRole("textbox",{name:"自定义名称"}).fill("平台ID校验店铺");
  await dlg.getByRole("textbox",{name:"子账户账号"}).fill("MOCK-FAIL");
  await dlg.getByRole("button",{name:"确认绑定"}).click();
@@ -749,6 +755,7 @@ test("binding starts 30-day service only after a provider ID is returned; failur
   return stores.reduce((n:number,x:{servicePeriods?:number})=>n+(x.servicePeriods||0),0);
  });
  expect(afterFailed).toBe(before);
+ await expect(dlg).toContainText(`当前可用店铺服务：${beforeBalance} 期`);
  await dlg.getByRole("textbox",{name:"子账户账号"}).fill("valid-showcase-seller");
  await dlg.getByRole("button",{name:"确认绑定"}).click();
  await expect(dlg).toHaveCount(0);
@@ -767,10 +774,13 @@ test("binding starts 30-day service only after a provider ID is returned; failur
  await expect(debit).toHaveCount(1);
  await expect(debit.locator("span").nth(3)).toHaveText("开通");
  await expect(debit.locator("span").nth(4)).toHaveText("-1 期");
- await expect(debit.locator("span").nth(5)).toContainText("0 期");
+ await expect(debit.locator("span").nth(5)).toHaveAttribute("title",`${beforeBalance-1} 期 可分配`);
  await expect(debit.locator("span").nth(5)).toContainText("可分配");
  await page.reload();
  await expect(debit).toHaveCount(1);
+ await expect(debit.locator("span").nth(5)).toHaveAttribute("title",`${beforeBalance-1} 期 可分配`);
+ await page.goto(root+"/plans/entitlements");
+ await expect(remaining).toHaveText(`${beforeBalance-1}期`);
 });
 
 test("historically paid colleague demo stores survive reload without debiting new allocations",async({page})=>{
