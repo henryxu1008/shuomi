@@ -65,7 +65,7 @@ function PublishedKnowledgeCatalog({organizationId,memberId,active,setActive,que
       const id="official-admin:"+available.id+":v"+available.version;
       const current=readKnowledgeState(organizationId,memberId);
       if(current.items.some(x=>x.id===id)){setMessage("该版本已经启用，请前往我的知识库查看。");return}
-      writeKnowledgeState(organizationId,memberId,{...current,items:[...current.items,{id,name:available.name,description:available.description,origin:"官方",group:"",version:available.version,updated:Date.now()}]});
+      writeKnowledgeState(organizationId,memberId,{...current,items:[...current.items,{id,name:available.name+" · V"+available.version,description:available.description,origin:"官方",group:"",version:available.version,updated:Date.now()}]});
       setMessage("已加入我的知识库 V"+available.version+"，原有版本及引用保持不变。");
     }catch{setMessage("保存失败，请检查浏览器存储权限。")}
   }
