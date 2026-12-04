@@ -11,7 +11,7 @@ import {formatMeterBytes,GIB} from "./showcase-meter-state";
 import {useDemoStoreBindings,countConsumedStorePeriods,countPoolConsumedStorePeriods,demoStoreServiceActive} from "./store-binding-demo";
 import {getDemoMembership} from "../../../showcase/demo-identity";
 import { hasRouteDetailPreview, RouteDetailPreview } from "./route-detail-preview";
-import {ShowcaseSelectedMarket} from "./showcase-selected-market";
+import {ShowcaseSelectedMarket,ShowcaseOwnedMarket} from "./showcase-selected-market";
 import {ChatNewPreview} from "./chat-new-preview";
 import {ensureRebuiltDemoSuite} from "./showcase-suite-reset-2026";
 import {wantsWorkbenchFixtures} from "./admin-eight-project-workspace";
@@ -383,6 +383,7 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
   if(pathname==="/workbench/store-purchases")return <ShowcasePurchaseManagement key={organizationId+"::"+memberId} organizationId={organizationId} memberId={memberId} administrator={organizationAdmin}/>;
   if (["/workbench/store-center","/workbench/stores","/workbench/store-products","/workbench/store-orders"].includes(pathname) || pathname.startsWith("/workbench/store-orders/")) return <ShowcaseStoreCenter key={organizationId+"::"+memberId} pathname={pathname} navigate={router.push} memberId={memberId} organizationId={organizationId} />;
   if (pathname === "/workbench/ai/projects" || ["/active","/recent","/templates","/archived","/mine"].some(suffix=>pathname === "/workbench/ai/projects"+suffix)) return <ShowcaseProjectCenter key={pathname} pathname={pathname} onSectionSelect={onSectionSelect} tabNavigation={tabNavigation} organizationId={organizationId} memberId={memberId} />;
+  if (pathname === "/workbench/supply/official") return <ShowcaseOwnedMarket/>;
   if (pathname === "/workbench/supply/selected") return <ShowcaseSelectedMarket organizationId={organizationId} memberId={memberId}/>;
   if (pathname === "/workbench/ai/reports" || ["/all","/favorites","/recent","/deleted","/archived"].some(suffix=>pathname === "/workbench/ai/reports"+suffix)) return <ShowcaseReportCenter pathname={pathname} organizationId={organizationId} memberId={memberId} tabNavigation={tabNavigation}/>;
   if (hasRouteDetailPreview(pathname)) return <RouteDetailPreview pathname={pathname} organizationId={organizationId} memberId={memberId} tabNavigation={tabNavigation} />;
@@ -477,7 +478,7 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
       <header className={styles.header}><div><div className={styles.breadcrumb}>供应市场</div><h1>{page.title}</h1><p>{page.description}</p></div></header>
       <section className={styles.supplyFlow}>{[["01","发现货源","浏览硕米自营、硕米优选及第三方货盘"],["02","筛选商品","查看商品类别、供货条件与货盘特点"],["03","货盘对接","尚未接入的货盘可提交申请"],["04","优选合作","符合条件的商品可申请进入硕米优选"]].map(([n,title,detail],i)=><article key={n} data-step={i}><b>{n}</b><div><strong>{title}</strong><span>{detail}</span></div></article>)}</section>
       <section className={styles.supplyCards}>{[
-        ["硕米自营","平台自有工厂和自营商品资源，开放后可筛选商品并核验品质。","自营货源","品质核验","暂未开放","#62a9ff","/workbench/supply/official"],
+        ["硕米自营","查看平台自有工厂和自营商品发布目录，核验供货资料。","自营货源","品质核验","进入","#62a9ff","/workbench/supply/official"],
         ["硕米优选","展示审核通过的优选商品，集中了解供货条件与潜在合作机会。","优选商品","供货信息","进入","#4fd1bd","/workbench/supply/selected"],
         ["货盘集成","查看已接入的第三方货盘并筛选商品；所需货盘未接入时可申请对接。","货盘选品","申请对接","进入","#ad8aff","/workbench/supply/catalogs"],
         ["优选申请","申请让符合条件的商品进入硕米优选，跟进审核状态与申请记录。","优选合作","发起申请 · 申请记录","进入","#f38eb3","/workbench/supply/applications"]
