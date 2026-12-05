@@ -848,10 +848,9 @@ test("My Stores search remains left of criteria and actions with shared centered
  test("administrator fixture status and bounded pagination: procurement shares the store picker",async({page})=>{
   await page.goto(root+"/store-purchases");
   const area=page.locator('[data-store-center-showcase="purchases"]');
-  const trigger=area.getByRole("button",{name:"切换店铺",exact:true});
-  const current=area.locator('[aria-label="当前采购店铺"]');
+  const trigger=area.locator('button[class*="storePickerTrigger"]');
   await expect(trigger).toHaveText("切换店铺");
-  await expect(current).toHaveText("全部店铺");
+  await expect(area.locator('[aria-label="当前采购店铺"]')).toHaveCount(0);
   await trigger.click();
   const picker=area.getByRole("dialog",{name:"选择已绑定店铺"});
   await expect(picker).toBeVisible();
@@ -859,13 +858,13 @@ test("My Stores search remains left of criteria and actions with shared centered
   await picker.getByRole("textbox",{name:"搜索店铺名称或平台 ID"}).fill("管理员演示店铺01");
   await picker.getByRole("button",{name:/管理员演示店铺01/}).click();
   await expect(picker).toHaveCount(0);
-  await expect(current).toHaveText("管理员演示店铺01");
+  await expect(trigger).toHaveText("管理员演示店铺01");
   await area.getByRole("button",{name:"确认",exact:true}).click();
   await trigger.click();
   await picker.getByRole("textbox",{name:"搜索店铺名称或平台 ID"}).fill("管理员演示店铺01");
   await expect(picker.getByRole("button",{name:/管理员演示店铺01/})).toHaveAttribute("aria-pressed","true");
   await picker.getByRole("button",{name:/全部店铺/}).click();
-  await expect(current).toHaveText("全部店铺");
+  await expect(trigger).toHaveText("切换店铺");
   await area.getByRole("button",{name:"重置",exact:true}).click();
-  await expect(current).toHaveText("全部店铺");
+  await expect(trigger).toHaveText("切换店铺");
  });

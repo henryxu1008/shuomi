@@ -16,4 +16,4 @@
 
 .metrics [data-tone=neutral] .metricIcon{color:var(--st-muted);background:var(--st-surface)}.page .metrics>button{padding:15px 14px;gap:12px}@media(min-width:901px) and (max-width:1250px){.page .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:500px){.page .metrics>button{padding:10px;gap:8px}}
 
-.storePickerControl{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}.page .storePickerControl>button{white-space:nowrap;flex:none;min-height:40px}.storePickerControl>span{font-size:13px;color:var(--st-muted);max-width:150px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.page .filters>button.storePickerTrigger{min-height:40px;max-width:220px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
