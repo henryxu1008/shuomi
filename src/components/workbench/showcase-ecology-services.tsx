@@ -337,7 +337,7 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
           <div className={styles.joinInfo}><strong>入驻要求</strong><p>主体资质、服务能力与交付条件</p></div>
           <div className={styles.joinInfo}><strong>申请资料</strong><p>机构信息、资质证明及服务案例</p></div>
           {joinRecord&&<div className={styles.joinInfo}><strong>{joinRecord.status}</strong><p>申请编号：{joinRecord.id}</p>{joinRecord.reviewNote&&<p>{joinRecord.reviewNote}</p>}</div>}
-          <button type="button" className={styles.primary} onClick={()=>{if(joinRecord?.status==="已入驻"&&readApprovedEcologyProvider(organizationId,memberId)){navigate("/workbench/my-supply?preview=1");return}if(joinRecord){setJoinDraft(joinRecord);setSubjectType(joinRecord.subjectType??"企业");setDocuments(joinRecord.documents??[]);if(joinRecord.offer)setOffer(joinRecord.offer)}setDialog({kind:"join",tab:!joinRecord||joinRecord.status==="待补充资料"?"requirements":"preview"})}}>{joinRecord?joinActions[joinRecord.status]:"提交入驻申请"}</button>
+          <button type="button" className={styles.primary} onClick={()=>{if(joinRecord?.status==="已入驻"&&readApprovedEcologyProvider(organizationId,memberId)){navigate("/workbench/my-supply/ecology?preview=1");return}if(joinRecord){setJoinDraft(joinRecord);setSubjectType(joinRecord.subjectType??"企业");setDocuments(joinRecord.documents??[]);if(joinRecord.offer)setOffer(joinRecord.offer)}setDialog({kind:"join",tab:!joinRecord||joinRecord.status==="待补充资料"?"requirements":"preview"})}}>{joinRecord?joinActions[joinRecord.status]:"提交入驻申请"}</button>
           <section className={styles.joinNotice}><strong>合作说明</strong><p>审核通过后，可在服务市场展示已确认的服务。应明确服务范围、交付要求及费用方式，并跟进客户需求、验收和后续服务。</p></section>
         </aside>
       </section>

@@ -11,7 +11,7 @@ describe("Showcase canonical navigation and legacy cleanup",()=>{
   expect(canonicalShowcasePath("/workbench/stores/mine/")).toBe("/workbench/stores");
  });
  it("accepts real menu routes but rejects made-up screens",()=>{
-  for(const path of ["/workbench/stores","/workbench/store-center","/workbench/store-orders","/workbench/ai/tasks/pending","/workbench/ai/tasks/evaluating","/workbench/ai/tasks/archived","/workbench/ai/projects/mine","/workbench/ai/knowledge/mine","/workbench/agents/skills/mine","/workbench/ai/reports/all","/workbench/listing/missing"]){
+  for(const path of ["/workbench/stores","/workbench/my-supply","/workbench/my-supply/preferred","/workbench/my-supply/ecology","/workbench/store-center","/workbench/store-orders","/workbench/ai/tasks/pending","/workbench/ai/tasks/evaluating","/workbench/ai/tasks/archived","/workbench/ai/projects/mine","/workbench/ai/knowledge/mine","/workbench/agents/skills/mine","/workbench/ai/reports/all","/workbench/listing/missing"]){
    expect(recognizedShowcasePath(path)).toBe(true);
   }
   expect(recognizedShowcasePath("/workbench/stores/mine")).toBe(true);

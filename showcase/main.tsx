@@ -5,7 +5,7 @@ import { ShowcaseTopbarActions, ShowcaseNotifications } from "./topbar-interacti
 import {useDemoIdentity,getDemoMembership} from "./demo-identity";
 import {useShowcaseSuite,permissionKey} from "@/components/workbench/account/showcase-account-state";
 import {showcaseTenant as tenant} from "@/components/workbench/account/showcase-tenant";
-import {useMySupply,mySupplyPath} from "@/components/workbench/showcase-my-supply";
+import {useMySupply,isMySupplyPath} from "@/components/workbench/showcase-my-supply";
 import {useAdminAftercareCommands} from "@/components/workbench/provider-demo-aftercare";
 import {useSettlementReconcile} from "@/components/workbench/provider-demo-settlement";
 import { DemoWorkbenchPreview } from "@/components/workbench/demo-workbench-preview";
@@ -42,7 +42,7 @@ function Showcase() {
   useAdminAftercareCommands(identity,!!member&&!restricted);
   useSettlementReconcile(identity,!!member&&!restricted);
   const mySupplyAvailable=!!member&&!restricted&&(supply.preferred.length>0||supply.purchases.length>0||!!supply.ecology);
-  const canView=router.pathname===mySupplyPath?mySupplyAvailable: !restricted||router.pathname==="/workbench/notifications"||ownReferralPreview||permissions.includes(permissionKey(router.pathname,"view"));
+  const canView=isMySupplyPath(router.pathname)?mySupplyAvailable: !restricted||router.pathname==="/workbench/notifications"||ownReferralPreview||permissions.includes(permissionKey(router.pathname,"view"));
   const changeIdentity=(next:typeof identity)=>{switchIdentity(next);router.push("/workbench");};
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
