@@ -1,4 +1,4 @@
-import {applyConfirmedRefund,orderAmounts,settlementPosition,type CommerceOrder} from "./provider-commerce";
+import {applyConfirmedRefund,orderAmounts,settlementPosition,deliveryFeeKeys,deliveryTotal,remainingDeliveryFees,type DeliveryFees,type CommerceOrder} from "./provider-commerce";
 
 /** Pure aftersales workflow; callers must authenticate actors and atomically
  * persist order, case, payment evidence and immutable ledger entries server-side.
@@ -8,7 +8,7 @@ export type AftercareStatus="supplier_pending"|"return_pending"|"receipt_pending
 export type ReturnAddress=Readonly<{recipient:string;phone:string;address:string;instructions?:string}>;
 export type AftercareCase=Readonly<{
  id:string;orderId:string;kind:"refund"|"return_refund";reason:string;
- requestedCents:number;status:AftercareStatus; supplierNote?:string;
+ requestedCents:number;requestedDelivery?:DeliveryFees;approvedDelivery?:DeliveryFees;status:AftercareStatus; supplierNote?:string;
  tracking?:string;returnCarrier?:string;returnAddress?:ReturnAddress;returnNote?:string;returnedAt?:string;received?:boolean;approvedCents?:number;
  supplierCents?:number;adminNote?:string;paymentReference?:string;
 }>;
@@ -16,12 +16,12 @@ const active=(c:AftercareCase)=>c.status!=="completed"&&c.status!=="rejected";
 const required=(s:string)=>{if(!s.trim())throw Error("必须填写有效说明或凭证");return s.trim()};
 const amount=(n:number)=>{if(!Number.isSafeInteger(n)||n<0)throw Error("金额无效");return n};
 function linked(order:CommerceOrder,c:AftercareCase){if(!order.paid||order.id!==c.orderId)throw Error("售后与已支付原订单不匹配")}
-export function requestAftercare(order:CommerceOrder,existing:readonly AftercareCase[],input:{id:string;kind:AftercareCase["kind"];reason:string;requestedCents:number}):AftercareCase{
+export function requestAftercare(order:CommerceOrder,existing:readonly AftercareCase[],input:{id:string;kind:AftercareCase["kind"];reason:string;requestedCents:number;requestedDelivery?:DeliveryFees}):AftercareCase{
  if(!order.paid||existing.some(c=>c.orderId===order.id&&active(c)))throw Error("订单未支付或已有处理中售后");
  if(existing.some(c=>c.id===input.id))throw Error("售后编号重复");
- if(!["refund","return_refund"].includes(input.kind)||!amount(input.requestedCents)||input.requestedCents>orderAmounts(order).customerCents)throw Error("退款金额或类型无效");
+ if(!["refund","return_refund"].includes(input.kind)||!(amount(input.requestedCents)+deliveryTotal(input.requestedDelivery))||input.requestedCents>orderAmounts(order).customerCents||deliveryFeeKeys.some(k=>(input.requestedDelivery?.[k]??0)>remainingDeliveryFees(order)[k]))throw Error("退款金额或类型无效");
  if(input.kind==="return_refund"&&order.price.kind!=="preferred")throw Error("服务订单仅支持退款申请");
- return {id:required(input.id),orderId:order.id,kind:input.kind,reason:required(input.reason),requestedCents:input.requestedCents,status:"supplier_pending"};
+ return {id:required(input.id),orderId:order.id,kind:input.kind,reason:required(input.reason),requestedCents:input.requestedCents,requestedDelivery:input.requestedDelivery,status:"supplier_pending"};
 }
 export function supplierRespond(c:AftercareCase,agree:boolean,note:string,address?:ReturnAddress):AftercareCase{
  if(c.status!=="supplier_pending")throw Error("当前售后不可重复处理");
@@ -41,26 +41,27 @@ export function confirmReturn(c:AftercareCase,received:boolean,note:string):Afte
  if(c.status!=="receipt_pending")throw Error("当前售后不在收货阶段");
  return {...c,received,supplierNote:required(note),status:"admin_pending"};
 }
-export function decideAftercare(order:CommerceOrder,c:AftercareCase,decision:{approved:boolean;customerCents:number;supplierCents:number;note:string}):AftercareCase{
+export function decideAftercare(order:CommerceOrder,c:AftercareCase,decision:{approved:boolean;customerCents:number;supplierCents:number;note:string;deliveryRefunds?:DeliveryFees}):AftercareCase{
  linked(order,c);
  if(c.status!=="admin_pending")throw Error("当前售后不可审核");
  const adminNote=required(decision.note);
  if(!decision.approved)return {...c,adminNote,status:"rejected"};
  const customerCents=amount(decision.customerCents),supplierCents=amount(decision.supplierCents);
- if(!customerCents||customerCents>c.requestedCents||supplierCents>customerCents)throw Error("退款或责任分配超出范围");
+ if(!(customerCents+deliveryTotal(decision.deliveryRefunds))||customerCents>c.requestedCents||supplierCents>customerCents||deliveryFeeKeys.some(k=>(decision.deliveryRefunds?.[k]??0)>(c.requestedDelivery?.[k]??0)))throw Error("退款或责任分配超出范围");
  // Validate cumulative caps without posting any monetary change.
- applyConfirmedRefund(order,{id:c.id,customerCents,supplierCents,reason:c.reason});
- return {...c,approvedCents:customerCents,supplierCents,adminNote,status:"refund_pending"};
+ applyConfirmedRefund(order,{id:c.id,customerCents,supplierCents,deliveryRefunds:decision.deliveryRefunds,reason:c.reason});
+ return {...c,approvedCents:customerCents,approvedDelivery:decision.deliveryRefunds,supplierCents,adminNote,status:"refund_pending"};
 }
 export function recordRefundSuccess(order:CommerceOrder,c:AftercareCase,paymentReference:string,actualCents:number,usedReferences:readonly string[]=[]){
+ const total=(c.approvedCents??0)+deliveryTotal(c.approvedDelivery);
  linked(order,c);
  const reference=required(paymentReference);
  if(c.status==="completed"){
-  if(c.paymentReference!==reference||c.approvedCents!==actualCents||!order.refunds.some(r=>r.id===c.id&&r.customerCents===actualCents&&r.supplierCents===c.supplierCents))throw Error("重复退款凭证不一致");
+  if(c.paymentReference!==reference||total!==actualCents||!order.refunds.some(r=>r.id===c.id&&r.customerCents===c.approvedCents&&r.supplierCents===c.supplierCents&&deliveryFeeKeys.every(k=>(r.deliveryRefunds?.[k]??0)===(c.approvedDelivery?.[k]??0))))throw Error("重复退款凭证不一致");
   return {order,aftercare:c};
  }
- if(c.status!=="refund_pending"||c.approvedCents!==actualCents||c.supplierCents===undefined||usedReferences.includes(reference))throw Error("退款未审核、金额不符或凭证重复");
- const next=applyConfirmedRefund(order,{id:c.id,customerCents:actualCents,supplierCents:c.supplierCents,reason:c.reason});
+ if(c.status!=="refund_pending"||total!==actualCents||c.approvedCents===undefined||c.supplierCents===undefined||usedReferences.includes(reference))throw Error("退款未审核、金额不符或凭证重复");
+ const next=applyConfirmedRefund(order,{id:c.id,customerCents:c.approvedCents,supplierCents:c.supplierCents,deliveryRefunds:c.approvedDelivery,reason:c.reason});
  return {order:next,aftercare:{...c,status:"completed" as const,paymentReference:reference}};
 }
 export function orderWithAftercareHold(order:CommerceOrder,cases:readonly AftercareCase[]):CommerceOrder{

@@ -1,5 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
+import {deliveryFeeKeys,deliveryTotal,remainingDeliveryFees,totalRemainingCustomerCents,type DeliveryFeeKey,type DeliveryFees} from "@/lib/workbench/provider-commerce";
+const feeLabels:Record<DeliveryFeeKey,string>={inspection:"质检费",packing:"打包费",labeling:"贴标费",freight:"国际运费"};
 import {aftercareLabel,caseOpen,changeDemoAftercare,readAftercareOrder,refundableCents,sameSource,useDemoAftercare,type SourceRef} from "./provider-demo-aftercare";
 import styles from "./showcase-ecology-services.module.css";
 import css from "./showcase-my-supply.module.css";
@@ -8,6 +10,7 @@ export function DemoAftercarePanel({organizationId,memberId,source,actor,caseId,
  const rows=useDemoAftercare(scope).filter(c=>sameSource(c.source,source));
  const order=readAftercareOrder(scope,source);
  const current=caseId?rows.find(c=>c.id===caseId):rows.find(caseOpen)??rows[rows.length-1];
+ const [fees,setFees]=useState<Record<DeliveryFeeKey,string>>({inspection:"0",packing:"0",labeling:"0",freight:"0"});
  const [kind,setKind]=useState<"refund"|"return_refund">("refund");
  const [amount,setAmount]=useState(""),[reason,setReason]=useState(""),[note,setNote]=useState(""),[tracking,setTracking]=useState("");
  const [carrier,setCarrier]=useState(""),[recipient,setRecipient]=useState(""),[phone,setPhone]=useState(""),[address,setAddress]=useState(""),[instructions,setInstructions]=useState("");
@@ -16,17 +19,17 @@ export function DemoAftercarePanel({organizationId,memberId,source,actor,caseId,
  if(!order||compact&&!rows.length&&!expanded)return null;
  const act=async(action:Parameters<typeof changeDemoAftercare>[2])=>{
   if(busy)return;setBusy(true);setError("");
-  try{await changeDemoAftercare(scope,source,action);setExpanded(false);setAmount("");setReason("");setNote("");setTracking("");setCarrier("");setRecipient("");setPhone("");setAddress("");setInstructions("")}catch(e){setError(e instanceof Error?e.message:"售后操作失败")}finally{setBusy(false)}
+  try{await changeDemoAftercare(scope,source,action);setExpanded(false);setFees({inspection:"0",packing:"0",labeling:"0",freight:"0"});setAmount("");setReason("");setNote("");setTracking("");setCarrier("");setRecipient("");setPhone("");setAddress("");setInstructions("")}catch(e){setError(e instanceof Error?e.message:"售后操作失败")}finally{setBusy(false)}
  };
  return <section className={css.aftercarePanel} aria-label={actor==="buyer"?"订单售后":"供货售后处理"}>
   <h3>售后记录</h3>
-  {(caseId?current?[current]:[]:rows).map(c=><div key={c.id} className={styles.requestIntro}><strong>{aftercareLabel[c.status]} · {c.kind==="refund"?"仅退款":"退货退款"}</strong><p>售后编号：{c.id}</p><p>原交易：{c.orderId} · 申请退款：¥{(c.requestedCents/100).toFixed(2)}</p><p>原因：{c.reason}</p>{c.supplierNote&&<p>供货商意见：{c.supplierNote}</p>}{c.returnAddress&&<div><strong>退货地址</strong><p>{c.returnAddress.recipient} · {c.returnAddress.phone}</p><p>{c.returnAddress.address}</p>{c.returnAddress.instructions&&<p>{c.returnAddress.instructions}</p>}</div>}{c.tracking&&<div><p>退货物流商：{c.returnCarrier||"未记录"}</p><p>退货运单：{c.tracking}</p>{c.returnNote&&<p>退货说明：{c.returnNote}</p>}</div>}{c.adminNote&&<p>平台审核：{c.adminNote}</p>}{actor==="buyer"&&c.approvedCents!==undefined&&<p>核准退款：¥{(c.approvedCents/100).toFixed(2)}</p>}{actor==="supplier"&&c.supplierCents!==undefined&&<p>{c.status==="completed"?"已扣减供货款":"拟扣减供货款"}：¥{(c.supplierCents/100).toFixed(2)}</p>}{c.status==="completed"&&<p>模拟退款凭证：{c.paymentReference}</p>}</div>)}
+  {(caseId?current?[current]:[]:rows).map(c=><div key={c.id} className={styles.requestIntro}><strong>{aftercareLabel[c.status]} · {c.kind==="refund"?"仅退款":"退货退款"}</strong><p>售后编号：{c.id}</p><p>原交易：{c.orderId} · 申请退款：¥{((c.requestedCents+deliveryTotal(c.requestedDelivery))/100).toFixed(2)}</p><p>原因：{c.reason}</p>{c.supplierNote&&<p>供货商意见：{c.supplierNote}</p>}{c.returnAddress&&<div><strong>退货地址</strong><p>{c.returnAddress.recipient} · {c.returnAddress.phone}</p><p>{c.returnAddress.address}</p>{c.returnAddress.instructions&&<p>{c.returnAddress.instructions}</p>}</div>}{c.tracking&&<div><p>退货物流商：{c.returnCarrier||"未记录"}</p><p>退货运单：{c.tracking}</p>{c.returnNote&&<p>退货说明：{c.returnNote}</p>}</div>}{c.requestedDelivery&&deliveryTotal(c.requestedDelivery)>0&&<p>申请配送费退款：¥{(deliveryTotal(c.requestedDelivery)/100).toFixed(2)}</p>}{c.approvedDelivery&&deliveryTotal(c.approvedDelivery)>0&&<p>核准配送费退款：¥{(deliveryTotal(c.approvedDelivery)/100).toFixed(2)}</p>}{c.adminNote&&<p>平台审核：{c.adminNote}</p>}{actor==="buyer"&&c.approvedCents!==undefined&&<p>核准退款：¥{((c.approvedCents+deliveryTotal(c.approvedDelivery))/100).toFixed(2)}</p>}{actor==="supplier"&&c.supplierCents!==undefined&&<p>{c.status==="completed"?"已扣减供货款":"拟扣减供货款"}：¥{(c.supplierCents/100).toFixed(2)}</p>}{c.status==="completed"&&<p>模拟退款凭证：{c.paymentReference}</p>}</div>)}
   {!rows.length&&<p>暂无售后申请</p>}
   {error&&<p role="alert">{error}</p>}
-  {actor==="buyer"&&!compact&&!rows.some(caseOpen)&&refundableCents(order)>0&&<button type="button" onClick={()=>setExpanded(v=>!v)}>{expanded?"取消申请":"申请售后"}</button>}
-  {actor==="buyer"&&expanded&&!rows.some(caseOpen)&&<form onSubmit={e=>{e.preventDefault();if(!/^\d+(?:\.\d{1,2})?$/.test(amount.trim())){setError("请输入有效退款金额");return}void act({type:"request",kind,reason,requestedCents:Math.round(Number(amount)*100)})}}>
+  {actor==="buyer"&&!compact&&!rows.some(caseOpen)&&totalRemainingCustomerCents(order)>0&&<button type="button" onClick={()=>setExpanded(v=>!v)}>{expanded?"取消申请":"申请售后"}</button>}
+  {actor==="buyer"&&expanded&&!rows.some(caseOpen)&&<form onSubmit={e=>{e.preventDefault();const valid=(v:string)=>/^\d+(?:\.\d{1,2})?$/.test(v.trim());if(!valid(amount)||deliveryFeeKeys.some(k=>!valid(fees[k]))){setError("请输入有效退款金额");return}const requestedDelivery=source.kind==="preferred"?Object.fromEntries(deliveryFeeKeys.map(k=>[k,Math.round(Number(fees[k])*100)])) as DeliveryFees:undefined;void act({type:"request",kind,reason,requestedCents:Math.round(Number(amount)*100),requestedDelivery})}}>
    <label>售后类型<select value={kind} onChange={e=>setKind(e.target.value==="return_refund"?"return_refund":"refund")}><option value="refund">仅退款</option>{source.kind==="preferred"&&order.fulfillment==="completed"&&<option value="return_refund">退货退款</option>}</select></label>
-   <label>申请退款金额（元）<input required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label><p>商品 / 服务剩余可退金额：¥{(refundableCents(order)/100).toFixed(2)}。运费及赔偿另行核算。</p>
+   <label>申请退款金额（元）<input required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label><p>商品 / 服务剩余可退金额：¥{(refundableCents(order)/100).toFixed(2)}。</p>{source.kind==="preferred"&&order.deliveryFees&&<><h3>采购配送费用（按实际责任审核）</h3>{deliveryFeeKeys.map(k=><label key={k}>{feeLabels[k]}（元，剩余 ¥{(remainingDeliveryFees(order)[k]/100).toFixed(2)}）<input required inputMode="decimal" value={fees[k]} onChange={e=>setFees(p=>({...p,[k]:e.target.value}))}/></label>)}<p>配送费用单独核算，不自动扣减供货商商品款；退货运费和赔偿暂不纳入。</p></>}
    <label>售后原因<textarea required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
    <button type="submit" className={styles.primary} disabled={busy}>提交售后申请</button>
   </form>}

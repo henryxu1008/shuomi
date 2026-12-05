@@ -78,10 +78,16 @@ export function quoteProviderOrder(input: {
 export function buyerPrice(price: PriceSnapshot) {
   return {itemId:price.itemId,currency:price.currency,quantity:price.quantity,totalCents:price.customerCents};
 }
+export const deliveryFeeKeys=["inspection","packing","labeling","freight"] as const;
+export type DeliveryFeeKey=typeof deliveryFeeKeys[number];
+export type DeliveryFees=Readonly<Record<DeliveryFeeKey,number>>;
+export const emptyDeliveryFees=():DeliveryFees=>({inspection:0,packing:0,labeling:0,freight:0});
+export function deliveryTotal(fees?:DeliveryFees){return deliveryFeeKeys.reduce((n,k)=>safe(n+unsigned(fees?.[k]??0,"配送费")),0)}
 export type ConfirmedRefund = Readonly<{
   id: string;
   customerCents: number;
   supplierCents: number;
+  deliveryRefunds?:DeliveryFees;
   reason: string;
 }>;
 export type CommerceOrder = Readonly<{
@@ -93,7 +99,19 @@ export type CommerceOrder = Readonly<{
   eligibleAt: string | null;
   openDispute: boolean;
   refunds: readonly ConfirmedRefund[];
+  deliveryFees?:DeliveryFees;
 }>;
+export function remainingDeliveryFees(order:CommerceOrder):DeliveryFees{
+ const original=order.deliveryFees??emptyDeliveryFees();
+ const remaining={...original};
+ for(const k of deliveryFeeKeys){
+  unsigned(original[k],"原配送费");
+  for(const r of order.refunds)remaining[k]=safe(remaining[k]-unsigned(r.deliveryRefunds?.[k]??0,"配送退款"));
+  if(remaining[k]<0)throw Error("累计配送退款超过原始费用："+k);
+ }
+ return remaining;
+}
+export function totalRemainingCustomerCents(order:CommerceOrder){return safe(orderAmounts(order).customerCents+deliveryTotal(remainingDeliveryFees(order)))}
 export function orderAmounts(order: CommerceOrder) {
   const customerRefundCents=order.refunds.reduce((n,r)=>safe(n+unsigned(r.customerCents,"退款金额")),0);
   const supplierDeductionCents=order.refunds.reduce((n,r)=>safe(n+unsigned(r.supplierCents,"供货款扣减")),0);
@@ -108,18 +126,18 @@ export function orderAmounts(order: CommerceOrder) {
  * Retrying the same refund ID is harmless; conflicting reuse must be rejected.
  */
 export function applyConfirmedRefund(order: CommerceOrder, refund: ConfirmedRefund): CommerceOrder {
-  if (!order.paid || !refund.id.trim() || !refund.reason.trim() || !unsigned(refund.customerCents,"退款金额"))
+  if (!order.paid || !refund.id.trim() || !refund.reason.trim() || !safe(unsigned(refund.customerCents,"退款金额")+deliveryTotal(refund.deliveryRefunds)))
     throw Error("仅已支付订单可记录有凭证的有效退款");
   unsigned(refund.supplierCents,"供货款扣减");
   if(refund.supplierCents>refund.customerCents) throw Error("赔偿及额外费用需独立核算");
   const previous=order.refunds.find(r=>r.id===refund.id);
   if(previous){
     if(previous.customerCents!==refund.customerCents || previous.supplierCents!==refund.supplierCents ||
-       previous.reason!==refund.reason) throw Error("退款编号已存在且内容不一致");
+       previous.reason!==refund.reason||deliveryFeeKeys.some(k=>(previous.deliveryRefunds?.[k]??0)!==(refund.deliveryRefunds?.[k]??0))) throw Error("退款编号已存在且内容不一致");
     return order;
   }
   const next={...order,refunds:[...order.refunds,Object.freeze({...refund})]};
-  orderAmounts(next);
+  orderAmounts(next);remainingDeliveryFees(next);
   return next;
 }
 export function settlementEligible(order: CommerceOrder, now: string): boolean {

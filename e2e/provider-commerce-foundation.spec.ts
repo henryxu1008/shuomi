@@ -276,3 +276,20 @@ test("settlement book preserves original statement and carries refund deduction 
  expect(book.statements[2]).toMatchObject({positiveCents:20000,carryInCents:5000,payableCents:15000,carryOutCents:0});
  expect(b.closeSettlement(book,sources,{id:"S3",cutoff:now,now})).toBe(book);
 });
+
+test("procurement delivery refunds are capped separately and never silently deducted from merchandise settlement",async()=>{
+ const a=await import("../src/lib/workbench/provider-aftercare");
+ const c=await import("../src/lib/workbench/provider-commerce");
+ const initial={...order(),deliveryFees:{inspection:100,packing:200,labeling:50,freight:1000}};
+ const fees={inspection:100,packing:0,labeling:0,freight:500};
+ let af=a.requestAftercare(initial,[],{id:"AF-FEES",kind:"refund",reason:"费用未发生",requestedCents:0,requestedDelivery:fees});
+ af=a.supplierRespond(af,true,"同意核验配送费");
+ expect(()=>a.decideAftercare(initial,af,{approved:true,customerCents:0,supplierCents:1,note:"无效扣减",deliveryRefunds:fees})).toThrow();
+ af=a.decideAftercare(initial,af,{approved:true,customerCents:0,supplierCents:0,note:"配送费独立核算",deliveryRefunds:fees});
+ expect(()=>a.recordRefundSuccess(initial,af,"FEE-REF",599)).toThrow();
+ const done=a.recordRefundSuccess(initial,af,"FEE-REF",600);
+ expect(c.remainingDeliveryFees(done.order)).toEqual({inspection:0,packing:200,labeling:50,freight:500});
+ expect(c.orderAmounts(done.order)).toEqual(c.orderAmounts(initial));
+ expect(c.totalRemainingCustomerCents(done.order)).toBe(c.totalRemainingCustomerCents(initial)-600);
+ expect(()=>a.requestAftercare(done.order,[done.aftercare],{id:"AF-FEES-2",kind:"refund",reason:"重复费用",requestedCents:0,requestedDelivery:fees})).toThrow();
+});
