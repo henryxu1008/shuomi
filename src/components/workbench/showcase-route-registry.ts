@@ -22,7 +22,7 @@ export const showcaseExplicitRoutes=new Set([
  "/workbench/ai/reports","/workbench/ai/reports/all","/workbench/ai/reports/favorites","/workbench/ai/reports/recent","/workbench/ai/reports/deleted","/workbench/ai/reports/archived",
  "/workbench/listing","/workbench/listing/waiting","/workbench/listing/missing","/workbench/listing/review","/workbench/listing/uploaded",
  "/workbench/tools","/workbench/tools/mine","/workbench/tools/official","/workbench/tools/custom",
- "/workbench/my-supply","/workbench/services","/workbench/services/market","/workbench/services/mine","/workbench/services/join",
+ "/workbench/my-supply","/workbench/my-supply/preferred","/workbench/my-supply/ecology","/workbench/services","/workbench/services/market","/workbench/services/mine","/workbench/services/join",
  "/workbench/supply/selected","/workbench/supply/catalogs","/workbench/supply/official","/workbench/supply/mine/procurement",
  "/workbench/data","/workbench/data/market","/workbench/data/api","/workbench/data/mine",
  "/workbench/plans","/workbench/plans/options","/workbench/plans/entitlements","/workbench/plans/usage","/workbench/plans/top-up","/workbench/plans/orders",

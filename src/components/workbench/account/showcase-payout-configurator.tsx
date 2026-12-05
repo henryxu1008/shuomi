@@ -22,8 +22,8 @@ const mask=(v:string)=>{
  const value=v.trim();if(value.length<=4)return "*".repeat(value.length);
  return value.slice(0,2)+"*".repeat(Math.min(6,value.length-4))+value.slice(-2);
 };
-export function PayoutConfigurator({organizationId,memberId,current,onSave}:{organizationId:string;memberId:string;current:string;onSave:(value:string)=>boolean}){
- const key=storageKey(organizationId,memberId);
+export function PayoutConfigurator({organizationId,memberId,current,onSave,namespace}:{organizationId:string;memberId:string;current:string;onSave:(value:string)=>boolean;namespace?:string}){
+ const key=storageKey(organizationId,memberId)+(namespace?"::"+encodeURIComponent(namespace):"");
  const [accounts,setAccounts]=useState<SavedAccount[]>([]);
  const [stage,setStage]=useState<Stage>("choose");
  const [kind,setKind]=useState<Kind>("微信");
@@ -68,7 +68,7 @@ export function PayoutConfigurator({organizationId,memberId,current,onSave}:{org
   catch{setError("当前浏览器无法保存账户列表，请检查存储空间。")}
  };
  if(stage==="choose")return <div className={styles.container}>
-  <p className={styles.explanation}>选择一种提现到账方式进行配置。可以保存多个演示收款账户，并将其中一个设为默认。</p>
+  <p className={styles.explanation}>选择一种收款方式进行配置。可以保存多个演示收款账户，并将其中一个设为默认。</p>
   <div className={styles.methodList}>{methods.map(m=>{
    const saved=accounts.filter(a=>a.kind===m);
    return <section key={m} className={styles.method}>

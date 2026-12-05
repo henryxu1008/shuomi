@@ -33,7 +33,7 @@ import { ShowcaseAgentCustomization } from "./showcase-agent-customization";
 import { ShowcaseToolMarket } from "./showcase-tool-market";
 import { ShowcaseToolCustomization } from "./showcase-tool-customization";
 import { ShowcaseToolHome } from "./showcase-tool-home";
-import { ShowcaseMySupply,mySupplyPath } from "./showcase-my-supply";
+import { ShowcaseMySupply,isMySupplyPath } from "./showcase-my-supply";
 import { ShowcaseEcologyServices } from "./showcase-ecology-services";
 import { ShowcaseSkillLibrary } from "./showcase-skill-library";
 import { ShowcaseTaskCenter } from "./showcase-task-center";
@@ -376,7 +376,7 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
   if (pathname === "/workbench/tools") return <ShowcaseToolHome navigate={router.push} />;
   if (pathname === "/workbench/tools/official" || pathname === "/workbench/tools/mine") return <ShowcaseToolMarket key={organizationId+"::"+memberId+"::"+pathname} pathname={pathname} navigate={router.push} organizationId={organizationId} memberId={memberId} />;
   if (pathname.startsWith("/workbench/tools/custom")) return <ShowcaseToolCustomization pathname={pathname} navigate={router.push} organizationId={organizationId} memberId={memberId} />;
-  if(pathname===mySupplyPath)return <ShowcaseMySupply key={organizationId+"::"+memberId} organizationId={organizationId} memberId={memberId} navigate={router.push}/>;
+  if(isMySupplyPath(pathname))return <ShowcaseMySupply key={organizationId+"::"+memberId+"::"+pathname} organizationId={organizationId} memberId={memberId} pathname={pathname} navigate={router.push}/>;
   if (pathname === "/workbench/services" || pathname === "/workbench/services/market" || pathname === "/workbench/services/mine" || pathname === "/workbench/services/join") return <ShowcaseEcologyServices key={organizationId+"::"+memberId} pathname={pathname} navigate={router.push} organizationId={organizationId} memberId={memberId} />;
   if (pathname === "/workbench/listing") return <ListingOverview showTabs={false} navigate={onSectionSelect} tabNavigation={tabNavigation} />;
   if (pathname === "/workbench/listing/waiting") return <ShowcaseListingStage stage="waiting" organizationId={organizationId} memberId={memberId} tabNavigation={tabNavigation} />;
