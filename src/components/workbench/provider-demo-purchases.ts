@@ -22,7 +22,7 @@ export async function shipProviderPurchase(org:string,member:string,storeId:stri
  if(!navigator.locks?.request)throw Error("当前浏览器不支持安全的演示采购写入");
  await navigator.locks.request(aftercareKey+":write",()=>navigator.locks.request(key(org,storeId)+":write",()=>{
   const rows=readRows(org,storeId),r=rows.find(x=>x.id===orderId&&x.purchaseId===purchaseId);
-  if(!r||!paid(r,org,member)||purchaseStatusOf(r)!=="待发货"||r.stage>=3)throw Error("采购单未付款或状态已变化");
+  if(!r||!paid(r,org,member)||purchaseStatusOf(r)!=="待发货"||r.stage>=3||r.platformOrderClosed)throw Error("采购单未付款或状态已变化");
   const scope={organizationId:org,memberId:member},source={kind:"preferred" as const,id:purchaseId,storeId,originalId:orderId};
   const order=readAftercareOrder(scope,source);
   if(!order||refundableCents(order)===0||readAftercare(scope).some(c=>sameSource(c.source,source)&&caseOpen(c)))throw Error("售后处理中或商品款已全退，禁止发货");
@@ -38,7 +38,7 @@ export async function confirmProviderPurchaseServices(org:string,member:string,s
  if(!permitted(org,member)||!readDemoStoreBindings(org).some(s=>s.id===storeId)||!navigator.locks?.request||completed.some(k=>!deliveryFeeKeys.includes(k)))throw Error("无权确认服务进度");
  await navigator.locks.request(aftercareKey+":write",()=>navigator.locks.request(key(org,storeId)+":write",()=>{
   const rows=readRows(org,storeId),r=rows.find(x=>x.id===orderId&&x.purchaseId===purchaseId);
-  if(!r||!paid(r,org,member)||purchaseStatusOf(r)!=="待发货"||r.stage>=3)throw Error("采购单状态已变化");
+  if(!r||!paid(r,org,member)||purchaseStatusOf(r)!=="待发货"||r.stage>=3||r.platformOrderClosed)throw Error("采购单状态已变化");
   const scope={organizationId:org,memberId:member},source={kind:"preferred" as const,id:purchaseId,storeId,originalId:orderId},order=readAftercareOrder(scope,source);
   if(!order||refundableCents(order)===0||readAftercare(scope).some(c=>sameSource(c.source,source)&&caseOpen(c)))throw Error("售后处理中，暂停修改服务进度");
   const now=new Date().toISOString(),progress:PurchaseServiceProgress={};
