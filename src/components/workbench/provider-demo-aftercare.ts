@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";
 import {requestAftercare,supplierRespond,submitReturn,confirmReturn,decideAftercare,recordRefundSuccess,remainingReturnQuantity,type AftercareCase,type ReturnAddress} from "@/lib/workbench/provider-aftercare";
 import {orderAmounts,applyConfirmedRefund,deliveryTotal,remainingDeliveryFees,totalRemainingCustomerCents,type DeliveryFees,type CommerceOrder} from "@/lib/workbench/provider-commerce";
-import {isPaidProviderPurchase,purchaseStatusOf} from "./showcase-procurement-model";
+import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf} from "./showcase-procurement-model";
 import {readDemoStoreBindings} from "./store-binding-demo";
 import type {Order} from "./stores/showcase-order-demo";
 export const aftercareChanged="shuomi:provider-aftercare-demo-changed";
@@ -37,9 +37,9 @@ export function readAftercareOrder(scope:Scope,source:SourceRef):CommerceOrder|n
  try{
   const org=scope.organizationId;
   if(source.kind==="preferred"){
-   if(!readDemoStoreBindings(org).some(s=>s.id===source.storeId))return null;
+   const store=readDemoStoreBindings(org).find(s=>s.id===source.storeId);if(!store)return null;
    const rows=JSON.parse(localStorage.getItem("shuomi:demo-orders:"+org+":"+source.storeId)||"[]") as Order[];
-   const matches=rows.filter(r=>r.id===source.originalId&&r.storeId===source.storeId&&r.purchaseId===source.id&&r.fulfillmentSource==="硕米优选"&&isPaidProviderPurchase(r,org,scope.memberId));
+   const matches=rows.map(r=>linkHistoricalApparelDemo(r,org,store.ownerMemberId,store.region.replace(/站$/,""))).filter(r=>r.id===source.originalId&&r.storeId===source.storeId&&r.purchaseId===source.id&&r.fulfillmentSource==="硕米优选"&&isPaidProviderPurchase(r,org,scope.memberId));
    if(matches.length!==1)return null;
    const r=matches[0];
    if(purchaseStatusOf(r)==="已关闭")return null;

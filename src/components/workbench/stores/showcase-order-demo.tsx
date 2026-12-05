@@ -7,7 +7,7 @@ import {readShowcaseUploadTasks} from "../listing/showcase-upload-tasks";
 import {apparelDemoEntries,apparelDemoTime} from "../showcase-apparel-sales-demo";
 import {readDemoCollectionBatches} from "../showcase-collection-batches";
 import css from "./showcase-store-center.module.css";
-import {enrichApparelPurchase,purchaseStatusOf,type PurchaseFields} from "../showcase-procurement-model";
+import {enrichApparelPurchase,linkHistoricalApparelDemo,purchaseStatusOf,type PurchaseFields} from "../showcase-procurement-model";
 import orderCss from "./showcase-order-demo.module.css";
 export type Order=PurchaseFields&{id:string;storeId:string;productId:string;sku:string;name:string;image?:string;origin:string;amount:string;created:string;stage:number;fulfillmentSource?:"硕米自营"|"硕米优选"|"商家自行供货";supplyProductId?:string;supplySkuId?:string;carrier?:string;trackingNumber?:string;shippedAt?:string;platformSync?:"模拟同步成功";purchaseId?:string};
 const stages=["待处理","待采购 / 收货","待装箱 / 发货","物流运输中","已完成"];
@@ -57,7 +57,7 @@ export function readDemoOrders(org:string,stores:DemoStoreBinding[]):Order[]{
    const id="SIM-APPAREL-ORDER-"+e.store.id.slice(-2)+"-"+String(i+1).padStart(3,"0");
    return {id,storeId:e.store.id,productId:e.platformProductId,sku:sku.id,name:e.product.name,image:sku.images?.[0],origin:"shuomi",amount:e.plan.price,created:apparelDemoTime,stage,fulfillmentSource:"硕米优选",supplyProductId:e.product.id,supplySkuId:sku.id,...(stage>=2?{purchaseId:"SIM-PURCHASE-"+id}:{}),...(stage>=3?{carrier:"演示物流",trackingNumber:"SIM-TRACK-"+id,shippedAt:apparelDemoTime,platformSync:"模拟同步成功" as const}:{})};
   }).filter(x=>!saved.some(y=>y.id===x.id)):[];
-  const merged=[...saved,...additions].map(o=>enrichApparelPurchase(o,e.store.region.replace(/站$/,"")));try{localStorage.setItem(key,JSON.stringify(merged))}catch{}
+  const country=e.store.region.replace(/站$/,"");const merged=[...saved,...additions].map(o=>linkHistoricalApparelDemo(enrichApparelPurchase(o,country),org,e.store.ownerMemberId,country));try{if(JSON.stringify(saved)!==JSON.stringify(merged))localStorage.setItem(key,JSON.stringify(merged))}catch{}
   for(const item of merged){const index=all.findIndex(x=>x.id===item.id);if(index<0)all.push(item);else all[index]=item;}
  }
  return all;

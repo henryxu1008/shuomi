@@ -421,3 +421,22 @@ test("physical procurement browser: pending shipment hold, rejection, return log
   row=await find(ids[1]);await expect(row).toContainText("已关闭");
  }finally{await supplier.close();await admin.close()}
 });
+
+test("repository apparel demonstration preserves the original 60.50 purchase while enabling aftercare only for exact fixture lineage",async()=>{
+ const m=await import("../src/components/workbench/showcase-procurement-model");
+ const {selectedCatalogFixtures}=await import("../src/components/workbench/showcase-selected-catalog-fixtures");
+ const product=selectedCatalogFixtures.find(p=>p.id==="SMYX-DEMO-001")!;
+ for(const [n,stage,status] of [[2,2,"待发货"],[8,4,"已完成"]] as const){
+  const sku=product.skus[(n-1)%4],id="SIM-APPAREL-ORDER-01-"+String(n).padStart(3,"0");
+  const original={id,storeId:"SIM-ADMIN-01",productId:"SIM-SHEIN-ADMIN-01-"+product.id,sku:sku.id,stage,origin:"shuomi",fulfillmentSource:"硕米优选",supplyProductId:product.id,supplySkuId:sku.id,created:"2026-11-28T13:42:00Z",purchaseId:"SIM-PURCHASE-"+id};
+  const legacy=m.enrichApparelPurchase(original,"美国");
+  const linked=m.linkHistoricalApparelDemo(legacy,"SM-ENT-000001","admin","美国");
+  expect(linked).toMatchObject({purchaseStatus:status,purchaseAmountCny:60.5,purchaseId:original.purchaseId,providerPurchase:{totalCents:6050,deliveryCents:3250,price:{supplierCents:2800,customerCents:2800,platformDifferenceCents:0}}});
+  expect(m.isPaidProviderPurchase(linked,"SM-ENT-000001","admin")).toBe(true);
+  expect(m.linkHistoricalApparelDemo(linked,"SM-ENT-000001","admin","美国")).toBe(linked);
+  const modified={...legacy,purchaseAmountCny:61};
+  expect(m.linkHistoricalApparelDemo(modified,"SM-ENT-000001","admin","美国")).toBe(modified);
+  expect(m.linkHistoricalApparelDemo(legacy,"SM-ENT-000002","admin","美国")).toBe(legacy);
+  expect(m.linkHistoricalApparelDemo(legacy,"SM-ENT-000001","other","美国")).toBe(legacy);
+ }
+});

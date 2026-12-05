@@ -1,12 +1,12 @@
 "use client";
 import {readDemoStoreBindings} from "./store-binding-demo";
-import {isPaidProviderPurchase,purchaseStatusOf} from "./showcase-procurement-model";
+import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf} from "./showcase-procurement-model";
 import type {Order} from "./stores/showcase-order-demo";
 import {aftercareKey,readAftercare,sameSource,caseOpen,readAftercareOrder,refundableCents} from "./provider-demo-aftercare";
 const key=(org:string,storeId:string)=>"shuomi:demo-orders:"+org+":"+storeId;
 const permitted=(org:string,member:string)=>org==="SM-ENT-000001"&&member==="admin";
 function readRows(org:string,storeId:string):Order[]{
- try{const rows:unknown=JSON.parse(localStorage.getItem(key(org,storeId))||"[]");return Array.isArray(rows)?rows.filter((r):r is Order=>r&&typeof r.id==="string"&&r.storeId===storeId):[]}catch{return []}
+ try{const rows:unknown=JSON.parse(localStorage.getItem(key(org,storeId))||"[]");const store=readDemoStoreBindings(org).find(s=>s.id===storeId);return Array.isArray(rows)?rows.filter((r):r is Order=>r&&typeof r.id==="string"&&r.storeId===storeId).map(r=>store?linkHistoricalApparelDemo(r,org,store.ownerMemberId,store.region.replace(/站$/,"")):r):[]}catch{return []}
 }
 function paid(r:Order,org:string,member:string){try{return r.fulfillmentSource==="硕米优选"&&isPaidProviderPurchase(r,org,member)}catch{return false}}
 export function readProviderPurchases(org:string,member:string){
