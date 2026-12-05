@@ -194,7 +194,7 @@ const lightModules: Array<[string,string]> = [
   ["/workbench/agents/custom",'main header'],
   ["/workbench/tools/custom",'main header'],
   ["/workbench/store-products",'[data-store-center-showcase="products"] [class*="metrics"] article'],
-  ["/workbench/store-orders",'[data-store-center-showcase="orders"] [class*="metrics"] article'],
+  ["/workbench/store-orders",'[data-store-center-showcase="orders"] [aria-label="订单状态统计"] > button'],
 ];
 
 for (const [start, end] of [[0, 6], [6, 12], [12, 18], [18, lightModules.length]]) {
@@ -381,7 +381,7 @@ const lightDetailSurfaces = [
   {route:"/workbench/agents/custom/new", target:'[class*="formLayout"] input:not([type="checkbox"]):not([type="file"])', text:null},
   {route:"/workbench/tools/custom/new", target:'[class*="formLayout"] input:not([type="checkbox"]):not([type="file"])', text:null},
   {route:"/workbench/store-products", target:'[data-store-center-showcase="products"] [class*="metrics"] article', text:"strong"},
-  {route:"/workbench/store-orders", target:'[data-store-center-showcase="orders"] [class*="metrics"] article', text:"strong"},
+  {route:"/workbench/store-orders", target:'[data-store-center-showcase="orders"] [aria-label="订单状态统计"] > button', text:"strong"},
 ] as const;
 
 test("light mode nested cards and controls are light and text is readable", async ({page}) => {
@@ -391,8 +391,11 @@ test("light mode nested cards and controls are light and text is readable", asyn
   for (const item of lightDetailSurfaces) {
     await page.goto("/shuomi/#"+item.route);
     await expect(page.locator(".light .showcase-shell")).toBeVisible();
-    const target=page.locator(item.target).first();
-    await expect(target, item.route).toBeVisible();
+    const targets=page.locator(item.target);
+    await expect(targets.first(), item.route).toBeVisible();
+    if(item.route==="/workbench/store-orders")await expect(targets).toHaveCount(9);
+    const targetsToCheck=item.route==="/workbench/store-orders"?await targets.all():[targets.first()];
+    for(const target of targetsToCheck){
     const colors=await target.evaluate((element, childSelector) => {
       function channels(value:string) {
         const values=value.match(/[\d.]+/g)?.slice(0,3).map(Number)??[];
@@ -407,6 +410,7 @@ test("light mode nested cards and controls are light and text is readable", asyn
     expect(colors.background, item.route+" unexpectedly transparent").not.toBe("rgba(0, 0, 0, 0)");
     expect(colors.backgroundBrightness, item.route+" has dark card").toBeGreaterThan(190);
     expect(colors.foregroundBrightness, item.route+" has too-light text").toBeLessThan(190);
+    }
   }
 });
 

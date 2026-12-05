@@ -103,9 +103,13 @@ test("store products and seeded orders show truthful records and working navigat
  await root.getByRole("textbox",{name:"搜索订单"}).fill("SIM-ORDER-03-001");
  await root.getByRole("button",{name:"确认",exact:true}).click();
  const restored=root.locator("tbody tr").filter({hasText:"SIM-ORDER-03-001"});
- await expect(restored).toContainText("物流运输中");
- await restored.getByRole("button",{name:"查看物流",exact:true}).click();
- await expect(page.getByRole("dialog",{name:"订单详情"})).toContainText("DEMO-UK-001");
+ await expect(restored).toContainText("运输中");
+ await expect(restored.getByRole("button",{name:"查看物流",exact:true})).toHaveCount(0);
+ await restored.getByRole("button",{name:"查看详情",exact:true}).click();
+ const restoredDetail=page.getByRole("dialog",{name:"订单详情"});
+ await expect(restoredDetail).toContainText("DEMO-UK-001");
+ await expect(restoredDetail).toContainText("DHL");
+ await expect(restoredDetail).toContainText("模拟同步成功");
 });
 
 test("My Stores filters work on local drafts and other account modules preserve their entry points",async({page})=>{
