@@ -32,7 +32,7 @@ test("provider commerce allocates platform-responsible refunds without deducting
  expect(settlementPosition({...next,paid:false},"2026-12-11T00:00:00Z",0).availableCents).toBe(0);
 });
 
-test("my supply remains hidden before onboarding and opens after verified ecology service approval",async({page,context})=>{
+test("ecology service access requires approval independently of preferred supplier history",async({page,context})=>{
  const base="/shuomi/#/workbench";
  await page.goto(base+"/my-supply");
  const nav=page.getByRole("navigation",{name:"工作台导航"});
@@ -49,7 +49,7 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
  await expect(dialog.getByText(/后台审核编号：DEMO-/)).toBeVisible();
  await dialog.getByRole("button",{name:"模拟审核通过",exact:true}).click();
  await expect(dialog.getByRole("button",{name:"确认签署协议"})).toBeVisible();
- await expect(nav.getByRole("link",{name:"我的供应",exact:true})).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:eco-demo-provider-v1:SM-ENT-000001:admin")||"null")?.status)).not.toBe("已入驻");
  await dialog.getByRole("checkbox",{name:/我已阅读并同意合作规则/}).check();
  await dialog.getByRole("button",{name:"确认签署协议"}).click();
  await dialog.getByRole("textbox",{name:/服务名称/}).fill("供应验收海外仓");
@@ -57,13 +57,14 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
  await dialog.getByRole("textbox",{name:/交付周期/}).fill("3 天");
  await dialog.getByRole("textbox",{name:/服务介绍/}).fill("验收服务范围");
  await dialog.getByRole("button",{name:"提交服务审核"}).click();
- await expect(nav.getByRole("link",{name:"我的供应",exact:true})).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:eco-demo-provider-v1:SM-ENT-000001:admin")||"null")?.status)).not.toBe("已入驻");
  await dialog.getByRole("button",{name:"模拟服务审核通过并上线"}).click();
  await expect(nav.getByRole("link",{name:"我的供应",exact:true})).toBeVisible();
  await dialog.getByRole("button",{name:"关闭",exact:true}).click();
  await nav.getByRole("link",{name:"我的供应",exact:true}).click();
  const root=page.locator("[data-my-supply]");
  await expect(root.getByRole("heading",{name:"我的供应"})).toBeVisible();
+ if(await root.getByRole("button",{name:"硕米生态服务商",exact:true}).count())await root.getByRole("button",{name:"硕米生态服务商",exact:true}).click();
  await root.getByRole("button",{name:"上线服务",exact:true}).click();
  await expect(root.getByText("供应验收海外仓",{exact:true})).toBeVisible();
  await expect(root.getByText("¥ 980 / 次",{exact:true})).toBeVisible();
@@ -108,6 +109,7 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
   await supplier.goto(base+"/my-supply");
   const workspace=supplier.locator("[data-my-supply]");
   await expect(workspace).toBeVisible();
+  if(await workspace.getByRole("button",{name:"硕米生态服务商",exact:true}).count())await workspace.getByRole("button",{name:"硕米生态服务商",exact:true}).click();
   await expect(workspace.getByText(orderId,{exact:true})).toHaveCount(0);
   await dialog.getByRole("button",{name:"模拟支付成功",exact:true}).click();
   await expect(dialog).toContainText("模拟支付成功");
@@ -180,11 +182,13 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
  }finally{await supplier.close()}
  await dialog.getByRole("button",{name:"关闭",exact:true}).click();
  await nav.getByRole("link",{name:"我的供应",exact:true}).click();
+ if(await root.getByRole("button",{name:"硕米生态服务商",exact:true}).count())await root.getByRole("button",{name:"硕米生态服务商",exact:true}).click();
  await root.getByRole("button",{name:"上线服务",exact:true}).click();
  await expect(root.getByText("¥ 980 / 次",{exact:true})).toBeVisible();
  await expect(root.getByText("已上线",{exact:true})).toBeVisible();
  await page.reload();
  await expect(nav.getByRole("link",{name:"我的供应",exact:true})).toBeVisible();
+ if(await root.getByRole("button",{name:"硕米生态服务商",exact:true}).count())await root.getByRole("button",{name:"硕米生态服务商",exact:true}).click();
  await root.getByRole("button",{name:"结算记录",exact:true}).click();
  await expect(root.getByText("负向退款调整",{exact:true})).toBeVisible();
  await expect(root.getByText("¥-60.00",{exact:true})).toBeVisible();
@@ -420,4 +424,77 @@ test("physical procurement browser: pending shipment hold, rejection, return log
   await page.reload();
   row=await find(ids[1]);await expect(row).toContainText("已关闭");
  }finally{await supplier.close();await admin.close()}
+});
+
+test("repository apparel demonstration preserves the original 60.50 purchase while enabling aftercare only for exact fixture lineage",async()=>{
+ const m=await import("../src/components/workbench/showcase-procurement-model");
+ const {selectedCatalogFixtures}=await import("../src/components/workbench/showcase-selected-catalog-fixtures");
+ const product=selectedCatalogFixtures.find(p=>p.id==="SMYX-DEMO-001")!;
+ for(const [n,stage,status] of [[2,2,"待发货"],[8,4,"已完成"]] as const){
+  const sku=product.skus[(n-1)%4],id="SIM-APPAREL-ORDER-01-"+String(n).padStart(3,"0");
+  const original={id,storeId:"SIM-ADMIN-01",productId:"SIM-SHEIN-ADMIN-01-"+product.id,sku:sku.id,stage,origin:"shuomi",fulfillmentSource:"硕米优选",supplyProductId:product.id,supplySkuId:sku.id,created:"2026-11-28T13:42:00Z",purchaseId:"SIM-PURCHASE-"+id};
+  const legacy=m.enrichApparelPurchase(original,"美国");
+  const linked=m.linkHistoricalApparelDemo(legacy,"SM-ENT-000001","admin","美国");
+  expect(linked).toMatchObject({purchaseStatus:status,purchaseAmountCny:60.5,purchaseId:original.purchaseId,providerPurchase:{totalCents:6050,deliveryCents:3250,price:{supplierCents:2800,customerCents:2800,platformDifferenceCents:0}}});
+  expect(m.isPaidProviderPurchase(linked,"SM-ENT-000001","admin")).toBe(true);
+  expect(m.linkHistoricalApparelDemo(linked,"SM-ENT-000001","admin","美国")).toBe(linked);
+  const modified={...legacy,purchaseAmountCny:61};
+  expect(m.linkHistoricalApparelDemo(modified,"SM-ENT-000001","admin","美国")).toBe(modified);
+  expect(m.linkHistoricalApparelDemo(legacy,"SM-ENT-000002","admin","美国")).toBe(legacy);
+  expect(m.linkHistoricalApparelDemo(legacy,"SM-ENT-000001","other","美国")).toBe(legacy);
+ }
+});
+
+test("store sales synchronize thirteen append-only source-backed purchase and aftercare scenarios",async({page,context})=>{
+ await page.goto("/shuomi/#/workbench/store-orders");
+ const key="shuomi:demo-orders:SM-ENT-000001:SIM-ADMIN-01";
+ const read=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]").filter((o:{id:string})=>o.id.startsWith("SIM-AFTERCARE-DEMO-")),key);
+ await expect.poll(async()=>(await read()).length).toBe(13);
+ const before=await read();
+ expect(before.every((o:{id:string;purchaseId:string;created:string;purchaseCreatedAt:string;demoSaleSync?:{kind:string;syncedAt:string};purchasePayment?:{paidAt:string};shippedAt?:string;purchaseCompletedAt?:string})=>o.purchaseId==="SIM-PURCHASE-"+o.id&&o.demoSaleSync?.kind==="SHEIN_DEMO"&&o.created<=o.demoSaleSync.syncedAt&&o.demoSaleSync.syncedAt<=o.purchaseCreatedAt&&(!o.purchasePayment||o.purchaseCreatedAt<=o.purchasePayment.paidAt)&&(!o.shippedAt||!!o.purchasePayment&&o.purchasePayment.paidAt<=o.shippedAt)&&(!o.purchaseCompletedAt||!!o.shippedAt&&o.shippedAt<=o.purchaseCompletedAt))).toBe(true);
+ const cases=await page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:provider-aftercare-demo-v1:SM-ENT-000001:admin")||"[]").filter((c:{id:string})=>c.id.startsWith("AF-DEMO-SCENARIO-")));
+ expect(cases).toHaveLength(8);
+ expect(new Set(cases.map((c:{status:string})=>c.status)).size).toBe(7);
+ expect(cases.every((c:{source:{id:string;originalId:string}})=>before.some((o:{purchaseId:string;id:string})=>o.purchaseId===c.source.id&&o.id===c.source.originalId))).toBe(true);
+ await page.getByLabel("搜索订单").fill("SIM-AFTERCARE-DEMO-RETURN");
+ await page.getByRole("button",{name:"确认",exact:true}).click();
+ const saleRow=page.getByRole("row").filter({hasText:"SIM-AFTERCARE-DEMO-RETURN"});
+ await saleRow.getByRole("button",{name:"查看详情"}).click();
+ const sale=page.getByRole("dialog",{name:"订单详情"});
+ await expect(sale).toContainText("SHEIN 模拟订单同步");
+ await expect(sale).toContainText("售后中");
+ await sale.getByRole("button",{name:"查看采购",exact:true}).click();
+ const linked=page.getByRole("dialog",{name:"采购详情"});
+ await expect(linked).toContainText("SIM-PURCHASE-SIM-AFTERCARE-DEMO-RETURN");
+ await expect(linked).toContainText("待退货");
+ await linked.getByRole("button",{name:"关闭",exact:true}).last().click();
+ await page.reload();
+ await expect.poll(async()=>(await read()).length).toBe(13);
+ expect(await read()).toEqual(before);
+ // The pristine fixture has 01-002 at sale stage zero, not a purchase.
+ // Reproduce the existing customer's prior paid demo transaction in this
+ // isolated test browser; the production initializer must not change it.
+ await page.evaluate(k=>{
+  const rows=JSON.parse(localStorage.getItem(k)||"[]");
+  const o=rows.find((r:{id:string})=>r.id==="SIM-APPAREL-ORDER-01-002");
+  if(!o||o.purchaseId||o.supplySkuId!=="SMYX-001-BK-L")throw Error("unexpected original sale fixture");
+  Object.assign(o,{stage:2,purchaseId:"SIM-PURCHASE-"+o.id,purchaseStatus:"待发货",purchaseCreatedAt:o.created,purchaseSupplier:"演示供货商 · 织造工厂",purchaseAmountCny:60.5,purchaseCost:{supplyPrice:28,inspection:1.2,packing:1.5,labeling:.8,freight:29,quantity:1,country:"美国",total:60.5,currency:"CNY"},purchasePayment:{id:"SIM-PURCHASE-"+o.id,method:"历史模拟采购",paidAt:o.created,amountCny:60.5,status:"模拟支付成功",demo:true}});
+  localStorage.setItem(k,JSON.stringify(rows));
+ },key);
+ await page.reload();
+ const search=page.getByLabel("搜索采购记录");
+ const dialog=page.getByRole("dialog",{name:"采购详情"});
+ for(const suffix of ["01-002","01-005","01-008"]){
+  const purchaseId="SIM-PURCHASE-SIM-APPAREL-ORDER-"+suffix;
+  await search.fill(purchaseId);await page.getByRole("button",{name:"确认",exact:true}).click();
+  const row=page.getByRole("row").filter({hasText:purchaseId});
+  await expect(row).toHaveCount(1);
+  await row.getByRole("button",{name:"查看详情"}).click();
+  await expect(dialog.getByRole("button",{name:"申请退款",exact:true})).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"模拟供应商发货"})).toHaveCount(0);
+  await expect(dialog).toContainText("¥60.50");
+  await dialog.getByRole("button",{name:"关闭",exact:true}).last().click();
+ }
+ expect(await read()).toEqual(before);
+ const admin=await context.newPage();try{await admin.goto("/shuomi/admin/#finance/aftercare");await expect(admin.getByRole("row").filter({hasText:"AF-DEMO-SCENARIO-REVIEW"})).toContainText("待平台审核")}finally{await admin.close()}
 });

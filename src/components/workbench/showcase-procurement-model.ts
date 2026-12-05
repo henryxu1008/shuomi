@@ -1,4 +1,4 @@
-import type {PriceSnapshot} from "@/lib/workbench/provider-commerce";
+import {quoteProviderOrder,type PriceSnapshot} from "@/lib/workbench/provider-commerce";
 import type {DemoDeliveryTerms} from "./provider-demo-pricing";
 import {selectedCatalogFixtures,type SelectedCatalogProduct} from "./showcase-selected-catalog-fixtures";
 export type PurchaseStatus="待支付"|"待发货"|"运输中"|"已完成"|"已关闭"|"售后中";
@@ -40,4 +40,42 @@ export function isPaidProviderPurchase(o:PurchaseFields&{supplyProductId?:string
  return !!(cost&&cost.currency==="CNY"&&cost.quantity===s.price.quantity&&cost.country===s.delivery.country&&
  Number.isSafeInteger(s.totalCents)&&s.totalCents>0&&Number.isSafeInteger(s.deliveryCents)&&s.deliveryCents>=0&&s.price.customerCents+s.deliveryCents===s.totalCents&&
  Math.round(cost.total*100)===s.totalCents&&Math.round((o.purchaseAmountCny??-1)*100)===s.totalCents&&Math.round(p.amountCny*100)===s.totalCents);
+}
+
+/** Compatibility ONLY for the repository's named apparel sales demo.
+ * The catalog explicitly contains supplier demonstration quotes; preserve the
+ * historical buyer amount with a zero-markup demo rule, never infer real costs.
+ * No new payment, wallet entry, supplier approval or external order is created. */
+export function linkHistoricalApparelDemo<T extends PurchaseFields&{id:string;storeId:string;productId:string;sku:string;stage:number;origin:string;fulfillmentSource?:string;supplyProductId?:string;supplySkuId?:string}>(o:T,org:string,member:string,country:string):T{
+ if(org!=="SM-ENT-000001"||member!=="admin"||o.providerPurchase||o.fulfillmentSource!=="硕米优选"||o.origin!=="shuomi")return o;
+ const m=/^SIM-APPAREL-ORDER-(01|03)-(\d{3})$/.exec(o.id);
+ if(!m||o.storeId!=="SIM-ADMIN-"+m[1]||o.purchaseId!=="SIM-PURCHASE-"+o.id)return o;
+ const n=Number(m[2]),pid=m[1]==="01"?"SMYX-DEMO-001":"SMYX-DEMO-002";
+ if(n<1||n>(m[1]==="01"?8:4)||country!==(m[1]==="01"?"美国":"英国")||o.supplyProductId!==pid||o.productId!=="SIM-SHEIN-ADMIN-"+m[1]+"-"+pid)return o;
+ const product=selectedCatalogFixtures.find(p=>p.id===pid),sku=product?.skus[(n-1)%4];
+ const p=o.purchasePayment,c=o.purchaseCost;
+ if(!product||!sku||sku.id!==o.supplySkuId||sku.id!==o.sku||o.purchaseSupplier!==product.supplierName||!p||p.method!=="历史模拟采购"||p.id!==o.purchaseId||p.demo!==true||p.status!=="模拟支付成功"||!Number.isFinite(Date.parse(p.paidAt))||!c||!["待发货","运输中","已完成"].includes(purchaseStatusOf(o)))return o;
+ const expected=quotePurchase(product,sku.id,country,1);
+ if(!expected||Object.keys(expected).some(k=>expected[k as keyof PurchaseCost]!==c[k as keyof PurchaseCost])||o.purchaseAmountCny!==expected.total||p.amountCny!==expected.total)return o;
+ const shipping=(sku.shippingQuotes??product.shippingQuotes??[]).find(x=>x.country===country);
+ if(!shipping?.transitDays||!shipping.method||!product.warehouseCountry)return o;
+ const price=quoteProviderOrder({kind:"preferred",providerId:org,itemId:pid+":"+sku.id,currency:"CNY",quantity:1,supplierUnitCents:Math.round(c.supplyPrice*100),rules:{item:{id:"APPAREL-DEMO-CATALOG-ZERO-MARKUP",version:product.version,mode:"percent",basisPoints:0,fixedCents:0,fixedBasis:"unit"}}});
+ const delivery={warehouseCountry:product.warehouseCountry,country,inspectionCents:Math.round(c.inspection*100),packingCents:Math.round(c.packing*100),labelingCents:Math.round(c.labeling*100),freightCents:Math.round(c.freight*100),method:shipping.method,transitDays:shipping.transitDays};
+ const deliveryCents=delivery.inspectionCents+delivery.packingCents+delivery.labelingCents+delivery.freightCents,totalCents=Math.round(c.total*100);
+ if(price.customerCents+deliveryCents!==totalCents)return o;
+ return {...o,providerPurchase:{schema:1,applicationId:"APPAREL-DEMO-CATALOG:"+product.supplierId,productId:pid,skuId:sku.id,price,delivery,deliveryCents,totalCents,ownerMemberId:"admin"}};
+}
+
+/** Explicit zero-markup demonstration offer for the repository's fixed catalog.
+ * Never use this rule for provider-submitted or non-demo transactions. */
+export function fixedCatalogDemoSnapshot(org:string,member:string,productId:string,skuId:string,country:string,quantity:number):ProviderPurchaseSnapshot|null{
+ if(org!=="SM-ENT-000001"||member!=="admin")return null;
+ const product=selectedCatalogFixtures.find(p=>p.id===productId),sku=product?.skus.find(s=>s.id===skuId);
+ if(!product||!sku||!Number.isSafeInteger(quantity)||quantity<(sku.moq??product.moq)||quantity>sku.stock)return null;
+ const cost=quotePurchase(product,skuId,country,quantity),shipping=(sku.shippingQuotes??product.shippingQuotes??[]).find(x=>x.country===country);
+ if(!cost||!shipping?.transitDays||!shipping.method||!product.warehouseCountry)return null;
+ const price=quoteProviderOrder({kind:"preferred",providerId:org,itemId:productId+":"+skuId,currency:"CNY",quantity,supplierUnitCents:Math.round(cost.supplyPrice*100),rules:{item:{id:"APPAREL-DEMO-CATALOG-ZERO-MARKUP",version:product.version,mode:"percent",basisPoints:0,fixedCents:0,fixedBasis:"unit"}}});
+ const delivery={warehouseCountry:product.warehouseCountry,country,inspectionCents:Math.round(cost.inspection*100),packingCents:Math.round(cost.packing*100),labelingCents:Math.round(cost.labeling*100),freightCents:Math.round(cost.freight*100),method:shipping.method,transitDays:shipping.transitDays};
+ const deliveryCents=(delivery.inspectionCents+delivery.packingCents+delivery.labelingCents+delivery.freightCents)*quantity,totalCents=Math.round(cost.total*100);
+ return price.customerCents+deliveryCents===totalCents?{schema:1,applicationId:"APPAREL-DEMO-CATALOG:"+product.supplierId,productId,skuId,price,delivery,deliveryCents,totalCents,ownerMemberId:member}:null;
 }
