@@ -164,3 +164,40 @@ test("preferred SKU delivery quote must be complete and paid procurement retains
  expect(paid.providerPurchase.price.supplierCents).toBe(4000);
  expect(paid.providerPurchase.price.platformDifferenceCents).toBe(800);
 });
+
+test("aftersales: supplier, return, admin and payment evidence precede immutable negative settlement",async()=>{
+ const a=await import("../src/lib/workbench/provider-aftercare");
+ const initial=order(), now="2026-12-11T00:00:00Z";
+ let c=a.requestAftercare(initial,[],{id:"R-A",kind:"return_refund",reason:"质量问题",requestedCents:6000});
+ expect(a.aftercareSettlementCandidate(initial,[c],now,0)).toMatchObject({eligible:false,heldCents:20000,entry:null});
+ expect(()=>a.requestAftercare(initial,[c],{id:"R-B",kind:"refund",reason:"重复",requestedCents:1})).toThrow();
+ expect(()=>a.recordRefundSuccess(initial,c,"P1",6000)).toThrow();
+ c=a.supplierRespond(c,true,"同意退货");
+ c=a.submitReturn(c,"RETURN-1");
+ c=a.confirmReturn(c,true,"已验收");
+ c=a.decideAftercare(initial,c,{approved:true,customerCents:6000,supplierCents:5000,note:"供货责任"});
+ expect(orderAmounts(initial).supplierCents).toBe(20000);
+ expect(()=>a.recordRefundSuccess(initial,c,"P1",5999)).toThrow();
+ const result=a.recordRefundSuccess(initial,c,"P1",6000);
+ expect(result.aftercare.status).toBe("completed");
+ expect(orderAmounts(result.order)).toMatchObject({supplierCents:15000,customerCents:18000,platformDifferenceCents:3000});
+ expect(a.aftercareSettlementCandidate(result.order,[result.aftercare],now,20000).entry).toMatchObject({amountCents:-5000,kind:"refund_adjustment"});
+ expect(a.aftercareSettlementCandidate(result.order,[result.aftercare],now,15000).entry).toBeNull();
+ expect(a.recordRefundSuccess(result.order,result.aftercare,"P1",6000).order).toBe(result.order);
+ expect(()=>a.recordRefundSuccess(result.order,result.aftercare,"P2",6000)).toThrow();
+});
+test("aftersales: supplier refusal escalates, rejection releases hold and platform bears its share",async()=>{
+ const a=await import("../src/lib/workbench/provider-aftercare");
+ const initial=order(),now="2026-12-11T00:00:00Z";
+ let c=a.requestAftercare(initial,[],{id:"R-C",kind:"refund",reason:"服务问题",requestedCents:1000});
+ c=a.supplierRespond(c,false,"不同意");
+ expect(c.status).toBe("admin_pending");
+ const rejected=a.decideAftercare(initial,c,{approved:false,customerCents:0,supplierCents:0,note:"凭证不足"});
+ expect(a.aftercareSettlementCandidate(initial,[rejected],now,0).entry).toMatchObject({amountCents:20000,kind:"settlement"});
+ expect(()=>a.recordRefundSuccess(initial,rejected,"P3",1000)).toThrow();
+ c=a.decideAftercare(initial,c,{approved:true,customerCents:1000,supplierCents:0,note:"平台承担"});
+ expect(()=>a.recordRefundSuccess(initial,c,"P3",1000,["P3"])).toThrow();
+ const result=a.recordRefundSuccess(initial,c,"P3",1000);
+ expect(orderAmounts(result.order)).toMatchObject({supplierCents:20000,platformDifferenceCents:3000});
+ expect(a.aftercareSettlementCandidate(result.order,[result.aftercare],now,20000).entry).toBeNull();
+});
