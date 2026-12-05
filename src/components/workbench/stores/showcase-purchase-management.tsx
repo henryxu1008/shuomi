@@ -10,6 +10,7 @@ import {useCommerceNavigation,type EmbeddedCommerce} from "../commerce-dialog-na
 import {purchaseStatusOf,type PurchaseFields} from "../showcase-procurement-model";
 import {readDemoStoreBindings,type DemoStoreBinding} from "../store-binding-demo";
 import {readDemoOrders,deriveOrderFulfillment,type Order} from "./showcase-order-demo";
+import {ShowcaseStorePicker} from "./showcase-store-picker";
 import css from "./showcase-store-center.module.css";
 import tableCss from "./showcase-order-demo.module.css";
 import purchaseCss from "./showcase-purchase-management.module.css";
@@ -26,7 +27,8 @@ const blank={store:"全部店铺",source:"全部来源",from:"",until:"",query:"
 export function ShowcasePurchaseManagement({organizationId,memberId,administrator,embedded}:{organizationId:string;memberId:string;administrator:boolean;embedded?:EmbeddedCommerce}){
  const [records,setRecords]=useState<PurchaseOrder[]>([]),[stores,setStores]=useState<DemoStoreBinding[]>([]);
  const [tab,setTab]=useState<StatusTab>("全部采购"),[draft,setDraft]=useState(blank),[applied,setApplied]=useState(blank),[page,setPage]=useState(1),[error,setError]=useState("");
- const [loaded,setLoaded]=useState(false);
+ const [loaded,setLoaded]=useState(false),[storePickerOpen,setStorePickerOpen]=useState(false);
+ useEffect(()=>{setStorePickerOpen(false)},[organizationId,memberId]);
  const [selected,setSelected]=useState<string|null>(embedded?.view.kind==="purchase"?embedded.view.purchaseId:null);const dialog=useRef<HTMLDialogElement>(null);
  const [actionError,setActionError]=useState("");
  const [openRequest,setOpenRequest]=useState(false),requestDialog=useRef<HTMLDialogElement>(null);
@@ -78,7 +80,7 @@ export function ShowcasePurchaseManagement({organizationId,memberId,administrato
  <section className={css.panel+" "+purchaseCss.panel}>
  <nav className={purchaseCss.tabs} aria-label="采购状态">{statusTabs.map(t=><button key={t} type="button" aria-pressed={tab===t} onClick={()=>chooseTab(t)}>{t}<span>{t==="全部采购"?base.length:base.filter(o=>statusOf(o)===t).length}</span></button>)}</nav>
  <form className={purchaseCss.filters} onSubmit={e=>{e.preventDefault();apply()}}>
- <select aria-label="所属店铺" value={draft.store} onChange={e=>update("store",e.target.value)}><option>全部店铺</option>{stores.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
+ <button type="button" className={purchaseCss.storePickerTrigger} aria-label="所属店铺" aria-haspopup="dialog" aria-expanded={storePickerOpen} onClick={()=>setStorePickerOpen(true)} title={stores.find(s=>s.id===draft.store)?.name||draft.store}><span>{draft.store==="全部店铺"?"全部店铺":stores.find(s=>s.id===draft.store)?.name||"店铺不可用"}</span><Search size={15}/></button>
  <select aria-label="供货来源" value={draft.source} onChange={e=>update("source",e.target.value)}>{["全部来源","硕米优选","硕米自营"].map(v=><option key={v}>{v}</option>)}</select>
  <div className={purchaseCss.dateRange}><input type="date" aria-label="采购开始日期" value={draft.from} onChange={e=>update("from",e.target.value)}/><span>至</span><input type="date" aria-label="采购结束日期" value={draft.until} onChange={e=>update("until",e.target.value)}/></div>
  <label className={purchaseCss.search}><Search size={17}/><input aria-label="搜索采购记录" placeholder="采购单号 / 订单号 / 商品 / SKU" value={draft.query} onChange={e=>update("query",e.target.value)}/></label>
@@ -90,7 +92,7 @@ export function ShowcasePurchaseManagement({organizationId,memberId,administrato
  {!visible.length&&<tr><td colSpan={9}><div className={purchaseCss.empty}><ClipboardList size={28}/><strong>{loaded?"暂无符合条件的采购记录":"正在读取采购记录"}</strong><span>{loaded?"可调整筛选条件，或从订单履约发起采购。":""}</span></div></td></tr>}
  </tbody></table></div>
  <div className={tableCss.pagination+" "+purchaseCss.pagination}><span>共 {visible.length} 条 · 每页10条 · 第 {current} / {pages} 页</span><button type="button" disabled={current<=1} onClick={()=>setPage(current-1)}>上一页</button><button type="button" disabled={current>=pages} onClick={()=>setPage(current+1)}>下一页</button></div>
- </section></>}
+ </section>{storePickerOpen&&<ShowcaseStorePicker stores={stores} selectedId={draft.store==="全部店铺"?"":draft.store} allowAll allDescription="查看当前账号有权限的全部店铺采购" onSelect={id=>update("store",id||"全部店铺")} onClose={()=>setStorePickerOpen(false)}/>}</>
  <dialog ref={dialog} className={purchaseCss.detail} aria-label="采购详情" onCancel={e=>{e.preventDefault();if(embedded&&nav.canBack)nav.back();else close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>{embedded&&loaded&&!detail&&<><header><h2>采购单详情</h2><button type="button" onClick={close}>关闭</button></header><p role="alert">关联采购单不存在或当前账号无权查看。</p></>}{detail&&<div className={purchaseCss.detailBody}>
  <header className={purchaseCss.detailTitle}><h2><ShoppingCart size={21}/>采购单详情</h2><div>{embedded&&nav.canBack&&<button type="button" onClick={nav.back}>返回上一级</button>}<button type="button" onClick={close}>关闭</button></div></header>
  <section className={purchaseCss.overview}><div className={purchaseCss.detailHead}><strong>{detail.purchaseId}</strong><span className={purchaseCss.status} data-status={statusOf(detail)}>{statusOf(detail)}</span></div><dl className={purchaseCss.facts}>{[["关联销售订单",detail.id],["所属店铺",storeOf(detail)?.name],["平台 / 站点",[storeOf(detail)?.platform,storeOf(detail)?.region].filter(Boolean).join(" · ")],["供货来源",detail.fulfillmentSource],["供应商",detail.purchaseSupplier],["采购时间",purchaseDate(detail)?new Date(purchaseDate(detail)).toLocaleString("zh-CN",{hour12:false}):"未记录"]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||"未记录"}</dd></div>)}</dl></section>

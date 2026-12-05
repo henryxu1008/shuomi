@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Building2,Package,Truck,Plus,Search,ShieldCheck,ClipboardList} from "lucide-react";
 import css from "./showcase-store-center.module.css";
 import {ShowcaseOrderDemo} from "./showcase-order-demo";
+import {ShowcaseStorePicker} from "./showcase-store-picker";
 import {useShowcaseSuite} from "../account/showcase-account-state";
 import {getDemoMembership} from "../../../../showcase/demo-identity";
 import {demoStoreKey,readDemoStoreBindings,saveDemoStoreBindings,startDemoStoreService,demoStoreServiceActive,countConsumedStorePeriods,countPoolConsumedStorePeriods,type DemoStoreBinding} from "../store-binding-demo";
@@ -125,11 +126,6 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
  useEffect(()=>{if(pathname!=="/workbench/store-products")return;try{const k="shuomi:matrix-product-store:"+organizationId+":"+memberId;const id=sessionStorage.getItem(k);if(id){setProductStoreId(id);sessionStorage.removeItem(k)}}catch{}},[pathname,organizationId,memberId]);
  const [orderStoreId,setOrderStoreId]=useState("");
  const [storePickerOpen,setStorePickerOpen]=useState(false);
- const [storePickerSearch,setStorePickerSearch]=useState("");
- const [storePickerAdvanced,setStorePickerAdvanced]=useState(false);
- const [storePickerRegion,setStorePickerRegion]=useState("全部站点");
- const [storePickerStatus,setStorePickerStatus]=useState("全部状态");
- const [storePickerPage,setStorePickerPage]=useState(1);
  const [productSource,setProductSource]=useState<"all"|"merchant"|"shuomi">("all");
  const [productKeyword,setProductKeyword]=useState("");
  const inventoryFocus=useRef("");
@@ -163,15 +159,6 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
  const eligibleProductStores=stores.filter(x=>Boolean(x.platformStoreId));
  const selectedProductStore=eligibleProductStores.find(x=>x.id===productStoreId)??eligibleProductStores[0];
  const visibleProductStores=selectedProductStore?[selectedProductStore]:[];
- const storePickerRegions=[...new Set(eligibleProductStores.map(x=>x.region))];
- const storePickerMatches=eligibleProductStores.filter(x=>
-  (!storePickerSearch.trim()||[x.name,x.platformStoreId,x.region,x.owner].join(" ").toLowerCase().includes(storePickerSearch.trim().toLowerCase()))&&
-  (storePickerRegion==="全部站点"||x.region===storePickerRegion)&&
-  (storePickerStatus==="全部状态"||storePickerStatus==="连接异常"&&Boolean(x.connectionIssue)||storePickerStatus==="服务已到期"&&!demoStoreServiceActive(x)||storePickerStatus==="服务有效"&&demoStoreServiceActive(x)&&!x.connectionIssue)
- );
- const storePickerPageCount=Math.max(1,Math.ceil(storePickerMatches.length/6));
- const storePickerCurrentPage=Math.min(storePickerPage,storePickerPageCount);
- const storePickerRows=storePickerMatches.slice((storePickerCurrentPage-1)*6,storePickerCurrentPage*6);
  void productSnapshotRevision;
  const productSnapshots=visibleProductStores.flatMap(x=>{
   const prior=readStoreProductSnapshot(organizationId,x.id,x.platformStoreId!);
@@ -245,7 +232,7 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
  const route=pathname==="/workbench/store-center"?"home":pathname==="/workbench/stores"?"stores":pathname==="/workbench/store-products"?"products":"orders";
  const selectedOrderStore=eligibleProductStores.find(s=>s.id===orderStoreId);
  const activeOrderStoreId=selectedOrderStore?.id||"";
- const openStorePicker=()=>{setStorePickerSearch("");setStorePickerRegion("全部站点");setStorePickerStatus("全部状态");setStorePickerAdvanced(false);setStorePickerPage(1);setStorePickerOpen(true)};
+ const openStorePicker=()=>setStorePickerOpen(true);
  useEffect(()=>{setStorePickerOpen(false)},[route,organizationId,memberId]);
  const heading=route==="home"?"店铺中心":route==="stores"?"我的店铺":route==="products"?"店铺商品":"订单履约";
   const intro=route==="home"?"围绕店铺绑定、商品刊登、数据同步和订单交付形成业务闭环；经营分析与 AI 执行由对应模块负责。":route==="stores"?"统一管理店铺连接、授权、网络环境和数据状态。":route==="products"?"关联当前账号已绑定店铺，按店铺查看商品同步状态；未取得平台记录时不虚构商品。":"订单来自实际同步记录，不展示虚构交易或履约结果。";
@@ -300,30 +287,7 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
  }
  return <main className={css.page} data-store-center-showcase={route}>
   <header className={css.header}><div><span className={css.breadcrumb}>店铺中心{route==="home"?"":" / "+heading}{enteredStore?" / "+enteredStore.name:""}</span><h1>{enteredStore?enteredStore.name:heading}</h1><p>{enteredStore?`SHEIN · ${enteredStore.region} · ${enteredStore.type} · ${demoStoreServiceActive(enteredStore)?"服务中":enteredStore.servicePeriods?"已到期":"历史数据待核实"}`:intro}</p></div>{route==="stores"?(enteredStore?<button onClick={()=>setEntered(null)}>返回我的店铺</button>:<div className={css.headerActions}><button type="button" onClick={()=>setGroupsOpen(true)}>管理分组</button><button className={css.primary} onClick={()=>openBinding()}><Plus size={16}/>绑定新店铺</button></div>):route==="orders"?<div className={css.headerActions}><span aria-label="当前订单店铺">当前：{selectedOrderStore?.name||"全部店铺"}</span><button type="button" onClick={openStorePicker}>切换店铺</button></div>:route!=="home"?<button onClick={()=>link("/workbench/stores")}>管理我的店铺</button>:null}</header>
-  {storePickerOpen&&(route==="products"||route==="orders")?<div className={css.productPickerBackdrop} role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setStorePickerOpen(false)}}>
-      <section className={css.productPickerDialog} role="dialog" aria-modal="true" aria-label="选择已绑定店铺">
-       <header><div><h2>{route==="orders"?"切换店铺":"选择店铺"}</h2><p>只显示当前企业及账号有权限的已绑定店铺 · 共 {eligibleProductStores.length} 家</p></div><button type="button" onClick={()=>setStorePickerOpen(false)}>关闭</button></header>
-       <div className={css.productPickerSearch}>
-        <input autoFocus aria-label="搜索店铺名称或平台 ID" placeholder="搜索店铺名称、负责人、站点或平台 ID" value={storePickerSearch} onChange={e=>{setStorePickerSearch(e.target.value);setStorePickerPage(1)}}/>
-        <button type="button" aria-expanded={storePickerAdvanced} onClick={()=>setStorePickerAdvanced(x=>!x)}>筛选{storePickerAdvanced?"（收起）":""}</button>
-        <button type="button" onClick={()=>{setStorePickerSearch("");setStorePickerRegion("全部站点");setStorePickerStatus("全部状态");setStorePickerPage(1)}}>重置</button>
-       </div>
-       {storePickerAdvanced?<div className={css.productPickerFilters}>
-        <label>站点<select value={storePickerRegion} onChange={e=>{setStorePickerRegion(e.target.value);setStorePickerPage(1)}}><option>全部站点</option>{storePickerRegions.map(region=><option key={region}>{region}</option>)}</select></label>
-        <label>状态<select value={storePickerStatus} onChange={e=>{setStorePickerStatus(e.target.value);setStorePickerPage(1)}}><option>全部状态</option><option>服务有效</option><option>连接异常</option><option>服务已到期</option></select></label>
-       </div>:null}
-       <div className={css.productPickerResults}>
-        {route==="orders"&&<button type="button" aria-pressed={!activeOrderStoreId} onClick={()=>{setOrderStoreId("");setStorePickerOpen(false)}}><span><strong>全部店铺</strong><small>查看当前账号有权限的全部店铺订单</small></span><span><strong>{eligibleProductStores.length} 家已绑定店铺</strong></span><span>{!activeOrderStoreId?"当前选择":"选择"}</span></button>}
-        {storePickerRows.map(store=><button type="button" key={store.id} aria-pressed={(route==="orders"?activeOrderStoreId:selectedProductStore?.id)===store.id} onClick={()=>{if(route==="orders")setOrderStoreId(store.id);else{setProductStoreId(store.id);setProductSyncNotice("")}setStorePickerOpen(false)}}>
-         <span><strong>{store.name}</strong><small>SHEIN · {store.region} · {store.type}</small><small>平台 ID：{store.platformStoreId}</small></span>
-         <span><strong>{!demoStoreServiceActive(store)?"服务已到期":store.connectionIssue?"连接需处理":"已绑定"}</strong><small>{store.owner||"未分配负责人"}</small></span>
-         <span>{(route==="orders"?activeOrderStoreId:selectedProductStore?.id)===store.id?"当前选择":"选择"}</span>
-        </button>)}
-        {!storePickerRows.length?<p>没有匹配的店铺，请调整搜索或筛选条件。</p>:null}
-       </div>
-       <footer><span>共 {storePickerMatches.length} 家 · 第 {storePickerCurrentPage} / {storePickerPageCount} 页</span><div><button type="button" disabled={storePickerCurrentPage<=1} onClick={()=>setStorePickerPage(x=>x-1)}>上一页</button><button type="button" disabled={storePickerCurrentPage>=storePickerPageCount} onClick={()=>setStorePickerPage(x=>x+1)}>下一页</button></div></footer>
-      </section>
-     </div>:null}
+  {storePickerOpen&&(route==="products"||route==="orders")?<ShowcaseStorePicker stores={eligibleProductStores} selectedId={route==="orders"?activeOrderStoreId:selectedProductStore?.id} title={route==="orders"?"切换店铺":"选择店铺"} allowAll={route==="orders"} allDescription="查看当前账号有权限的全部店铺订单" onSelect={id=>{if(route==="orders")setOrderStoreId(id);else{setProductStoreId(id);setProductSyncNotice("")}}} onClose={()=>setStorePickerOpen(false)}/>:null}
   {notice?<div className={css.notice} role="status">{notice}<button onClick={()=>setNotice("")} aria-label="关闭提示">×</button></div>:null}
   {route==="stores"&&enteredStore?<section className={css.detailPage} aria-label="店铺详情页面">
   <nav className={css.detailTabs} aria-label="店铺详情导航">{["店铺概览","服务信息","数据同步","网络环境","店铺设置"].map(tab=><button key={tab} aria-current={detailTab===tab?"page":undefined} className={detailTab===tab?css.activeTab:""} onClick={()=>{if(tab==="店铺设置")setSettingsDraft({group:enteredStore.group||"未分组",owner:enteredStore.ownerMemberId==="admin"?"":ownerName(enteredStore)});setDetailTab(tab)}}>{tab}</button>)}</nav>
