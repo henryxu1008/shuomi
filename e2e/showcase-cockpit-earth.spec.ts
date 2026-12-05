@@ -393,7 +393,7 @@ test("light mode nested cards and controls are light and text is readable", asyn
     await expect(page.locator(".light .showcase-shell")).toBeVisible();
     const targets=page.locator(item.target);
     await expect(targets.first(), item.route).toBeVisible();
-    if(item.route==="/workbench/store-orders")await expect(targets).toHaveCount(9);
+    if(item.route==="/workbench/store-orders")await expect(targets).toHaveCount(6);
     const targetsToCheck=item.route==="/workbench/store-orders"?await targets.all():[targets.first()];
     for(const target of targetsToCheck){
     const colors=await target.evaluate((element, childSelector) => {
