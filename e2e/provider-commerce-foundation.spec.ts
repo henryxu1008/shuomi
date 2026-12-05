@@ -498,3 +498,44 @@ test("store sales synchronize thirteen append-only source-backed purchase and af
  expect(await read()).toEqual(before);
  const admin=await context.newPage();try{await admin.goto("/shuomi/admin/#finance/aftercare");await expect(admin.getByRole("row").filter({hasText:"AF-DEMO-SCENARIO-REVIEW"})).toContainText("待平台审核")}finally{await admin.close()}
 });
+
+test("procurement submit and immediate payment are separate and keep the same pending order on resume",async({page})=>{
+ test.setTimeout(90000);
+ const base="/shuomi/#/workbench",key="shuomi:demo-orders:SM-ENT-000001:SIM-ADMIN-01",id1="SIM-APPAREL-ORDER-01-001",id2="SIM-APPAREL-ORDER-01-002";
+ const read=(id:string)=>page.evaluate(({key,id})=>JSON.parse(localStorage.getItem(key)||"[]").find((o:{id:string})=>o.id===id),{key,id});
+ const openSale=async(id:string,label:string)=>{await page.goto(base+"/store-orders");await page.getByLabel("搜索订单").fill(id);await page.getByRole("button",{name:"确认",exact:true}).click();await page.getByRole("row").filter({hasText:id}).getByRole("button",{name:label,exact:true}).click();return page.getByRole("dialog",{name:"优选商品详情"})};
+ let product=await openSale(id1,"去采购");
+ await expect(product.getByRole("button",{name:"提交采购",exact:true})).toBeVisible();
+ await product.getByRole("button",{name:"取消",exact:true}).click();
+ expect((await read(id1)).purchaseId).toBeUndefined();
+ product=await openSale(id1,"去采购");
+ await product.getByRole("button",{name:"提交采购",exact:true}).click();
+ let detail=page.getByRole("dialog",{name:"采购详情"});
+ await expect(detail).toBeVisible();
+ await expect(detail).toContainText("待支付");
+ await expect(page.getByRole("dialog",{name:"扫码支付"})).toHaveCount(0);
+ const before=await read(id1);expect(before.purchaseStatus).toBe("待支付");expect(before.purchasePayment).toBeUndefined();
+ await detail.getByRole("button",{name:"去支付",exact:true}).click();
+ product=page.getByRole("dialog",{name:"优选商品详情"});
+ await expect(product.getByRole("button",{name:"提交采购",exact:true})).toHaveCount(0);
+ await product.getByRole("button",{name:"继续支付",exact:true}).click();
+ let pay=page.getByRole("dialog",{name:"扫码支付"});
+ await expect(pay).toBeVisible();
+ await pay.getByRole("button",{name:"稍后支付",exact:true}).click();
+ await expect(detail).toContainText("待支付");
+ expect((await read(id1)).purchaseId).toBe(before.purchaseId);
+ expect((await read(id1)).purchaseCreatedAt).toBe(before.purchaseCreatedAt);
+ product=await openSale(id1,"去支付");
+ await product.getByRole("button",{name:"继续支付",exact:true}).click();
+ await pay.getByRole("button",{name:"模拟支付成功",exact:true}).click();
+ await expect(detail).toContainText("待发货");
+ expect((await read(id1)).purchaseId).toBe(before.purchaseId);
+ expect((await read(id1)).purchasePayment.amountCny).toBe(60.5);
+ product=await openSale(id2,"去采购");
+ await product.getByRole("button",{name:"立即支付",exact:true}).click();
+ await expect(pay).toBeVisible();
+ const second=await read(id2);expect(second.purchaseStatus).toBe("待支付");
+ await pay.getByRole("button",{name:"模拟支付成功",exact:true}).click();
+ await expect(detail).toContainText("待发货");
+ expect((await read(id2)).purchaseId).toBe(second.purchaseId);
+});
