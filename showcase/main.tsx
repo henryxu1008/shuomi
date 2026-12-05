@@ -37,7 +37,7 @@ function Showcase() {
   const ownReferralPreview=restricted&&(router.pathname==="/workbench/account/referrals"||router.pathname.startsWith("/workbench/account/referrals/"));
   const externalStorePreview=identity.organizationId!==tenant.id&&externalMembership&&(["/workbench/store-center","/workbench/stores","/workbench/store-products","/workbench/store-orders","/workbench/store-purchases","/workbench/plans"].includes(router.pathname)||router.pathname.startsWith("/workbench/plans/"));
   const supply=useMySupply(identity);
-  const mySupplyAvailable=!!member&&!restricted&&(supply.preferred.length>0||!!supply.ecology);
+  const mySupplyAvailable=!!member&&!restricted&&(supply.preferred.length>0||supply.purchases.length>0||!!supply.ecology);
   const canView=router.pathname===mySupplyPath?mySupplyAvailable: !restricted||router.pathname==="/workbench/notifications"||ownReferralPreview||permissions.includes(permissionKey(router.pathname,"view"));
   const changeIdentity=(next:typeof identity)=>{switchIdentity(next);router.push("/workbench");};
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);

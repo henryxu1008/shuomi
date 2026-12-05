@@ -139,3 +139,28 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
  await root.getByRole("button",{name:"结算记录",exact:true}).click();
  await expect(root.getByText(/暂无可核验的结算账单/)).toBeVisible();
 });
+
+test("preferred SKU delivery quote must be complete and paid procurement retains supplier snapshot",async()=>{
+ const {validateDemoDeliveryTerms}=await import("../src/components/workbench/provider-demo-pricing");
+ const {quotePurchase,isPaidProviderPurchase}=await import("../src/components/workbench/showcase-procurement-model");
+ const delivery={warehouseCountry:"中国",country:"美国",inspectionCents:0,packingCents:100,labelingCents:50,freightCents:600,method:"演示物流",transitDays:"5天"};
+ expect(validateDemoDeliveryTerms(delivery)).toEqual(delivery);
+ expect(validateDemoDeliveryTerms({...delivery,freightCents:undefined})).toBeNull();
+ expect(validateDemoDeliveryTerms({...delivery,freightCents:-1})).toBeNull();
+ const price=quoteProviderOrder({kind:"preferred",providerId:"SM-ENT-000001",itemId:"P1:1",currency:"CNY",quantity:2,supplierUnitCents:2000,rules:{item:rule}});
+ const sku={id:"SKU1",label:"SKU1",color:"白",size:"M",stock:10,price:24};
+ const product={id:"OWN-DEMO-P1",name:"验收商品",category:"其他",description:"测试夹具",supplierId:"P",supplierName:"测试",price:24,moq:1,stock:10,dispatch:"2天",origin:"中国",returns:"按规则",quotationCurrency:"CNY",version:"V1",approved:"演示审核通过" as const,images:[],skus:[sku]};
+ expect(quotePurchase(product,"SKU1","美国",2)).toBeNull();
+ const cost=quotePurchase({...product,serviceFees:{inspection:0,packing:1,labeling:0.5,currency:"CNY"},shippingQuotes:[{country:"美国",freight:6,currency:"CNY",method:"演示物流",transitDays:"5天"}]},"SKU1","美国",2);
+ expect(cost?.total).toBe(63);
+ const snapshot={schema:1 as const,applicationId:"A1",productId:product.id,skuId:"SKU1",price,delivery,deliveryCents:1500,totalCents:6300,ownerMemberId:"admin"};
+ const row={purchaseId:"SIM-P1",purchaseAmountCny:63,purchaseCost:cost!,providerPurchase:snapshot,supplyProductId:product.id,supplySkuId:"SKU1"};
+ expect(isPaidProviderPurchase(row,"SM-ENT-000001","admin")).toBe(false);
+ const paid={...row,purchasePayment:{id:"SIM-P1",method:"支付宝" as const,paidAt:"2026-12-05T00:00:00Z",amountCny:63,status:"模拟支付成功" as const,demo:true as const}};
+ expect(isPaidProviderPurchase(paid,"SM-ENT-000001","admin")).toBe(true);
+ expect(isPaidProviderPurchase(paid,"SM-ENT-000002","admin")).toBe(false);
+ expect(isPaidProviderPurchase(paid,"SM-ENT-000001","another")).toBe(false);
+ expect(isPaidProviderPurchase({...paid,purchaseAmountCny:62},"SM-ENT-000001","admin")).toBe(false);
+ expect(paid.providerPurchase.price.supplierCents).toBe(4000);
+ expect(paid.providerPurchase.price.platformDifferenceCents).toBe(800);
+});

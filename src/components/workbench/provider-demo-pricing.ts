@@ -49,3 +49,16 @@ export function readDemoProviderSale(q:DemoProviderQuote|null){
 export function preferredDemoQuotes(org:string,member:string,rows:readonly {id:string;status:string;supply:{currency?:string;skuPrices?:Record<string,{price:string}>};products:readonly {sourceProductId:string}[]}[]){
  return rows.filter(r=>r.status==="已通过").flatMap(r=>Object.entries(r.supply.skuPrices??{}).filter(([key])=>r.products.some(p=>key.startsWith(p.sourceProductId+":"))).map(([key,v])=>makeDemoProviderQuote(org,member,"preferred",r.id,key,v.price,r.supply.currency)).filter((x):x is DemoProviderQuote=>!!x));
 }
+
+export type DemoDeliveryTerms={warehouseCountry:string;country:string;inspectionCents:number;packingCents:number;labelingCents:number;freightCents:number;method:string;transitDays:string};
+export function validateDemoDeliveryTerms(value:unknown):DemoDeliveryTerms|null{
+ if(!value||typeof value!=="object")return null;
+ const d=value as DemoDeliveryTerms;
+ if(![d.warehouseCountry,d.country,d.method,d.transitDays].every(x=>typeof x==="string"&&x.trim().length>0&&x.length<=100))return null;
+ if(![d.inspectionCents,d.packingCents,d.labelingCents,d.freightCents].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=100000000))return null;
+ return {warehouseCountry:d.warehouseCountry,country:d.country,inspectionCents:d.inspectionCents,packingCents:d.packingCents,labelingCents:d.labelingCents,freightCents:d.freightCents,method:d.method,transitDays:d.transitDays};
+}
+export function readDemoDeliveryTerms(q:DemoProviderQuote|null){
+ if(!q||q.kind!=="preferred")return null;
+ try{const price=readDemoProviderPrice(q);const d=JSON.parse(localStorage.getItem(rulePrefix+q.id)||"null");if(!price||d?.rule?.version!==price.ruleVersion)return null;return validateDemoDeliveryTerms(d.delivery)}catch{return null}
+}

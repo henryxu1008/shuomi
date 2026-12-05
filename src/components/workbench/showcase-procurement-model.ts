@@ -1,8 +1,11 @@
+import type {PriceSnapshot} from "@/lib/workbench/provider-commerce";
+import type {DemoDeliveryTerms} from "./provider-demo-pricing";
 import {selectedCatalogFixtures,type SelectedCatalogProduct} from "./showcase-selected-catalog-fixtures";
 export type PurchaseStatus="待支付"|"待发货"|"运输中"|"已完成"|"已关闭"|"售后中";
 export type PurchaseCost={supplyPrice:number;inspection:number;packing:number;labeling:number;freight:number;quantity:number;country:string;total:number;currency:"CNY"};
 export type PurchasePayment={id:string;method:"微信支付"|"支付宝"|"历史模拟采购";paidAt:string;amountCny:number;status:"模拟支付成功";demo:true};
-export type PurchaseFields={purchaseId?:string;purchaseAmountCny?:number;purchaseCreatedAt?:string;purchaseStatus?:PurchaseStatus;purchasePayment?:PurchasePayment;purchaseCost?:PurchaseCost;purchaseSupplier?:string;purchaseCompletedAt?:string};
+export type ProviderPurchaseSnapshot={schema:1;applicationId:string;productId:string;skuId:string;price:PriceSnapshot;delivery:DemoDeliveryTerms;deliveryCents:number;totalCents:number;ownerMemberId:string};
+export type PurchaseFields={providerPurchase?:ProviderPurchaseSnapshot;purchaseId?:string;purchaseAmountCny?:number;purchaseCreatedAt?:string;purchaseStatus?:PurchaseStatus;purchasePayment?:PurchasePayment;purchaseCost?:PurchaseCost;purchaseSupplier?:string;purchaseCompletedAt?:string};
 export function quotePurchase(product:SelectedCatalogProduct,skuId:string,country:string,quantity:number):PurchaseCost|null{
  const sku=product.skus.find(s=>s.id===skuId);if(!sku||!Number.isSafeInteger(quantity)||quantity<1)return null;
  const fees=sku.serviceFees??product.serviceFees,shipping=(sku.shippingQuotes??product.shippingQuotes??[]).find(s=>s.country===country);
@@ -25,4 +28,16 @@ export function enrichApparelPurchase<T extends PurchaseFields&{id:string;stage:
 export function purchaseStatusOf(o:PurchaseFields):PurchaseStatus{
  if(o.purchaseStatus)return o.purchaseStatus;
  return o.purchasePayment?.status==="模拟支付成功"?"待发货":"待支付";
+}
+
+/** Existing procurement row is the only source of truth. No inferred supplier
+ * from product names, no pre-existing apparel fixture treated as a new provider order. */
+export function isPaidProviderPurchase(o:PurchaseFields&{supplyProductId?:string;supplySkuId?:string},org:string,member:string){
+ const s=o.providerPurchase,p=o.purchasePayment;
+ if(!s||!p||s.schema!==1||s.ownerMemberId!==member||s.price.kind!=="preferred"||s.price.providerId!==org||s.price.currency!=="CNY"||
+  !o.purchaseId||p.id!==o.purchaseId||p.status!=="模拟支付成功"||p.demo!==true||s.productId!==o.supplyProductId||s.skuId!==o.supplySkuId)return false;
+ const cost=o.purchaseCost;
+ return !!(cost&&cost.currency==="CNY"&&cost.quantity===s.price.quantity&&cost.country===s.delivery.country&&
+ Number.isSafeInteger(s.totalCents)&&s.totalCents>0&&Number.isSafeInteger(s.deliveryCents)&&s.deliveryCents>=0&&s.price.customerCents+s.deliveryCents===s.totalCents&&
+ Math.round(cost.total*100)===s.totalCents&&Math.round((o.purchaseAmountCny??-1)*100)===s.totalCents&&Math.round(p.amountCny*100)===s.totalCents);
 }
