@@ -52,10 +52,10 @@ export function ShowcasePurchaseManagement({organizationId,memberId,administrato
  },[organizationId,memberId,administrator]);
  const storeOf=(o:PurchaseOrder)=>stores.find(s=>s.id===o.storeId);
  const detail=records.find(o=>o.purchaseId===selected&&(!embedded||embedded.view.kind==="purchase"&&o.storeId===embedded.view.storeId));
- const local=useCommerceNavigation(detail?.purchaseId?{kind:"purchase",storeId:detail.storeId,purchaseId:detail.purchaseId}:undefined),nav=embedded?.navigation??local.navigation;
+ const local=useCommerceNavigation(detail?.purchaseId?{kind:"purchase",storeId:detail.storeId,purchaseId:detail.purchaseId}:undefined,()=>{setOpenRequest(false);setViewAftercare(false);setZoom(false);setSelected(null);setActionError("")}),nav=embedded?.navigation??local.navigation;
  useEffect(()=>{if(embedded||!loaded)return;try{const key="shuomi:purchase-detail:"+organizationId+":"+memberId;const id=sessionStorage.getItem(key);if(id&&records.some(o=>o.purchaseId===id)){sessionStorage.removeItem(key);setSelected(id);setActionError("")}}catch{}},[loaded,records,organizationId,memberId]);
  useEffect(()=>{const d=dialog.current,show=Boolean(selected&&(detail||embedded&&loaded)&&!local.view);if(show&&d&&!d.open)d.showModal();else if(!show&&d?.open)d.close()},[selected,detail,loaded,local.view]);
- const close=()=>{setOpenRequest(false);setViewAftercare(false);setZoom(false);if(embedded){nav.close();return}setSelected(null);setActionError("")};
+ const close=()=>{setOpenRequest(false);setViewAftercare(false);setZoom(false);dialog.current?.close();nav.close()};
  const relatedOrder=(o:PurchaseOrder)=>nav.open({kind:"order",storeId:o.storeId,orderId:o.id});
  const resume=(o:PurchaseOrder)=>{const store=storeOf(o);if(!store||!o.supplyProductId||!o.supplySkuId){setActionError("采购关联商品或店铺不可用");return}if(o.fulfillmentSource!=="硕米优选"){setActionError("硕米自营支付接口待接入。");return}nav.open({kind:"market",intent:{orderId:o.id,storeId:o.storeId,productId:o.supplyProductId,skuId:o.supplySkuId,quantity:o.purchaseCost?.quantity??1,pendingPurchaseId:o.purchaseId,source:o.fulfillmentSource,org:organizationId,member:memberId,storeName:store.name,region:store.region,destinationCountry:store.region.replace(/站$/,""),orderAmount:o.amount,orderCreated:o.created}})};
  const changeStatus=async(o:PurchaseOrder,next:"已关闭"|"已完成")=>{

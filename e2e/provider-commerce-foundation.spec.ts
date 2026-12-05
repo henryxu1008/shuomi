@@ -487,6 +487,10 @@ test("store sales synchronize thirteen append-only source-backed purchase and af
  await expect(linkedHistory).toContainText("待退货");
  await linkedHistory.getByRole("button",{name:"关闭",exact:true}).click();
  await linked.getByRole("button",{name:"关闭",exact:true}).last().click();
+ await expect(linked).not.toBeVisible();
+ await expect(sale).not.toBeVisible();
+ await expect(page).toHaveURL(/store-orders/);
+ await expect(page.getByLabel("搜索订单")).toHaveValue("SIM-AFTERCARE-DEMO-RETURN");
  await page.reload();
  await expect.poll(async()=>(await read()).length).toBe(13);
  expect(await read()).toEqual(before);
@@ -500,7 +504,8 @@ test("store sales synchronize thirteen append-only source-backed purchase and af
   Object.assign(o,{stage:2,purchaseId:"SIM-PURCHASE-"+o.id,purchaseStatus:"待发货",purchaseCreatedAt:o.created,purchaseSupplier:"演示供货商 · 织造工厂",purchaseAmountCny:60.5,purchaseCost:{supplyPrice:28,inspection:1.2,packing:1.5,labeling:.8,freight:29,quantity:1,country:"美国",total:60.5,currency:"CNY"},purchasePayment:{id:"SIM-PURCHASE-"+o.id,method:"历史模拟采购",paidAt:o.created,amountCny:60.5,status:"模拟支付成功",demo:true}});
   localStorage.setItem(k,JSON.stringify(rows));
  },key);
- await page.reload();
+ // The linked purchase dialog no longer changes route. Navigate explicitly only for the separate purchase-list migration check.
+ await page.goto("/shuomi/#/workbench/store-purchases");
  const search=page.getByLabel("搜索采购记录");
  const dialog=page.getByRole("dialog",{name:"采购详情"});
  for(const suffix of ["01-002","01-005","01-008"]){
@@ -529,7 +534,8 @@ test("procurement submit and immediate payment are separate and keep the same pe
  test.setTimeout(90000);
  const base="/shuomi/#/workbench",key="shuomi:demo-orders:SM-ENT-000001:SIM-ADMIN-01",id1="SIM-APPAREL-ORDER-01-001",id2="SIM-APPAREL-ORDER-01-002";
  const read=(id:string)=>page.evaluate(({key,id})=>JSON.parse(localStorage.getItem(key)||"[]").find((o:{id:string})=>o.id===id),{key,id});
- const openSale=async(id:string,label:string)=>{await page.goto(base+"/store-orders");await page.getByLabel("搜索订单").fill(id);await page.getByRole("button",{name:"确认",exact:true}).click();await page.getByRole("row").filter({hasText:id}).getByRole("button",{name:label,exact:true}).click();return page.getByRole("dialog",{name:"优选商品详情"})};
+ await page.goto(base+"/store-orders");
+ const openSale=async(id:string,label:string)=>{await expect(page).toHaveURL(/store-orders/);await expect(page.locator("[data-commerce-dialog-host]")).toHaveCount(0);await page.getByLabel("搜索订单").fill(id);await page.getByRole("button",{name:"确认",exact:true}).click();await page.getByRole("row").filter({hasText:id}).getByRole("button",{name:label,exact:true}).click();return page.getByRole("dialog",{name:"优选商品详情"})};
  let product=await openSale(id1,"去采购");
  await expect(product.getByRole("button",{name:"提交采购",exact:true})).toBeVisible();
  await product.getByRole("button",{name:"取消",exact:true}).click();
@@ -560,6 +566,9 @@ test("procurement submit and immediate payment are separate and keep the same pe
  await expect(detail).toContainText("待支付");
  expect((await read(id1)).purchaseId).toBe(before.purchaseId);
  expect((await read(id1)).purchaseCreatedAt).toBe(before.purchaseCreatedAt);
+ await detail.getByRole("button",{name:"关闭",exact:true}).click();
+ await expect(detail).not.toBeVisible();
+ await expect(page.getByLabel("搜索订单")).toHaveValue(id1);
  product=await openSale(id1,"去支付");
  await product.getByRole("button",{name:"继续支付",exact:true}).click();
  await pay.getByRole("button",{name:"模拟支付成功",exact:true}).click();
@@ -706,4 +715,16 @@ test("purchase detail opens associated sale in place and returns without resetti
  await expect(purchase).toBeVisible();
  await purchase.getByRole("button",{name:"关闭",exact:true}).click();
  await expect(search).toHaveValue(id);
+ // Closing a nested sale must dismiss the entire stack, not reopen the original purchase.
+ await page.getByRole("row").filter({hasText:id}).getByRole("button",{name:"查看详情",exact:true}).click();
+ await purchase.getByRole("button",{name:"查看订单",exact:true}).click();
+ await order.getByRole("button",{name:"关闭",exact:true}).first().click();
+ await expect(order).not.toBeVisible();
+ await expect(purchase).not.toBeVisible();
+ await expect(page.locator("[data-commerce-dialog-host]")).toHaveCount(0);
+ await expect(page).toHaveURL(/store-purchases/);
+ await expect(search).toHaveValue(id);
+ await search.fill("SIM-PURCHASE-SIM-AFTERCARE-DEMO-SHIP");
+ await page.getByRole("button",{name:"确认",exact:true}).click();
+ await expect(page.getByRole("row").filter({hasText:"SIM-PURCHASE-SIM-AFTERCARE-DEMO-SHIP"})).toBeVisible();
 });

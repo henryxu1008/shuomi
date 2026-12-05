@@ -106,8 +106,8 @@ export function ShowcaseOrderDemo({organizationId,memberId,stores,onStores,onPur
  const procurementStatus=(o:Order)=>fulfillment(o).purchaseStatus;
  const orderStatus=(o:Order)=>fulfillment(o).status;
  const rootRecord=orders.find(o=>o.id===selected);
- const local=useCommerceNavigation(rootRecord?{kind:"order",storeId:rootRecord.storeId,orderId:rootRecord.id}:undefined),nav=embedded?.navigation??local.navigation;
- const closeDetail=()=>{if(embedded){nav.close();return}setSelected(null);setShipping(false)};
+ const local=useCommerceNavigation(rootRecord?{kind:"order",storeId:rootRecord.storeId,orderId:rootRecord.id}:undefined,()=>{setSelected(null);setShipping(false);setNotice("")}),nav=embedded?.navigation??local.navigation;
+ const closeDetail=()=>{ref.current?.close();nav.close()};
  const goPurchaseDetail=(o:Order)=>{if(o.purchaseId)nav.open({kind:"purchase",storeId:o.storeId,purchaseId:o.purchaseId})};
  useEffect(()=>{const refresh=()=>setOrders(readDemoOrders(organizationId,stores));refresh();if(!embedded)setSelected(null);window.addEventListener("shuomi:demo-orders-updated",refresh);window.addEventListener("storage",refresh);if(!embedded&&memberId==="admin"&&stores.some(s=>s.id==="SIM-ADMIN-01"&&s.ownerMemberId==="admin"&&!s.archived))void seedProcurementAftercareScenarios(organizationId,memberId).catch(e=>setNotice(e instanceof Error?e.message:"模拟订单同步失败"));return()=>{window.removeEventListener("shuomi:demo-orders-updated",refresh);window.removeEventListener("storage",refresh)}},[organizationId,memberId,allowed,scope]);
  const visible=allowed?orders.filter(o=>stores.some(s=>s.id===o.storeId)):[],scoped=visible.filter(o=>[o.id,o.name,o.sku].join(" ").toLowerCase().includes(search.toLowerCase())&&(sourceFilter==="全部来源"||supplyFor(organizationId,o).source===sourceFilter)),filtered=scoped.filter(o=>{const f=fulfillment(o);return filter==="全部状态"||filter==="履约异常"&&f.issues.length>0||f.status===filter}),record=visible.find(o=>o.id===selected&&(!embedded||embedded.view.kind==="order"&&o.storeId===embedded.view.storeId));

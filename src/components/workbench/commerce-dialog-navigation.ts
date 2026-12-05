@@ -5,7 +5,7 @@ export type CommerceView={kind:"order";storeId:string;orderId:string}|{kind:"pur
 export const commerceKey=(v:CommerceView)=>v.kind==="order"?v.kind+":"+v.storeId+":"+v.orderId:v.kind==="purchase"?v.kind+":"+v.storeId+":"+v.purchaseId:v.kind+":"+v.intent.storeId+":"+v.intent.orderId;
 export type CommerceNavigation={open:(v:CommerceView)=>void;complete:(v:CommerceView)=>void;back:()=>void;close:()=>void;canBack:boolean};
 export type EmbeddedCommerce={navigation:CommerceNavigation;view:CommerceView};
-export function useCommerceNavigation(root?:CommerceView){
+export function useCommerceNavigation(root?:CommerceView,onCloseRoot?:()=>void){
  const [stack,setStack]=useState<CommerceView[]>([]);
  const navigate=(view:CommerceView,replace:boolean)=>setStack(previous=>{
   if(root&&commerceKey(root)===commerceKey(view))return [];
@@ -14,6 +14,6 @@ export function useCommerceNavigation(root?:CommerceView){
   const next=replace?previous.slice(0,-1):previous;
   return [...next.slice(-2),view];
  });
- const navigation:CommerceNavigation={open:v=>navigate(v,false),complete:v=>navigate(v,true),back:()=>setStack(s=>s.slice(0,-1)),close:()=>setStack([]),canBack:stack.length>1||Boolean(root)};
+ const navigation:CommerceNavigation={open:v=>navigate(v,false),complete:v=>navigate(v,true),back:()=>setStack(s=>s.slice(0,-1)),close:()=>{setStack([]);onCloseRoot?.()},canBack:stack.length>1||Boolean(root)};
  return {view:stack.at(-1),navigation};
 }
