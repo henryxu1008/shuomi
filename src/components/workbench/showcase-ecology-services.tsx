@@ -28,7 +28,16 @@ const records: ServiceRecord[] = [
   { id: "SV-20260601", service: "店铺代运营", status: "已完成", progress: "本期运营成果已交付", updated: "2026-08-20 14:20", action: "查看成果", next: "可查看本期演示成果说明；真实交付资料须由服务方提供。" },
 ];
 
-const ECO_DEMO_KEY="shuomi:eco-demo-requests-v1";
+// Legacy v1 records are intentionally retained, not assigned to an unverified tenant.
+const ecoOrdersKey=(org:string,member:string)=>"shuomi:eco-demo-requests-v2:"+encodeURIComponent(org)+":"+encodeURIComponent(member);
+export const ecologyOrdersChanged="shuomi:ecology-orders-changed";
+function readScopedEcoOrders(org:string,member:string):ServiceRecord[]{
+ const value=readDemo<unknown>(ecoOrdersKey(org,member),[]);
+ return Array.isArray(value)?value.filter((r):r is ServiceRecord=>Boolean(r&&typeof r.id==="string"&&typeof r.service==="string"&&stages.includes(r.status)&&typeof r.updated==="string")):[];
+}
+export function readEcologyOrderMonitor(org:string,member:string){
+ return readScopedEcoOrders(org,member).map(r=>({id:r.id,status:r.status,updated:r.updated}));
+}
 const ECO_JOIN_KEY="shuomi:eco-demo-provider-v1";
 const stages:ServiceRecord["status"][]=["待确认","服务中","待验收","已完成"];
 const stageLabel=(status:ServiceRecord["status"])=>status==="待确认"?"等待确认需求":status==="服务中"?"正在办理服务":status==="待验收"?"交付成果待验收":"服务已完成";
@@ -86,7 +95,7 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
   const [serviceType, setServiceType] = useState("全部类型");
   const [order, setOrder] = useState("更新时间");
   const [dialog, setDialog] = useState<DialogState | null>(null);
-  const [extraRecords,setExtraRecords]=useState<ServiceRecord[]>(()=>readDemo(ECO_DEMO_KEY,[]));
+  const [extraRecords,setExtraRecords]=useState<ServiceRecord[]>(()=>readScopedEcoOrders(organizationId,memberId));
   const [requestDraft,setRequestDraft]=useState<RequestDraft>({region:"",details:"",contactName:"",contactWay:""});
   const [joinDraft,setJoinDraft]=useState<JoinDraft>({company:"",contact:"",category:"企业服务",region:"",description:""});
   const [joinRecord,setJoinRecord]=useState<JoinRecord|null>(()=>readDemo(ECO_JOIN_KEY,null));
@@ -106,18 +115,18 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
   const marketServices=useMemo(()=>marketplaceServices(joinRecord),[joinRecord]);
   const [showExamples,setShowExamples]=useState(true);
   const allRecords=useMemo(()=>[...extraRecords,...(showExamples?records:[])],[extraRecords,showExamples]);
-  const saveRecords=(next:ServiceRecord[])=>{setExtraRecords(next);try{localStorage.setItem(ECO_DEMO_KEY,JSON.stringify(next))}catch{}};
+  const saveRecords=(next:ServiceRecord[])=>{try{localStorage.setItem(ecoOrdersKey(organizationId,memberId),JSON.stringify(next));setExtraRecords(next);window.dispatchEvent(new Event(ecologyOrdersChanged));return true}catch{return false}};
   const saveJoin=(next:JoinRecord)=>{setJoinRecord(next);try{localStorage.setItem(ECO_JOIN_KEY,JSON.stringify(next));window.dispatchEvent(new Event("shuomi:ecology-catalog-changed"))}catch{}};
   const createRequest=()=>{
     if(!dialog||dialog.kind!=="request"||!requestDraft.region.trim()||!requestDraft.details.trim()||!requestDraft.contactName.trim()||!requestDraft.contactWay.trim())return;
-    const now=new Date();const record:ServiceRecord={id:"DEMO-"+now.getTime(),service:dialog.service.name,status:"待确认",progress:stageLabel("待确认"),updated:now.toLocaleString("sv-SE").slice(0,16),action:"查看进度",next:"需求已保存，等待演示确认。",detail:requestDraft.details,contact:requestDraft.contactName+" · "+requestDraft.contactWay,region:requestDraft.region};
-    saveRecords([record,...extraRecords]);setRequestDraft({region:"",details:"",contactName:"",contactWay:""});setDialog({kind:"record",record});go("/mine");
+    const now=new Date();const record:ServiceRecord={id:"DEMO-"+crypto.randomUUID(),service:dialog.service.name,status:"待确认",progress:stageLabel("待确认"),updated:now.toLocaleString("sv-SE").slice(0,16),action:"查看进度",next:"需求已保存，等待演示确认。",detail:requestDraft.details,contact:requestDraft.contactName+" · "+requestDraft.contactWay,region:requestDraft.region};
+    if(!saveRecords([record,...readScopedEcoOrders(organizationId,memberId)]))return;setRequestDraft({region:"",details:"",contactName:"",contactWay:""});setDialog({kind:"record",record});go("/mine");
   };
   const advanceRecord=(record:ServiceRecord)=>{
     if(record.status==="已完成")return;
     const next=stages[Math.min(stages.length-1,stages.indexOf(record.status)+1)];
     const updated={...record,status:next,progress:stageLabel(next),updated:new Date().toLocaleString("sv-SE").slice(0,16),next:next==="已完成"?"演示服务已完成，可查看过程记录。":"进入下一阶段，可继续模拟办理进度。"};
-    saveRecords(extraRecords.map(r=>r.id===record.id?updated:r));setDialog({kind:"record",record:updated});
+    if(!saveRecords(readScopedEcoOrders(organizationId,memberId).map(r=>r.id===record.id?updated:r)))return;setDialog({kind:"record",record:updated});
   };
   const go = (route: string) => navigate("/workbench/services" + route + "?preview=1");
   const reset = () => {

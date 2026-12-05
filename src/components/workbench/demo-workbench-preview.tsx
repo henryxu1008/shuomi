@@ -8,6 +8,7 @@ import styles from "./demo-workbench-preview.module.css";
 import { plansDemoDisplay, plansDemoFacts } from "./plans-demo-facts";
 import {useDemoPurchases} from "./showcase-purchases";
 import {useAdminCommercialProjection} from "./admin-commercial-projection";
+import {useAdminOperationsProjection} from "./admin-operations-projection";
 import {formatMeterBytes,GIB} from "./showcase-meter-state";
 import {useDemoStoreBindings,countConsumedStorePeriods,countPoolConsumedStorePeriods,demoStoreServiceActive} from "./store-binding-demo";
 import {getDemoMembership} from "../../../showcase/demo-identity";
@@ -136,6 +137,7 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
   const {purchases:resourcePurchases,totals:resourceTotals,usage:metered,gross:resourceGross}=useDemoPurchases(organizationId);
   const organizationAdmin=memberId==="admin"||getDemoMembership({organizationId,memberId})?.role==="管理员";
   const bindingSummary=useDemoStoreBindings(organizationId,memberId,organizationAdmin);
+  useAdminOperationsProjection(organizationId,memberId,pathname,href=>router.push(href));
   useAdminCommercialProjection(organizationId,memberId,JSON.stringify([pathname,accountSuite.storeAllocations,accountSuite.pointAllocations,accountSuite.dataAllocations,accountSuite.allocations,bindingSummary.all.map(s=>[s.id,s.serviceExpiresAt,s.servicePeriods,s.serviceEvents,s.archived])]));
   const scopedBoundCount=organizationAdmin?bindingSummary.organizationCount:bindingSummary.visibleCount;
   const scopedBindingLabel=organizationAdmin?"本组织":"本人";
@@ -373,7 +375,7 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
   if (pathname === "/workbench/tools") return <ShowcaseToolHome navigate={router.push} />;
   if (pathname === "/workbench/tools/official" || pathname === "/workbench/tools/mine") return <ShowcaseToolMarket key={organizationId+"::"+memberId+"::"+pathname} pathname={pathname} navigate={router.push} organizationId={organizationId} memberId={memberId} />;
   if (pathname.startsWith("/workbench/tools/custom")) return <ShowcaseToolCustomization pathname={pathname} navigate={router.push} organizationId={organizationId} memberId={memberId} />;
-  if (pathname === "/workbench/services" || pathname === "/workbench/services/market" || pathname === "/workbench/services/mine" || pathname === "/workbench/services/join") return <ShowcaseEcologyServices pathname={pathname} navigate={router.push} organizationId={organizationId} memberId={memberId} />;
+  if (pathname === "/workbench/services" || pathname === "/workbench/services/market" || pathname === "/workbench/services/mine" || pathname === "/workbench/services/join") return <ShowcaseEcologyServices key={organizationId+"::"+memberId} pathname={pathname} navigate={router.push} organizationId={organizationId} memberId={memberId} />;
   if (pathname === "/workbench/listing") return <ListingOverview showTabs={false} navigate={onSectionSelect} tabNavigation={tabNavigation} />;
   if (pathname === "/workbench/listing/waiting") return <ShowcaseListingStage stage="waiting" organizationId={organizationId} memberId={memberId} tabNavigation={tabNavigation} />;
   if (pathname === "/workbench/listing/missing") return <ShowcaseListingStage stage="missing" organizationId={organizationId} memberId={memberId} tabNavigation={tabNavigation} />;
