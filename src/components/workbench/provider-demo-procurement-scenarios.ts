@@ -34,15 +34,27 @@ export async function seedProcurementAftercareScenarios(org:string,member:string
   const rows=JSON.parse(oldOrders||"[]") as Order[],cases=readAftercare({organizationId:org,memberId:member});
   if(!Array.isArray(rows)||rows.some(o=>!o||o.storeId!==e.store.id))throw Error("演示采购来源格式异常，未生成样本");
   const added:Order[]=[],addedCases:DemoCase[]=[];
-  const now=new Date().toISOString();
+  const clock=Date.now(),at=(minutesAgo:number)=>new Date(clock-minutesAgo*60000).toISOString(),now=at(0);
+  // Explicitly simulated chronology, not external platform timestamps.
   for(const [i,plan] of plans.entries()){
    const sku=e.product.skus[i%e.product.skus.length],id="SIM-AFTERCARE-DEMO-"+plan.code,purchaseId="SIM-PURCHASE-"+id;
    if(rows.some(r=>r.id===id||r.purchaseId===purchaseId)||cases.some(c=>c.id==="AF-DEMO-SCENARIO-"+plan.code||c.orderId===purchaseId))throw Error("演示编号已存在，保留现有记录，不重复生成");
    // The existing platform sale representation is one item per order.
    const cost=quotePurchase(e.product,sku.id,"美国",1),providerPurchase=fixedCatalogDemoSnapshot(org,member,e.product.id,sku.id,"美国",1);
    if(!cost||!providerPurchase)throw Error("演示商品报价不完整");
-   const paid=plan.status!=="待支付"&&plan.status!=="已关闭",shipped=plan.status==="运输中"||plan.status==="已完成";
-   const o:Order={id,storeId:e.store.id,productId:e.platformProductId,sku:sku.id,name:e.product.name,image:sku.images?.[0],origin:"shuomi",amount:e.plan.price,created:now,stage:plan.status==="已完成"?4:shipped?3:paid?2:0,fulfillmentSource:"硕米优选",supplyProductId:e.product.id,supplySkuId:sku.id,purchaseId,purchaseCreatedAt:now,purchaseStatus:plan.status,purchaseAmountCny:cost.total,purchaseCost:cost,purchaseSupplier:e.product.supplierName,providerPurchase,...(paid?{purchasePayment:{id:purchaseId,method:"支付宝" as const,paidAt:now,amountCny:cost.total,status:"模拟支付成功" as const,demo:true as const}}:{}),...(shipped?{carrier:"演示物流",trackingNumber:"SIM-OUTBOUND-"+plan.code,shippedAt:now,platformSync:"模拟同步成功" as const}:{}),...(plan.status==="已完成"?{purchaseCompletedAt:now}:{})};
+   // First simulate a sale of the existing listing and synchronize its
+   // platform order to the one canonical store order record. Then simulate
+   // procurement creation, payment, dispatch and receipt in sequence.
+   const sale:Order={id,storeId:e.store.id,productId:listing.platformProductId,sku:sku.id,name:e.product.name,image:sku.images?.[0],origin:"shuomi",amount:e.plan.price,created:at(180),stage:0,fulfillmentSource:"硕米优选",supplyProductId:e.product.id,supplySkuId:sku.id,demoSaleSync:{kind:"SHEIN_DEMO",listingReceiptId:e.receiptId,syncedAt:at(179)}};
+   let o:Order={...sale,purchaseId,purchaseCreatedAt:at(120),purchaseStatus:"待支付",purchaseAmountCny:cost.total,purchaseCost:cost,purchaseSupplier:e.product.supplierName,providerPurchase};
+   if(plan.status==="已关闭")o={...o,purchaseStatus:"已关闭"};
+   else if(plan.status!=="待支付"){
+    o={...o,stage:1,purchaseStatus:"待发货",purchasePayment:{id:purchaseId,method:"支付宝",paidAt:at(90),amountCny:cost.total,status:"模拟支付成功",demo:true}};
+    if(plan.status==="运输中"||plan.status==="已完成"){
+     o={...o,stage:3,purchaseStatus:"运输中",carrier:"演示物流",trackingNumber:"SIM-OUTBOUND-"+plan.code,shippedAt:at(60),platformSync:"模拟同步成功"};
+     if(plan.status==="已完成")o={...o,stage:4,purchaseStatus:"已完成",purchaseCompletedAt:at(30)};
+    }
+   }
    added.push(o);
    if(!plan.caseStatus)continue;
    const p=providerPurchase,deliveryFees:DeliveryFees={inspection:p.delivery.inspectionCents,packing:p.delivery.packingCents,labeling:p.delivery.labelingCents,freight:p.delivery.freightCents};
@@ -59,7 +71,7 @@ export async function seedProcurementAftercareScenarios(org:string,member:string
    let net=order;
    if(plan.caseStatus==="completed"){const result=recordRefundSuccess(order,c,"REFUND-DEMO-"+c.id,requestedCents+deliveryTotal(requestedDelivery));c=result.aftercare;net=result.order}
    if(c.status!==plan.caseStatus)throw Error("演示售后状态不一致");
-   addedCases.push({...c,source:{kind:"preferred",id:purchaseId,storeId:e.store.id,originalId:id},createdAt:now,snapshot:snapshot(net),...(c.tracking?{returnedAt:now}:{}),...(c.status==="completed"?{refundAt:now}:{})});
+   addedCases.push({...c,source:{kind:"preferred",id:purchaseId,storeId:e.store.id,originalId:id},createdAt:at(20),snapshot:snapshot(net),...(c.tracking?{returnedAt:at(15)}:{}),...(c.status==="completed"?{refundAt:now}:{})});
   }
   // Both stores are under their existing write locks; restore the old values on failure.
   try{localStorage.setItem(key,JSON.stringify([...rows,...added]));localStorage.setItem(aftercareKey,JSON.stringify([...cases,...addedCases]));localStorage.setItem(procurementDemoSeedKey,"1")}

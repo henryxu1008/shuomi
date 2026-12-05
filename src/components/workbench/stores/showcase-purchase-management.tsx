@@ -44,7 +44,7 @@ export function ShowcasePurchaseManagement({organizationId,memberId,administrato
    setRecords(rows);setLoaded(true);
   };
   refresh();window.addEventListener("shuomi:demo-orders-updated",refresh);window.addEventListener("storage",refresh);
-  if(administrator)void seedProcurementAftercareScenarios(organizationId,memberId).catch(e=>setActionError(e instanceof Error?e.message:"演示订单生成失败"));
+  if(administrator&&memberId==="admin")void seedProcurementAftercareScenarios(organizationId,memberId).catch(e=>setActionError(e instanceof Error?e.message:"演示订单生成失败"));
   return()=>{window.removeEventListener("shuomi:demo-orders-updated",refresh);window.removeEventListener("storage",refresh)};
  },[organizationId,memberId,administrator]);
  const storeOf=(o:PurchaseOrder)=>stores.find(s=>s.id===o.storeId);

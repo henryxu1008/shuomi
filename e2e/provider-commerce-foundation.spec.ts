@@ -445,16 +445,29 @@ test("repository apparel demonstration preserves the original 60.50 purchase whi
  }
 });
 
-test("purchase management initializes thirteen append-only source-backed demo scenarios",async({page,context})=>{
- await page.goto("/shuomi/#/workbench/store-purchases");
+test("store sales synchronize thirteen append-only source-backed purchase and aftercare scenarios",async({page,context})=>{
+ await page.goto("/shuomi/#/workbench/store-orders");
  const key="shuomi:demo-orders:SM-ENT-000001:SIM-ADMIN-01";
  const read=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]").filter((o:{id:string})=>o.id.startsWith("SIM-AFTERCARE-DEMO-")),key);
  await expect.poll(async()=>(await read()).length).toBe(13);
  const before=await read();
+ expect(before.every((o:{id:string;purchaseId:string;created:string;purchaseCreatedAt:string;demoSaleSync?:{kind:string;syncedAt:string};purchasePayment?:{paidAt:string};shippedAt?:string;purchaseCompletedAt?:string})=>o.purchaseId==="SIM-PURCHASE-"+o.id&&o.demoSaleSync?.kind==="SHEIN_DEMO"&&o.created<=o.demoSaleSync.syncedAt&&o.demoSaleSync.syncedAt<=o.purchaseCreatedAt&&(!o.purchasePayment||o.purchaseCreatedAt<=o.purchasePayment.paidAt)&&(!o.shippedAt||!!o.purchasePayment&&o.purchasePayment.paidAt<=o.shippedAt)&&(!o.purchaseCompletedAt||!!o.shippedAt&&o.shippedAt<=o.purchaseCompletedAt))).toBe(true);
  const cases=await page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:provider-aftercare-demo-v1:SM-ENT-000001:admin")||"[]").filter((c:{id:string})=>c.id.startsWith("AF-DEMO-SCENARIO-")));
  expect(cases).toHaveLength(8);
  expect(new Set(cases.map((c:{status:string})=>c.status)).size).toBe(7);
- expect(cases.every((c:{source:{id:string}})=>before.some((o:{purchaseId:string})=>o.purchaseId===c.source.id))).toBe(true);
+ expect(cases.every((c:{source:{id:string;originalId:string}})=>before.some((o:{purchaseId:string;id:string})=>o.purchaseId===c.source.id&&o.id===c.source.originalId))).toBe(true);
+ await page.getByLabel("搜索订单").fill("SIM-AFTERCARE-DEMO-RETURN");
+ await page.getByRole("button",{name:"确认",exact:true}).click();
+ const saleRow=page.getByRole("row").filter({hasText:"SIM-AFTERCARE-DEMO-RETURN"});
+ await saleRow.getByRole("button",{name:"查看详情"}).click();
+ const sale=page.getByRole("dialog",{name:"订单详情"});
+ await expect(sale).toContainText("SHEIN 模拟订单同步");
+ await expect(sale).toContainText("售后中");
+ await sale.getByRole("button",{name:"查看采购",exact:true}).click();
+ const linked=page.getByRole("dialog",{name:"采购详情"});
+ await expect(linked).toContainText("SIM-PURCHASE-SIM-AFTERCARE-DEMO-RETURN");
+ await expect(linked).toContainText("待退货");
+ await linked.getByRole("button",{name:"关闭",exact:true}).last().click();
  await page.reload();
  await expect.poll(async()=>(await read()).length).toBe(13);
  expect(await read()).toEqual(before);
