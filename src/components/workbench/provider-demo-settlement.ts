@@ -58,6 +58,7 @@ async function reconcile(scope:Scope){
    }catch(e){v.error=e instanceof Error?e.message:"结算指令失败"}
   }
   for(const kind of kinds){
+   try{
    const src=sources(scope,kind,v.terms[kind]);
    v.books[kind]=appendRefundAdjustments(v.books[kind],src,now);
    if(cmd?.kind===kind&&cmd.type==="close"&&!v.error){
@@ -65,6 +66,7 @@ async function reconcile(scope:Scope){
    }
    const pending=pendingSettlement(v.books[kind],src,now);
    v.positions[kind]=src.map(s=>({orderId:s.order.id,eligibleAt:s.order.eligibleAt,availableCents:pending.find(p=>p.orderId===s.order.id)?.amountCents??0,bookedCents:bookedFor(v.books[kind],s.order.id)}));
+   }catch(e){v.books[kind]=old.books[kind];v.positions[kind]=old.positions[kind];v.error="来源核验失败："+(e instanceof Error?e.message:"未知错误");}
   }
   v.command=undefined;
   if(!localStorage.getItem(settlementKey)||JSON.stringify(v)!==JSON.stringify(old)){localStorage.setItem(settlementKey,JSON.stringify(v));window.dispatchEvent(new Event(event))}
@@ -82,7 +84,7 @@ export function useSettlementReconcile(scope:Scope,enabled:boolean){
   const onStorage=(e:StorageEvent)=>{if(!e.key||e.key===settlementKey||e.key===aftercareKey||e.key.startsWith("shuomi:demo-orders:")||e.key.startsWith("shuomi:eco-demo-requests-v2:"))run()};
   const events=[aftercareChanged,ecologyRequestChanged,"shuomi:demo-orders-updated","focus"];
   events.forEach(e=>window.addEventListener(e,run));window.addEventListener("storage",onStorage);
-  const timer=window.setInterval(run,60000);run();
+  const timer=window.setInterval(run,2000);run();
   return()=>{events.forEach(e=>window.removeEventListener(e,run));window.removeEventListener("storage",onStorage);window.clearInterval(timer)};
  },[scope.organizationId,scope.memberId,enabled]);
 }

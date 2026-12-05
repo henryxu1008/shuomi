@@ -133,7 +133,10 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
    await settlementAdmin.goto("/shuomi/admin/#finance/settlement");
    await settlementAdmin.locator("#settleDays").fill("0");
    await settlementAdmin.locator("#settleNote").fill("验收专用：0天演示保障期");
+   await expect(settlementAdmin.locator("#settleDays")).toHaveValue("0");
+   await expect(settlementAdmin.locator("#settleNote")).toHaveValue("验收专用：0天演示保障期");
    await settlementAdmin.getByRole("button",{name:"确认演示协议"}).click();
+   await expect.poll(async()=>settlementAdmin.evaluate(()=>{const v=JSON.parse(localStorage.getItem("shuomi:provider-settlement-demo-v1:SM-ENT-000001:admin")||"null");return {days:v?.terms?.ecology?.days,note:v?.terms?.ecology?.note,error:v?.error??null,pending:!!v?.command}}),{timeout:15000}).toEqual({days:0,note:"验收专用：0天演示保障期",error:null,pending:false});
    await expect(settlementAdmin.getByText(/已确认演示协议/)).toBeVisible();
    await settlementAdmin.getByRole("button",{name:"确认本期模拟结算"}).click();
    await expect(settlementAdmin.locator("#tablearea")).toContainText("¥980.00");
