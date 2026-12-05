@@ -128,6 +128,22 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
   await expect(dialog).toContainText("已完成");
   const saved=await page.evaluate(id=>JSON.parse(localStorage.getItem("shuomi:eco-demo-requests-v2:SM-ENT-000001:admin")||"[]").find((r:{id:string})=>r.id===id),orderId);
   expect(saved.commerce).toMatchObject({id:orderId,paid:true,fulfillment:"completed",eligibleAt:null,price:{supplierCents:98000,customerCents:118100,platformDifferenceCents:20100},payment:{id:"PAY-DEMO-"+orderId,amountCents:118100,demo:true}});
+  const after=dialog.getByRole("region",{name:"订单售后"});
+  await after.getByRole("button",{name:"申请售后",exact:true}).click();
+  await expect(after.getByRole("option",{name:"退货退款"})).toHaveCount(0);
+  await after.getByLabel("申请退款金额（元）").fill("100");
+  await after.getByLabel("售后原因").fill("服务未满足约定");
+  await after.getByRole("button",{name:"提交售后申请"}).click();
+  await expect(after).toContainText("待供货商处理");
+  await workspace.getByRole("button",{name:"售后订单",exact:true}).click();
+  const afterRow=workspace.getByRole("row").filter({hasText:orderId});
+  await expect(afterRow).toContainText("待供货商处理");
+  await afterRow.getByRole("button",{name:"去处理"}).click();
+  const supplyAfter=workspace.getByRole("region",{name:"供货售后处理"});
+  await supplyAfter.getByLabel("处理说明").fill("提交平台审核");
+  await supplyAfter.getByRole("button",{name:"同意售后"}).click();
+  await expect(afterRow).toContainText("待平台审核");
+  await expect(after).toContainText("待平台审核");
  }finally{await supplier.close()}
  await dialog.getByRole("button",{name:"关闭",exact:true}).click();
  await nav.getByRole("link",{name:"我的供应",exact:true}).click();

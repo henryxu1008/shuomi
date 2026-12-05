@@ -2,6 +2,7 @@
 import {submitDemoReview,useDemoReview,simulateDemoReviewDecision,readDemoReview} from "./admin-demo-review";
 import {makeDemoProviderQuote,readDemoProviderSale,readDemoProviderPrice,providerPricingChanged} from "./provider-demo-pricing";
 import type {CommerceOrder} from "@/lib/workbench/provider-commerce";
+import {DemoAftercarePanel} from "./provider-demo-aftercare-panel";
 import {useAdminDemoReleases,type AdminDemoRelease} from "./admin-demo-catalog";
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -382,7 +383,7 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
       {dialog.record.detail?<div className={styles.requestIntro}><strong>申请信息</strong><p>{dialog.record.region} · {dialog.record.detail}</p><small>{dialog.record.contact}</small></div>:null}
       {dialog.record.commerce&&<div className={styles.requestIntro}><strong>成交价：¥{(dialog.record.commerce.price.customerCents/100).toFixed(2)}</strong><p>{validDemoPayment(dialog.record)?"模拟支付成功 · "+dialog.record.commerce.payment?.id:"待模拟支付"}</p></div>}
       {commerceError&&<p role="alert">{commerceError}</p>}
-      <p className={styles.demoHint}>本地模拟流程，不代表真实服务商已受理或实际完成交付。</p>
+      {validDemoPayment(dialog.record)&&<DemoAftercarePanel key={dialog.record.id} organizationId={organizationId} memberId={memberId} source={{kind:"ecology",id:dialog.record.id}} actor="buyer"/>}<p className={styles.demoHint}>本地模拟流程，不代表真实服务商已受理或实际完成交付。</p>
       <footer className={styles.dialogActions}><button type="button" onClick={()=>setDialog(null)}>关闭</button>{dialog.record.commerce?dialog.record.status==="待支付"?<button type="button" className={styles.primary} disabled={commerceBusy} onClick={()=>void buyerAction(dialog.record,"pay")}>模拟支付成功</button>:dialog.record.status==="待验收"?<button type="button" className={styles.primary} disabled={commerceBusy} onClick={()=>void buyerAction(dialog.record,"accept")}>确认验收（演示）</button>:null:dialog.record.id.startsWith("DEMO-")&&dialog.record.status!=="已完成"?<button type="button" className={styles.primary} disabled={commerceBusy} onClick={()=>void advanceRecord(dialog.record)}>模拟推进至下一阶段</button>:null}</footer>
     </AccessibleDialog>}
     {dialog?.kind==="join" && <AccessibleDialog key={"join:"+dialog.tab} title="申请加入 · 入驻资料" onClose={()=>setDialog(null)}>
