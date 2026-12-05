@@ -619,3 +619,44 @@ test("buyer refund amount is read-only, derives from supplier service execution 
   await expect(sd.getByRole("button",{name:"确认服务进度（演示）"})).toHaveCount(0);
  }finally{await seller.close()}
 });
+
+test("order fulfillment status cards, supplier shipping and retry use the same record",async({page,context})=>{
+ test.setTimeout(90000);
+ const base="/shuomi/#/workbench",key="shuomi:demo-orders:SM-ENT-000001:SIM-ADMIN-01",saleId="SIM-AFTERCARE-DEMO-SHIP",purchaseId="SIM-PURCHASE-"+saleId;
+ await page.goto(base+"/store-orders");
+ const search=page.getByLabel("搜索订单");
+ await search.fill(saleId);await page.getByRole("button",{name:"确认",exact:true}).click();
+ const row=page.getByRole("row").filter({hasText:saleId}),cards=page.getByRole("region",{name:"订单状态统计"});
+ await expect(cards.getByRole("button")).toHaveCount(9);
+ await expect(row).toContainText("待发货");
+ await cards.getByRole("button",{name:/待发货/}).click();await expect(row).toBeVisible();
+ await cards.getByRole("button",{name:/运输中/}).click();await expect(row).toHaveCount(0);
+ await cards.getByRole("button",{name:/全部订单/}).click();
+ const supplier=await context.newPage();
+ try{
+  await supplier.goto(base+"/store-purchases");await supplier.goto(base+"/my-supply");
+  const srow=supplier.locator("[data-my-supply]").getByRole("row").filter({hasText:purchaseId});
+  await srow.getByRole("button",{name:"去发货"}).click();
+  const sd=supplier.getByRole("dialog",{name:"供应记录详情"});
+  await sd.getByLabel("物流商",{exact:true}).fill("演示联动物流");
+  await sd.getByLabel("运单号",{exact:true}).fill("SIM-SYNC-ORDER-01");
+  await sd.getByRole("button",{name:"确认发货（演示）"}).click();
+  await expect(row).toContainText("运输中");
+  await expect(row.getByRole("button")).toHaveCount(2);
+  await expect(row.getByRole("button",{name:"查看物流"})).toHaveCount(0);
+  await row.getByRole("button",{name:"查看详情"}).click();
+  const detail=page.getByRole("dialog",{name:"订单详情"});
+  await expect(detail).toContainText("SIM-SYNC-ORDER-01");
+  await expect(detail).toContainText("模拟同步成功");
+  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
+  await page.evaluate(({key,saleId})=>{const rows=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify(rows.map((o:{id:string})=>o.id===saleId?{...o,platformSync:"模拟同步失败"}:o)));window.dispatchEvent(new Event("shuomi:demo-orders-updated"))},{key,saleId});
+  await cards.getByRole("button",{name:/履约异常/}).click();
+  await expect(row).toContainText("运输中");
+  await expect(row).toContainText("同步异常");
+  await row.getByRole("button",{name:"去处理",exact:true}).click();
+  await detail.getByRole("button",{name:"重新同步",exact:true}).click();
+  await expect(detail).toContainText("模拟同步成功");
+  await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
+  await expect(row).toHaveCount(0);
+ }finally{await supplier.close()}
+});

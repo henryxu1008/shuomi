@@ -7,14 +7,15 @@ import styles from "./cockpit-preview.module.css";
 import { SeamlessEarthGlobe } from "./seamless-earth-globe";
 import {useDemoStoreBindings,demoStoreServiceActive} from "../store-binding-demo";
 import {getDemoMembership} from "../../../../showcase/demo-identity";
-import {readDemoOrders} from "../stores/showcase-order-demo";
+import {readDemoOrders,deriveOrderFulfillment} from "../stores/showcase-order-demo";
+import {useDemoAftercare} from "../provider-demo-aftercare";
 import {readShowcaseTaskCenterTasks} from "../showcase-task-center";
 import {businessSourceEvents} from "../project-business-source";
 import {readShowcaseUploadTasks,showcaseUploadTasksEvent} from "../listing/showcase-upload-tasks";
 import {deriveLiveRisks} from "./showcase-live-risks";
 import {readPreviewProjects} from "../showcase-project-data";
 import type {DemoGoal} from "../showcase-goal-form";
-import {purchaseStatusOf} from "../showcase-procurement-model";
+
 import {WorkbenchDateRange} from "../workbench-date-picker";
 import {demoTraffic,localDay,orderCnyCents,formatDemoGmv,summarizeTraffic,demoRateNote} from "./showcase-traffic-metrics";
 
@@ -68,6 +69,7 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
   const storeScope=bindings.visible.filter(s=>!s.archived&&matchesStore({...s,site:s.region}));
   const storeRestricted=activeFilters.platform!=="全部平台"||activeFilters.site!=="全部站点"||activeFilters.type!=="全部店铺类型"||Boolean(activeFilters.search.trim());
   const [ordersRevision,setOrdersRevision]=useState(0);
+ const fulfillmentCases=useDemoAftercare({organizationId,memberId});
   useEffect(()=>{
     const refresh=()=>setOrdersRevision(v=>v+1);
     window.addEventListener("focus",refresh);window.addEventListener("pageshow",refresh);window.addEventListener("storage",refresh);window.addEventListener("shuomi:demo-orders-updated",refresh);window.addEventListener(showcaseUploadTasksEvent,refresh);
@@ -117,13 +119,13 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
   for(const risk of risks.filter(r=>visibleIds.has(r.storeId)))attention.push({id:"risk:"+risk.id,name:risk.title+" · "+risk.store,description:risk.detail,category:"经营预警",tone:risk.level==="高风险"?"amber":"medium",label:risk.level,route:"/workbench/overview/alerts",select:{key:"shuomi:cockpit-advice-v1:"+organizationId+":"+memberId+":risk",value:risk.id}});
   for(const task of scopedTasks.filter(t=>["pending","revision","errors"].includes(t.state)))attention.push({id:"task:"+task.id,name:task.name,description:task.description,category:"任务待办",tone:task.state==="errors"?"amber":"pending",label:task.state==="errors"?"异常":task.state==="revision"?"待修改":"待确认",route:"/workbench/ai/tasks/"+(task.state==="errors"?"errors":"pending")+"?taskId="+encodeURIComponent(task.id)});
   for(const task of readShowcaseUploadTasks(organizationId,memberId).filter(t=>visibleIds.has(t.storeId)&&inPeriod(t.createdAt)&&["待补全","待审核","待平台提交"].includes(t.status)))attention.push({id:"listing:"+task.id,name:task.batchName+" · "+task.storeName,description:task.status+" · "+task.productCount+" 件商品",category:"刊登管理",tone:"pending",label:task.status,route:"/workbench/listing/"+(task.status==="待补全"?"missing":task.status==="待审核"?"review":"waiting")});
-  for(const order of scopedOrders.filter(o=>o.stage<3)){
-   const status=order.purchaseId?purchaseStatusOf(order):null;
-   if(status==="待支付"){attention.push({id:"purchase:"+order.purchaseId,name:order.name,description:order.id+" · 待支付",category:"采购管理",tone:"pending",label:"待支付",route:"/workbench/store-purchases",select:{key:"shuomi:purchase-detail:"+organizationId+":"+memberId,value:order.purchaseId!}});continue}
-   if(status&&status!=="已关闭")continue;
-   if(order.fulfillmentSource==="硕米自营")continue;
-   const label=order.fulfillmentSource==="硕米优选"?"待采购":"待发货";
-   attention.push({id:"order:"+order.id,name:order.name,description:order.id+" · "+label,category:"订单履约",tone:"pending",label,route:"/workbench/store-orders",select:{key:"shuomi:order-detail:"+organizationId+":"+memberId,value:JSON.stringify({id:order.id,storeId:order.storeId})}});
+  for(const order of scopedOrders){
+   const f=deriveOrderFulfillment(organizationId,memberId,order,fulfillmentCases);
+   const select={key:"shuomi:order-detail:"+organizationId+":"+memberId,value:JSON.stringify({id:order.id,storeId:order.storeId})};
+   if(f.issues.length){attention.push({id:"order:"+order.id,name:order.name,description:order.id+" · "+f.issues[0].reason,category:"订单履约",tone:"amber",label:f.issues[0].kind,route:"/workbench/store-orders",select});continue}
+   if(f.status==="待支付"&&order.purchaseId){attention.push({id:"purchase:"+order.purchaseId,name:order.name,description:order.id+" · 待支付",category:"采购管理",tone:"pending",label:"待支付",route:"/workbench/store-purchases",select:{key:"shuomi:purchase-detail:"+organizationId+":"+memberId,value:order.purchaseId}});continue}
+   if(!f.pending||f.status==="待发货"&&f.supply.source!=="商家自行供货")continue;
+   attention.push({id:"order:"+order.id,name:order.name,description:order.id+" · "+f.status,category:"订单履约",tone:"pending",label:f.status,route:"/workbench/store-orders",select});
   }
   const attentionRows=attention.filter(a=>attentionFilter==="全部"||a.category===attentionFilter).sort((a,b)=>["amber","medium","pending"].indexOf(a.tone)-["amber","medium","pending"].indexOf(b.tone));
   const riskShare=attention.length?Math.round(attention.filter(a=>a.tone!=="pending").length/attention.length*100):null;
