@@ -533,12 +533,21 @@ test("procurement submit and immediate payment are separate and keep the same pe
  let product=await openSale(id1,"去采购");
  await expect(product.getByRole("button",{name:"提交采购",exact:true})).toBeVisible();
  await product.getByRole("button",{name:"取消",exact:true}).click();
+ await expect(page).toHaveURL(/store-orders/);
+ await expect(page.getByLabel("搜索订单")).toHaveValue(id1);
  expect((await read(id1)).purchaseId).toBeUndefined();
  product=await openSale(id1,"去采购");
  await product.getByRole("button",{name:"提交采购",exact:true}).click();
  let detail=page.getByRole("dialog",{name:"采购详情"});
  await expect(detail).toBeVisible();
  await expect(detail).toContainText("待支付");
+ await expect(page).toHaveURL(/store-orders/);
+ await detail.getByRole("button",{name:"查看订单",exact:true}).click();
+ const linkedSale=page.getByRole("dialog",{name:"订单详情"});
+ await expect(linkedSale).toContainText(id1);
+ await linkedSale.getByRole("button",{name:"查看采购",exact:true}).click();
+ await expect(detail).toBeVisible();
+ await expect(page.locator("[data-commerce-dialog-host]")).toHaveCount(1);
  await expect(page.getByRole("dialog",{name:"扫码支付"})).toHaveCount(0);
  const before=await read(id1);expect(before.purchaseStatus).toBe("待支付");expect(before.purchasePayment).toBeUndefined();
  await detail.getByRole("button",{name:"去支付",exact:true}).click();
@@ -555,6 +564,10 @@ test("procurement submit and immediate payment are separate and keep the same pe
  await product.getByRole("button",{name:"继续支付",exact:true}).click();
  await pay.getByRole("button",{name:"模拟支付成功",exact:true}).click();
  await expect(detail).toContainText("待发货");
+ await expect(page).toHaveURL(/store-orders/);
+ await detail.getByRole("button",{name:"关闭",exact:true}).click();
+ await expect(page.getByLabel("搜索订单")).toHaveValue(id1);
+ await expect(page.getByRole("row").filter({hasText:id1})).toContainText("待发货");
  expect((await read(id1)).purchaseId).toBe(before.purchaseId);
  expect((await read(id1)).purchasePayment.amountCny).toBe(60.5);
  product=await openSale(id2,"去采购");
@@ -676,4 +689,21 @@ test("closed procurement metric reflects real records and filters using the exis
  await expect(page.getByRole("row").filter({hasText:"SIM-PURCHASE-SIM-AFTERCARE-DEMO-CANCEL"})).toContainText("已关闭");
  await closed.click();
  await expect(tabs.getByRole("button",{name:/全部采购/})).toHaveAttribute("aria-pressed","true");
+});
+
+test("purchase detail opens associated sale in place and returns without resetting filter",async({page})=>{
+ await page.goto("/shuomi/#/workbench/store-purchases");
+ const search=page.getByLabel("搜索采购记录"),id="SIM-PURCHASE-SIM-AFTERCARE-DEMO-RECEIPT";
+ await search.fill(id);await page.getByRole("button",{name:"确认",exact:true}).click();
+ await page.getByRole("row").filter({hasText:id}).getByRole("button",{name:"查看详情",exact:true}).click();
+ const purchase=page.getByRole("dialog",{name:"采购详情"});
+ await expect(purchase.getByRole("button",{name:"关闭",exact:true})).toHaveCount(1);
+ await purchase.getByRole("button",{name:"查看订单",exact:true}).click();
+ const order=page.getByRole("dialog",{name:"订单详情"});
+ await expect(order).toContainText("SIM-AFTERCARE-DEMO-RECEIPT");
+ await expect(page).toHaveURL(/store-purchases/);
+ await order.getByRole("button",{name:"返回上一级",exact:true}).click();
+ await expect(purchase).toBeVisible();
+ await purchase.getByRole("button",{name:"关闭",exact:true}).click();
+ await expect(search).toHaveValue(id);
 });

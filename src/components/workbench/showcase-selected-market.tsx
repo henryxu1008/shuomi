@@ -14,6 +14,9 @@ import {quoteProviderOrder} from "@/lib/workbench/provider-commerce";
 import {quotePurchase,fixedCatalogDemoSnapshot,initialPurchaseServices,type PurchaseFields,type ProviderPurchaseSnapshot} from "./showcase-procurement-model";
 import {getDemoMembership} from "../../../showcase/demo-identity";
 import css from "./showcase-selected-market.module.css";
+import {CommerceDialogHost} from "./commerce-dialog-host";
+import {useCommerceNavigation,type EmbeddedCommerce,type PurchaseIntent} from "./commerce-dialog-navigation";
+import storeCss from "./stores/showcase-store-center.module.css";
 
 const pagesize=8;
 const formatMoney=(value:number,currency:string)=>currency==="CNY"?"¥"+value.toFixed(2):currency+" "+value.toFixed(2);
@@ -77,9 +80,11 @@ export function ShowcaseOwnedMarket(){
  const items=releases.filter(x=>(x.name+" "+x.description+" "+x.fields.join(" ")).toLowerCase().includes(applied.toLowerCase()));
  return <main className={css.page} aria-label="硕米自营"><header className={css.header}><div><small>供应市场 / 硕米自营</small><h1>硕米自营</h1><p>查看平台发布的自营商品及供货资料。</p></div></header><section className={css.products}><div className={css.toolbar}><div><h2>自营商品目录</h2><p>共 {releases.length} 件已发布商品 · 本地演示</p></div></div><form className={css.search} onSubmit={e=>{e.preventDefault();setApplied(query.trim())}}><Search size={17}/><input aria-label="搜索自营商品" placeholder="搜索商品名称或关键词" value={query} onChange={e=>setQuery(e.target.value)}/><button type="submit">确定</button></form></section>{items.length?<PublishedSupplyCatalog items={items} kind="owned"/>:<div className={css.empty}><PackageSearch size={30}/><h3>{releases.length?"没有匹配商品":"暂无已发布自营商品"}</h3><p>在管理后台发布后同步显示商品资料。</p></div>}</main>
 }
-export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId:string;memberId:string}){
+export function ShowcaseSelectedMarket({organizationId,memberId,embedded}:{organizationId:string;memberId:string;embedded?:EmbeddedCommerce}){
  const router=useRouter();
  const releasedSelected=useAdminDemoReleases("selected");
+ const local=useCommerceNavigation(),nav=embedded?.navigation??local.navigation;
+ const intent=embedded?.view.kind==="market"?embedded.view.intent:null;
  const [revision,setRevision]=useState(0);
  const [query,setQuery]=useState(""),[appliedQuery,setAppliedQuery]=useState("");
  const [category,setCategory]=useState("全部类目"),[page,setPage]=useState(1);
@@ -105,7 +110,7 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
  const [batchName,setBatchName]=useState("硕米优选采集批次"),[batchId,setBatchId]=useState("");
  const [batches,setBatches]=useState<DemoCollectionBatch[]>([]);
  const [notice,setNotice]=useState(""),[error,setError]=useState("");
- const [purchase,setPurchase]=useState<{orderId:string;storeId:string;productId:string;skuId:string;quantity:number;source:string;org:string;member:string;storeName:string;region:string;destinationCountry:string;orderAmount:string;orderCreated:string;pendingPurchaseId?:string}|null>(null);
+ const [purchase,setPurchase]=useState<PurchaseIntent|null>(null);
  const [purchaseError,setPurchaseError]=useState("");
  const [purchaseBusy,setPurchaseBusy]=useState(false),purchaseBusyRef=useRef(false),paymentPurchaseId=useRef<string|null>(null);
  const [paymentOpen,setPaymentOpen]=useState(false),[paymentMethod,setPaymentMethod]=useState<"微信支付"|"支付宝">("微信支付"),[paymentExpires,setPaymentExpires]=useState(0),[paymentNow,setPaymentNow]=useState(0),[paymentError,setPaymentError]=useState("");
@@ -153,7 +158,8 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
   });
   return [...selectedCatalogFixtures,...own];
  },[owned,organizationId,memberId,revision]);
- useEffect(()=>{try{const k="shuomi:order-purchase:"+organizationId+":"+memberId;const raw=sessionStorage.getItem(k);if(!raw)return;const p=JSON.parse(raw);if(p.org!==organizationId||p.member!==memberId||p.source!=="硕米优选")return;const item=items.find(x=>x.id===p.productId&&x.skus.some(s=>s.id===p.skuId));if(!item){setNotice("订单关联的货盘商品或SKU已不可用，请核对供货来源。");sessionStorage.removeItem(k);return}const store=readDemoStoreBindings(organizationId).find(s=>s.id===p.storeId&&!s.archived&&(s.ownerMemberId===memberId||memberId==="admin"||getDemoMembership({organizationId,memberId})?.role==="管理员"));if(!store){setNotice("订单所属店铺不可访问。");sessionStorage.removeItem(k);return}const destinationCountry=store.region.replace(/站$/,"");setPurchase({...p,storeName:store.name,region:store.region,destinationCountry});setTargetCountry(destinationCountry);setPurchaseError("");setActive(item.id);setActiveSku(p.skuId);setPhotoIndex(0);setImageFailed(false);sessionStorage.removeItem(k)}catch{}},[organizationId,memberId,items]);
+ const initializedIntent=useRef(false);
+ useEffect(()=>{try{if(embedded&&initializedIntent.current)return;const k="shuomi:order-purchase:"+organizationId+":"+memberId;const raw=embedded?null:sessionStorage.getItem(k);if(!intent&&!raw)return;const p=intent??JSON.parse(raw!);if(embedded)initializedIntent.current=true;if(p.org!==organizationId||p.member!==memberId||p.source!=="硕米优选")return;const item=items.find(x=>x.id===p.productId&&x.skus.some(s=>s.id===p.skuId));if(!item){setNotice("订单关联的货盘商品或SKU已不可用，请核对供货来源。");if(!embedded)sessionStorage.removeItem(k);return}const store=readDemoStoreBindings(organizationId).find(s=>s.id===p.storeId&&!s.archived&&(s.ownerMemberId===memberId||memberId==="admin"||getDemoMembership({organizationId,memberId})?.role==="管理员"));if(!store){setNotice("订单所属店铺不可访问。");if(!embedded)sessionStorage.removeItem(k);return}const destinationCountry=store.region.replace(/站$/,"");setPurchase({...p,storeName:store.name,region:store.region,destinationCountry});setTargetCountry(destinationCountry);setPurchaseError("");setActive(item.id);setActiveSku(p.skuId);setPhotoIndex(0);setImageFailed(false);if(!embedded)sessionStorage.removeItem(k)}catch{setNotice("采购来源无法读取")}},[organizationId,memberId,items,intent,embedded]);
  const categories=["全部类目",...new Set(items.map(p=>p.category))];
  const origins=[...new Set(items.map(p=>p.warehouseCountry).filter((value):value is string=>Boolean(value)))].sort();
  const destinations=[...new Set(items.flatMap(p=>p.shipToCountries??[]))].sort();
@@ -242,7 +248,9 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
   return id;
   });
  };
- const openPurchaseRecord=(id:string)=>{sessionStorage.setItem("shuomi:purchase-detail:"+organizationId+":"+memberId,id);closePayment();paymentPurchaseId.current=null;setPurchase(null);setActive(null);router.push("/workbench/store-purchases?preview=1")};
+ const openPurchaseRecord=(id:string)=>{if(!purchase)return;const storeId=purchase.storeId;closePayment();paymentPurchaseId.current=null;setPurchase(null);setActive(null);nav.complete({kind:"purchase",storeId,purchaseId:id})};
+ const closeProduct=()=>{if(purchaseBusyRef.current)return;if(embedded){nav.back();return}setActive(null);setPurchase(null);setPurchaseError("")};
+ useEffect(()=>{if(!embedded||paymentOpen)return;const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!purchaseBusyRef.current){e.preventDefault();nav.back()}};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey)},[embedded,paymentOpen,nav]);
  const withPurchaseBusy=async(operation:()=>Promise<void>)=>{if(purchaseBusyRef.current)return;purchaseBusyRef.current=true;setPurchaseBusy(true);try{await operation()}finally{purchaseBusyRef.current=false;setPurchaseBusy(false)}};
  const submitProcurement=()=>withPurchaseBusy(async()=>{setPurchaseError("");try{const id=await persistPurchase(false,purchase?.pendingPurchaseId);openPurchaseRecord(id)}catch(e){setPurchaseError(e instanceof Error?e.message:"采购单创建失败")}});
  const beginPayment=()=>withPurchaseBusy(async()=>{setPurchaseError("");try{const id=await persistPurchase(false,purchase?.pendingPurchaseId);paymentPurchaseId.current=id;setPurchase(p=>p?{...p,pendingPurchaseId:id}:p);refreshPayment("微信支付");setPaymentOpen(true)}catch(e){setPurchaseError(e instanceof Error?e.message:"采购单创建失败")}});
@@ -268,8 +276,8 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
   const dismiss=(e:KeyboardEvent)=>{if(e.key==="Escape"){if(paymentOpen){deferPayment();return}setActive(null);setCollectOpen(false);setPurchase(null);setPurchaseError("")}};
   window.addEventListener("keydown",dismiss);return()=>window.removeEventListener("keydown",dismiss);
  },[active,collectOpen,paymentOpen]);
- return <main className={css.page} aria-label="硕米优选" data-selected-market="true" data-organization={organizationId}>
-  <header className={css.header}><div><small>供应市场 / 硕米优选</small><h1>硕米优选</h1><p>全球优质货源共享市场 · 现货、定制与 POD · 多仓供货 · 支持一件代发筛选</p></div><button type="button" onClick={()=>router.push("/workbench/supply/applications?preview=1")}>申请加入硕米优选</button></header>
+ return <div className={css.page+(embedded?" "+storeCss.commerceEmbedded:"")} aria-label="硕米优选" data-selected-market={embedded?undefined:"true"} data-organization={organizationId}>
+  {!embedded&&<><header className={css.header}><div><small>供应市场 / 硕米优选</small><h1>硕米优选</h1><p>全球优质货源共享市场 · 现货、定制与 POD · 多仓供货 · 支持一件代发筛选</p></div><button type="button" onClick={()=>router.push("/workbench/supply/applications?preview=1")}>申请加入硕米优选</button></header>
   <section className={css.metrics} aria-label="货盘概览">
    {[["货盘商品",items.length],["供应商数量",new Set(items.map(p=>p.supplierId)).size],["货源国家",origins.length],["可配送国家",destinations.length]].map(([label,value])=><div key={label} className={css.metric}><strong>{value}</strong><span>{label}</span></div>)}
   </section>
@@ -310,8 +318,9 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
   <PublishedSupplyCatalog kind="selected" items={releasedSelected.filter(item=>(item.name+" "+item.description+" "+item.fields.join(" ")).toLowerCase().includes(appliedQuery.toLowerCase())&&(supplyType==="全部"||item.fields[1]===supplyType)&&country==="全部货源"&&destination==="全部国家"&&category==="全部类目"&&!singleOnly&&!dropshipOnly)}/>
   {notice?<div className={css.notice} role="status"><CheckCircle2 size={18}/>{notice}<button type="button" onClick={()=>router.push("/workbench/data/mine?preview=1")}>前往我的数据</button></div>:null}
   {chosen.length?<div className={css.bulk}><span>已选择 {chosen.length} 件商品</span><button type="button" className={css.primary} onClick={()=>{setExcludedSkus([]);setTargetCountry("");setCollectOpen(true);setError("")}}>加入我的采集批次</button><button type="button" onClick={()=>setChosen([])}>取消选择</button></div>:null}
-  <p className={css.disclaimer}>本页为前端演示货盘。模拟审核、供应商、价格、库存和配送范围不代表真实认证；正式跨企业共享及供货交易须接入服务端权限、审核、库存和结算接口。当前只创建个人采集副本，不自动上架或采购。加入硕米优选不保证订单。</p>
-  {current&&!collectOpen?<div className={css.overlay} onMouseDown={e=>{if(e.target===e.currentTarget){setActive(null);setPurchase(null);setPurchaseError("")}}}><section className={css.modal} role="dialog" aria-modal="true" aria-label="优选商品详情"><header><h2>商品与供货信息</h2><button type="button" onClick={()=>{setActive(null);setPurchase(null);setPurchaseError("")}}>关闭</button></header>
+  <p className={css.disclaimer}>本页为前端演示货盘。模拟审核、供应商、价格、库存和配送范围不代表真实认证；正式跨企业共享及供货交易须接入服务端权限、审核、库存和结算接口。当前只创建个人采集副本，不自动上架或采购。加入硕米优选不保证订单。</p></>}
+  {embedded&&!current&&notice&&<div className={css.overlay}><section className={css.modal} role="dialog" aria-label="优选商品详情"><header><h2>采购信息</h2><button type="button" onClick={nav.back}>关闭</button></header><p role="alert">{notice}</p></section></div>}
+  {current&&!collectOpen?<div className={css.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)closeProduct()}}><section className={css.modal} role="dialog" aria-modal="true" aria-label="优选商品详情"><header><h2>商品与供货信息</h2><div>{embedded&&nav.canBack&&<button type="button" onClick={nav.back} disabled={purchaseBusy}>返回上一级</button>}<button type="button" onClick={closeProduct} disabled={purchaseBusy}>关闭</button></div></header>
    <div className={css.modalBody}><aside className={css.galleryColumn}>
     <div className={css.squareGallery} aria-label="商品图片轮播">
      {activePhoto&&!imageFailed?<a className={css.fullPhoto} href={activePhoto} target="_blank" rel="noreferrer" aria-label="查看商品原图"><img key={activePhoto} src={activePhoto} alt={current.name+" · "+(selectedSku?.label||"商品")+" · 图片 "+(photoIndex+1)} onError={()=>setImageFailed(true)}/></a>:<div className={css.emptySquare}><PackageSearch size={42}/><span>{skuPhotos.length?"图片暂不可用":"暂无商品图片"}</span></div>}
@@ -344,7 +353,7 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
     {!terms?.countries.length?<tr><td colSpan={4}>当前 SKU 可配送国家及物流报价待供应商提供</td></tr>:null}
     </tbody></table></div><p>运输时效不包含备货 / 出库时间；具体费用需按 SKU、数量、目的地邮编与计费重量核算。</p></section>
    {purchase&&purchase.productId===current.id?<section className={css.purchaseSummary} aria-label="关联订单及采购结算"><header><h3>关联订单</h3><span>订单信息自动关联 · 演示采购</span></header><div className={css.purchaseTable}><table><thead><tr><th>订单编号</th><th>所属店铺 / 站点</th><th>商品 / SKU</th><th>配送国家</th><th>数量</th><th>订单金额</th></tr></thead><tbody><tr><td>{purchase.orderId}</td><td>{purchase.storeName} · {purchase.region}</td><td>{current.name} · {selectedSku?.label}</td><td>{purchase.destinationCountry}</td><td>{purchase.quantity} 件</td><td>{purchase.orderAmount||"—"}</td></tr></tbody></table></div><div className={css.purchaseTotals} data-external-payment="true"><div><span>采购数量</span><strong>{purchase.quantity} 件</strong></div><div><span>本次采购应付</span><strong>{purchaseTotal===null?"待报价":formatMoney(purchaseTotal,"CNY")}</strong></div></div><small>{purchase.pendingPurchaseId?"该采购单已提交，可继续支付。":"提交采购后进入待支付，立即支付则同时打开扫码窗口。"} 支持微信或支付宝扫码支付，不使用企业钱包。当前为演示流程，不产生真实支付。</small>{purchaseError?<p role="alert">{purchaseError}</p>:null}</section>:null}
-   <footer><button type="button" onClick={()=>{setActive(null);setPurchase(null);setPurchaseError("")}}>取消</button>{purchase&&purchase.productId===current.id?<>{!purchase.pendingPurchaseId&&<button type="button" disabled={purchaseBusy||selectedSku?.id!==purchase.skuId||!selectedSku||(terms?.moq??current.moq)>purchase.quantity||selectedSku.stock<purchase.quantity||purchaseTotal===null||purchaseTotal<=0} onClick={submitProcurement}>提交采购</button>}<button type="button" className={css.primary} disabled={purchaseBusy||selectedSku?.id!==purchase.skuId||!selectedSku||(terms?.moq??current.moq)>purchase.quantity||selectedSku.stock<purchase.quantity||purchaseTotal===null||purchaseTotal<=0} onClick={beginPayment}>{purchase.pendingPurchaseId?"继续支付":"立即支付"}</button></>:<button type="button" className={css.primary} onClick={()=>{setChosen([current.id]);setExcludedSkus([]);setCollectOpen(true);setError("")}}>加入采集批次</button>}</footer>
+   <footer><button type="button" onClick={closeProduct} disabled={purchaseBusy}>取消</button>{purchase&&purchase.productId===current.id?<>{!purchase.pendingPurchaseId&&<button type="button" disabled={purchaseBusy||selectedSku?.id!==purchase.skuId||!selectedSku||(terms?.moq??current.moq)>purchase.quantity||selectedSku.stock<purchase.quantity||purchaseTotal===null||purchaseTotal<=0} onClick={submitProcurement}>提交采购</button>}<button type="button" className={css.primary} disabled={purchaseBusy||selectedSku?.id!==purchase.skuId||!selectedSku||(terms?.moq??current.moq)>purchase.quantity||selectedSku.stock<purchase.quantity||purchaseTotal===null||purchaseTotal<=0} onClick={beginPayment}>{purchase.pendingPurchaseId?"继续支付":"立即支付"}</button></>:<button type="button" className={css.primary} onClick={()=>{setChosen([current.id]);setExcludedSkus([]);setCollectOpen(true);setError("")}}>加入采集批次</button>}</footer>
   </section></div>:null}
   {paymentOpen&&purchase&&purchaseTotal!==null?<dialog ref={paymentDialog} className={css.paymentDialog} aria-label="扫码支付" onCancel={e=>{e.preventDefault();deferPayment()}}><form onSubmit={e=>e.preventDefault()}><header><h2>确认支付</h2><button type="button" aria-label="关闭支付确认" disabled={purchaseBusy} onClick={deferPayment}>×</button></header><div className={css.paymentAmount}><span>本次采购应付</span><strong>{formatMoney(purchaseTotal,"CNY")}</strong><small>商品采购 · {purchase.quantity} 件</small></div><div className={css.paymentMethods}>{(["微信支付","支付宝"] as const).map(method=><button key={method} type="button" aria-pressed={method===paymentMethod} onClick={()=>refreshPayment(method)}><span style={{color:method==="微信支付"?"#07c160":"#1677ff"}}>●</span> {method}</button>)}</div><div className={css.paymentQr}><div className={css.paymentQrPreview}><QrCode size={112} color="#222"/><span>演示 · 不可扫码</span></div><strong>{paymentRemaining?"请使用"+paymentMethod+"扫码支付":"二维码已过期"}</strong><small>{paymentRemaining?"等待支付 · "+Math.floor(paymentRemaining/60)+":"+String(paymentRemaining%60).padStart(2,"0"):"请刷新二维码后重试"}</small><button type="button" onClick={()=>refreshPayment(paymentMethod)}>刷新二维码</button></div><small className={css.paymentHint}>尚未接入真实商户接口。以下按钮仅用于模拟第三方支付成功回调。</small>{paymentError?<p role="alert">{paymentError}</p>:null}<footer><button type="button" disabled={purchaseBusy} onClick={deferPayment}>稍后支付</button><button type="button" className={css.primary} disabled={purchaseBusy||!paymentRemaining} onClick={confirmPurchase}>模拟支付成功</button></footer></form></dialog>:null}
   {collectOpen?<div className={css.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setCollectOpen(false)}}><section className={css.modal} role="dialog" aria-modal="true" aria-label="加入我的采集批次">
@@ -369,5 +378,6 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
    {error?<p className={css.error} role="alert">{error}</p>:null}
    <footer><button type="button" onClick={()=>setCollectOpen(false)}>取消</button><button type="button" className={css.primary} onClick={submit}>确认加入</button></footer>
   </section></div>:null}
- </main>;
+ {!embedded&&local.view&&<CommerceDialogHost organizationId={organizationId} memberId={memberId} view={local.view} navigation={local.navigation}/>}
+ </div>;
 }
