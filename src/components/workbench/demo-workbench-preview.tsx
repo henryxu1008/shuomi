@@ -8,6 +8,7 @@ import styles from "./demo-workbench-preview.module.css";
 import { plansDemoDisplay, plansDemoFacts } from "./plans-demo-facts";
 import {useDemoPurchases} from "./showcase-purchases";
 import {useAdminCommercialProjection} from "./admin-commercial-projection";
+import {useAdminOperationsProjection} from "./admin-operations-projection";
 import {formatMeterBytes,GIB} from "./showcase-meter-state";
 import {useDemoStoreBindings,countConsumedStorePeriods,countPoolConsumedStorePeriods,demoStoreServiceActive} from "./store-binding-demo";
 import {getDemoMembership} from "../../../showcase/demo-identity";
@@ -137,6 +138,7 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
   const {purchases:resourcePurchases,totals:resourceTotals,usage:metered,gross:resourceGross}=useDemoPurchases(organizationId);
   const organizationAdmin=memberId==="admin"||getDemoMembership({organizationId,memberId})?.role==="管理员";
   const bindingSummary=useDemoStoreBindings(organizationId,memberId,organizationAdmin);
+  useAdminOperationsProjection(organizationId,memberId,pathname,href=>router.push(href));
   useAdminCommercialProjection(organizationId,memberId,JSON.stringify([pathname,accountSuite.storeAllocations,accountSuite.pointAllocations,accountSuite.dataAllocations,accountSuite.allocations,bindingSummary.all.map(s=>[s.id,s.serviceExpiresAt,s.servicePeriods,s.serviceEvents,s.archived])]));
   const scopedBoundCount=organizationAdmin?bindingSummary.organizationCount:bindingSummary.visibleCount;
   const scopedBindingLabel=organizationAdmin?"本组织":"本人";

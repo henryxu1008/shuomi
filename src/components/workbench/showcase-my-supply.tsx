@@ -3,6 +3,7 @@ import {useEffect,useState,useRef} from "react";
 import {Package,Truck,Clock3,Wallet,ClipboardCheck} from "lucide-react";
 import {readPreferredApplications,preferredApplicationChanged} from "./preferred-application-store";
 import {readApprovedEcologyProvider,readProviderDemoRequests,advanceProviderDemoRequest,ecologyProviderChanged,ecologyRequestChanged} from "./showcase-ecology-services";
+import {makeDemoProviderQuote,preferredDemoQuotes,projectDemoProviderQuotes,readDemoProviderSale,providerPricingChanged} from "./provider-demo-pricing";
 import styles from "./showcase-ecology-services.module.css";
 import css from "./showcase-my-supply.module.css";
 export const mySupplyPath="/workbench/my-supply";
@@ -20,12 +21,18 @@ export function useMySupply(scope:Scope){
  const [revision,setRevision]=useState(0);
  useEffect(()=>{
   const refresh=()=>setRevision(r=>r+1);
-  const events=[preferredApplicationChanged,ecologyProviderChanged,ecologyRequestChanged,"shuomi:admin-review-demo-changed","storage","focus"];
+  const events=[preferredApplicationChanged,ecologyProviderChanged,ecologyRequestChanged,providerPricingChanged,"shuomi:admin-review-demo-changed","storage","focus"];
   events.forEach(e=>window.addEventListener(e,refresh));refresh();
   return()=>events.forEach(e=>window.removeEventListener(e,refresh));
  },[organizationId,memberId]);
+ useEffect(()=>{
+  const data=readSupply({organizationId,memberId});
+  const quotes=preferredDemoQuotes(organizationId,memberId,data.preferred);
+  const ecology=data.ecology;
+  const q=ecology?makeDemoProviderQuote(organizationId,memberId,"ecology",ecology.applicationId,ecology.quoteItemId,ecology.price):null;
+  projectDemoProviderQuotes(q?[...quotes,q]:quotes);
+ },[organizationId,memberId,revision]);
  // Read on every render, including identity switches. Never retain another tenant's rows.
- void revision;
  return readSupply(scope);
 }
 export function ShowcaseMySupply({organizationId,memberId,navigate}:Scope&{navigate:(path:string)=>void}){
@@ -38,8 +45,9 @@ export function ShowcaseMySupply({organizationId,memberId,navigate}:Scope&{navig
  const [detail,setDetail]=useState<string|null>(null);
  const [error,setError]=useState("");
  const dialog=useRef<HTMLDialogElement>(null);
- const productRows=data.preferred.flatMap(r=>r.products.map(p=>({id:r.id+":"+p.sourceProductId,name:p.name,status:r.secondaryOptimization==="已完成"?"已入选":"待二次优化",price:Object.entries(r.supply.skuPrices??{}).filter(([k])=>k.startsWith(p.sourceProductId+":")).map(([,v])=>v.price).filter(Boolean).join(" / "),source:r.id,sku:p.sku})));
- const items=role==="preferred"?productRows:data.ecology?[{id:data.ecology.id,name:data.ecology.name,status:"已上线",price:data.ecology.price,source:data.ecology.id,sku:data.ecology.duration}]:[];
+ const quoted=preferredDemoQuotes(organizationId,memberId,data.preferred);
+ const productRows=data.preferred.flatMap(r=>r.products.map(p=>({id:r.id+":"+p.sourceProductId,name:p.name,status:r.secondaryOptimization!=="已完成"?"待二次优化":quoted.filter(q=>q.applicationId===r.id&&q.itemId.startsWith(p.sourceProductId+":")).length>0&&quoted.filter(q=>q.applicationId===r.id&&q.itemId.startsWith(p.sourceProductId+":")).every(q=>!!readDemoProviderSale(q))?"已入选":"待平台核价",price:Object.entries(r.supply.skuPrices??{}).filter(([k])=>k.startsWith(p.sourceProductId+":")).map(([,v])=>v.price).filter(Boolean).join(" / "),source:r.id,sku:p.sku})));
+ const items=role==="preferred"?productRows:data.ecology?[{id:data.ecology.id,name:data.ecology.name,status:readDemoProviderSale(makeDemoProviderQuote(organizationId,memberId,"ecology",data.ecology.applicationId,data.ecology.quoteItemId,data.ecology.price))?"已上线":"待平台核价",price:data.ecology.price,source:data.ecology.id,sku:data.ecology.duration}]:[];
  const orders=role==="ecology"?data.requests:[];
  const pending=orders.filter(r=>r.status==="待确认"||r.status==="服务中").length;
  const count=role==="preferred"?productRows.filter(r=>r.status==="待二次优化").length:pending;

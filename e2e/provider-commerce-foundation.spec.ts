@@ -32,7 +32,7 @@ test("provider commerce allocates platform-responsible refunds without deducting
  expect(settlementPosition({...next,paid:false},"2026-12-11T00:00:00Z",0).availableCents).toBe(0);
 });
 
-test("my supply remains hidden before onboarding and opens after verified ecology service approval",async({page})=>{
+test("my supply remains hidden before onboarding and opens after verified ecology service approval",async({page,context})=>{
  const base="/shuomi/#/workbench";
  await page.goto(base+"/my-supply");
  const nav=page.getByRole("navigation",{name:"工作台导航"});
@@ -67,6 +67,31 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
  await root.getByRole("button",{name:"上线服务",exact:true}).click();
  await expect(root.getByText("供应验收海外仓",{exact:true})).toBeVisible();
  await expect(root.getByText("¥ 980 / 次",{exact:true})).toBeVisible();
+ await expect(root.getByText("待平台核价",{exact:true})).toBeVisible();
+ const reviewId=await page.evaluate(()=>sessionStorage.getItem("shuomi:admin-review-demo-v1:current:providerReview"));
+ expect(reviewId).toBeTruthy();
+ await page.goto(base+"/services/market");
+ await expect(page.getByText("服务价待平台核定",{exact:true})).toBeVisible();
+ const admin=await context.newPage();
+ try{
+  await admin.goto("/shuomi/admin/#ecosystem/providerReview");
+  const row=admin.locator("#tablearea tr").filter({hasText:reviewId!});
+  await expect(row).toHaveCount(1);
+  await row.getByRole("button",{name:"查看",exact:true}).click();
+  await admin.getByRole("button",{name:"设置价格"}).click();
+  await admin.locator("#supplier-mode").selectOption("mixed");
+  await admin.locator("#supplier-rate").fill("20");
+  await admin.locator("#supplier-fixed").fill("5");
+  await expect(admin.locator("#supplier-preview")).toContainText("¥1181.00");
+  await admin.getByRole("button",{name:"确认核价",exact:true}).click();
+  await expect(admin.getByRole("dialog")).toContainText("已核价 ¥1181.00");
+  await expect(page.getByText("服务价：¥1181.00 / 次",{exact:true})).toBeVisible();
+  await expect(page.getByText("服务价格：¥ 980 / 次",{exact:true})).toHaveCount(0);
+ }finally{await admin.close()}
+ await nav.getByRole("link",{name:"我的供应",exact:true}).click();
+ await root.getByRole("button",{name:"上线服务",exact:true}).click();
+ await expect(root.getByText("¥ 980 / 次",{exact:true})).toBeVisible();
+ await expect(root.getByText("已上线",{exact:true})).toBeVisible();
  await page.reload();
  await expect(nav.getByRole("link",{name:"我的供应",exact:true})).toBeVisible();
  await root.getByRole("button",{name:"结算记录",exact:true}).click();
