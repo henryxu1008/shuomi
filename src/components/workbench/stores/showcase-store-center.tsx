@@ -404,22 +404,18 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
   </>:<>
    {route==="products"?<>
     <section className={css.metrics}>{[["已同步商品",allCachedProducts.length],["商家原有",cachedOriginCount("merchant")],["硕米刊登",cachedOriginCount("shuomi")],["已关联店铺",eligibleProductStores.length]].map(([title,val])=><article key={title}><span>{title}</span><strong>{val}</strong></article>)}</section>
-    <section className={css.panel} aria-label="店铺商品同步">
-     <header><h2>选择店铺与同步商品</h2><span>打开页面优先显示上次同步结果 · 仅手动同步获取平台最新数据</span></header>
+    <section className={css.panel+" "+css.compactProductSync} aria-label="店铺商品同步">
+     <header><h2>选择店铺与同步商品</h2><span>默认显示上次同步结果 · 手动同步获取最新数据</span></header>
      <div className={css.productSyncToolbar}>
-      <div className={css.productCurrentStore}><span>当前店铺</span><strong>{selectedProductStore?selectedProductStore.name+" · "+selectedProductStore.region:"暂无已绑定店铺"}</strong></div>
+      <div className={css.productCurrentStore}>{selectedProductStore?<><strong>{selectedProductStore.name}</strong><small>SHEIN · {selectedProductStore.region} · {selectedProductStore.type} · {selectedProductStore.owner||"未分配负责人"} · 平台店铺 ID：{selectedProductStore.platformStoreId}</small></>:<><strong>暂无已绑定店铺</strong><small>请先在「我的店铺」完成绑定。</small></>}</div>
+      {selectedProductStore&&<div className={css.productSyncCompactStatus}><strong>{!demoStoreServiceActive(selectedProductStore)?"服务已到期":selectedProductStore.connectionIssue?"连接需处理":"已绑定店铺"}</strong><small>最近商品同步：{lastProductSync?new Date(lastProductSync).toLocaleString("zh-CN",{hour12:false}):"从未成功同步"}</small></div>}
       <button type="button" disabled={!eligibleProductStores.length} onClick={openStorePicker}>选择店铺（{eligibleProductStores.length}）</button>
       <button type="button" className={css.productSyncPrimary} disabled={!selectedProductStore} onClick={()=>{if(!selectedProductStore?.platformStoreId)return;const existing=readStoreProductSnapshot(organizationId,selectedProductStore.id,selectedProductStore.platformStoreId);const demo=buildAdminStoreSyncDemo(organizationId,selectedProductStore.id,selectedProductStore.platformStoreId);if(demo&&(!existing||existing.simulated)){if(!demoStoreServiceActive(selectedProductStore)||selectedProductStore.connectionIssue){setProductSyncNotice("店铺服务已到期或连接异常，已保留上次同步记录。");return}try{saveVerifiedStoreProductSnapshot({...demo,syncedAt:new Date().toISOString(),rows:demo.rows.map(row=>existing?.rows.some(old=>old.platformProductId===row.platformProductId&&old.platformStatus==="模拟已下架")?{...row,platformStatus:"模拟已下架"}:row)});setProductSyncNotice("模拟同步成功：共 "+demo.rows.length+" 款商品，硕米刊登 "+demo.rows.filter(r=>r.origin==="shuomi").length+" 款、商家原有 "+demo.rows.filter(r=>r.origin==="merchant").length+" 款。未请求真实平台。")}catch{setProductSyncNotice("模拟同步保存失败，已保留原有记录。")}return}setProductSyncNotice("当前未接入 SHEIN 真实商品同步接口；已保存的历史商品不会被清空。")}}>同步商品</button>
       
      </div>
      
      {productSyncNotice?<p role="status" className={css.productSyncNotice}>{productSyncNotice}</p>:null}
-     <div className={css.productSyncStoreSummary}>
-      {selectedProductStore?[selectedProductStore].map(s=><div key={s.id} className={css.productSyncSelected}>
-       <div><strong>{s.name}</strong><small>SHEIN · {s.region} · {s.type} · {s.owner||"未分配负责人"}</small><small>平台店铺 ID：{s.platformStoreId}</small></div>
-       <div><strong>{!demoStoreServiceActive(s)?"服务已到期":s.connectionIssue?"连接需处理":"已绑定店铺"}</strong><small>最近商品同步：{productSnapshots.find(x=>x.store.id===s.id)?.snapshot.syncedAt?new Date(productSnapshots.find(x=>x.store.id===s.id)!.snapshot.syncedAt).toLocaleString("zh-CN",{hour12:false}):"从未成功同步"}</small></div>
-      </div>):<p>当前账号暂无可选择的已绑定店铺。请先在「我的店铺」完成绑定。</p>}
-     </div>
+
     </section>
     <section className={css.panel} aria-label="已同步商品与来源">
      <header><h2>店铺商品</h2><span>共 {cachedProducts.length} 条 · {lastProductSync?(productSnapshots.some(x=>x.snapshot.simulated)?"模拟同步：":"最近同步：")+new Date(lastProductSync).toLocaleString("zh-CN",{hour12:false}):"暂无已保存的同步记录"}</span></header>

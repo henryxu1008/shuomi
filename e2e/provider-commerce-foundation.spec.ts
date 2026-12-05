@@ -828,3 +828,23 @@ test("order fulfillment reuses the existing store switch dialog, preserves colum
  await expect(filter).toHaveValue("全部状态");
  await expect(cards.getByRole("button",{name:/全部订单/})).toHaveAttribute("aria-pressed","true");
 });
+
+ test("product sync card keeps store information and actions without duplicate store summary",async({page})=>{
+ await page.goto("/shuomi/#/workbench/store-products");
+ const panel=page.getByRole("region",{name:"店铺商品同步"});
+ await expect(panel.getByRole("heading",{name:"选择店铺与同步商品"})).toBeVisible();
+ await expect(panel.getByText("管理员演示店铺01",{exact:true})).toHaveCount(1);
+ await expect(panel.getByText(/平台店铺 ID：SIM-SHEIN-ADMIN-01/)).toBeVisible();
+ await expect(panel.getByText(/最近商品同步：/)).toBeVisible();
+ await expect(panel.getByRole("button",{name:"同步商品",exact:true})).toBeEnabled();
+ await panel.getByRole("button",{name:/选择店铺/}).click();
+ const picker=page.getByRole("dialog",{name:"选择已绑定店铺"});
+ await picker.getByLabel("搜索店铺名称或平台 ID").fill("SIM-SHEIN-ADMIN-02");
+ await picker.getByRole("button").filter({hasText:"平台 ID：SIM-SHEIN-ADMIN-02"}).click();
+ await expect(picker).not.toBeVisible();
+ await expect(panel.getByText("管理员演示店铺02",{exact:true})).toHaveCount(1);
+ await expect(panel.getByText(/平台店铺 ID：SIM-SHEIN-ADMIN-02/)).toBeVisible();
+ await panel.getByRole("button",{name:"同步商品",exact:true}).click();
+ await expect(panel.getByRole("status")).toContainText(/模拟同步成功|已保留上次同步记录/);
+ await expect(page).toHaveURL(/store-products/);
+});

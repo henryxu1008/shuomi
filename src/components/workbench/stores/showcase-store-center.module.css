@@ -766,3 +766,15 @@
 
 /* Detail-only hosts do not occupy layout space or mount a second business list. */
 .commerceHost,.commerceEmbedded{display:block!important;width:0!important;height:0!important;min-width:0!important;padding:0!important;margin:0!important;max-width:none!important}.commerceHost:empty{display:none!important}
+
+/* Only the product-sync panel: one compact information/action row, no nested card. */
+.page .compactProductSync{gap:10px;padding:16px 20px}
+.compactProductSync .productSyncToolbar{align-items:center;gap:12px;padding:0;flex-wrap:wrap}
+.compactProductSync .productCurrentStore{flex:1 1 320px;min-width:0;gap:5px}
+.compactProductSync .productCurrentStore small,.productSyncCompactStatus small{font-size:12px;color:var(--st-muted);line-height:1.5;overflow-wrap:anywhere}
+.productSyncCompactStatus{display:grid;gap:4px;margin-right:8px;min-width:0}
+.productSyncCompactStatus strong{font-size:13px;color:var(--st-text)}
+.compactProductSync .productSyncToolbar button{min-height:38px;padding:7px 12px}
+.compactProductSync .productSyncNotice{margin:0;padding:8px 10px}
+@media(max-width:850px){.compactProductSync .productCurrentStore{flex-basis:100%}.productSyncCompactStatus{flex:1 1 200px}}
+@media(max-width:560px){.page .compactProductSync{padding:12px}.productSyncCompactStatus{flex-basis:100%;margin-right:0}}
