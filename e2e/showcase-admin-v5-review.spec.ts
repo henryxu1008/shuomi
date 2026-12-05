@@ -1,0 +1,139 @@
+import {expect,test,type Page,type BrowserContext} from "@playwright/test";
+const base="/shuomi/#/workbench";
+const prefix="shuomi:admin-review-demo-v1:";
+async function decide(page:Page,context:BrowserContext,module:string,section:string,approved:boolean){
+ const id=await page.evaluate(({prefix,section})=>sessionStorage.getItem(prefix+"current:"+section),{prefix,section});
+ expect(id).toBeTruthy();
+ const admin=await context.newPage();
+ try{
+  await admin.goto("/shuomi/admin/#"+module+"/"+section);
+  const row=admin.locator("#tablearea tr").filter({hasText:id!});
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("待审核");
+  await row.getByRole("button",{name:"去审核"}).click();
+  if(!approved){await admin.locator("#reject").click();await expect(admin.locator("#reason")).toBeVisible();await expect(row).toContainText("待审核")}
+  await admin.locator("#reason").fill(approved?"验收通过":"验收：请补充资料");
+  await admin.locator(approved?"#approve":"#reject").click();
+  await expect(row).toContainText(approved?"审核通过":"已驳回");
+  await expect(row.getByRole("button",{name:"去审核"})).toHaveCount(0);
+  const data=await admin.evaluate(({prefix,section,id})=>JSON.parse(localStorage.getItem(prefix+section+":"+encodeURIComponent(id!))||"null"),{prefix,section,id});
+  expect(data.status).toBe(approved?"已通过":"未通过");
+  expect(Object.keys(data).sort()).toEqual(["schema","section","id","organizationId","memberId","status","createdAt","updatedAt","reviewNote"].sort());
+ }finally{await admin.close()}
+}
+test("V5 catalog request: backend rejection and resubmission",async({page,context})=>{
+ await page.goto(base+"/supply/catalogs/apply");
+ const root=page.locator('[data-catalog-apply]');
+ await root.getByRole("textbox",{name:/货盘名称/}).fill("验收货盘");
+ await root.getByRole("textbox",{name:/货盘网址/}).fill("https://example.com");
+ await root.getByRole("textbox",{name:/对接联系人/}).fill("验收 test@example.com");
+ await root.getByRole("textbox",{name:/主要商品类目/}).fill("家居");
+ await root.getByRole("button",{name:"提交对接申请"}).click();
+ await page.getByRole("button",{name:"关闭操作弹窗"}).click();
+ const firstId=await page.evaluate(p=>sessionStorage.getItem(p+"current:catalogReview"),prefix);
+ await decide(page,context,"supply","catalogReview",false);
+ await expect(root).toContainText("后台初审未通过");
+ await expect(root).toContainText("验收：请补充资料");
+ await root.getByRole("button",{name:"提交对接申请"}).click();
+ await page.getByRole("button",{name:"关闭操作弹窗"}).click();
+ await decide(page,context,"supply","catalogReview",true);
+ await expect(root).toContainText("后台初审通过");
+ const history=await page.evaluate(p=>Object.keys(localStorage).filter(k=>k.startsWith(p+"catalogReview:")).map(k=>JSON.parse(localStorage.getItem(k)!)),prefix);
+ expect(history).toHaveLength(2);
+ expect(history.find(r=>r.id===firstId)).toMatchObject({status:"未通过",reviewNote:"验收：请补充资料"});
+ expect(history.find(r=>r.id!==firstId)).toMatchObject({status:"已通过",reviewNote:"验收通过"});
+});
+for(const [kind,module,section] of [["tool","tools","toolCustom"],["agent","agents","agentCustom"]] as const){
+ test("V5 "+kind+" customization admin review",async({page,context})=>{
+  await page.goto(base+"/"+module+"/custom/new");
+  const root=page.locator(kind==="tool"?"[data-tool-custom-page]":"[data-agent-customization]");
+  await root.getByRole("textbox",{name:kind==="tool"?"工具需求名称":"需求名称",exact:true}).fill("验收需求");
+  if(kind==="tool")await root.getByRole("textbox",{name:"使用场景",exact:true}).fill("测试场景");
+  else await root.getByRole("combobox",{name:"主要使用场景"}).selectOption("商品与供应链管理");
+  await root.getByRole("textbox",{name:kind==="tool"?"工具功能与执行规则":"希望智能体完成什么？"}).fill("验收流程");
+  await root.getByRole("textbox",{name:"联系人",exact:true}).fill("验收联系人");
+  await root.getByRole("textbox",{name:"手机或微信",exact:true}).fill("test@example.com");
+  await root.getByRole("checkbox").check();
+  await root.getByRole("button",{name:"提交定制需求"}).click();
+  await page.getByRole("button",{name:"确认保存演示记录"}).click();
+  await expect(page).toHaveURL(/custom\/progress/);
+  await decide(page,context,module,section,true);
+  await root.getByRole("button",{name:"本地演示记录"}).click();
+  await expect(root).toContainText("后台初审通过");
+  await expect(root).toContainText("验收通过");
+ });
+}
+test("V5 provider review: rejection returns to supplement, approval requires agreement",async({page,context})=>{
+ await page.goto(base+"/services/join");
+ await page.getByRole("button",{name:"提交入驻申请",exact:true}).click();
+ const dialog=page.getByRole("dialog");
+ await dialog.getByRole("textbox",{name:/机构名称/}).fill("验收机构");
+ await dialog.getByRole("textbox",{name:/联系人及联系方式/}).fill("验收 test@example.com");
+ await dialog.getByRole("textbox",{name:/覆盖地区/}).fill("美国");
+ await dialog.getByRole("textbox",{name:/资质与服务能力说明/}).fill("演示服务能力");
+ await dialog.getByRole("button",{name:"提交入驻申请"}).click();
+ // The cross-tab write lock is asynchronous: wait for the actual committed request in the UI.
+ await expect(dialog.getByText(/后台审核编号：DEMO-/)).toBeVisible();
+ const firstId=await page.evaluate(p=>sessionStorage.getItem(p+"current:providerReview"),prefix);
+ expect(firstId).toBeTruthy();
+ await decide(page,context,"ecosystem","providerReview",false);
+ await expect(dialog).toContainText("待补充资料");
+ await dialog.getByRole("button",{name:"补充申请资料"}).click();
+ await dialog.getByRole("button",{name:"提交入驻申请"}).click();
+ await expect(dialog.getByText(/后台审核编号：DEMO-/)).toBeVisible();
+ await expect.poll(()=>page.evaluate(p=>sessionStorage.getItem(p+"current:providerReview"),prefix)).not.toBe(firstId);
+ await decide(page,context,"ecosystem","providerReview",true);
+ await expect(dialog).toContainText("审核通过");
+ await expect(dialog.getByRole("button",{name:"确认签署协议"})).toBeDisabled();
+ await expect(dialog).not.toContainText("已入驻");
+ const history=await page.evaluate(p=>Object.keys(localStorage).filter(k=>k.startsWith(p+"providerReview:")).map(k=>JSON.parse(localStorage.getItem(k)!)),prefix);
+ expect(history).toHaveLength(2);
+ expect(history.find(r=>r.id===firstId)).toMatchObject({status:"未通过",reviewNote:"验收：请补充资料"});
+ expect(history.find(r=>r.id!==firstId)).toMatchObject({status:"已通过",reviewNote:"验收通过"});
+});
+test("V5 enterprise review: admin decision updates original verification screen",async({page,context})=>{
+ await page.goto(base+"/account/profile/verification");
+ const root=page.locator('[data-account-profile-page="verification"]');
+ await root.getByRole("button",{name:"核对认证资料"}).click();
+ await expect(root).toContainText("待后台审核（演示）");
+ await expect(root.getByRole("button",{name:"核对认证资料"})).toBeDisabled();
+ await decide(page,context,"customers","verify",true);
+ await expect(root).toContainText("已认证（后台模拟）");
+ await expect(root).toContainText("验收通过");
+});
+
+
+test("V5 simultaneous tabs cannot create duplicate catalog requests or overwrite a decision",async({page,context})=>{
+ const other=await context.newPage(),admin1=await context.newPage(),admin2=await context.newPage();
+ try{
+  for(const client of [page,other]){
+   await client.goto(base+"/supply/catalogs/apply");
+   const root=client.locator("[data-catalog-apply]");
+   await root.getByRole("textbox",{name:/货盘名称/}).fill("并发验收货盘");
+   await root.getByRole("textbox",{name:/货盘网址/}).fill("https://example.com");
+   await root.getByRole("textbox",{name:/对接联系人/}).fill("验收 test@example.com");
+   await root.getByRole("textbox",{name:/主要商品类目/}).fill("家居");
+  }
+  await Promise.all([page,other].map(client=>client.locator("[data-catalog-apply]").getByRole("button",{name:"提交对接申请"}).click()));
+  await expect.poll(async()=>await page.evaluate(p=>Object.keys(localStorage).filter(k=>k.startsWith(p+"catalogReview:")).length,prefix)).toBe(1);
+  const id=await page.evaluate(p=>Object.keys(localStorage).filter(k=>k.startsWith(p+"catalogReview:")).map(k=>JSON.parse(localStorage.getItem(k)!).id)[0],prefix);
+  expect(id).toBeTruthy();
+  for(const admin of [admin1,admin2]){
+   await admin.goto("/shuomi/admin/#supply/catalogReview");
+   await admin.locator("#tablearea tr").filter({hasText:id}).getByRole("button",{name:"去审核"}).click();
+  }
+  await admin1.locator("#reason").fill("并发验收通过");
+  await admin2.locator("#reason").fill("并发验收驳回");
+  await Promise.all([admin1.locator("#approve").click(),admin2.locator("#reject").click()]);
+  const getDecision=()=>page.evaluate(({p,id})=>JSON.parse(localStorage.getItem(p+"catalogReview:"+encodeURIComponent(id))!),{p:prefix,id});
+  await expect.poll(async()=>(await getDecision()).status).not.toBe("待审核");
+  const winner=await getDecision();
+  expect(winner.reviewNote).toBe(winner.status==="已通过"?"并发验收通过":"并发验收驳回");
+  for(const admin of [admin1,admin2]){
+   const row=admin.locator("#tablearea tr").filter({hasText:id});
+   await expect(row).toContainText(winner.status==="已通过"?"审核通过":"已驳回");
+   await expect(row.getByRole("button",{name:"去审核"})).toHaveCount(0);
+  }
+  expect(await getDecision()).toEqual(winner);
+ }finally{await Promise.all([other,admin1,admin2].map(p=>p.close()))}
+});

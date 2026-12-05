@@ -1,5 +1,6 @@
 "use client";
 import type {ReactNode} from "react";
+import {submitDemoReview,useDemoReview,reviewStage} from "./admin-demo-review";
 import {useAdminDemoReleases,type AdminDemoRelease} from "./admin-demo-catalog";
 
 import { useEffect, useRef, useState } from "react";
@@ -541,6 +542,15 @@ function RoutePage({ page, pathname,organizationId,memberId,tabNavigation }: { p
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState("全部");
+  const catalogReview=useDemoReview("catalogReview",organizationId,memberId);
+  async function submitCatalogReview(form:HTMLFormElement){
+   if(!form.checkValidity()){form.reportValidity();return}
+   const data=new FormData(form);if(["catalogName","catalogWebsite","catalogContact","catalogCategory"].some(name=>!String(data.get(name)??"").trim()))return;
+   try{const row=await submitDemoReview("catalogReview",organizationId,memberId);if(row)setMessage("对接申请已保存到本地演示审核队列："+row.id);else setMessage("当前工作空间不支持后台联动演示。");}
+   catch(error){setMessage(error instanceof Error?error.message:"保存申请失败，请检查浏览器存储权限。");return}
+   submit("提交对接申请");
+  }
+
   const adminDataProducts=useAdminDemoReleases("dataProducts");
   const [adminDataDetail,setAdminDataDetail]=useState<AdminDemoRelease|null>(null);
   const [message, setMessage] = useState("");
@@ -667,7 +677,7 @@ function RoutePage({ page, pathname,organizationId,memberId,tabNavigation }: { p
        <div><span className={styles.catalogApplyEyebrow}>01 / 申请资料</span><h2>货盘基本资料</h2><p>填写货盘信息与联系方式，方便专员了解需求并讨论接入方案。</p></div>
        <span className={styles.catalogApplyTag}>基本信息</span>
       </header>
-      <form className={styles.catalogApplyForm} onSubmit={event=>{event.preventDefault();const form=event.currentTarget;if(!form.checkValidity()){form.reportValidity();return;}const data=new FormData(form);const required=["catalogName","catalogWebsite","catalogContact","catalogCategory"];if(required.some(name=>!String(data.get(name)??"").trim())){form.reportValidity();return;}submit("提交对接申请")}}>
+      <form className={styles.catalogApplyForm} onSubmit={event=>{event.preventDefault();submitCatalogReview(event.currentTarget)}}>
        <div className={styles.catalogApplyFields}>
         <label>货盘名称 <span aria-hidden="true">*</span><input name="catalogName" required maxLength={200} placeholder="请输入货盘或供应商名称" autoComplete="organization"/></label>
         <label>货盘网址 <span aria-hidden="true">*</span><input name="catalogWebsite" required type="url" maxLength={2048} placeholder="https://example.com" autoComplete="url"/></label>
@@ -678,9 +688,10 @@ function RoutePage({ page, pathname,organizationId,memberId,tabNavigation }: { p
         <span className={styles.catalogApplyNoteIcon} aria-hidden="true">¥</span>
         <div><strong>技术对接属于有偿服务</strong><p>提交资料后，由专员评估对接方式、费用和实施排期。确认方案后再安排技术接入。</p></div>
        </div>
+       {catalogReview&&<div className={styles.catalogApplyServiceNote}><div><strong>{reviewStage(catalogReview)}</strong><p>申请编号：{catalogReview.id}</p>{catalogReview.reviewNote&&<p>审核意见：{catalogReview.reviewNote}</p>}</div></div>}
        <footer className={styles.catalogApplyActions}>
         <p>本页为交互演示，提交按钮不会向服务器发送申请或产生费用。</p>
-        <button type="button" className={styles.primary} onClick={event=>{event.preventDefault();event.stopPropagation();const form=event.currentTarget.closest("form");if(!form)return;const required=Array.from(form.querySelectorAll<HTMLInputElement>("input[required]"));const incomplete=required.find(input=>!input.value.trim()||!input.checkValidity());if(incomplete){incomplete.focus();incomplete.reportValidity();return;}submit("提交对接申请");}}>提交对接申请</button>
+        <button type="button" className={styles.primary} onClick={event=>{event.preventDefault();event.stopPropagation();const form=event.currentTarget.closest("form");if(!form)return;const required=Array.from(form.querySelectorAll<HTMLInputElement>("input[required]"));const incomplete=required.find(input=>!input.value.trim()||!input.checkValidity());if(incomplete){incomplete.focus();incomplete.reportValidity();return;}submitCatalogReview(form);}}>提交对接申请</button>
        </footer>
       </form>
      </article>

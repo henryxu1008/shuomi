@@ -1,4 +1,5 @@
 "use client";
+import {submitDemoReview,useDemoReview,reviewStage} from "./admin-demo-review";
 
 import {useEffect,useRef,useState,type FormEvent} from "react";
 // Reuse the agent customization stylesheet so both customization pages stay visually identical.
@@ -18,7 +19,8 @@ function restore():ToolRequest|null{
  try{const raw=sessionStorage.getItem(storage);return raw?JSON.parse(raw) as ToolRequest:null}
  catch{return null}
 }
-export function ShowcaseToolCustomization({pathname,navigate}:{pathname:string;navigate:(href:string)=>void}){
+export function ShowcaseToolCustomization({pathname,navigate,organizationId,memberId}:{pathname:string;navigate:(href:string)=>void;organizationId:string;memberId:string}){
+ const review=useDemoReview("toolCustom",organizationId,memberId);
  const isNew=pathname.endsWith("/new"),isProgress=pathname.endsWith("/progress");
  const route=(suffix:string)=>navigate("/workbench/tools/custom"+suffix+"?preview=1");
  const [form,setForm]=useState<ToolRequest>({name:"",scenario:"",kind:"数据采集",description:"",contactName:"",contactMethod:""});
@@ -31,11 +33,11 @@ export function ShowcaseToolCustomization({pathname,navigate}:{pathname:string;n
   if(!form.name.trim()||!form.scenario.trim()||!form.description.trim()||!form.contactName.trim()||!form.contactMethod.trim()||!consent||fileError)return;
   setSaveError("");setDraft({...form});
  };
- const confirm=()=>{
+ const confirm=async()=>{
   if(!draft)return;
-  try{sessionStorage.setItem(storage,JSON.stringify(draft))}
+  try{await submitDemoReview("toolCustom",organizationId,memberId,()=>sessionStorage.setItem(storage,JSON.stringify(draft)))}
   catch{setSaveError("当前浏览器无法保存演示记录，请检查会话存储权限后重试。");return}
-  setSaved(draft);setDraft(null);setExample(false);route("/progress");
+  setSaved(restore());setDraft(null);setExample(false);route("/progress");
  };
  const activeTab=isNew?"submit":isProgress?"progress":"intro";
  const tabs=[
@@ -108,10 +110,10 @@ export function ShowcaseToolCustomization({pathname,navigate}:{pathname:string;n
     </aside>
    </section>:<section className={styles.progressPage}>
     <div className={styles.progressToolbar}><h2>需求记录</h2><p>查看示例办理状态，真实办理记录需要接入业务系统。</p><div><button type="button" aria-pressed={example} onClick={()=>setExample(true)}>查看示例</button><button type="button" aria-pressed={!example} onClick={()=>setExample(false)}>{saved?"本地演示记录":"暂无记录"}</button></div></div>
-    {example||saved?<><article className={styles.card}><span className={styles.demoLabel}>{example?"演示需求 · 非真实记录":"本地演示需求 · 未提交服务器"}</span><h3>{example?"商品数据采集与 ERP 自动同步工具":saved?.name}</h3><p>{example?"按既定条件采集数据，执行去重、筛选并定时同步到企业系统。":saved?.description}</p><small>工具类型：{example?"数据采集":saved?.kind} · 使用场景：{example?"商品与系统数据同步":saved?.scenario}</small></article>
+    {example||saved?<><article className={styles.card}><span className={styles.demoLabel}>{example?"演示需求 · 非真实记录":"本地演示需求 · 未提交服务器"}</span><h3>{example?"商品数据采集与 ERP 自动同步工具":saved?.name}</h3><p>{example?"按既定条件采集数据，执行去重、筛选并定时同步到企业系统。":saved?.description}</p>{!example&&review&&<p>申请编号：{review.id} · {review.status}{review.reviewNote&&<> · 审核意见：{review.reviewNote}</>}</p>}<small>工具类型：{example?"数据采集":saved?.kind} · 使用场景：{example?"商品与系统数据同步":saved?.scenario}</small></article>
      <div className={styles.split}>
-      <article className={styles.card}><h2>办理进度</h2><p>{example?"当前示例：技术评估":"本地演示：待正式提交"}</p><div className={styles.progressSteps}>{processSteps.map(([num,title,body],i)=><div key={num}><b>{num}</b><span><strong>{title}</strong><small>{body}</small></span><em>{example?(i===0?"已完成":i===1?"进行中":"待开始"):(i===0?"本地记录":"未开始")}</em></div>)}</div></article>
-      <aside className={styles.card}><h2>现在需要做什么</h2><div className={styles.sideSteps}><p><b>01</b>{example?"当前阶段：技术可行性评估":"当前阶段：尚未正式提交"}</p><p><b>02</b>整理业务流程、接口说明和授权要求。</p><p><b>03</b>评估后确认技术方案、报价和交付安排。</p></div></aside>
+      <article className={styles.card}><h2>办理进度</h2><p>{example?"当前示例：技术评估":reviewStage(review)}</p><div className={styles.progressSteps}>{processSteps.map(([num,title,body],i)=><div key={num}><b>{num}</b><span><strong>{title}</strong><small>{body}</small></span><em>{example?(i===0?"已完成":i===1?"进行中":"待开始"):(i===0?"本地记录":i===1&&review?review.status==="已通过"?"已完成":review.status==="未通过"?"未通过":"待审核":"未开始")}</em></div>)}</div></article>
+      <aside className={styles.card}><h2>现在需要做什么</h2><div className={styles.sideSteps}><p><b>01</b>{example?"当前阶段：技术可行性评估":reviewStage(review)}</p><p><b>02</b>整理业务流程、接口说明和授权要求。</p><p><b>03</b>评估后确认技术方案、报价和交付安排。</p></div></aside>
      </div>
     </>:<div className={styles.card}><h2>暂无记录</h2><p>当前浏览器尚未保存工具定制演示需求，你可以提交一个演示申请，或切换查看示例。</p><button type="button" className={styles.primary} onClick={()=>route("/new")}>提交新需求</button></div>}
    </section>}

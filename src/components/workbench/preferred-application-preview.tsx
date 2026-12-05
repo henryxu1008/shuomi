@@ -3,8 +3,8 @@ import {useEffect,useMemo,useState,type FormEvent} from "react";
 import {useRouter} from "next/navigation";
 import {BadgeCheck,ClipboardList,Database,Info,PackageCheck,Search,Star,Workflow,CheckCircle2} from "lucide-react";
 import {
- emptyPreferredSupply,preferredApplicationChanged,ownProductUpdated,optimizedDatasetsChanged,
- readPreferredCandidates,readPreferredApplications,submitPreferredDemoApplication,simulatePreferredReview,completePreferredSecondaryOptimizationDemo,
+ emptyPreferredSupply,preferredApplicationChanged,preferredReviewBridgePrefix,ownProductUpdated,optimizedDatasetsChanged,
+ readPreferredCandidates,readPreferredApplications,submitPreferredDemoApplicationLocked,simulatePreferredReviewLocked,completePreferredSecondaryOptimizationDemo,
  type PreferredApplicationRecord,type PreferredSupply,type PreferredCandidate
 } from "./preferred-application-store";
 import styles from "./preferred-application-preview.module.css";
@@ -54,7 +54,9 @@ export function PreferredApplicationPreview({pathname,organizationId="SM-ENT-000
    if(scope?.organizationId===organizationId&&scope?.memberId===memberId)setRevision(v=>v+1);
   };
   for(const name of [preferredApplicationChanged,ownProductUpdated,optimizedDatasetsChanged])window.addEventListener(name,refresh);
-  return()=>{for(const name of [preferredApplicationChanged,ownProductUpdated,optimizedDatasetsChanged])window.removeEventListener(name,refresh)};
+  const onStorage=(event:StorageEvent)=>{if(organizationId==="SM-ENT-000001"&&memberId==="admin"&&(event.key===null||event.key.startsWith(preferredReviewBridgePrefix)))setRevision(v=>v+1)};
+  window.addEventListener("storage",onStorage);
+  return()=>{for(const name of [preferredApplicationChanged,ownProductUpdated,optimizedDatasetsChanged])window.removeEventListener(name,refresh);window.removeEventListener("storage",onStorage)};
  },[organizationId,memberId]);
  useEffect(()=>{setView(pathname.endsWith("/progress")||pathname.endsWith("/records")?"records":"products")},[pathname]);
  useEffect(()=>{
@@ -107,7 +109,7 @@ export function PreferredApplicationPreview({pathname,organizationId="SM-ENT-000
   setEditSupplier(!profile?.name);setShowSkuPricing(true);
   setNotice("");setError("");setApplicationOpen(true);
  };
- const submit=(event:FormEvent<HTMLFormElement>)=>{
+ const submit=async(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
   try{
    const skuPrices:NonNullable<PreferredSupply["skuPrices"]>={};
@@ -123,7 +125,7 @@ export function PreferredApplicationPreview({pathname,organizationId="SM-ENT-000
     };
    }
    const total=Object.values(skuPrices).reduce((sum,v)=>sum+Math.max(0,Number(v.quantity)||0),0);
-   const record=submitPreferredDemoApplication(organizationId,memberId,chosen,{...supply,stock:String(total),skuPrices});
+   const record=await submitPreferredDemoApplicationLocked(organizationId,memberId,chosen,{...supply,stock:String(total),skuPrices});
    try{
     localStorage.setItem(supplierKey,JSON.stringify({name:supply.supplierName,contact:supply.supplierContact,phone:supply.supplierPhone,location:supply.supplierLocation,agreement:supply.supplierAgreement,status:"资料已提交·待后台审核"}));
     setSupplierSaved(true);
@@ -134,13 +136,13 @@ export function PreferredApplicationPreview({pathname,organizationId="SM-ENT-000
    }catch{/* Application record remains in scoped browser session; no backend onboarding claim. */}
    setApplicationOpen(false);setSelected([]);setSupply(emptyPreferredSupply);
    setView("records");setRecordFilter("全部状态");setRecordPage(1);setRecordDetail(record.id);
-   setNotice("演示申请 "+record.id+" 已保存为「待审核」，正式审批仍需平台后台完成。");setError("");
+   setNotice("演示申请 "+record.id+" 已保存为「待审核」，可在同浏览器的管理后台进行演示审核。正式审批仍需服务端授权。");setError("");
   }catch(e){setError(e instanceof Error?e.message:"申请校验未通过")}
  };
- const review=(decision:"已通过"|"未通过")=>{
+ const review=async(decision:"已通过"|"未通过")=>{
   if(!activeRecord)return;
   try{
-   simulatePreferredReview(organizationId,memberId,activeRecord.id,decision,reviewReason);
+   await simulatePreferredReviewLocked(organizationId,memberId,activeRecord.id,decision,reviewReason);
    setReviewReason("");setError("");
    setNotice(decision==="已通过"?"仅演示审核通过：待执行官方模板二次优化，完成后才展示到硕米优选。":"仅演示审核未通过：保留记录，可修改资料重新申请。");
   }catch(e){setError(e instanceof Error?e.message:"模拟审核失败")}

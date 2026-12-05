@@ -1,4 +1,5 @@
 "use client";
+import {submitDemoReview,useDemoReview} from "./admin-demo-review";
 
 import {useEffect,useState,type FormEvent} from "react";
 import {useRouter} from "next/navigation";
@@ -43,6 +44,8 @@ export function AccountProfilePreview({pathname,organizationId=tenant.id,memberI
  const [savedBusiness,setSavedBusiness]=useState<Business>(defaultBusiness);
  const [editingBusiness,setEditingBusiness]=useState(false);
  const [identityType,setIdentityType]=useState<"个人认证"|"企业认证">("企业认证");
+ const enterpriseReview=useDemoReview("verify",organizationId,memberId);
+ const enterpriseState=!enterpriseReview?"已认证（模拟）":enterpriseReview.status==="待审核"?"待后台审核（演示）":enterpriseReview.status==="已通过"?"已认证（后台模拟）":"审核未通过（演示）";
  const [notice,setNotice]=useState("");
  const [changeContact,setChangeContact]=useState<"更换手机号"|"更换邮箱"|"修改密码"|null>(null);
  const [security,setSecurity]=useState<Security>(defaultSecurity);
@@ -65,11 +68,14 @@ export function AccountProfilePreview({pathname,organizationId=tenant.id,memberI
    if(!["image/jpeg","image/png","application/pdf"].includes(f.type)){setNotice("请上传 JPG、PNG 或 PDF。");return;}
    setVerificationFiles(v=>({...v,[label]:f.name}));
  };
- const verify=(event:FormEvent<HTMLFormElement>)=>{
+ const verify=async(event:FormEvent<HTMLFormElement>)=>{
    event.preventDefault();
    if(!personal.name.trim()||!personal.id.trim()||!enterprise.name.trim()||!enterprise.credit.trim()||!enterprise.representative.trim()){setNotice("请填写完整的身份和企业资料。");return}
    try{localStorage.setItem(keys.verification,JSON.stringify({personal,enterprise}))}catch{setNotice("浏览器本地保存失败，本次资料未归档。");return}
-   setNotice("模拟认证资料已核对并保存；个人与企业审核视为通过，未发起真实认证。");
+   if(identityType==="企业认证"&&organizationId==="SM-ENT-000001"&&memberId==="admin"){
+    try{if(enterpriseReview?.status==="待审核"){setNotice("已有待审核的企业认证申请，请等待演示后台处理。");return}const row=await submitDemoReview("verify",organizationId,memberId);setNotice(row?"企业认证演示申请已提交后台审核，未发起真实认证："+row.id:"当前空间不支持演示审核。")}catch{setNotice("本地审核申请保存失败，请重试。")}return;
+   }
+   setNotice("模拟认证资料已核对并保存；未发起真实认证。");
  };
  const closeContact=()=>{setChangeContact(null);setSecurityDraft("");setSecurityConfirm("");setSecurityChecked(false);setSecurityError("")};
  const openSecurity=(action:"更换手机号"|"更换邮箱"|"修改密码")=>{setSecurityDraft("");setSecurityConfirm("");setSecurityChecked(false);setSecurityError("");setChangeContact(action)};
@@ -132,10 +138,10 @@ export function AccountProfilePreview({pathname,organizationId=tenant.id,memberI
    </>}
    {mode==="verification"&&<>
       <div className={styles.tabs} role="tablist" aria-label="主体认证类型">{(["个人认证","企业认证"] as const).map(v=><button role="tab" key={v} aria-selected={identityType===v} onClick={()=>{setIdentityType(v);setNotice("");setVerificationFiles({})}}>{v}</button>)}<span>{identityType==="个人认证"?"适用于个人账户主体认证":"适用于公司或其他企业主体认证"}</span></div>
-      <section className={styles.panel}><header className={styles.panelHeader}><div><h2>{identityType}</h2><p>认证流程：提交资料 · 信息审核 · 认证完成</p></div><span className={styles.success}>当前状态：已认证（模拟）</span></header>
+      <section className={styles.panel}><header className={styles.panelHeader}><div><h2>{identityType}</h2><p>认证流程：提交资料 · 信息审核 · 认证完成</p></div><span className={identityType==="企业认证"&&enterpriseReview?.status!=="已通过"&&enterpriseReview?"":styles.success}>当前状态：{identityType==="企业认证"?enterpriseState:"已认证（模拟）"}</span></header>
        <form onSubmit={verify} className={styles.verifyForm}><DemoNote>已入驻测试企业，以下为已认证的虚构资料，不是实际实名或工商核验结果。</DemoNote><h3>{identityType==="个人认证"?"个人身份信息":"企业主体信息"}</h3><p>{identityType==="个人认证"?"请确保身份信息与证件内容一致":"请确保企业名称、信用代码与营业执照一致"}</p>
        {identityType==="个人认证"?<><div className={styles.fields}><label>真实姓名<input autoComplete="off" required placeholder="请输入真实姓名" value={personal.name} onChange={e=>setPersonal(v=>({...v,name:e.target.value}))}/></label><label>身份证号码<input autoComplete="off" required placeholder="请输入身份证号码" value={personal.id} onChange={e=>setPersonal(v=>({...v,id:e.target.value}))}/></label></div><VerificationDocumentCard kind="identity" information={[["真实姓名",personal.name],["身份证号码",personal.id],["归档状态","已归档（模拟）"],["实名状态","已认证（模拟）"]]}/><p>个人身份归档信息已同步到演示档案；如需变更证件，可使用上方更换文件操作。</p></>:<><div className={styles.fields}><label>企业名称<input required value={enterprise.name} onChange={e=>setEnterprise(v=>({...v,name:e.target.value}))} placeholder="请输入营业执照上的企业名称"/></label><label>统一社会信用代码<input required value={enterprise.credit} onChange={e=>setEnterprise(v=>({...v,credit:e.target.value}))} placeholder="请输入统一社会信用代码"/></label><label>法定代表人<input required value={enterprise.representative} onChange={e=>setEnterprise(v=>({...v,representative:e.target.value}))} placeholder="请输入法定代表人姓名"/></label></div><dl className={styles.facts}>{[["企业类型",tenant.type],["注册资本",tenant.capital],["注册地址",tenant.address],["经营范围",tenant.scope],["营业期限",tenant.term]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><VerificationDocumentCard kind="business" information={[["企业名称",enterprise.name],["统一社会信用代码",enterprise.credit],["法定代表人",enterprise.representative],["企业类型",tenant.type],["注册资本",tenant.capital],["营业期限",tenant.term],["经营范围",tenant.scope]]}/><p>企业证照归档信息已同步到演示档案；如需变更证照，可使用上方更换文件操作。</p></>}
-       <footer className={styles.actions}><span>当前认证状态为模拟通过；文件更换与重新识别仅影响演示档案，不会发起真实后台审核。</span><button className={styles.primary} type="submit">核对认证资料</button></footer></form>
+       {identityType==="企业认证"&&enterpriseReview&&<div><p>审核编号：{enterpriseReview.id}</p>{enterpriseReview.reviewNote&&<p>审核意见：{enterpriseReview.reviewNote}</p>}</div>}<footer className={styles.actions}><span>仅演示审核状态，身份证件、信用代码及文件不进入共享审核队列，不会发起真实后台审核。</span><button className={styles.primary} type="submit" disabled={identityType==="企业认证"&&enterpriseReview?.status==="待审核"}>核对认证资料</button></footer></form>
       </section>
    </>}
    {notice&&<div role="status" className={styles.feedback}>{notice}<button onClick={()=>setNotice("")}>关闭</button></div>}

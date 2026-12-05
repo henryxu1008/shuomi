@@ -1,4 +1,5 @@
 "use client";
+import {submitDemoReview,useDemoReview,reviewStage} from "./admin-demo-review";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import styles from "./showcase-agent-customization.module.css";
@@ -6,7 +7,9 @@ import styles from "./showcase-agent-customization.module.css";
 type Submitted = { name: string; scenario: string; direction: string; description: string; contact: string };
 const STORAGE = "shuomi:showcase-agent-customization-demo";
 
-export function ShowcaseAgentCustomization({ pathname, navigate }: { pathname: string; navigate: (path: string) => void }) {
+export function ShowcaseAgentCustomization({ pathname, navigate,organizationId,memberId }: { pathname: string; navigate: (path: string) => void;organizationId:string;memberId:string }) {
+  const review=useDemoReview("agentCustom",organizationId,memberId);
+  const [saveError,setSaveError]=useState("");
   const [direction, setDirection] = useState("商品与供应链");
   const [consent, setConsent] = useState(false);
   const [files, setFiles] = useState<string[]>([]);
@@ -27,10 +30,10 @@ export function ShowcaseAgentCustomization({ pathname, navigate }: { pathname: s
     if (!consent || fileError || !data.name.trim() || !data.scenario.trim() || !data.description.trim() || !data.contact.trim()) return;
     setPending({ ...data, direction });
   }
-  function confirm() {
+  async function confirm() {
     if (!pending) return;
-    sessionStorage.setItem(STORAGE, JSON.stringify(pending));
-    setSaved(pending);
+    try{await submitDemoReview("agentCustom",organizationId,memberId,()=>sessionStorage.setItem(STORAGE,JSON.stringify(pending)));setSaveError("")}catch{setSaveError("无法保存演示需求，请检查浏览器存储权限。");return}
+    setSaved(JSON.parse(sessionStorage.getItem(STORAGE)||"null") as Submitted|null);
     setPending(null);
     setExample(false);
     route("/progress");
@@ -104,16 +107,17 @@ export function ShowcaseAgentCustomization({ pathname, navigate }: { pathname: s
     </section> : <section className={styles.progressPage}>
       <div className={styles.progressToolbar}><h2>需求记录</h2><p>查看示例办理状态，真实数据需要接入业务系统。</p><div><button type="button" aria-pressed={example} onClick={()=>setExample(true)}>查看示例</button><button type="button" aria-pressed={!example} onClick={()=>setExample(false)}>{saved?"本地演示记录":"暂无记录"}</button></div></div>
       {example || saved ? <>
-        <article className={styles.card}><span className={styles.demoLabel}>{example?"演示需求 · 非真实记录":"本地演示需求 · 未提交服务器"}</span><h3>{example?"商品资料智能处理与刊登辅助":saved?.name}</h3><p>{example?"按业务规则整理商品资料，辅助生成标准化刊登内容。":saved?.description}</p><small>定制方向：{example?"商品与供应链":saved?.direction}</small></article>
+        <article className={styles.card}><span className={styles.demoLabel}>{example?"演示需求 · 非真实记录":"本地演示需求 · 未提交服务器"}</span><h3>{example?"商品资料智能处理与刊登辅助":saved?.name}</h3><p>{example?"按业务规则整理商品资料，辅助生成标准化刊登内容。":saved?.description}</p>{!example&&review&&<p>申请编号：{review.id} · {review.status}{review.reviewNote&&<> · 审核意见：{review.reviewNote}</>}</p>}<small>定制方向：{example?"商品与供应链":saved?.direction}</small></article>
         <div className={styles.split}>
-          <article className={styles.card}><h2>办理进度</h2><p>{example?"当前示例：需求评估":"本地演示：待正式提交"}</p><div className={styles.progressSteps}>{[["01","需求提交","提交业务目标和基础信息"],["02","需求评估","核对业务场景、数据条件与开发范围"],["03","确认方案与报价","明确功能范围、交付周期和费用"],["04","开发测试与交付","完成方案实施、测试与使用交付"]].map(([num,title,body],i)=><div key={num}><b>{num}</b><span><strong>{title}</strong><small>{body}</small></span><em>{example?(i===0?"已完成":i===1?"进行中":"待开始"):(i===0?"本地记录":"未开始")}</em></div>)}</div></article>
-          <aside className={styles.card}><h2>现在需要做什么</h2><div className={styles.sideSteps}><p><b>01</b>{example?"当前阶段：需求评估":"当前阶段：尚未正式提交"}</p><p><b>02</b>你可以准备业务流程、规则说明与参考资料。</p><p><b>03</b>评估完成后，将确认方案、报价及交付安排。</p></div></aside>
+          <article className={styles.card}><h2>办理进度</h2><p>{example?"当前示例：需求评估":reviewStage(review)}</p><div className={styles.progressSteps}>{[["01","需求提交","提交业务目标和基础信息"],["02","需求评估","核对业务场景、数据条件与开发范围"],["03","确认方案与报价","明确功能范围、交付周期和费用"],["04","开发测试与交付","完成方案实施、测试与使用交付"]].map(([num,title,body],i)=><div key={num}><b>{num}</b><span><strong>{title}</strong><small>{body}</small></span><em>{example?(i===0?"已完成":i===1?"进行中":"待开始"):(i===0?"本地记录":i===1&&review?review.status==="已通过"?"已完成":review.status==="未通过"?"未通过":"待审核":"未开始")}</em></div>)}</div></article>
+          <aside className={styles.card}><h2>现在需要做什么</h2><div className={styles.sideSteps}><p><b>01</b>{example?"当前阶段：需求评估":reviewStage(review)}</p><p><b>02</b>你可以准备业务流程、规则说明与参考资料。</p><p><b>03</b>评估完成后，将确认方案、报价及交付安排。</p></div></aside>
         </div>
       </> : <div className={styles.card}><h2>暂无定制记录</h2><p>当前浏览器还没有本地演示需求；你可以提交一个演示申请，或切换查看示例。</p><button type="button" className={styles.primary} onClick={()=>route("/new")}>提交新需求</button></div>}
     </section>}
 
     </div>
 
+    {saveError&&<p role="alert">{saveError}</p>}
     {pending ? <ShowcaseCustomizationConfirm draft={pending} onCancel={() => setPending(null)} onConfirm={confirm} /> : null}
   </div>;
 }

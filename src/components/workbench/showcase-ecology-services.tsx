@@ -1,4 +1,5 @@
 "use client";
+import {submitDemoReview,useDemoReview,simulateDemoReviewDecision} from "./admin-demo-review";
 import {useAdminDemoReleases,type AdminDemoRelease} from "./admin-demo-catalog";
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -35,7 +36,7 @@ function readDemo<T>(key:string,fallback:T):T{if(typeof window==="undefined")ret
 type RequestDraft={region:string;details:string;contactName:string;contactWay:string};
 type JoinDraft={company:string;contact:string;category:string;region:string;description:string};
 type JoinStatus="待审核"|"待补充资料"|"审核通过"|"已签署"|"服务待审核"|"已入驻";
-type JoinRecord=JoinDraft&{id:string;status:JoinStatus;subjectType?:string;subjectVerified?:boolean;documents?:string[];reviewNote?:string;agreementAt?:string;offer?:{name:string;price:string;duration:string;description:string}};
+type JoinRecord=JoinDraft&{id:string;bridgeReviewId?:string;status:JoinStatus;subjectType?:string;subjectVerified?:boolean;documents?:string[];reviewNote?:string;agreementAt?:string;offer?:{name:string;price:string;duration:string;description:string}};
 const joinActions:Record<JoinStatus,string>={"待审核":"查看申请进度","待补充资料":"补充申请资料","审核通过":"签署合作协议","已签署":"配置服务","服务待审核":"查看审核进度","已入驻":"管理我的服务"};
 
 function marketplaceServices(joinRecord:JoinRecord|null):Service[]{return joinRecord?.status==="已入驻"&&joinRecord.offer?[...services,{id:joinRecord.id,name:joinRecord.offer.name,category:joinRecord.category==="店铺服务"?"店铺服务":"企业服务",description:joinRecord.offer.description,points:[joinRecord.company,"交付周期："+joinRecord.offer.duration,"服务价格："+joinRecord.offer.price],color:"#4fd1bd",providerNote:joinRecord.region,Icon:Building2}]:services}
@@ -69,8 +70,8 @@ function AccessibleDialog({ title, children, onClose, side = false }: {
   </dialog>;
 }
 
-export function ShowcaseEcologyServices({ pathname, navigate }: {
-  pathname: string; navigate: (path: string) => void;
+export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memberId }: {
+  pathname: string; navigate: (path: string) => void;organizationId:string;memberId:string;
 }) {
   const isHome = pathname === "/workbench/services";
   const isMarket = pathname.endsWith("/market");
@@ -89,6 +90,15 @@ export function ShowcaseEcologyServices({ pathname, navigate }: {
   const [requestDraft,setRequestDraft]=useState<RequestDraft>({region:"",details:"",contactName:"",contactWay:""});
   const [joinDraft,setJoinDraft]=useState<JoinDraft>({company:"",contact:"",category:"企业服务",region:"",description:""});
   const [joinRecord,setJoinRecord]=useState<JoinRecord|null>(()=>readDemo(ECO_JOIN_KEY,null));
+  const onboardingReview=useDemoReview("providerReview",organizationId,memberId,joinRecord?.bridgeReviewId);
+  const [joinError,setJoinError]=useState("");
+  useEffect(()=>{
+   if(!joinRecord?.bridgeReviewId||joinRecord.status!=="待审核"||onboardingReview?.id!==joinRecord.bridgeReviewId||onboardingReview.status==="待审核")return;
+   const approved=onboardingReview.status==="已通过";
+   const next:JoinRecord={...joinRecord,status:approved?"审核通过":"待补充资料",subjectVerified:approved,reviewNote:onboardingReview.reviewNote||(approved?"后台演示初审通过，请确认合作协议。":"后台初审未通过，请补充申请资料。")};
+   try{localStorage.setItem(ECO_JOIN_KEY,JSON.stringify(next));setJoinRecord(next);window.dispatchEvent(new Event("shuomi:ecology-catalog-changed"))}catch{setJoinError("审核结果已收到，但本地保存失败")}
+  },[joinRecord,onboardingReview]);
+
   const [subjectType,setSubjectType]=useState("企业");
   const [documents,setDocuments]=useState<string[]>([]);
   const [agreement,setAgreement]=useState(false);
@@ -269,7 +279,7 @@ export function ShowcaseEcologyServices({ pathname, navigate }: {
     </AccessibleDialog>}
     {dialog?.kind==="join" && <AccessibleDialog key={"join:"+dialog.tab} title="申请加入 · 入驻资料" onClose={()=>setDialog(null)}>
       <div className={styles.drawerTabs}><button type="button" aria-pressed={dialog.tab==="requirements"} onClick={()=>setDialog({kind:"join",tab:"requirements"})}>申请资料</button><button type="button" aria-pressed={dialog.tab==="preview"} onClick={()=>setDialog({kind:"join",tab:"preview"})}>后续流程</button></div>
-      {dialog.tab==="requirements"?<form className={styles.ecoForm} onSubmit={e=>{e.preventDefault();if(joinRecord&&joinRecord.status!=="待补充资料")return;const next:JoinRecord={...joinDraft,id:joinRecord?.id??"JOIN-"+Date.now(),status:"待审核",subjectType,documents,subjectVerified:false};saveJoin(next);setDialog({kind:"join",tab:"preview"})}}>
+      {dialog.tab==="requirements"?<form className={styles.ecoForm} onSubmit={async e=>{e.preventDefault();if(joinRecord&&joinRecord.status!=="待补充资料")return;try{const review=await submitDemoReview("providerReview",organizationId,memberId);const next:JoinRecord={...joinDraft,id:joinRecord?.id??"JOIN-"+Date.now(),bridgeReviewId:review?.id,status:"待审核",subjectType,documents,subjectVerified:false};localStorage.setItem(ECO_JOIN_KEY,JSON.stringify(next));saveJoin(next);setJoinError("");setDialog({kind:"join",tab:"preview"})}catch{setJoinError("保存演示申请失败，请检查浏览器存储权限。")}}}>
         <div className={styles.requestIntro}><strong>主体信息</strong><p>无需提前完成主体认证，平台将在入驻时统一审核主体资料。</p></div>
         <label>主体类型<select value={subjectType} onChange={e=>setSubjectType(e.target.value)}><option>企业</option><option>个体工商户</option><option>个人</option></select></label>
         <label>机构名称 *<input required value={joinDraft.company} onChange={e=>setJoinDraft(p=>({...p,company:e.target.value}))} placeholder="请输入机构或团队名称"/></label>
@@ -284,7 +294,7 @@ export function ShowcaseEcologyServices({ pathname, navigate }: {
       </form>:<>
         {joinRecord?<div className={styles.requestIntro}><strong>{joinRecord.company}</strong><p>申请编号：{joinRecord.id}</p><span className={styles.status}>{joinRecord.status}</span><p>{joinRecord.description}</p></div>:<p>填写并提交入驻申请后，可以在这里查看审核流程。</p>}
         <div className={styles.progressSteps}>{["申请提交","资质审核","确认合作","服务上架"].map((x,i)=><div key={x}><b>{i+1}</b><span><strong>{x}</strong><small>{joinRecord?(i===0?"已提交":i===1?(joinRecord.subjectVerified?"审核通过":joinRecord.status):i===2?(joinRecord.agreementAt?"已签署": "待办理"):joinRecord.status==="已入驻"?"已上线":joinRecord.status==="服务待审核"?"待审核":"待办理"):"待提交"}</small></span></div>)}</div>
-        {joinRecord?.reviewNote&&<p role="status">{joinRecord.reviewNote}</p>}
+        {joinError&&<p role="alert">{joinError}</p>}{joinRecord?.bridgeReviewId&&<p>后台审核编号：{joinRecord.bridgeReviewId}</p>}{joinRecord?.reviewNote&&<p role="status">{joinRecord.reviewNote}</p>}
         {joinRecord?.status==="审核通过"&&<div className={styles.requestIntro}><strong>生态服务商合作协议（演示）</strong><p>服务商须真实披露资质、价格及交付范围，保护客户信息，按约定完成交付及售后。</p><label><input type="checkbox" checked={agreement} onChange={e=>setAgreement(e.target.checked)}/> 我已阅读并同意合作规则</label></div>}
         {(joinRecord?.status==="已签署"||joinRecord?.status==="已入驻")&&<form className={styles.ecoForm} onSubmit={e=>{e.preventDefault();if(!offer.name.trim()||!offer.price.trim()||!offer.duration.trim()||!offer.description.trim())return;saveJoin({...joinRecord,offer,status:"服务待审核"})}}>
           <label>服务名称 *<input required value={offer.name} onChange={e=>setOffer(p=>({...p,name:e.target.value}))}/></label>
@@ -294,7 +304,7 @@ export function ShowcaseEcologyServices({ pathname, navigate }: {
         </form>}
         <p className={styles.demoHint}>演示审核及协议不代表实际认证或真实签署，服务仅在当前浏览器的演示市场展示。</p>
         <footer className={styles.dialogActions}><button type="button" onClick={()=>{if(joinRecord){setJoinDraft(joinRecord);setSubjectType(joinRecord.subjectType??"企业");setDocuments(joinRecord.documents??[])}setDialog({kind:"join",tab:"requirements"})}}>返回申请资料</button>
-          {joinRecord?.status==="待审核"&&<><button type="button" onClick={()=>saveJoin({...joinRecord,status:"待补充资料",reviewNote:"请补充主体资质及代表案例。"})}>模拟退回补充</button><button type="button" className={styles.primary} onClick={()=>saveJoin({...joinRecord,status:"审核通过",subjectVerified:true,reviewNote:"主体与服务能力模拟审核通过"})}>模拟审核通过</button></>}
+          {joinRecord?.status==="待审核"&&<><button type="button" onClick={async()=>{const reason="请补充主体资质及代表案例。";if(joinRecord.bridgeReviewId&&!await simulateDemoReviewDecision("providerReview",organizationId,memberId,joinRecord.bridgeReviewId,"未通过",reason)){setJoinError("该审核已处理或无法保存，请刷新。");return}saveJoin({...joinRecord,status:"待补充资料",reviewNote:reason})}}>模拟退回补充</button><button type="button" className={styles.primary} onClick={async()=>{const reason="主体与服务能力模拟审核通过";if(joinRecord.bridgeReviewId&&!await simulateDemoReviewDecision("providerReview",organizationId,memberId,joinRecord.bridgeReviewId,"已通过",reason)){setJoinError("该审核已处理或无法保存，请刷新。");return}saveJoin({...joinRecord,status:"审核通过",subjectVerified:true,reviewNote:reason})}}>模拟审核通过</button></>}
           {joinRecord?.status==="待补充资料"&&<button type="button" className={styles.primary} onClick={()=>{setJoinDraft(joinRecord);setDialog({kind:"join",tab:"requirements"})}}>补充申请资料</button>}
           {joinRecord?.status==="审核通过"&&<button type="button" className={styles.primary} disabled={!agreement} onClick={()=>saveJoin({...joinRecord,status:"已签署",agreementAt:new Date().toISOString()})}>确认签署协议</button>}
           {joinRecord?.status==="服务待审核"&&<button type="button" className={styles.primary} onClick={()=>saveJoin({...joinRecord,status:"已入驻"})}>模拟服务审核通过并上线</button>}

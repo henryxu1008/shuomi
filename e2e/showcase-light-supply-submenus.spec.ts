@@ -305,3 +305,88 @@ test("selected marketplace supports POD, shipping and one-piece dropshipping fil
  expect(copy?.moq).toBe(1);
  expect(copy?.dropship).toBe(true);
 });
+
+
+test("V5 preferred application admin approval preserves required second-stage optimization",async({page,context})=>{
+ await page.goto(url("/supply/applications"));
+ const root=page.locator('[data-preferred-application="unified"]');
+ await expect(root).toBeVisible();
+ await expect(root.getByRole("heading",{name:"加入硕米优选"})).toBeVisible();
+ await expect(root.getByText(/曝光、询盘及成交不作保证/)).toBeVisible();
+ await expect(root.getByRole("tab",{name:/商品候选/})).toBeVisible();
+ await expect(root.getByRole("tab",{name:/申请记录/})).toBeVisible();
+ const scope=await root.evaluate(el=>({org:el.getAttribute("data-organization")!,member:el.getAttribute("data-member")!}));
+ await page.evaluate(({org,member})=>{
+  const now=new Date().toISOString();
+  const own=[
+   {id:"OWN-PREF-A",batchId:"B-PREF",name:"测试优选家居收纳盒",source:"上传资料",createdAt:now,checkedAt:now,status:"已入库",missing:[],originalSkus:[{id:1,name:"原家居收纳盒",skuCode:"PREF-A",images:["https://example.com/a.jpg"],description:"收纳盒",price:"29",stock:100}],skus:[{id:1,name:"AI优化家居收纳盒",skuCode:"PREF-A",images:["https://example.com/a.jpg"],description:"优化后的收纳盒",price:"29",stock:100}],agent:"商品优化智能体",template:"硕米适配",templateId:"shuomi-official-adaptation-v1",optimizationMode:"shuomi-template-demo"},
+   {id:"OWN-PREF-B",batchId:"B-PREF",name:"尚未优化的测试产品",source:"上传资料",createdAt:now,checkedAt:now,status:"已入库",missing:[],skus:[{id:2,name:"待优化",skuCode:"PREF-B",images:[],description:"待优化产品"}],agent:"",template:""},
+   {id:"OWN-PREF-C",batchId:"B-PREF",name:"尚未完成首次适配",source:"上传资料",createdAt:now,checkedAt:now,status:"待审核",missing:[],skus:[{id:3,name:"待适配",skuCode:"PREF-C",images:[],description:"待适配"}],agent:"",template:""}
+  ];
+  const optimized=[{id:"OPT-PREF-TEST",name:"演示优选优化版本",createdAt:now,version:1,sourceKind:"自有商品库",sourceBatchId:"B-PREF",sourceBatchName:"优选测试批次",platform:"SHEIN",site:"美国",language:"英语",storeName:"测试店铺",uploadTaskId:"TASK-PREF",externalReceiptId:"receipt-pref",acceptedAt:now,reviewStatus:"审核通过",products:[{sourceProductId:"OWN-PREF-A",name:"AI优化后的家居收纳盒",images:[],description:"优化后的商品说明",skuCodes:["PREF-A"]}]}];
+  sessionStorage.setItem("shuomi:own-product-records-v1:"+org+":"+member,JSON.stringify(own));
+  sessionStorage.setItem("shuomi:optimized-datasets-v1:"+org+":"+member,JSON.stringify(optimized));
+ },scope);
+ await page.reload();
+ const after=page.locator('[data-preferred-application="unified"]');
+ await expect(after.getByRole("checkbox",{name:"选择测试优选家居收纳盒"})).toBeEnabled();
+ await expect(after.getByRole("checkbox",{name:"选择尚未优化的测试产品"})).toBeEnabled();
+ await expect(after.locator('[data-product-id="OWN-PREF-C"]')).toHaveCount(0);
+ await after.locator('[data-product-id="OWN-PREF-A"]').getByRole("button",{name:"发起申请",exact:true}).click();
+ const apply=page.getByRole("dialog",{name:"申请加入硕米优选",exact:true});
+ await expect(apply).toBeVisible();
+ await expect(apply.getByText("首次入驻 · 建立档案")).toBeVisible();
+ await apply.getByRole("textbox",{name:"供应商名称",exact:true}).fill("演示供应商");
+ await apply.getByRole("textbox",{name:"供应商联系人",exact:true}).fill("演示联系人");
+ await apply.getByRole("textbox",{name:"供应商联系电话",exact:true}).fill("13800000000");
+ await apply.getByRole("textbox",{name:"供应商经营所在地",exact:true}).fill("中国浙江");
+ await apply.getByRole("checkbox",{name:/已阅读并同意硕米优选供应商合作规则/}).check();
+ await expect(apply.getByRole("radio",{name:/备货到硕米仓库/})).toBeChecked();
+ const skuPrice=apply.getByRole("spinbutton",{name:"SKU供货价 OWN-PREF-A:1",exact:true});
+ const skuStock=apply.getByRole("spinbutton",{name:"SKU库存 OWN-PREF-A:1",exact:true});
+ await expect(skuPrice).toBeVisible();
+ await expect(skuStock).toBeVisible();
+ await apply.getByRole("spinbutton",{name:"最小起订量",exact:true}).fill("5");
+ await apply.getByRole("checkbox",{name:"选择 SKU OWN-PREF-A:1",exact:true}).check();
+ await apply.getByRole("spinbutton",{name:"批量供货价",exact:true}).fill("29");
+ await apply.getByRole("spinbutton",{name:"批量库存",exact:true}).fill("120");
+ await apply.getByRole("spinbutton",{name:"批量包装重量",exact:true}).fill("0.35");
+ await apply.getByRole("textbox",{name:"批量包装尺寸",exact:true}).fill("20 × 15 × 10");
+ await apply.getByRole("button",{name:"应用到选中 SKU",exact:true}).click();
+ await expect(skuPrice).toHaveValue("29");
+ await expect(skuStock).toHaveValue("120");
+ await expect(apply.getByRole("spinbutton",{name:"SKU包装重量 OWN-PREF-A:1",exact:true})).toHaveValue("0.35");
+ await expect(apply.getByRole("textbox",{name:"SKU包装尺寸 OWN-PREF-A:1",exact:true})).toHaveValue("20 × 15 × 10");
+ await skuStock.fill("125");
+ await expect(skuStock).toHaveValue("125");
+ await skuStock.fill("120");
+ await apply.getByRole("textbox",{name:"发货时效",exact:true}).fill("48小时内");
+ await apply.getByRole("textbox",{name:"发货地",exact:true}).fill("浙江义乌");
+ await expect(apply.getByRole("textbox",{name:"可配送国家",exact:true})).toHaveCount(0);
+ await expect(apply.getByRole("textbox",{name:"售后政策",exact:true})).toHaveCount(0);
+ await apply.getByRole("button",{name:"提交优选申请（演示）",exact:true}).click();
+ const detail=page.getByRole("dialog",{name:"优选申请详情"});
+ await expect(detail).toBeVisible();
+ await expect(detail.locator('[data-status="待审核"]')).toBeVisible();
+ const admin=await context.newPage();
+ try{
+  await admin.goto("/shuomi/admin/#supply/selectionReview");
+  const row=admin.locator("#tablearea tr").filter({hasText:"优选申请 SQ-DEMO-"});
+  await expect(row).toHaveCount(1);
+  await row.getByRole("button",{name:"去审核"}).click();
+  await admin.locator("#reason").fill("验收：通过，仍需二次优化");
+  await admin.locator("#approve").click();
+  await expect(row).toContainText("审核通过");
+ }finally{await admin.close()}
+
+ await expect(detail.locator('[data-status="已通过"]')).toBeVisible();
+ await expect(detail.getByRole("button",{name:/执行官方模板二次优化/})).toBeVisible();
+ await detail.getByRole("button",{name:/执行官方模板二次优化/}).click();
+ await detail.getByRole("button",{name:"关闭"}).click();
+ await after.getByRole("button",{name:"查看硕米优选"}).click();
+ await expect(page).toHaveURL(/supply\/selected/);
+ const selected=page.locator('[data-selected-market="true"]');
+ await expect(selected.getByText("AI优化家居收纳盒")).toBeVisible();
+ await expect(selected.locator('[data-selected-product="OWN-DEMO-OWN-PREF-A"]')).toBeVisible();
+ await expect(selected.getByText(/不保证订单/)).toBeVisible();
+});

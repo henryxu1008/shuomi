@@ -367,11 +367,11 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
     if(persistGoal(next)){closeAction();setGoalTab("全部目标");setNotice(goalEdit?"目标已调整，经营指标将重新计算。":"已添加目标草稿，可在列表启用；未提交正式业务数据。")}
   };
 
-  if (pathname.startsWith("/workbench/agents/custom")) return <ShowcaseAgentCustomization pathname={pathname} navigate={router.push} />;
+  if (pathname.startsWith("/workbench/agents/custom")) return <ShowcaseAgentCustomization pathname={pathname} navigate={router.push} organizationId={organizationId} memberId={memberId} />;
   if (pathname === "/workbench/tools") return <ShowcaseToolHome navigate={router.push} />;
   if (pathname === "/workbench/tools/official" || pathname === "/workbench/tools/mine") return <ShowcaseToolMarket key={organizationId+"::"+memberId+"::"+pathname} pathname={pathname} navigate={router.push} organizationId={organizationId} memberId={memberId} />;
-  if (pathname.startsWith("/workbench/tools/custom")) return <ShowcaseToolCustomization pathname={pathname} navigate={router.push} />;
-  if (pathname === "/workbench/services" || pathname === "/workbench/services/market" || pathname === "/workbench/services/mine" || pathname === "/workbench/services/join") return <ShowcaseEcologyServices pathname={pathname} navigate={router.push} />;
+  if (pathname.startsWith("/workbench/tools/custom")) return <ShowcaseToolCustomization pathname={pathname} navigate={router.push} organizationId={organizationId} memberId={memberId} />;
+  if (pathname === "/workbench/services" || pathname === "/workbench/services/market" || pathname === "/workbench/services/mine" || pathname === "/workbench/services/join") return <ShowcaseEcologyServices pathname={pathname} navigate={router.push} organizationId={organizationId} memberId={memberId} />;
   if (pathname === "/workbench/listing") return <ListingOverview showTabs={false} navigate={onSectionSelect} tabNavigation={tabNavigation} />;
   if (pathname === "/workbench/listing/waiting") return <ShowcaseListingStage stage="waiting" organizationId={organizationId} memberId={memberId} tabNavigation={tabNavigation} />;
   if (pathname === "/workbench/listing/missing") return <ShowcaseListingStage stage="missing" organizationId={organizationId} memberId={memberId} tabNavigation={tabNavigation} />;

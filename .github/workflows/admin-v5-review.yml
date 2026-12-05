@@ -1,0 +1,39 @@
+name: Verify admin V5 review linkage
+on:
+  push:
+    branches: [admin-v5-review-linkage]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/components/workbench/admin-demo-review.ts'
+      - 'src/components/workbench/preferred-application-store.ts'
+      - 'showcase/public/admin/index.html'
+      - 'e2e/showcase-admin-v5-review.spec.ts'
+permissions:
+  contents: read
+concurrency:
+  group: admin-v5-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm run build:pages
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Six application lifecycle browser tests
+        run: pnpm exec playwright test --config playwright.showcase-interactions.config.ts e2e/showcase-admin-v5-review.spec.ts e2e/showcase-light-supply-submenus.spec.ts e2e/showcase-account-profile-figma-vuexy.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: admin-v5-review-failure
+          path: test-results/
+          if-no-files-found: ignore
