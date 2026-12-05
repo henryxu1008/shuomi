@@ -123,6 +123,7 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
  const [query,setQuery]=useState(""),[search,setSearch]=useState(""),[notice,setNotice]=useState("");
  const [productStoreId,setProductStoreId]=useState(()=>{try{return sessionStorage.getItem("shuomi:matrix-product-store:"+organizationId+":"+memberId)||""}catch{return ""}});
  useEffect(()=>{if(pathname!=="/workbench/store-products")return;try{const k="shuomi:matrix-product-store:"+organizationId+":"+memberId;const id=sessionStorage.getItem(k);if(id){setProductStoreId(id);sessionStorage.removeItem(k)}}catch{}},[pathname,organizationId,memberId]);
+ const [orderStoreId,setOrderStoreId]=useState("");
  const [storePickerOpen,setStorePickerOpen]=useState(false);
  const [storePickerSearch,setStorePickerSearch]=useState("");
  const [storePickerAdvanced,setStorePickerAdvanced]=useState(false);
@@ -242,6 +243,10 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
  useEffect(()=>{if(!dialog&&!editing&&!confirmDelete&&!inspecting&&!syncing&&!renewalId&&!moveStoreId&&!ipDialogOpen&&!groupAssignOpen&&!checkConnectionId&&!groupsOpen&&!manageId&&!moreId&&!creatingGroup&&!addingOwner&&!groupRename)return;const onKey=(e:KeyboardEvent)=>{if(e.key!=="Escape")return;if(ipDialogOpen){setIpDialogOpen(false);setIpError("");return;}if(groupAssignOpen){setGroupAssignOpen(false);return;}if(checkConnectionId){setCheckConnectionId(null);return;}if(creatingGroup){setCreatingGroup(false);return;}if(addingOwner){setAddingOwner(false);return;}if(groupRename){setGroupRename(null);return;}if(groupsOpen){setGroupsOpen(false);return;}if(confirmDelete){setConfirmDelete(null);return;}if(editing){setEditing(null);return;}if(inspecting){setInspecting(null);return;}if(syncing){setSyncing(null);return;}if(renewalId){setRenewalId(null);setRenewalError("");return;}if(moveStoreId){setMoveStoreId(null);return;}if(dialog||manageId){setDialog(false);setManageId(null);return;}if(moreId)setMoreId(null)};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey)},[dialog,editing,confirmDelete,inspecting,syncing,renewalId,moveStoreId,ipDialogOpen,groupAssignOpen,checkConnectionId,groupsOpen,manageId,moreId,creatingGroup,addingOwner,groupRename]);
  useEffect(()=>{if(!moreId)return;const dismiss=(event:PointerEvent)=>{const target=event.target;if(!(target instanceof Element))return;if(target.closest('[role="menu"][aria-label="店铺操作"],button[aria-label^="更多操作 · "]'))return;setMoreId(null)};document.addEventListener("pointerdown",dismiss);return()=>document.removeEventListener("pointerdown",dismiss)},[moreId]);
  const route=pathname==="/workbench/store-center"?"home":pathname==="/workbench/stores"?"stores":pathname==="/workbench/store-products"?"products":"orders";
+ const selectedOrderStore=eligibleProductStores.find(s=>s.id===orderStoreId);
+ const activeOrderStoreId=selectedOrderStore?.id||"";
+ const openStorePicker=()=>{setStorePickerSearch("");setStorePickerRegion("全部站点");setStorePickerStatus("全部状态");setStorePickerAdvanced(false);setStorePickerPage(1);setStorePickerOpen(true)};
+ useEffect(()=>{setStorePickerOpen(false)},[route,organizationId,memberId]);
  const heading=route==="home"?"店铺中心":route==="stores"?"我的店铺":route==="products"?"店铺商品":"订单履约";
   const intro=route==="home"?"围绕店铺绑定、商品刊登、数据同步和订单交付形成业务闭环；经营分析与 AI 执行由对应模块负责。":route==="stores"?"统一管理店铺连接、授权、网络环境和数据状态。":route==="products"?"关联当前账号已绑定店铺，按店铺查看商品同步状态；未取得平台记录时不虚构商品。":"订单来自实际同步记录，不展示虚构交易或履约结果。";
  const link=(path:string)=>navigate(path+"?preview=1");
@@ -294,7 +299,31 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
   setNotice("模拟获取平台店铺 ID 成功，绑定完成；已扣减 1 期，30 天服务从绑定成功开始。尚未接入真实 SHEIN 接口。");
  }
  return <main className={css.page} data-store-center-showcase={route}>
-  <header className={css.header}><div><span className={css.breadcrumb}>店铺中心{route==="home"?"":" / "+heading}{enteredStore?" / "+enteredStore.name:""}</span><h1>{enteredStore?enteredStore.name:heading}</h1><p>{enteredStore?`SHEIN · ${enteredStore.region} · ${enteredStore.type} · ${demoStoreServiceActive(enteredStore)?"服务中":enteredStore.servicePeriods?"已到期":"历史数据待核实"}`:intro}</p></div>{route==="stores"?(enteredStore?<button onClick={()=>setEntered(null)}>返回我的店铺</button>:<div className={css.headerActions}><button type="button" onClick={()=>setGroupsOpen(true)}>管理分组</button><button className={css.primary} onClick={()=>openBinding()}><Plus size={16}/>绑定新店铺</button></div>):route!=="home"?<button onClick={()=>link("/workbench/stores")}>管理我的店铺</button>:null}</header>
+  <header className={css.header}><div><span className={css.breadcrumb}>店铺中心{route==="home"?"":" / "+heading}{enteredStore?" / "+enteredStore.name:""}</span><h1>{enteredStore?enteredStore.name:heading}</h1><p>{enteredStore?`SHEIN · ${enteredStore.region} · ${enteredStore.type} · ${demoStoreServiceActive(enteredStore)?"服务中":enteredStore.servicePeriods?"已到期":"历史数据待核实"}`:intro}</p></div>{route==="stores"?(enteredStore?<button onClick={()=>setEntered(null)}>返回我的店铺</button>:<div className={css.headerActions}><button type="button" onClick={()=>setGroupsOpen(true)}>管理分组</button><button className={css.primary} onClick={()=>openBinding()}><Plus size={16}/>绑定新店铺</button></div>):route==="orders"?<div className={css.headerActions}><span aria-label="当前订单店铺">当前：{selectedOrderStore?.name||"全部店铺"}</span><button type="button" onClick={openStorePicker}>切换店铺</button></div>:route!=="home"?<button onClick={()=>link("/workbench/stores")}>管理我的店铺</button>:null}</header>
+  {storePickerOpen&&(route==="products"||route==="orders")?<div className={css.productPickerBackdrop} role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setStorePickerOpen(false)}}>
+      <section className={css.productPickerDialog} role="dialog" aria-modal="true" aria-label="选择已绑定店铺">
+       <header><div><h2>{route==="orders"?"切换店铺":"选择店铺"}</h2><p>只显示当前企业及账号有权限的已绑定店铺 · 共 {eligibleProductStores.length} 家</p></div><button type="button" onClick={()=>setStorePickerOpen(false)}>关闭</button></header>
+       <div className={css.productPickerSearch}>
+        <input autoFocus aria-label="搜索店铺名称或平台 ID" placeholder="搜索店铺名称、负责人、站点或平台 ID" value={storePickerSearch} onChange={e=>{setStorePickerSearch(e.target.value);setStorePickerPage(1)}}/>
+        <button type="button" aria-expanded={storePickerAdvanced} onClick={()=>setStorePickerAdvanced(x=>!x)}>筛选{storePickerAdvanced?"（收起）":""}</button>
+        <button type="button" onClick={()=>{setStorePickerSearch("");setStorePickerRegion("全部站点");setStorePickerStatus("全部状态");setStorePickerPage(1)}}>重置</button>
+       </div>
+       {storePickerAdvanced?<div className={css.productPickerFilters}>
+        <label>站点<select value={storePickerRegion} onChange={e=>{setStorePickerRegion(e.target.value);setStorePickerPage(1)}}><option>全部站点</option>{storePickerRegions.map(region=><option key={region}>{region}</option>)}</select></label>
+        <label>状态<select value={storePickerStatus} onChange={e=>{setStorePickerStatus(e.target.value);setStorePickerPage(1)}}><option>全部状态</option><option>服务有效</option><option>连接异常</option><option>服务已到期</option></select></label>
+       </div>:null}
+       <div className={css.productPickerResults}>
+        {route==="orders"&&<button type="button" aria-pressed={!activeOrderStoreId} onClick={()=>{setOrderStoreId("");setStorePickerOpen(false)}}><span><strong>全部店铺</strong><small>查看当前账号有权限的全部店铺订单</small></span><span><strong>{eligibleProductStores.length} 家已绑定店铺</strong></span><span>{!activeOrderStoreId?"当前选择":"选择"}</span></button>}
+        {storePickerRows.map(store=><button type="button" key={store.id} aria-pressed={(route==="orders"?activeOrderStoreId:selectedProductStore?.id)===store.id} onClick={()=>{if(route==="orders")setOrderStoreId(store.id);else{setProductStoreId(store.id);setProductSyncNotice("")}setStorePickerOpen(false)}}>
+         <span><strong>{store.name}</strong><small>SHEIN · {store.region} · {store.type}</small><small>平台 ID：{store.platformStoreId}</small></span>
+         <span><strong>{!demoStoreServiceActive(store)?"服务已到期":store.connectionIssue?"连接需处理":"已绑定"}</strong><small>{store.owner||"未分配负责人"}</small></span>
+         <span>{(route==="orders"?activeOrderStoreId:selectedProductStore?.id)===store.id?"当前选择":"选择"}</span>
+        </button>)}
+        {!storePickerRows.length?<p>没有匹配的店铺，请调整搜索或筛选条件。</p>:null}
+       </div>
+       <footer><span>共 {storePickerMatches.length} 家 · 第 {storePickerCurrentPage} / {storePickerPageCount} 页</span><div><button type="button" disabled={storePickerCurrentPage<=1} onClick={()=>setStorePickerPage(x=>x-1)}>上一页</button><button type="button" disabled={storePickerCurrentPage>=storePickerPageCount} onClick={()=>setStorePickerPage(x=>x+1)}>下一页</button></div></footer>
+      </section>
+     </div>:null}
   {notice?<div className={css.notice} role="status">{notice}<button onClick={()=>setNotice("")} aria-label="关闭提示">×</button></div>:null}
   {route==="stores"&&enteredStore?<section className={css.detailPage} aria-label="店铺详情页面">
   <nav className={css.detailTabs} aria-label="店铺详情导航">{["店铺概览","服务信息","数据同步","网络环境","店铺设置"].map(tab=><button key={tab} aria-current={detailTab===tab?"page":undefined} className={detailTab===tab?css.activeTab:""} onClick={()=>{if(tab==="店铺设置")setSettingsDraft({group:enteredStore.group||"未分组",owner:enteredStore.ownerMemberId==="admin"?"":ownerName(enteredStore)});setDetailTab(tab)}}>{tab}</button>)}</nav>
@@ -375,44 +404,18 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
   </>:<>
    {route==="products"?<>
     <section className={css.metrics}>{[["已同步商品",allCachedProducts.length],["商家原有",cachedOriginCount("merchant")],["硕米刊登",cachedOriginCount("shuomi")],["已关联店铺",eligibleProductStores.length]].map(([title,val])=><article key={title}><span>{title}</span><strong>{val}</strong></article>)}</section>
-    <section className={css.panel} aria-label="店铺商品同步">
-     <header><h2>选择店铺与同步商品</h2><span>打开页面优先显示上次同步结果 · 仅手动同步获取平台最新数据</span></header>
+    <section className={css.panel+" "+css.compactProductSync} aria-label="店铺商品同步">
+     <header><h2>选择店铺与同步商品</h2><span>默认显示上次同步结果 · 手动同步获取最新数据</span></header>
      <div className={css.productSyncToolbar}>
-      <div className={css.productCurrentStore}><span>当前店铺</span><strong>{selectedProductStore?selectedProductStore.name+" · "+selectedProductStore.region:"暂无已绑定店铺"}</strong></div>
-      <button type="button" disabled={!eligibleProductStores.length} onClick={()=>{setStorePickerSearch("");setStorePickerRegion("全部站点");setStorePickerStatus("全部状态");setStorePickerAdvanced(false);setStorePickerPage(1);setStorePickerOpen(true)}}>选择店铺（{eligibleProductStores.length}）</button>
+      <div className={css.productCurrentStore}>{selectedProductStore?<><strong>{selectedProductStore.name}</strong><small>SHEIN · {selectedProductStore.region} · {selectedProductStore.type} · {selectedProductStore.owner||"未分配负责人"} · 平台店铺 ID：{selectedProductStore.platformStoreId}</small></>:<><strong>暂无已绑定店铺</strong><small>请先在「我的店铺」完成绑定。</small></>}</div>
+      {selectedProductStore&&<div className={css.productSyncCompactStatus}><strong>{!demoStoreServiceActive(selectedProductStore)?"服务已到期":selectedProductStore.connectionIssue?"连接需处理":"已绑定店铺"}</strong><small>最近商品同步：{lastProductSync?new Date(lastProductSync).toLocaleString("zh-CN",{hour12:false}):"从未成功同步"}</small></div>}
+      <button type="button" disabled={!eligibleProductStores.length} onClick={openStorePicker}>选择店铺（{eligibleProductStores.length}）</button>
       <button type="button" className={css.productSyncPrimary} disabled={!selectedProductStore} onClick={()=>{if(!selectedProductStore?.platformStoreId)return;const existing=readStoreProductSnapshot(organizationId,selectedProductStore.id,selectedProductStore.platformStoreId);const demo=buildAdminStoreSyncDemo(organizationId,selectedProductStore.id,selectedProductStore.platformStoreId);if(demo&&(!existing||existing.simulated)){if(!demoStoreServiceActive(selectedProductStore)||selectedProductStore.connectionIssue){setProductSyncNotice("店铺服务已到期或连接异常，已保留上次同步记录。");return}try{saveVerifiedStoreProductSnapshot({...demo,syncedAt:new Date().toISOString(),rows:demo.rows.map(row=>existing?.rows.some(old=>old.platformProductId===row.platformProductId&&old.platformStatus==="模拟已下架")?{...row,platformStatus:"模拟已下架"}:row)});setProductSyncNotice("模拟同步成功：共 "+demo.rows.length+" 款商品，硕米刊登 "+demo.rows.filter(r=>r.origin==="shuomi").length+" 款、商家原有 "+demo.rows.filter(r=>r.origin==="merchant").length+" 款。未请求真实平台。")}catch{setProductSyncNotice("模拟同步保存失败，已保留原有记录。")}return}setProductSyncNotice("当前未接入 SHEIN 真实商品同步接口；已保存的历史商品不会被清空。")}}>同步商品</button>
       
      </div>
-     {storePickerOpen?<div className={css.productPickerBackdrop} role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setStorePickerOpen(false)}}>
-      <section className={css.productPickerDialog} role="dialog" aria-modal="true" aria-label="选择已绑定店铺">
-       <header><div><h2>选择店铺</h2><p>只显示当前企业及账号有权限的已绑定店铺 · 共 {eligibleProductStores.length} 家</p></div><button type="button" onClick={()=>setStorePickerOpen(false)}>关闭</button></header>
-       <div className={css.productPickerSearch}>
-        <input autoFocus aria-label="搜索店铺名称或平台 ID" placeholder="搜索店铺名称、负责人、站点或平台 ID" value={storePickerSearch} onChange={e=>{setStorePickerSearch(e.target.value);setStorePickerPage(1)}}/>
-        <button type="button" aria-expanded={storePickerAdvanced} onClick={()=>setStorePickerAdvanced(x=>!x)}>筛选{storePickerAdvanced?"（收起）":""}</button>
-        <button type="button" onClick={()=>{setStorePickerSearch("");setStorePickerRegion("全部站点");setStorePickerStatus("全部状态");setStorePickerPage(1)}}>重置</button>
-       </div>
-       {storePickerAdvanced?<div className={css.productPickerFilters}>
-        <label>站点<select value={storePickerRegion} onChange={e=>{setStorePickerRegion(e.target.value);setStorePickerPage(1)}}><option>全部站点</option>{storePickerRegions.map(region=><option key={region}>{region}</option>)}</select></label>
-        <label>状态<select value={storePickerStatus} onChange={e=>{setStorePickerStatus(e.target.value);setStorePickerPage(1)}}><option>全部状态</option><option>服务有效</option><option>连接异常</option><option>服务已到期</option></select></label>
-       </div>:null}
-       <div className={css.productPickerResults}>
-        {storePickerRows.map(store=><button type="button" key={store.id} aria-pressed={selectedProductStore?.id===store.id} onClick={()=>{setProductStoreId(store.id);setProductSyncNotice("");setStorePickerOpen(false)}}>
-         <span><strong>{store.name}</strong><small>SHEIN · {store.region} · {store.type}</small><small>平台 ID：{store.platformStoreId}</small></span>
-         <span><strong>{!demoStoreServiceActive(store)?"服务已到期":store.connectionIssue?"连接需处理":"已绑定"}</strong><small>{store.owner||"未分配负责人"}</small></span>
-         <span>{selectedProductStore?.id===store.id?"当前选择":"选择"}</span>
-        </button>)}
-        {!storePickerRows.length?<p>没有匹配的店铺，请调整搜索或筛选条件。</p>:null}
-       </div>
-       <footer><span>共 {storePickerMatches.length} 家 · 第 {storePickerCurrentPage} / {storePickerPageCount} 页</span><div><button type="button" disabled={storePickerCurrentPage<=1} onClick={()=>setStorePickerPage(x=>x-1)}>上一页</button><button type="button" disabled={storePickerCurrentPage>=storePickerPageCount} onClick={()=>setStorePickerPage(x=>x+1)}>下一页</button></div></footer>
-      </section>
-     </div>:null}
+     
      {productSyncNotice?<p role="status" className={css.productSyncNotice}>{productSyncNotice}</p>:null}
-     <div className={css.productSyncStoreSummary}>
-      {selectedProductStore?[selectedProductStore].map(s=><div key={s.id} className={css.productSyncSelected}>
-       <div><strong>{s.name}</strong><small>SHEIN · {s.region} · {s.type} · {s.owner||"未分配负责人"}</small><small>平台店铺 ID：{s.platformStoreId}</small></div>
-       <div><strong>{!demoStoreServiceActive(s)?"服务已到期":s.connectionIssue?"连接需处理":"已绑定店铺"}</strong><small>最近商品同步：{productSnapshots.find(x=>x.store.id===s.id)?.snapshot.syncedAt?new Date(productSnapshots.find(x=>x.store.id===s.id)!.snapshot.syncedAt).toLocaleString("zh-CN",{hour12:false}):"从未成功同步"}</small></div>
-      </div>):<p>当前账号暂无可选择的已绑定店铺。请先在「我的店铺」完成绑定。</p>}
-     </div>
+
     </section>
     <section className={css.panel} aria-label="已同步商品与来源">
      <header><h2>店铺商品</h2><span>共 {cachedProducts.length} 条 · {lastProductSync?(productSnapshots.some(x=>x.snapshot.simulated)?"模拟同步：":"最近同步：")+new Date(lastProductSync).toLocaleString("zh-CN",{hour12:false}):"暂无已保存的同步记录"}</span></header>
@@ -443,7 +446,7 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
      <p className={css.productSyncFootnote}>演示店铺支持模拟同步，真实商品快照仅在接口接通并成功同步后更新。同步失败必须保留上一次成功结果；已保存商品不保证是实时状态。来源判定以店铺 ID、平台商品 ID 和已核实上传回执为准；没有对应回执的商品暂归为「商家原有 / 来源待核实」，不因商品名称相同就标记为硕米刊登。待刊登、已提交不等于已上架。</p>
     </section>
    </>:<>
-    <ShowcaseOrderDemo organizationId={organizationId} memberId={memberId} stores={stores} onStores={()=>link("/workbench/stores")} onPurchase={link}/>
+    <ShowcaseOrderDemo organizationId={organizationId} memberId={memberId} stores={stores} storeFilter={activeOrderStoreId} onStores={()=>link("/workbench/stores")} onPurchase={link}/>
    </>}
   </>}
   <p className={css.disclaimer}>{route==="stores"?"店铺分组与负责人可用于任务中心、数据中心和 AI 智能体的跨店筛选与权限管理。":"每个演示账号展示各自独立的已绑定店铺资料；当前未接入真实 SHEIN 数据同步，所有模拟订单与真实销售及库存分开。"}</p>
