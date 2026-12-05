@@ -219,8 +219,12 @@ test("aftersales: supplier, return, admin and payment evidence precede immutable
  expect(a.aftercareSettlementCandidate(initial,[c],now,0)).toMatchObject({eligible:false,heldCents:20000,entry:null});
  expect(()=>a.requestAftercare(initial,[c],{id:"R-B",kind:"refund",reason:"重复",requestedCents:1})).toThrow();
  expect(()=>a.recordRefundSuccess(initial,c,"P1",6000)).toThrow();
- c=a.supplierRespond(c,true,"同意退货");
- c=a.submitReturn(c,"RETURN-1");
+ expect(()=>a.supplierRespond(c,true,"同意退货")).toThrow();
+ c=a.supplierRespond(c,true,"同意退货",{recipient:"演示仓",phone:"DEMO-PHONE",address:"演示退货地址"});
+ expect(c.returnAddress?.recipient).toBe("演示仓");
+ expect(()=>a.submitReturn(c,"RETURN-1","")).toThrow();
+ c=a.submitReturn(c,"RETURN-1","演示物流","测试退货");
+ expect(c).toMatchObject({returnCarrier:"演示物流",tracking:"RETURN-1",returnNote:"测试退货"});
  c=a.confirmReturn(c,true,"已验收");
  c=a.decideAftercare(initial,c,{approved:true,customerCents:6000,supplierCents:5000,note:"供货责任"});
  expect(orderAmounts(initial).supplierCents).toBe(20000);

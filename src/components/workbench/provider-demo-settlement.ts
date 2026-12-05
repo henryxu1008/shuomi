@@ -67,7 +67,7 @@ async function reconcile(scope:Scope){
    v.positions[kind]=src.map(s=>({orderId:s.order.id,eligibleAt:s.order.eligibleAt,availableCents:pending.find(p=>p.orderId===s.order.id)?.amountCents??0,bookedCents:bookedFor(v.books[kind],s.order.id)}));
   }
   v.command=undefined;
-  if(JSON.stringify(v)!==JSON.stringify(old)){localStorage.setItem(settlementKey,JSON.stringify(v));window.dispatchEvent(new Event(event))}
+  if(!localStorage.getItem(settlementKey)||JSON.stringify(v)!==JSON.stringify(old)){localStorage.setItem(settlementKey,JSON.stringify(v));window.dispatchEvent(new Event(event))}
  });
 }
 export function useDemoSettlement(scope:Scope){

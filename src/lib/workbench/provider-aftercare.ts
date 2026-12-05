@@ -5,10 +5,11 @@ import {applyConfirmedRefund,orderAmounts,settlementPosition,type CommerceOrder}
  * Amounts below cover merchandise/service only; delivery and compensation
  * require a separate allocation and must not be silently included. */
 export type AftercareStatus="supplier_pending"|"return_pending"|"receipt_pending"|"admin_pending"|"refund_pending"|"completed"|"rejected";
+export type ReturnAddress=Readonly<{recipient:string;phone:string;address:string;instructions?:string}>;
 export type AftercareCase=Readonly<{
  id:string;orderId:string;kind:"refund"|"return_refund";reason:string;
  requestedCents:number;status:AftercareStatus; supplierNote?:string;
- tracking?:string;received?:boolean;approvedCents?:number;
+ tracking?:string;returnCarrier?:string;returnAddress?:ReturnAddress;returnNote?:string;returnedAt?:string;received?:boolean;approvedCents?:number;
  supplierCents?:number;adminNote?:string;paymentReference?:string;
 }>;
 const active=(c:AftercareCase)=>c.status!=="completed"&&c.status!=="rejected";
@@ -22,13 +23,19 @@ export function requestAftercare(order:CommerceOrder,existing:readonly Aftercare
  if(input.kind==="return_refund"&&order.price.kind!=="preferred")throw Error("服务订单仅支持退款申请");
  return {id:required(input.id),orderId:order.id,kind:input.kind,reason:required(input.reason),requestedCents:input.requestedCents,status:"supplier_pending"};
 }
-export function supplierRespond(c:AftercareCase,agree:boolean,note:string):AftercareCase{
+export function supplierRespond(c:AftercareCase,agree:boolean,note:string,address?:ReturnAddress):AftercareCase{
  if(c.status!=="supplier_pending")throw Error("当前售后不可重复处理");
- return {...c,supplierNote:required(note),status:agree&&c.kind==="return_refund"?"return_pending":"admin_pending"};
+ if(agree&&c.kind==="return_refund"){
+  if(!address)throw Error("请确认退货收件人、电话和地址");
+  const returnAddress={recipient:required(address.recipient),phone:required(address.phone),address:required(address.address),instructions:address.instructions?.trim()};
+  return {...c,supplierNote:required(note),returnAddress,status:"return_pending"};
+ }
+ return {...c,supplierNote:required(note),status:"admin_pending"};
 }
-export function submitReturn(c:AftercareCase,tracking:string):AftercareCase{
+export function submitReturn(c:AftercareCase,tracking:string,carrier:string,note?:string):AftercareCase{
  if(c.status!=="return_pending")throw Error("当前售后无需提交退货物流");
- return {...c,tracking:required(tracking),status:"receipt_pending"};
+ if(!c.returnAddress)throw Error("缺少已确认退货地址，请联系平台");
+ return {...c,tracking:required(tracking),returnCarrier:required(carrier),returnNote:note?.trim(),status:"receipt_pending"};
 }
 export function confirmReturn(c:AftercareCase,received:boolean,note:string):AftercareCase{
  if(c.status!=="receipt_pending")throw Error("当前售后不在收货阶段");

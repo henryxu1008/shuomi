@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-import {requestAftercare,supplierRespond,submitReturn,confirmReturn,decideAftercare,recordRefundSuccess,type AftercareCase} from "@/lib/workbench/provider-aftercare";
+import {requestAftercare,supplierRespond,submitReturn,confirmReturn,decideAftercare,recordRefundSuccess,type AftercareCase,type ReturnAddress} from "@/lib/workbench/provider-aftercare";
 import {orderAmounts,applyConfirmedRefund,type CommerceOrder} from "@/lib/workbench/provider-commerce";
 import {isPaidProviderPurchase,purchaseStatusOf} from "./showcase-procurement-model";
 import {readDemoStoreBindings} from "./store-binding-demo";
@@ -52,7 +52,7 @@ export function readAftercareOrder(scope:Scope,source:SourceRef):CommerceOrder|n
   return x?.id===source.id&&x.paid&&x.price.kind==="ecology"&&x.price.providerId===org&&x.price.currency==="CNY"&&x.payment?.demo===true&&x.payment.id==="PAY-DEMO-"+source.id&&x.payment.amountCents===x.price.customerCents?withConfirmedCases(x,scope,source):null;
  }catch{return null}
 }
-type Action={type:"request";kind:AftercareCase["kind"];reason:string;requestedCents:number}|{type:"respond";id:string;agree:boolean;note:string}|{type:"tracking";id:string;tracking:string}|{type:"receipt";id:string;received:boolean;note:string};
+type Action={type:"request";kind:AftercareCase["kind"];reason:string;requestedCents:number}|{type:"respond";id:string;agree:boolean;note:string;address?:ReturnAddress}|{type:"tracking";id:string;tracking:string;carrier:string;note?:string}|{type:"receipt";id:string;received:boolean;note:string};
 export async function changeDemoAftercare(scope:Scope,source:SourceRef,action:Action){
  if(!permitted(scope)||!navigator.locks?.request)throw Error("当前账号或浏览器不支持演示售后操作");
  return navigator.locks.request(aftercareKey+":write",()=>{
@@ -66,7 +66,7 @@ export async function changeDemoAftercare(scope:Scope,source:SourceRef,action:Ac
   }else{
    const c=rows.find(x=>x.id===action.id&&sameSource(x.source,source));
    if(!c)throw Error("售后记录不存在");
-   const updated=action.type==="respond"?supplierRespond(c,action.agree,action.note):action.type==="tracking"?submitReturn(c,action.tracking):confirmReturn(c,action.received,action.note);
+   const updated=action.type==="respond"?supplierRespond(c,action.agree,action.note,action.address):action.type==="tracking"?{...submitReturn(c,action.tracking,action.carrier,action.note),returnedAt:new Date().toISOString()}:confirmReturn(c,action.received,action.note);
    next={...c,...updated};
   }
   localStorage.setItem(aftercareKey,JSON.stringify(action.type==="request"?[...rows,next]:rows.map(x=>x.id===next.id?next:x)));
@@ -125,4 +125,10 @@ export function useAdminAftercareCommands(scope:Scope,enabled:boolean){
   window.addEventListener("storage",onStorage);window.addEventListener("focus",reconcile);reconcile();
   return()=>{window.removeEventListener("storage",onStorage);window.removeEventListener("focus",reconcile)};
  },[scope.organizationId,scope.memberId,enabled]);
+}
+
+export function purchaseAftercareState(scope:Scope,source:SourceRef){
+ const cases=readAftercare(scope).filter(c=>sameSource(c.source,source));
+ const order=readAftercareOrder(scope,source);
+ return {active:cases.some(caseOpen),hasCase:cases.length>0,returnPending:cases.some(c=>c.status==="return_pending"),fullyRefunded:!!order&&orderAmounts(order).customerCents===0};
 }
