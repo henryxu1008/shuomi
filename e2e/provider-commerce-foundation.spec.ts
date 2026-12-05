@@ -667,7 +667,7 @@ test("order fulfillment status cards, supplier shipping and retry use the same r
  const search=page.getByLabel("搜索订单");
  await search.fill(saleId);await page.getByRole("button",{name:"确认",exact:true}).click();
  const row=page.getByRole("row").filter({hasText:saleId}),cards=page.getByRole("region",{name:"订单状态统计"});
- await expect(cards.getByRole("button")).toHaveCount(9);
+ await expect(cards.getByRole("button")).toHaveCount(6);
  await expect(row).toContainText("待发货");
  await cards.getByRole("button",{name:/待发货/}).click();await expect(row).toBeVisible();
  await cards.getByRole("button",{name:/运输中/}).click();await expect(row).toHaveCount(0);
@@ -690,7 +690,7 @@ test("order fulfillment status cards, supplier shipping and retry use the same r
   await expect(detail).toContainText("模拟同步成功");
   await detail.getByRole("button",{name:"关闭",exact:true}).last().click();
   await page.evaluate(({key,saleId})=>{const rows=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify(rows.map((o:{id:string})=>o.id===saleId?{...o,platformSync:"模拟同步失败"}:o)));window.dispatchEvent(new Event("shuomi:demo-orders-updated"))},{key,saleId});
-  await cards.getByRole("button",{name:/履约异常/}).click();
+  await page.getByLabel("订单状态",{exact:true}).selectOption("履约异常");
   await expect(row).toContainText("运输中");
   await expect(row).toContainText("同步异常");
   await row.getByRole("button",{name:"去处理",exact:true}).click();
@@ -745,4 +745,40 @@ test("purchase detail opens associated sale in place and returns without resetti
  await search.fill("SIM-PURCHASE-SIM-AFTERCARE-DEMO-SHIP");
  await page.getByRole("button",{name:"确认",exact:true}).click();
  await expect(page.getByRole("row").filter({hasText:"SIM-PURCHASE-SIM-AFTERCARE-DEMO-SHIP"})).toBeVisible();
+});
+
+// Platform metrics must not relabel procurement aftercare, cancellations or unpaid orders.
+test("platform status cards are independent of unchanged fulfillment dropdown",async({page})=>{
+ await page.goto("/shuomi/#/workbench/store-orders");
+ const cards=page.getByRole("region",{name:"订单状态统计"}),search=page.getByLabel("搜索订单"),filter=page.getByLabel("订单状态",{exact:true});
+ await expect(cards.getByRole("button")).toHaveCount(6);
+ await expect(filter.locator("option")).toHaveText(["全部状态","待采购","待支付","待发货","运输中","已完成","售后中","已关闭","履约异常"]);
+ const find=async(id:string)=>{await search.fill(id);await page.getByRole("button",{name:"确认",exact:true}).click();return page.getByRole("row").filter({hasText:id})};
+ const metric=(label:string)=>cards.getByRole("button",{name:new RegExp(label)}).locator("strong");
+ let row=await find("SIM-AFTERCARE-DEMO-PAY");
+ await expect(metric("待发货")).toHaveText("1");
+ await cards.getByRole("button",{name:/待发货/}).click();
+ await expect(row).toContainText("待支付");
+ await expect(filter).toHaveValue("全部状态");
+ await filter.selectOption("待支付");
+ await expect(row).toBeVisible();
+ await expect(cards.getByRole("button",{name:/全部订单/})).toHaveAttribute("aria-pressed","true");
+ await filter.selectOption("全部状态");
+ row=await find("SIM-AFTERCARE-DEMO-CANCEL");
+ await expect(metric("待发货")).toHaveText("1");
+ await expect(metric("已关闭")).toHaveText("0");
+ row=await find("SIM-AFTERCARE-DEMO-RECEIPT");
+ await expect(metric("已完成")).toHaveText("1");
+ await expect(metric("售后中")).toHaveText("0");
+ await filter.selectOption("售后中");
+ await expect(row).toBeVisible();
+ await cards.getByRole("button",{name:/已完成/}).click();
+ await expect(row).toBeVisible();
+ await expect(filter).toHaveValue("全部状态");
+ // Explicit platform state is independent even when the purchase remains complete.
+ await page.evaluate(()=>{const k="shuomi:demo-orders:SM-ENT-000001:SIM-ADMIN-01";const rows=JSON.parse(localStorage.getItem(k)||"[]");localStorage.setItem(k,JSON.stringify(rows.map((o:{id:string})=>o.id==="SIM-AFTERCARE-DEMO-RECEIPT"?{...o,platformOrderStatus:"售后中"}:o)));window.dispatchEvent(new Event("shuomi:demo-orders-updated"))});
+ await expect(metric("售后中")).toHaveText("1");
+ await expect(metric("已完成")).toHaveText("0");
+ await cards.getByRole("button",{name:/售后中/}).click();
+ await expect(row).toBeVisible();
 });
