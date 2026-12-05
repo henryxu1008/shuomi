@@ -12,7 +12,7 @@ export type SourceRef={kind:"preferred";id:string;storeId:string;originalId:stri
 type AdminCommand={id:string;type:"approve";customerCents:number;supplierCents:number;note:string;deliveryRefunds?:DeliveryFees}|{id:string;type:"reject";note:string}|{id:string;type:"refund";actualCents:number};
 type Snapshot={customerCents:number;supplierCents:number;platformDifferenceCents:number;remainingCustomerCents:number;remainingSupplierCents:number;remainingDelivery?:DeliveryFees;remainingTotalCents?:number};
 export type DemoCase=AftercareCase&{evidence?:string;savedReturnAddress?:boolean;source:SourceRef;createdAt:string;snapshot?:Snapshot;pendingAdmin?:AdminCommand;adminError?:string;refundAt?:string};
-function snapshot(order:CommerceOrder):Snapshot{
+export function snapshot(order:CommerceOrder):Snapshot{
  const net=orderAmounts(order);
  return {customerCents:order.price.customerCents,supplierCents:order.price.supplierCents,platformDifferenceCents:order.price.platformDifferenceCents,remainingCustomerCents:net.customerCents,remainingSupplierCents:net.supplierCents,remainingDelivery:remainingDeliveryFees(order),remainingTotalCents:totalRemainingCustomerCents(order)};
 }

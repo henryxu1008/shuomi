@@ -32,7 +32,7 @@ test("provider commerce allocates platform-responsible refunds without deducting
  expect(settlementPosition({...next,paid:false},"2026-12-11T00:00:00Z",0).availableCents).toBe(0);
 });
 
-test("my supply remains hidden before onboarding and opens after verified ecology service approval",async({page,context})=>{
+test("ecology service access requires approval independently of preferred supplier history",async({page,context})=>{
  const base="/shuomi/#/workbench";
  await page.goto(base+"/my-supply");
  const nav=page.getByRole("navigation",{name:"工作台导航"});
@@ -49,7 +49,7 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
  await expect(dialog.getByText(/后台审核编号：DEMO-/)).toBeVisible();
  await dialog.getByRole("button",{name:"模拟审核通过",exact:true}).click();
  await expect(dialog.getByRole("button",{name:"确认签署协议"})).toBeVisible();
- await expect(nav.getByRole("link",{name:"我的供应",exact:true})).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:eco-demo-provider-v1:SM-ENT-000001:admin")||"null")?.status)).not.toBe("已入驻");
  await dialog.getByRole("checkbox",{name:/我已阅读并同意合作规则/}).check();
  await dialog.getByRole("button",{name:"确认签署协议"}).click();
  await dialog.getByRole("textbox",{name:/服务名称/}).fill("供应验收海外仓");
@@ -57,13 +57,14 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
  await dialog.getByRole("textbox",{name:/交付周期/}).fill("3 天");
  await dialog.getByRole("textbox",{name:/服务介绍/}).fill("验收服务范围");
  await dialog.getByRole("button",{name:"提交服务审核"}).click();
- await expect(nav.getByRole("link",{name:"我的供应",exact:true})).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:eco-demo-provider-v1:SM-ENT-000001:admin")||"null")?.status)).not.toBe("已入驻");
  await dialog.getByRole("button",{name:"模拟服务审核通过并上线"}).click();
  await expect(nav.getByRole("link",{name:"我的供应",exact:true})).toBeVisible();
  await dialog.getByRole("button",{name:"关闭",exact:true}).click();
  await nav.getByRole("link",{name:"我的供应",exact:true}).click();
  const root=page.locator("[data-my-supply]");
  await expect(root.getByRole("heading",{name:"我的供应"})).toBeVisible();
+ if(await root.getByRole("button",{name:"硕米生态服务商",exact:true}).count())await root.getByRole("button",{name:"硕米生态服务商",exact:true}).click();
  await root.getByRole("button",{name:"上线服务",exact:true}).click();
  await expect(root.getByText("供应验收海外仓",{exact:true})).toBeVisible();
  await expect(root.getByText("¥ 980 / 次",{exact:true})).toBeVisible();
@@ -108,6 +109,7 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
   await supplier.goto(base+"/my-supply");
   const workspace=supplier.locator("[data-my-supply]");
   await expect(workspace).toBeVisible();
+  if(await workspace.getByRole("button",{name:"硕米生态服务商",exact:true}).count())await workspace.getByRole("button",{name:"硕米生态服务商",exact:true}).click();
   await expect(workspace.getByText(orderId,{exact:true})).toHaveCount(0);
   await dialog.getByRole("button",{name:"模拟支付成功",exact:true}).click();
   await expect(dialog).toContainText("模拟支付成功");
@@ -180,11 +182,13 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
  }finally{await supplier.close()}
  await dialog.getByRole("button",{name:"关闭",exact:true}).click();
  await nav.getByRole("link",{name:"我的供应",exact:true}).click();
+ if(await root.getByRole("button",{name:"硕米生态服务商",exact:true}).count())await root.getByRole("button",{name:"硕米生态服务商",exact:true}).click();
  await root.getByRole("button",{name:"上线服务",exact:true}).click();
  await expect(root.getByText("¥ 980 / 次",{exact:true})).toBeVisible();
  await expect(root.getByText("已上线",{exact:true})).toBeVisible();
  await page.reload();
  await expect(nav.getByRole("link",{name:"我的供应",exact:true})).toBeVisible();
+ if(await root.getByRole("button",{name:"硕米生态服务商",exact:true}).count())await root.getByRole("button",{name:"硕米生态服务商",exact:true}).click();
  await root.getByRole("button",{name:"结算记录",exact:true}).click();
  await expect(root.getByText("负向退款调整",{exact:true})).toBeVisible();
  await expect(root.getByText("¥-60.00",{exact:true})).toBeVisible();
@@ -439,4 +443,27 @@ test("repository apparel demonstration preserves the original 60.50 purchase whi
   expect(m.linkHistoricalApparelDemo(legacy,"SM-ENT-000002","admin","美国")).toBe(legacy);
   expect(m.linkHistoricalApparelDemo(legacy,"SM-ENT-000001","other","美国")).toBe(legacy);
  }
+});
+
+test("purchase management initializes thirteen append-only source-backed demo scenarios",async({page,context})=>{
+ await page.goto("/shuomi/#/workbench/store-purchases");
+ const key="shuomi:demo-orders:SM-ENT-000001:SIM-ADMIN-01";
+ const read=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]").filter((o:{id:string})=>o.id.startsWith("SIM-AFTERCARE-DEMO-")),key);
+ await expect.poll(async()=>(await read()).length).toBe(13);
+ const before=await read();
+ const cases=await page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:provider-aftercare-demo-v1:SM-ENT-000001:admin")||"[]").filter((c:{id:string})=>c.id.startsWith("AF-DEMO-SCENARIO-")));
+ expect(cases).toHaveLength(8);
+ expect(new Set(cases.map((c:{status:string})=>c.status)).size).toBe(7);
+ expect(cases.every((c:{source:{id:string}})=>before.some((o:{purchaseId:string})=>o.purchaseId===c.source.id))).toBe(true);
+ await page.reload();
+ await expect.poll(async()=>(await read()).length).toBe(13);
+ expect(await read()).toEqual(before);
+ const search=page.getByLabel("搜索采购记录");
+ await search.fill("SIM-PURCHASE-SIM-APPAREL-ORDER-01-002");await page.getByRole("button",{name:"确认",exact:true}).click();
+ const row=page.getByRole("row").filter({hasText:"SIM-PURCHASE-SIM-APPAREL-ORDER-01-002"});
+ await row.getByRole("button",{name:"查看详情"}).click();
+ const dialog=page.getByRole("dialog",{name:"采购详情"});
+ await expect(dialog.getByRole("button",{name:"申请退款",exact:true})).toBeVisible();
+ await expect(dialog.getByRole("button",{name:"模拟供应商发货"})).toHaveCount(0);
+ const admin=await context.newPage();try{await admin.goto("/shuomi/admin/#finance/aftercare");await expect(admin.getByRole("row").filter({hasText:"AF-DEMO-SCENARIO-REVIEW"})).toContainText("待平台审核")}finally{await admin.close()}
 });

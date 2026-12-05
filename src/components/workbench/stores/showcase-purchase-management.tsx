@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState,useRef} from "react";
 import {DemoAftercarePanel} from "../provider-demo-aftercare-panel";
+import {seedProcurementAftercareScenarios} from "../provider-demo-procurement-scenarios";
 import {totalRemainingCustomerCents,deliveryTotal} from "@/lib/workbench/provider-commerce";
 import {useDemoAftercare,sameSource,caseOpen,readAftercareOrder,type SourceRef} from "../provider-demo-aftercare";
 import {Clock3,Package,Truck,CheckCircle2,Search,ClipboardList,ZoomIn,ShoppingCart,Wallet,Check,X} from "lucide-react";
@@ -43,6 +44,7 @@ export function ShowcasePurchaseManagement({organizationId,memberId,administrato
    setRecords(rows);setLoaded(true);
   };
   refresh();window.addEventListener("shuomi:demo-orders-updated",refresh);window.addEventListener("storage",refresh);
+  if(administrator)void seedProcurementAftercareScenarios(organizationId,memberId).catch(e=>setActionError(e instanceof Error?e.message:"演示订单生成失败"));
   return()=>{window.removeEventListener("shuomi:demo-orders-updated",refresh);window.removeEventListener("storage",refresh)};
  },[organizationId,memberId,administrator]);
  const storeOf=(o:PurchaseOrder)=>stores.find(s=>s.id===o.storeId);

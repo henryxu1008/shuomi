@@ -65,3 +65,17 @@ export function linkHistoricalApparelDemo<T extends PurchaseFields&{id:string;st
  if(price.customerCents+deliveryCents!==totalCents)return o;
  return {...o,providerPurchase:{schema:1,applicationId:"APPAREL-DEMO-CATALOG:"+product.supplierId,productId:pid,skuId:sku.id,price,delivery,deliveryCents,totalCents,ownerMemberId:"admin"}};
 }
+
+/** Explicit zero-markup demonstration offer for the repository's fixed catalog.
+ * Never use this rule for provider-submitted or non-demo transactions. */
+export function fixedCatalogDemoSnapshot(org:string,member:string,productId:string,skuId:string,country:string,quantity:number):ProviderPurchaseSnapshot|null{
+ if(org!=="SM-ENT-000001"||member!=="admin")return null;
+ const product=selectedCatalogFixtures.find(p=>p.id===productId),sku=product?.skus.find(s=>s.id===skuId);
+ if(!product||!sku||!Number.isSafeInteger(quantity)||quantity<(sku.moq??product.moq)||quantity>sku.stock)return null;
+ const cost=quotePurchase(product,skuId,country,quantity),shipping=(sku.shippingQuotes??product.shippingQuotes??[]).find(x=>x.country===country);
+ if(!cost||!shipping?.transitDays||!shipping.method||!product.warehouseCountry)return null;
+ const price=quoteProviderOrder({kind:"preferred",providerId:org,itemId:productId+":"+skuId,currency:"CNY",quantity,supplierUnitCents:Math.round(cost.supplyPrice*100),rules:{item:{id:"APPAREL-DEMO-CATALOG-ZERO-MARKUP",version:product.version,mode:"percent",basisPoints:0,fixedCents:0,fixedBasis:"unit"}}});
+ const delivery={warehouseCountry:product.warehouseCountry,country,inspectionCents:Math.round(cost.inspection*100),packingCents:Math.round(cost.packing*100),labelingCents:Math.round(cost.labeling*100),freightCents:Math.round(cost.freight*100),method:shipping.method,transitDays:shipping.transitDays};
+ const deliveryCents=(delivery.inspectionCents+delivery.packingCents+delivery.labelingCents+delivery.freightCents)*quantity,totalCents=Math.round(cost.total*100);
+ return price.customerCents+deliveryCents===totalCents?{schema:1,applicationId:"APPAREL-DEMO-CATALOG:"+product.supplierId,productId,skuId,price,delivery,deliveryCents,totalCents,ownerMemberId:member}:null;
+}
