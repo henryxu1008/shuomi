@@ -8,7 +8,7 @@ export type AftercareStatus="supplier_pending"|"return_pending"|"receipt_pending
 export type ReturnAddress=Readonly<{recipient:string;phone:string;address:string;instructions?:string}>;
 export type AftercareCase=Readonly<{
  id:string;orderId:string;kind:"refund"|"return_refund";reason:string;
- requestedCents:number;requestedDelivery?:DeliveryFees;approvedDelivery?:DeliveryFees;status:AftercareStatus; supplierNote?:string;
+ requestedCents:number;returnQuantity?:number;requestedDelivery?:DeliveryFees;approvedDelivery?:DeliveryFees;status:AftercareStatus; supplierNote?:string;
  tracking?:string;returnCarrier?:string;returnAddress?:ReturnAddress;returnNote?:string;returnedAt?:string;received?:boolean;approvedCents?:number;
  supplierCents?:number;adminNote?:string;paymentReference?:string;
 }>;
@@ -16,12 +16,24 @@ const active=(c:AftercareCase)=>c.status!=="completed"&&c.status!=="rejected";
 const required=(s:string)=>{if(!s.trim())throw Error("必须填写有效说明或凭证");return s.trim()};
 const amount=(n:number)=>{if(!Number.isSafeInteger(n)||n<0)throw Error("金额无效");return n};
 function linked(order:CommerceOrder,c:AftercareCase){if(!order.paid||order.id!==c.orderId)throw Error("售后与已支付原订单不匹配")}
-export function requestAftercare(order:CommerceOrder,existing:readonly AftercareCase[],input:{id:string;kind:AftercareCase["kind"];reason:string;requestedCents:number;requestedDelivery?:DeliveryFees}):AftercareCase{
+export function remainingReturnQuantity(order:CommerceOrder,cases:readonly AftercareCase[]){
+ const completed=cases.filter(c=>c.orderId===order.id&&c.kind==="return_refund"&&c.status==="completed");
+ if(completed.some(c=>!Number.isSafeInteger(c.returnQuantity)||c.returnQuantity!<=0))return 0;
+ return Math.max(0,order.price.quantity-completed.reduce((n,c)=>n+c.returnQuantity!,0));
+}
+export function returnQuantityCap(order:CommerceOrder,quantity:number,remaining:number){
+ if(!Number.isSafeInteger(quantity)||quantity<=0||quantity>remaining||remaining>order.price.quantity)throw Error("退货数量超过剩余可退数量");
+ const used=order.price.quantity-remaining;
+ const allocated=(n:number)=>Number(BigInt(order.price.customerCents)*BigInt(n)/BigInt(order.price.quantity));
+ return Math.min(orderAmounts(order).customerCents,allocated(used+quantity)-allocated(used));
+}
+export function requestAftercare(order:CommerceOrder,existing:readonly AftercareCase[],input:{id:string;kind:AftercareCase["kind"];reason:string;requestedCents:number;requestedDelivery?:DeliveryFees;returnQuantity?:number}):AftercareCase{
  if(!order.paid||existing.some(c=>c.orderId===order.id&&active(c)))throw Error("订单未支付或已有处理中售后");
  if(existing.some(c=>c.id===input.id))throw Error("售后编号重复");
  if(!["refund","return_refund"].includes(input.kind)||!(amount(input.requestedCents)+deliveryTotal(input.requestedDelivery))||input.requestedCents>orderAmounts(order).customerCents||deliveryFeeKeys.some(k=>(input.requestedDelivery?.[k]??0)>remainingDeliveryFees(order)[k]))throw Error("退款金额或类型无效");
  if(input.kind==="return_refund"&&order.price.kind!=="preferred")throw Error("服务订单仅支持退款申请");
- return {id:required(input.id),orderId:order.id,kind:input.kind,reason:required(input.reason),requestedCents:input.requestedCents,requestedDelivery:input.requestedDelivery,status:"supplier_pending"};
+ if(input.returnQuantity!==undefined&&(input.kind!=="return_refund"||input.requestedCents>returnQuantityCap(order,input.returnQuantity,remainingReturnQuantity(order,existing))))throw Error("商品退款金额超过所选退货数量对应的成交金额");
+ return {id:required(input.id),orderId:order.id,kind:input.kind,reason:required(input.reason),requestedCents:input.requestedCents,returnQuantity:input.returnQuantity,requestedDelivery:input.requestedDelivery,status:"supplier_pending"};
 }
 export function supplierRespond(c:AftercareCase,agree:boolean,note:string,address?:ReturnAddress):AftercareCase{
  if(c.status!=="supplier_pending")throw Error("当前售后不可重复处理");

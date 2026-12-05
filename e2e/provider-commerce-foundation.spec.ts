@@ -293,3 +293,21 @@ test("procurement delivery refunds are capped separately and never silently dedu
  expect(c.totalRemainingCustomerCents(done.order)).toBe(c.totalRemainingCustomerCents(initial)-600);
  expect(()=>a.requestAftercare(done.order,[done.aftercare],{id:"AF-FEES-2",kind:"refund",reason:"重复费用",requestedCents:0,requestedDelivery:fees})).toThrow();
 });
+
+test("physical return quantity limits cumulative returned units and allocated merchandise refund",async()=>{
+ const a=await import("../src/lib/workbench/provider-aftercare");
+ const original=order();
+ expect(a.remainingReturnQuantity(original,[])).toBe(10);
+ expect(a.returnQuantityCap(original,2,10)).toBe(4800);
+ expect(()=>a.requestAftercare(original,[],{id:"Q0",kind:"return_refund",reason:"退两件",requestedCents:4801,returnQuantity:2})).toThrow();
+ let c=a.requestAftercare(original,[],{id:"Q1",kind:"return_refund",reason:"退两件",requestedCents:4800,returnQuantity:2});
+ c=a.supplierRespond(c,true,"同意",{recipient:"演示仓",phone:"DEMO",address:"演示地址"});
+ c=a.submitReturn(c,"DEMO-RETURN","演示物流");
+ c=a.confirmReturn(c,true,"验收通过");
+ c=a.decideAftercare(original,c,{approved:true,customerCents:4800,supplierCents:4000,note:"同意退两件"});
+ const done=a.recordRefundSuccess(original,c,"Q-PAY",4800);
+ expect(a.remainingReturnQuantity(done.order,[done.aftercare])).toBe(8);
+ expect(()=>a.requestAftercare(done.order,[done.aftercare],{id:"Q2",kind:"return_refund",reason:"超量",requestedCents:1,returnQuantity:9})).toThrow();
+ expect(a.remainingReturnQuantity(done.order,[{...done.aftercare,returnQuantity:undefined}])).toBe(0);
+ expect(a.remainingReturnQuantity(original,[{...c,status:"rejected"}])).toBe(10);
+});
