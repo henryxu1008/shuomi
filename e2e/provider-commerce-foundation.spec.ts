@@ -128,6 +128,16 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
   await expect(dialog).toContainText("已完成");
   const saved=await page.evaluate(id=>JSON.parse(localStorage.getItem("shuomi:eco-demo-requests-v2:SM-ENT-000001:admin")||"[]").find((r:{id:string})=>r.id===id),orderId);
   expect(saved.commerce).toMatchObject({id:orderId,paid:true,fulfillment:"completed",eligibleAt:null,price:{supplierCents:98000,customerCents:118100,platformDifferenceCents:20100},payment:{id:"PAY-DEMO-"+orderId,amountCents:118100,demo:true}});
+  const settlementAdmin=await context.newPage();
+  try{
+   await settlementAdmin.goto("/shuomi/admin/#finance/settlement");
+   await settlementAdmin.locator("#settleDays").fill("0");
+   await settlementAdmin.locator("#settleNote").fill("验收专用：0天演示保障期");
+   await settlementAdmin.getByRole("button",{name:"确认演示协议"}).click();
+   await expect(settlementAdmin.getByText(/已确认演示协议/)).toBeVisible();
+   await settlementAdmin.getByRole("button",{name:"确认本期模拟结算"}).click();
+   await expect(settlementAdmin.locator("#tablearea")).toContainText("¥980.00");
+  }finally{await settlementAdmin.close()}
   const after=dialog.getByRole("region",{name:"订单售后"});
   await after.getByRole("button",{name:"申请售后",exact:true}).click();
   await expect(after.getByRole("option",{name:"退货退款"})).toHaveCount(0);
@@ -173,7 +183,8 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
  await page.reload();
  await expect(nav.getByRole("link",{name:"我的供应",exact:true})).toBeVisible();
  await root.getByRole("button",{name:"结算记录",exact:true}).click();
- await expect(root.getByText(/暂无可核验的结算账单/)).toBeVisible();
+ await expect(root.getByText("负向退款调整",{exact:true})).toBeVisible();
+ await expect(root.getByText("¥-60.00",{exact:true})).toBeVisible();
 });
 
 test("preferred SKU delivery quote must be complete and paid procurement retains supplier snapshot",async()=>{
@@ -236,4 +247,25 @@ test("aftersales: supplier refusal escalates, rejection releases hold and platfo
  const result=a.recordRefundSuccess(initial,c,"P3",1000);
  expect(orderAmounts(result.order)).toMatchObject({supplierCents:20000,platformDifferenceCents:3000});
  expect(a.aftercareSettlementCandidate(result.order,[result.aftercare],now,20000).entry).toBeNull();
+});
+
+test("settlement book preserves original statement and carries refund deduction forward exactly once",async()=>{
+ const b=await import("../src/lib/workbench/provider-settlement");
+ const first=order(),now="2026-12-11T00:00:00Z";
+ const source={order:first,cases:[]};
+ let book=b.closeSettlement(b.emptySettlementBook("P1","preferred","CNY"),[source],{id:"S1",cutoff:now,now});
+ expect(book.statements[0]).toMatchObject({positiveCents:20000,payableCents:20000,carryOutCents:0});
+ const prior=book.statements[0];
+ const refunded=applyConfirmedRefund(first,{id:"R1",customerCents:6000,supplierCents:5000,reason:"退货"});
+ const sources=[{order:refunded,cases:[]}];
+ book=b.appendRefundAdjustments(book,sources,now);
+ expect(book.statements[0]).toEqual(prior);
+ expect(book.lines[1]).toMatchObject({amountCents:-5000,kind:"refund_adjustment",refundIds:["R1"]});
+ expect(b.appendRefundAdjustments(book,sources,now)).toBe(book);
+ book=b.closeSettlement(book,sources,{id:"S2",cutoff:now,now});
+ expect(book.statements[1]).toMatchObject({payableCents:0,carryOutCents:5000});
+ const second={...first,id:"O2"};
+ book=b.closeSettlement(book,[...sources,{order:second,cases:[]}],{id:"S3",cutoff:now,now});
+ expect(book.statements[2]).toMatchObject({positiveCents:20000,carryInCents:5000,payableCents:15000,carryOutCents:0});
+ expect(b.closeSettlement(book,sources,{id:"S3",cutoff:now,now})).toBe(book);
 });

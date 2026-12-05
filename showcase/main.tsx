@@ -7,6 +7,7 @@ import {useShowcaseSuite,permissionKey} from "@/components/workbench/account/sho
 import {showcaseTenant as tenant} from "@/components/workbench/account/showcase-tenant";
 import {useMySupply,mySupplyPath} from "@/components/workbench/showcase-my-supply";
 import {useAdminAftercareCommands} from "@/components/workbench/provider-demo-aftercare";
+import {useSettlementReconcile} from "@/components/workbench/provider-demo-settlement";
 import { DemoWorkbenchPreview } from "@/components/workbench/demo-workbench-preview";
 import { CockpitPreview } from "@/components/workbench/cockpit/cockpit-preview";
 import { ConsoleNavigation } from "@/components/workbench/console/console-navigation";
@@ -39,6 +40,7 @@ function Showcase() {
   const externalStorePreview=identity.organizationId!==tenant.id&&externalMembership&&(["/workbench/store-center","/workbench/stores","/workbench/store-products","/workbench/store-orders","/workbench/store-purchases","/workbench/plans"].includes(router.pathname)||router.pathname.startsWith("/workbench/plans/"));
   const supply=useMySupply(identity);
   useAdminAftercareCommands(identity,!!member&&!restricted);
+  useSettlementReconcile(identity,!!member&&!restricted);
   const mySupplyAvailable=!!member&&!restricted&&(supply.preferred.length>0||supply.purchases.length>0||!!supply.ecology);
   const canView=router.pathname===mySupplyPath?mySupplyAvailable: !restricted||router.pathname==="/workbench/notifications"||ownReferralPreview||permissions.includes(permissionKey(router.pathname,"view"));
   const changeIdentity=(next:typeof identity)=>{switchIdentity(next);router.push("/workbench");};
