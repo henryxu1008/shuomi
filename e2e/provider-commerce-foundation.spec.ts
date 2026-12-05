@@ -88,6 +88,48 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
   await expect(page.getByText("服务价：¥1181.00 / 次",{exact:true})).toBeVisible();
   await expect(page.getByText("服务价格：¥ 980 / 次",{exact:true})).toHaveCount(0);
  }finally{await admin.close()}
+ // The market, buyer's original service record and supplier workbench use one order.
+ await page.locator("article").filter({has:page.getByRole("heading",{name:"供应验收海外仓",exact:true})}).getByRole("button",{name:"查看详情",exact:true}).click();
+ await dialog.getByRole("button",{name:"提交需求",exact:true}).click();
+ await expect(dialog).toContainText("本次服务应付：¥1181.00");
+ await dialog.getByRole("textbox",{name:/服务地区/}).fill("美国");
+ await dialog.getByRole("textbox",{name:/需求说明/}).fill("验收订单：仓储服务");
+ await dialog.getByRole("textbox",{name:/^联系人/}).fill("验收买家");
+ await dialog.getByRole("textbox",{name:/^联系方式/}).fill("test@example.com");
+ await dialog.getByRole("button",{name:"确认提交需求",exact:true}).click();
+ await expect(dialog).toContainText("待支付");
+ const orderId=await page.evaluate(()=>{
+  const rows=JSON.parse(localStorage.getItem("shuomi:eco-demo-requests-v2:SM-ENT-000001:admin")||"[]");
+  return rows.find((r:{service:string})=>r.service==="供应验收海外仓")?.id as string;
+ });
+ expect(orderId).toBeTruthy();
+ const supplier=await context.newPage();
+ try{
+  await supplier.goto(base+"/my-supply");
+  const workspace=supplier.locator("[data-my-supply]");
+  await expect(workspace).toBeVisible();
+  await expect(workspace.getByText(orderId,{exact:true})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"模拟支付成功",exact:true}).click();
+  await expect(dialog).toContainText("模拟支付成功");
+  await expect(dialog).toContainText("成交价：¥1181.00");
+  await expect(dialog.getByRole("button",{name:"模拟推进至下一阶段"})).toHaveCount(0);
+  const row=workspace.getByRole("row").filter({hasText:orderId});
+  await expect(row).toContainText("¥980.00");
+  await expect(row).toContainText("待确认");
+  await row.getByRole("button",{name:"去处理"}).click();
+  await supplier.getByRole("dialog").getByRole("button",{name:"确认需求（演示）"}).click();
+  await expect(row).toContainText("服务中");
+  await expect(dialog).toContainText("服务中");
+  await row.getByRole("button",{name:"去处理"}).click();
+  await supplier.getByRole("dialog").getByRole("button",{name:"提交交付（演示）"}).click();
+  await expect(row).toContainText("待验收");
+  await dialog.getByRole("button",{name:"确认验收（演示）"}).click();
+  await expect(row).toContainText("已完成");
+  await expect(dialog).toContainText("已完成");
+  const saved=await page.evaluate(id=>JSON.parse(localStorage.getItem("shuomi:eco-demo-requests-v2:SM-ENT-000001:admin")||"[]").find((r:{id:string})=>r.id===id),orderId);
+  expect(saved.commerce).toMatchObject({id:orderId,paid:true,fulfillment:"completed",eligibleAt:null,price:{supplierCents:98000,customerCents:118100,platformDifferenceCents:20100},payment:{id:"PAY-DEMO-"+orderId,amountCents:118100,demo:true}});
+ }finally{await supplier.close()}
+ await dialog.getByRole("button",{name:"关闭",exact:true}).click();
  await nav.getByRole("link",{name:"我的供应",exact:true}).click();
  await root.getByRole("button",{name:"上线服务",exact:true}).click();
  await expect(root.getByText("¥ 980 / 次",{exact:true})).toBeVisible();

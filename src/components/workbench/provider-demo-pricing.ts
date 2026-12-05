@@ -29,7 +29,8 @@ export function projectDemoProviderQuotes(quotes:readonly DemoProviderQuote[]){
   }
  }catch{/* missing projection does not imply approval */}
 }
-export function readDemoProviderSale(q:DemoProviderQuote|null){
+/** Internal snapshot for the local demo transaction; never render it on buyer pages. */
+export function readDemoProviderPrice(q:DemoProviderQuote|null){
  if(!q)return null;
  try{
   const stored=JSON.parse(localStorage.getItem(providerQuotePrefix+q.id)||"null");
@@ -39,8 +40,11 @@ export function readDemoProviderSale(q:DemoProviderQuote|null){
   const price=quoteProviderOrder({kind:q.kind,providerId:q.organizationId,itemId:q.itemId,currency:q.currency,quantity:1,supplierUnitCents:q.supplierUnitCents,rules:{item:d.rule as MarkupRule}});
   // Compare admin display against the exact calculation; fail closed if inconsistent.
   if(price.customerCents!==d.customerCents)return null;
-  return buyerPrice(price);
+  return price;
  }catch{return null}
+}
+export function readDemoProviderSale(q:DemoProviderQuote|null){
+ const price=readDemoProviderPrice(q);return price?buyerPrice(price):null;
 }
 export function preferredDemoQuotes(org:string,member:string,rows:readonly {id:string;status:string;supply:{currency?:string;skuPrices?:Record<string,{price:string}>};products:readonly {sourceProductId:string}[]}[]){
  return rows.filter(r=>r.status==="已通过").flatMap(r=>Object.entries(r.supply.skuPrices??{}).filter(([key])=>r.products.some(p=>key.startsWith(p.sourceProductId+":"))).map(([key,v])=>makeDemoProviderQuote(org,member,"preferred",r.id,key,v.price,r.supply.currency)).filter((x):x is DemoProviderQuote=>!!x));
