@@ -1,0 +1,67 @@
+"use client";
+import {useEffect,useState,useRef} from "react";
+import {Package,Truck,Clock3,Wallet,ClipboardCheck} from "lucide-react";
+import {readPreferredApplications,preferredApplicationChanged} from "./preferred-application-store";
+import {readApprovedEcologyProvider,readProviderDemoRequests,advanceProviderDemoRequest,ecologyProviderChanged,ecologyRequestChanged} from "./showcase-ecology-services";
+import styles from "./showcase-ecology-services.module.css";
+import css from "./showcase-my-supply.module.css";
+export const mySupplyPath="/workbench/my-supply";
+type Scope={organizationId:string;memberId:string};
+function readSupply(scope:Scope){
+ const {organizationId,memberId}=scope;
+ // The review bridge currently supports the explicitly scoped administrator demo only.
+ if(organizationId!=="SM-ENT-000001"||memberId!=="admin")return {preferred:[],ecology:null,requests:[]} as const;
+ const preferred=readPreferredApplications(organizationId,memberId).filter(r=>r.status==="已通过");
+ const ecology=readApprovedEcologyProvider(organizationId,memberId);
+ return {preferred,ecology,requests:readProviderDemoRequests(organizationId,memberId)};
+}
+export function useMySupply(scope:Scope){
+ const {organizationId,memberId}=scope;
+ const [revision,setRevision]=useState(0);
+ useEffect(()=>{
+  const refresh=()=>setRevision(r=>r+1);
+  const events=[preferredApplicationChanged,ecologyProviderChanged,ecologyRequestChanged,"shuomi:admin-review-demo-changed","storage","focus"];
+  events.forEach(e=>window.addEventListener(e,refresh));refresh();
+  return()=>events.forEach(e=>window.removeEventListener(e,refresh));
+ },[organizationId,memberId]);
+ // Read on every render, including identity switches. Never retain another tenant's rows.
+ void revision;
+ return readSupply(scope);
+}
+export function ShowcaseMySupply({organizationId,memberId,navigate}:Scope&{navigate:(path:string)=>void}){
+ const data=useMySupply({organizationId,memberId});
+ const hasPreferred=data.preferred.length>0,hasEcology=!!data.ecology;
+ const [selected,setSelected]=useState<"preferred"|"ecology">("preferred");
+ const role=selected==="preferred"&&hasPreferred||!hasEcology?"preferred":"ecology";
+ const [tab,setTab]=useState<"orders"|"items"|"aftercare"|"settlements">("orders");
+ const [search,setSearch]=useState("");
+ const [detail,setDetail]=useState<string|null>(null);
+ const [error,setError]=useState("");
+ const dialog=useRef<HTMLDialogElement>(null);
+ const productRows=data.preferred.flatMap(r=>r.products.map(p=>({id:r.id+":"+p.sourceProductId,name:p.name,status:r.secondaryOptimization==="已完成"?"已入选":"待二次优化",price:Object.entries(r.supply.skuPrices??{}).filter(([k])=>k.startsWith(p.sourceProductId+":")).map(([,v])=>v.price).filter(Boolean).join(" / "),source:r.id,sku:p.sku})));
+ const items=role==="preferred"?productRows:data.ecology?[{id:data.ecology.id,name:data.ecology.name,status:"已上线",price:data.ecology.price,source:data.ecology.id,sku:data.ecology.duration}]:[];
+ const orders=role==="ecology"?data.requests:[];
+ const pending=orders.filter(r=>r.status==="待确认"||r.status==="服务中").length;
+ const count=role==="preferred"?productRows.filter(r=>r.status==="待二次优化").length:pending;
+ const changeTab=(next:typeof tab)=>{setTab(next);setSearch("");setError("")};
+ const changeRole=(next:typeof role)=>{setSelected(next);changeTab("orders")};
+ const open=(id:string)=>{setDetail(id);dialog.current?.showModal()};
+ const item=items.find(x=>x.id===detail),request=orders.find(x=>x.id===detail);
+ const visible=(text:string)=>text.toLowerCase().includes(search.trim().toLowerCase());
+ if(!hasPreferred&&!hasEcology)return <section className={styles.page} data-my-supply><div className={styles.head}><h1>我的供应</h1><p role="status">当前账号没有已审核通过的供货商或生态服务商身份。</p></div></section>;
+ return <section className={styles.page} data-my-supply>
+  <header className={styles.head}><h1>我的供应</h1><p>{hasPreferred&&hasEcology?"管理供货商品、生态服务、履约及结算。":role==="preferred"?"硕米优选供货商":"硕米生态服务商"} · 本地业务演示</p></header>
+  {hasPreferred&&hasEcology&&<div className={styles.segmentRow}><div className={styles.segments}><button aria-pressed={role==="preferred"} onClick={()=>changeRole("preferred")}>硕米优选供货商</button><button aria-pressed={role==="ecology"} onClick={()=>changeRole("ecology")}>硕米生态服务商</button></div></div>}
+  <div className={css.metrics}>{[{name:role==="preferred"?"待二次优化":"待处理需求",value:String(count),icon:role==="preferred"?Package:Truck,to:role==="preferred"?"items":"orders"},{name:"待处理售后",value:"—",icon:ClipboardCheck,to:"aftercare"},{name:"待结算",value:"—",icon:Clock3,to:"settlements"},{name:"已结算",value:"—",icon:Wallet,to:"settlements"}].map((m,i)=><button key={m.name} className={css.metric} onClick={()=>changeTab(m.to as typeof tab)}><m.icon size={22} aria-hidden="true"/><span>{m.name}</span><strong>{m.value}</strong>{i>0&&<small>尚无可核验记录</small>}</button>)}</div>
+  <section className={styles.recordsPanel}>
+   <div className={css.tabs} aria-label="供应业务"><button aria-pressed={tab==="orders"} onClick={()=>changeTab("orders")}>{role==="preferred"?"供货订单":"服务订单"}</button><button aria-pressed={tab==="items"} onClick={()=>changeTab("items")}>{role==="preferred"?"供货商品":"上线服务"}</button><button aria-pressed={tab==="aftercare"} onClick={()=>changeTab("aftercare")}>售后订单</button><button aria-pressed={tab==="settlements"} onClick={()=>changeTab("settlements")}>结算记录</button></div>
+   {(tab==="orders"||tab==="items")&&<div className={styles.filterBar}><label className={styles.searchBox}><input type="search" aria-label="搜索供应记录" placeholder="搜索名称或编号" value={search} onChange={e=>setSearch(e.target.value)}/></label><button onClick={()=>setSearch("")}>重置</button></div>}
+   {error&&<p role="alert">{error}</p>}
+   {tab==="items"&&<div className={css.scroll}><table><thead><tr><th>名称</th><th>申请编号</th><th>申报结算价</th><th>状态</th><th>操作</th></tr></thead><tbody>{items.filter(r=>visible(r.name+" "+r.source)).map(r=><tr key={r.id}><td>{r.name}</td><td>{r.source}</td><td>{r.price||"待核价"}</td><td>{r.status}</td><td>{r.status==="待二次优化"?<button className={styles.primary} onClick={()=>navigate("/workbench/supply/applications/records?preview=1")}>去处理</button>:<button onClick={()=>open(r.id)}>详情</button>}</td></tr>)}</tbody></table>{!items.filter(r=>visible(r.name+" "+r.source)).length&&<p className={css.empty}>暂无匹配记录</p>}</div>}
+   {tab==="orders"&&<><div className={css.scroll}><table><thead><tr><th>订单 / 需求编号</th><th>名称</th><th>更新时间</th><th>状态</th><th>操作</th></tr></thead><tbody>{orders.filter(r=>visible(r.service+" "+r.id)).map(r=><tr key={r.id}><td>{r.id}</td><td>{r.service}</td><td>{r.updated}</td><td>{r.status}</td><td><button onClick={()=>open(r.id)}>{["待确认","服务中"].includes(r.status)?"去处理":"详情"}</button></td></tr>)}</tbody></table>{!orders.filter(r=>visible(r.service+" "+r.id)).length&&<p className={css.empty}>暂无已关联的{role==="preferred"?"供货订单":"服务需求"}</p>}</div>{role==="ecology"&&<p className={css.note}>仅显示与本账号已审核服务编号关联的演示需求，不代表已支付订单。</p>}</>}
+   {tab==="aftercare"&&<p className={css.empty}>暂无可核验的售后订单。未关联原始交易的记录不纳入供应售后。</p>}
+   {tab==="settlements"&&<p className={css.empty}>暂无可核验的结算账单。已支付、已履约且满足售后条件的交易才可进入结算；不生成模拟收入。</p>}
+  </section>
+  <dialog ref={dialog} className={css.dialog} onClose={()=>setDetail(null)} aria-label="供应记录详情"><header><h2>{item?.name||request?.service||"供应记录"}</h2><button onClick={()=>dialog.current?.close()}>关闭</button></header>{item&&<dl><dt>来源编号</dt><dd>{item.source}</dd><dt>申报结算价</dt><dd>{item.price||"待核价"}</dd><dt>规格 / 交付周期</dt><dd>{item.sku}</dd><dt>状态</dt><dd>{item.status}</dd></dl>}{request&&<><dl><dt>需求编号</dt><dd>{request.id}</dd><dt>状态</dt><dd>{request.status}</dd><dt>需求</dt><dd>{request.detail||"—"}</dd><dt>地区</dt><dd>{request.region||"—"}</dd><dt>处理说明</dt><dd>{request.next}</dd></dl>{["待确认","服务中"].includes(request.status)&&<button className={styles.primary} onClick={()=>{try{advanceProviderDemoRequest(organizationId,memberId,request.id);setError("");dialog.current?.close()}catch(e){setError(e instanceof Error?e.message:"处理失败");dialog.current?.close()}}}>{request.status==="待确认"?"确认需求（演示）":"提交交付（演示）"}</button>}</>}</dialog>
+ </section>
+}

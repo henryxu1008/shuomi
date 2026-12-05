@@ -1,5 +1,5 @@
 "use client";
-import {submitDemoReview,useDemoReview,simulateDemoReviewDecision} from "./admin-demo-review";
+import {submitDemoReview,useDemoReview,simulateDemoReviewDecision,readDemoReview} from "./admin-demo-review";
 import {useAdminDemoReleases,type AdminDemoRelease} from "./admin-demo-catalog";
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -19,7 +19,7 @@ const services: Service[] = [
 
 type ServiceRecord = {
   id: string; service: string; status: "服务中" | "待确认" | "待验收" | "已完成";
-  progress: string; updated: string; action: string; next: string; detail?: string; contact?: string; region?: string;
+  progress: string; updated: string; action: string; next: string; detail?: string; contact?: string; region?: string; serviceId?:string;
 };
 const records: ServiceRecord[] = [
   { id: "SV-20260801", service: "公司注册", status: "服务中", progress: "登记资料审核中", updated: "2026-08-06 10:30", action: "查看进度", next: "等待服务方完成登记资料审核，必要时补充资料。" },
@@ -30,6 +30,9 @@ const records: ServiceRecord[] = [
 
 const ECO_DEMO_KEY="shuomi:eco-demo-requests-v1";
 const ECO_JOIN_KEY="shuomi:eco-demo-provider-v1";
+const scopeKey=(key:string,org:string,member:string)=>key+":"+encodeURIComponent(org)+":"+encodeURIComponent(member);
+export const ecologyProviderChanged="shuomi:ecology-catalog-changed";
+export const ecologyRequestChanged="shuomi:ecology-requests-changed";
 const stages:ServiceRecord["status"][]=["待确认","服务中","待验收","已完成"];
 const stageLabel=(status:ServiceRecord["status"])=>status==="待确认"?"等待确认需求":status==="服务中"?"正在办理服务":status==="待验收"?"交付成果待验收":"服务已完成";
 function readDemo<T>(key:string,fallback:T):T{if(typeof window==="undefined")return fallback;try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw) as T:fallback}catch{return fallback}}
@@ -37,11 +40,40 @@ type RequestDraft={region:string;details:string;contactName:string;contactWay:st
 type JoinDraft={company:string;contact:string;category:string;region:string;description:string};
 type JoinStatus="待审核"|"待补充资料"|"审核通过"|"已签署"|"服务待审核"|"已入驻";
 type JoinRecord=JoinDraft&{id:string;bridgeReviewId?:string;status:JoinStatus;subjectType?:string;subjectVerified?:boolean;documents?:string[];reviewNote?:string;agreementAt?:string;offer?:{name:string;price:string;duration:string;description:string}};
-const joinActions:Record<JoinStatus,string>={"待审核":"查看申请进度","待补充资料":"补充申请资料","审核通过":"签署合作协议","已签署":"配置服务","服务待审核":"查看审核进度","已入驻":"管理我的服务"};
+function readScopedJoin(org:string,member:string):JoinRecord|null{
+ const saved=readDemo<JoinRecord|null>(scopeKey(ECO_JOIN_KEY,org,member),null);
+ if(saved)return saved;
+ // Only migrate an old unscoped record if the V5 bridge proves its owner.
+ const legacy=readDemo<JoinRecord|null>(ECO_JOIN_KEY,null);
+ return legacy?.bridgeReviewId&&readDemoReview("providerReview",org,member,legacy.bridgeReviewId)?legacy:null;
+}
+export function readApprovedEcologyProvider(org:string,member:string){
+ const row=readScopedJoin(org,member);
+ if(!row||row.status!=="已入驻"||!row.subjectVerified||!row.agreementAt||!row.offer||!row.bridgeReviewId||
+ readDemoReview("providerReview",org,member,row.bridgeReviewId)?.status!=="已通过")return null;
+ return {id:row.id,name:row.offer.name,price:row.offer.price,description:row.offer.description,duration:row.offer.duration};
+}
+export function readProviderDemoRequests(org:string,member:string){
+ const provider=readApprovedEcologyProvider(org,member);
+ if(!provider)return [];
+ return readDemo<ServiceRecord[]>(scopeKey(ECO_DEMO_KEY,org,member),[]).filter(r=>r.serviceId===provider.id);
+}
+export function advanceProviderDemoRequest(org:string,member:string,id:string){
+ const provider=readApprovedEcologyProvider(org,member);
+ if(!provider)throw Error("没有已入驻的服务商身份");
+ const key=scopeKey(ECO_DEMO_KEY,org,member),rows=readDemo<ServiceRecord[]>(key,[]);
+ const r=rows.find(x=>x.id===id&&x.serviceId===provider.id);
+ if(!r||!["待确认","服务中"].includes(r.status))throw Error("该需求不可由服务商处理");
+ const status:ServiceRecord["status"]=r.status==="待确认"?"服务中":"待验收";
+ const next={...r,status,progress:stageLabel(status),updated:new Date().toLocaleString("sv-SE").slice(0,16),next:status==="待验收"?"服务商已提交演示交付，等待需求方验收。":"服务商已确认演示需求。"};
+ localStorage.setItem(key,JSON.stringify(rows.map(x=>x.id===id?next:x)));
+ window.dispatchEvent(new Event(ecologyRequestChanged));
+}
+const joinActions:Record<JoinStatus,string>={"待审核":"查看申请进度","待补充资料":"补充申请资料","审核通过":"签署合作协议","已签署":"配置服务","服务待审核":"查看审核进度","已入驻":"管理我的供应"};
 
 function marketplaceServices(joinRecord:JoinRecord|null):Service[]{return joinRecord?.status==="已入驻"&&joinRecord.offer?[...services,{id:joinRecord.id,name:joinRecord.offer.name,category:joinRecord.category==="店铺服务"?"店铺服务":"企业服务",description:joinRecord.offer.description,points:[joinRecord.company,"交付周期："+joinRecord.offer.duration,"服务价格："+joinRecord.offer.price],color:"#4fd1bd",providerNote:joinRecord.region,Icon:Building2}]:services}
 /** Public, approved marketplace offers only; no private request/contact records are exposed. */
-export function readShowcaseEcologyCatalog(){return marketplaceServices(readDemo<JoinRecord|null>(ECO_JOIN_KEY,null)).map(({id,name,category,description})=>({id,name,category,description}));}
+export function readShowcaseEcologyCatalog(){return marketplaceServices(readApprovedEcologyProvider("SM-ENT-000001","admin")?readScopedJoin("SM-ENT-000001","admin"):null).map(({id,name,category,description})=>({id,name,category,description}));}
 type DialogState =
   | { kind: "service"; service: Service }
   | { kind: "request"; service: Service }
@@ -86,31 +118,33 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
   const [serviceType, setServiceType] = useState("全部类型");
   const [order, setOrder] = useState("更新时间");
   const [dialog, setDialog] = useState<DialogState | null>(null);
-  const [extraRecords,setExtraRecords]=useState<ServiceRecord[]>(()=>readDemo(ECO_DEMO_KEY,[]));
+  const requestKey=scopeKey(ECO_DEMO_KEY,organizationId,memberId),joinKey=scopeKey(ECO_JOIN_KEY,organizationId,memberId);
+  const [extraRecords,setExtraRecords]=useState<ServiceRecord[]>(()=>readDemo(requestKey,[]));
   const [requestDraft,setRequestDraft]=useState<RequestDraft>({region:"",details:"",contactName:"",contactWay:""});
   const [joinDraft,setJoinDraft]=useState<JoinDraft>({company:"",contact:"",category:"企业服务",region:"",description:""});
-  const [joinRecord,setJoinRecord]=useState<JoinRecord|null>(()=>readDemo(ECO_JOIN_KEY,null));
+  const [joinRecord,setJoinRecord]=useState<JoinRecord|null>(()=>readScopedJoin(organizationId,memberId));
+  useEffect(()=>{setJoinRecord(readScopedJoin(organizationId,memberId));const refresh=()=>setExtraRecords(readDemo(requestKey,[]));refresh();window.addEventListener(ecologyRequestChanged,refresh);return()=>window.removeEventListener(ecologyRequestChanged,refresh)},[organizationId,memberId,requestKey]);
   const onboardingReview=useDemoReview("providerReview",organizationId,memberId,joinRecord?.bridgeReviewId);
   const [joinError,setJoinError]=useState("");
   useEffect(()=>{
    if(!joinRecord?.bridgeReviewId||joinRecord.status!=="待审核"||onboardingReview?.id!==joinRecord.bridgeReviewId||onboardingReview.status==="待审核")return;
    const approved=onboardingReview.status==="已通过";
    const next:JoinRecord={...joinRecord,status:approved?"审核通过":"待补充资料",subjectVerified:approved,reviewNote:onboardingReview.reviewNote||(approved?"后台演示初审通过，请确认合作协议。":"后台初审未通过，请补充申请资料。")};
-   try{localStorage.setItem(ECO_JOIN_KEY,JSON.stringify(next));setJoinRecord(next);window.dispatchEvent(new Event("shuomi:ecology-catalog-changed"))}catch{setJoinError("审核结果已收到，但本地保存失败")}
+   try{localStorage.setItem(joinKey,JSON.stringify(next));setJoinRecord(next);window.dispatchEvent(new Event("shuomi:ecology-catalog-changed"))}catch{setJoinError("审核结果已收到，但本地保存失败")}
   },[joinRecord,onboardingReview]);
 
   const [subjectType,setSubjectType]=useState("企业");
   const [documents,setDocuments]=useState<string[]>([]);
   const [agreement,setAgreement]=useState(false);
   const [offer,setOffer]=useState({name:"",price:"",duration:"",description:""});
-  const marketServices=useMemo(()=>marketplaceServices(joinRecord),[joinRecord]);
+  const marketServices=useMemo(()=>marketplaceServices(joinRecord?.status==="已入驻"&&!readApprovedEcologyProvider(organizationId,memberId)?null:joinRecord),[joinRecord,organizationId,memberId]);
   const [showExamples,setShowExamples]=useState(true);
   const allRecords=useMemo(()=>[...extraRecords,...(showExamples?records:[])],[extraRecords,showExamples]);
-  const saveRecords=(next:ServiceRecord[])=>{setExtraRecords(next);try{localStorage.setItem(ECO_DEMO_KEY,JSON.stringify(next))}catch{}};
-  const saveJoin=(next:JoinRecord)=>{setJoinRecord(next);try{localStorage.setItem(ECO_JOIN_KEY,JSON.stringify(next));window.dispatchEvent(new Event("shuomi:ecology-catalog-changed"))}catch{}};
+  const saveRecords=(next:ServiceRecord[])=>{setExtraRecords(next);try{localStorage.setItem(requestKey,JSON.stringify(next));window.dispatchEvent(new Event(ecologyRequestChanged))}catch{}};
+  const saveJoin=(next:JoinRecord)=>{setJoinRecord(next);try{localStorage.setItem(joinKey,JSON.stringify(next));window.dispatchEvent(new Event("shuomi:ecology-catalog-changed"))}catch{}};
   const createRequest=()=>{
     if(!dialog||dialog.kind!=="request"||!requestDraft.region.trim()||!requestDraft.details.trim()||!requestDraft.contactName.trim()||!requestDraft.contactWay.trim())return;
-    const now=new Date();const record:ServiceRecord={id:"DEMO-"+now.getTime(),service:dialog.service.name,status:"待确认",progress:stageLabel("待确认"),updated:now.toLocaleString("sv-SE").slice(0,16),action:"查看进度",next:"需求已保存，等待演示确认。",detail:requestDraft.details,contact:requestDraft.contactName+" · "+requestDraft.contactWay,region:requestDraft.region};
+    const now=new Date();const record:ServiceRecord={id:"DEMO-"+now.getTime(),service:dialog.service.name,serviceId:dialog.service.id,status:"待确认",progress:stageLabel("待确认"),updated:now.toLocaleString("sv-SE").slice(0,16),action:"查看进度",next:"需求已保存，等待演示确认。",detail:requestDraft.details,contact:requestDraft.contactName+" · "+requestDraft.contactWay,region:requestDraft.region};
     saveRecords([record,...extraRecords]);setRequestDraft({region:"",details:"",contactName:"",contactWay:""});setDialog({kind:"record",record});go("/mine");
   };
   const advanceRecord=(record:ServiceRecord)=>{
@@ -232,7 +266,7 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
           <div className={styles.joinInfo}><strong>入驻要求</strong><p>主体资质、服务能力与交付条件</p></div>
           <div className={styles.joinInfo}><strong>申请资料</strong><p>机构信息、资质证明及服务案例</p></div>
           {joinRecord&&<div className={styles.joinInfo}><strong>{joinRecord.status}</strong><p>申请编号：{joinRecord.id}</p>{joinRecord.reviewNote&&<p>{joinRecord.reviewNote}</p>}</div>}
-          <button type="button" className={styles.primary} onClick={()=>{if(joinRecord){setJoinDraft(joinRecord);setSubjectType(joinRecord.subjectType??"企业");setDocuments(joinRecord.documents??[]);if(joinRecord.offer)setOffer(joinRecord.offer)}setDialog({kind:"join",tab:!joinRecord||joinRecord.status==="待补充资料"?"requirements":"preview"})}}>{joinRecord?joinActions[joinRecord.status]:"提交入驻申请"}</button>
+          <button type="button" className={styles.primary} onClick={()=>{if(joinRecord?.status==="已入驻"&&readApprovedEcologyProvider(organizationId,memberId)){navigate("/workbench/my-supply?preview=1");return}if(joinRecord){setJoinDraft(joinRecord);setSubjectType(joinRecord.subjectType??"企业");setDocuments(joinRecord.documents??[]);if(joinRecord.offer)setOffer(joinRecord.offer)}setDialog({kind:"join",tab:!joinRecord||joinRecord.status==="待补充资料"?"requirements":"preview"})}}>{joinRecord?joinActions[joinRecord.status]:"提交入驻申请"}</button>
           <section className={styles.joinNotice}><strong>合作说明</strong><p>审核通过后，可在服务市场展示已确认的服务。应明确服务范围、交付要求及费用方式，并跟进客户需求、验收和后续服务。</p></section>
         </aside>
       </section>
@@ -279,7 +313,7 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
     </AccessibleDialog>}
     {dialog?.kind==="join" && <AccessibleDialog key={"join:"+dialog.tab} title="申请加入 · 入驻资料" onClose={()=>setDialog(null)}>
       <div className={styles.drawerTabs}><button type="button" aria-pressed={dialog.tab==="requirements"} onClick={()=>setDialog({kind:"join",tab:"requirements"})}>申请资料</button><button type="button" aria-pressed={dialog.tab==="preview"} onClick={()=>setDialog({kind:"join",tab:"preview"})}>后续流程</button></div>
-      {dialog.tab==="requirements"?<form className={styles.ecoForm} onSubmit={async e=>{e.preventDefault();if(joinRecord&&joinRecord.status!=="待补充资料")return;try{const review=await submitDemoReview("providerReview",organizationId,memberId);const next:JoinRecord={...joinDraft,id:joinRecord?.id??"JOIN-"+Date.now(),bridgeReviewId:review?.id,status:"待审核",subjectType,documents,subjectVerified:false};localStorage.setItem(ECO_JOIN_KEY,JSON.stringify(next));saveJoin(next);setJoinError("");setDialog({kind:"join",tab:"preview"})}catch{setJoinError("保存演示申请失败，请检查浏览器存储权限。")}}}>
+      {dialog.tab==="requirements"?<form className={styles.ecoForm} onSubmit={async e=>{e.preventDefault();if(joinRecord&&joinRecord.status!=="待补充资料")return;try{const review=await submitDemoReview("providerReview",organizationId,memberId);const next:JoinRecord={...joinDraft,id:joinRecord?.id??"JOIN-"+Date.now(),bridgeReviewId:review?.id,status:"待审核",subjectType,documents,subjectVerified:false};localStorage.setItem(joinKey,JSON.stringify(next));saveJoin(next);setJoinError("");setDialog({kind:"join",tab:"preview"})}catch{setJoinError("保存演示申请失败，请检查浏览器存储权限。")}}}>
         <div className={styles.requestIntro}><strong>主体信息</strong><p>无需提前完成主体认证，平台将在入驻时统一审核主体资料。</p></div>
         <label>主体类型<select value={subjectType} onChange={e=>setSubjectType(e.target.value)}><option>企业</option><option>个体工商户</option><option>个人</option></select></label>
         <label>机构名称 *<input required value={joinDraft.company} onChange={e=>setJoinDraft(p=>({...p,company:e.target.value}))} placeholder="请输入机构或团队名称"/></label>

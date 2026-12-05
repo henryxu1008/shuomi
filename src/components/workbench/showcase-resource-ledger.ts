@@ -1,6 +1,6 @@
 import {plansDemoFacts,plansDemoRates,plansDemoPurchases,plansDemoWalletCredit} from "./plans-demo-facts";
 import {ledgerTimestamp,ledgerDay} from "@/lib/workbench/business-ledger-display";
-import type {DemoPurchase} from "./showcase-purchases";
+import {demoResourceTotals,type DemoPurchase} from "./showcase-purchases";
 import type {DemoStoreBinding} from "./store-binding-demo";
 import {emptyMeter,meterUsage,formatMeterBytes,type MeterState} from "./showcase-meter-state";
 const money=(n:number)=>"¥"+n.toFixed(2);
@@ -41,5 +41,5 @@ export function buildShowcaseResourceLedger(org:string,purchases:readonly DemoPu
  const events=meter.events.filter(e=>admin||e.member===member);
  for(const e of events){const unit=e.kind==="ai"?" 积分":e.kind==="data"?" 条":"";const change=e.kind==="storage"?formatMeterBytes(Math.abs(e.delta)):count(Math.abs(e.delta))+unit;rows.push([e.at,e.kind==="ai"?"token 积分":e.kind==="data"?"数据额度":"企业存储",e.object,e.detail+" · "+e.sourceId,(e.delta<0?"-":"+")+change,e.kind==="storage"?formatMeterBytes(e.balance)+" 可分配":count(e.balance)+unit+" 可分配"]);}
  rows.sort((a,b)=>(time(b[0])||0)-(time(a[0])||0));
- return {rows,storeFeesThisMonth:period.storeFees,allFeesThisMonth:period.allFees,recordedAiConsumption:events.filter(e=>e.kind==="ai"&&inMonth(e.at)).reduce((s,e)=>s-e.delta,0),recordedDataConsumption:events.filter(e=>e.kind==="data"&&inMonth(e.at)).reduce((s,e)=>s-e.delta,0),storageUsedGiB:events.length&&admin?meterUsage(meter).storageBytes/1024**3:null,storageCapacityGiB:admin?capacity:null,hasUnmeteredUsage:true};
+ return {rows,storeFeesThisMonth:period.storeFees,allFeesThisMonth:period.allFees,recordedAiConsumption:events.filter(e=>e.kind==="ai"&&inMonth(e.at)).reduce((s,e)=>s-e.delta,0),recordedDataConsumption:events.filter(e=>e.kind==="data"&&inMonth(e.at)).reduce((s,e)=>s-e.delta,0),storageUsedGiB:events.length&&admin?meterUsage(meter).storageBytes/1024**3:null,storageCapacityGiB:admin?demoResourceTotals(purchases,org,now).storageGiB:null,hasUnmeteredUsage:true};
 }

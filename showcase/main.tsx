@@ -5,6 +5,7 @@ import { ShowcaseTopbarActions, ShowcaseNotifications } from "./topbar-interacti
 import {useDemoIdentity,getDemoMembership} from "./demo-identity";
 import {useShowcaseSuite,permissionKey} from "@/components/workbench/account/showcase-account-state";
 import {showcaseTenant as tenant} from "@/components/workbench/account/showcase-tenant";
+import {useMySupply,mySupplyPath} from "@/components/workbench/showcase-my-supply";
 import { DemoWorkbenchPreview } from "@/components/workbench/demo-workbench-preview";
 import { CockpitPreview } from "@/components/workbench/cockpit/cockpit-preview";
 import { ConsoleNavigation } from "@/components/workbench/console/console-navigation";
@@ -35,7 +36,9 @@ function Showcase() {
   const permissions=accountState.rolePermissions[selectedRole]||[];
   const ownReferralPreview=restricted&&(router.pathname==="/workbench/account/referrals"||router.pathname.startsWith("/workbench/account/referrals/"));
   const externalStorePreview=identity.organizationId!==tenant.id&&externalMembership&&(["/workbench/store-center","/workbench/stores","/workbench/store-products","/workbench/store-orders","/workbench/store-purchases","/workbench/plans"].includes(router.pathname)||router.pathname.startsWith("/workbench/plans/"));
-  const canView= !restricted||router.pathname==="/workbench/notifications"||ownReferralPreview||permissions.includes(permissionKey(router.pathname,"view"));
+  const supply=useMySupply(identity);
+  const mySupplyAvailable=!!member&&!restricted&&(supply.preferred.length>0||!!supply.ecology);
+  const canView=router.pathname===mySupplyPath?mySupplyAvailable: !restricted||router.pathname==="/workbench/notifications"||ownReferralPreview||permissions.includes(permissionKey(router.pathname,"view"));
   const changeIdentity=(next:typeof identity)=>{switchIdentity(next);router.push("/workbench");};
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -74,7 +77,7 @@ function Showcase() {
     {mobileMenuOpen && <button type="button" className="showcase-sidebar-backdrop" aria-label="关闭导航菜单" onClick={() => setMobileMenuOpen(false)} />}
     <aside className="console-sidebar showcase-sidebar" id="workbench-desktop-navigation" data-mobile-open={mobileMenuOpen || undefined}>
       <div className="console-sidebar-head"><a className="console-brand" href="/shuomi/#/workbench" aria-label="硕米智能引擎首页" onClick={event => { event.preventDefault(); router.push("/workbench"); }}><img src="/shuomi/console/sumi-logo.png" alt="" width="42" height="42" /><span className="console-brand-label"><strong>硕米智能引擎</strong><small>SHUOMI AI ENGINE</small></span></a><button className="showcase-sidebar-mobile-close" type="button" aria-label="关闭侧边栏" title="关闭侧边栏" onClick={() => setMobileMenuOpen(false)}><X size={20} aria-hidden="true" /></button><button className="console-sidebar-toggle" type="button" aria-label={sidebarCollapsed ? "展开侧栏" : "收窄侧栏"} title={sidebarCollapsed ? "展开侧栏" : "收窄侧栏"} aria-expanded={!sidebarCollapsed} aria-controls="workbench-desktop-navigation" onClick={() => setSidebarCollapsed(value => !value)}><SidebarToggleGlyph collapsed={sidebarCollapsed} /></button></div>
-      <ConsoleNavigation pathname={router.pathname} ariaLabel="工作台导航" onNavigate={() => setMobileMenuOpen(false)} showcaseMode dataServicesAvailable reportCenterAvailable toolMarketAvailable supplyMarketAvailable productAcquisitionAvailable productCollectionsAvailable supplyChainAvailable supplyPreparationAvailable supplyCompletionDraftsAvailable knowledgeAvailable projectCenterAvailable operationsCockpitAvailable cockpitPermissions={cockpitPermissions} storeProductsAvailable storeOrdersAvailable fulfillmentAvailable aiWorkbenchAvailable nativeRunsAvailable={false} productReviewAvailable ecoservicesAvailable sheinRecordsAvailable />
+      <ConsoleNavigation pathname={router.pathname} ariaLabel="工作台导航" onNavigate={() => setMobileMenuOpen(false)} showcaseMode dataServicesAvailable reportCenterAvailable toolMarketAvailable supplyMarketAvailable productAcquisitionAvailable productCollectionsAvailable supplyChainAvailable supplyPreparationAvailable supplyCompletionDraftsAvailable knowledgeAvailable projectCenterAvailable operationsCockpitAvailable cockpitPermissions={cockpitPermissions} storeProductsAvailable storeOrdersAvailable fulfillmentAvailable aiWorkbenchAvailable nativeRunsAvailable={false} productReviewAvailable ecoservicesAvailable mySupplyAvailable={mySupplyAvailable} sheinRecordsAvailable />
     </aside>
     <div className="showcase-main">
       <header className="showcase-topbar">
