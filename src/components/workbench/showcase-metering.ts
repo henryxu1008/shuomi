@@ -55,6 +55,6 @@ export function releaseDemoDelivery(org:string,member:string){
  return transact(org,member,(state,limit)=>{
   const payload=state.copies[SAMPLE_DELIVERY_ID];if(payload===undefined)return state;
   const bytes=utf8Bytes(payload),copies={...state.copies};delete copies[SAMPLE_DELIVERY_ID];
-  return {copies,events:[...state.events,{id:SAMPLE_DELIVERY_ID+":release",at:new Date().toISOString(),member,kind:"storage",object:customDeliveryDemo.name,sourceId:customDeliveryDemo.id,detail:"释放模拟交付 JSON 副本；保留原数据集及历史扣减",delta:-bytes,balance:limit.bytes-meterUsage(state).storageBytes+bytes}]};
+  return {copies,events:[...state.events,{id:SAMPLE_DELIVERY_ID+":release",at:new Date().toISOString(),member,kind:"storage",object:customDeliveryDemo.name,sourceId:customDeliveryDemo.id,detail:"释放模拟交付 JSON 副本；保留原数据集及历史扣减",delta:-bytes,balance:Math.max(0,limit.bytes-meterUsage(state).storageBytes+bytes)}]};
  });
 }
