@@ -4,6 +4,7 @@ import {requestAftercare,supplierRespond,submitReturn,confirmReturn,decideAfterc
 import {orderAmounts,applyConfirmedRefund,deliveryTotal,remainingDeliveryFees,totalRemainingCustomerCents,type DeliveryFees,type CommerceOrder} from "@/lib/workbench/provider-commerce";
 import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf} from "./showcase-procurement-model";
 import {readDemoStoreBindings} from "./store-binding-demo";
+import {selectedCatalogFixtures} from "./showcase-selected-catalog-fixtures";
 import type {Order} from "./stores/showcase-order-demo";
 export const aftercareChanged="shuomi:provider-aftercare-demo-changed";
 export const aftercareKey="shuomi:provider-aftercare-demo-v1:SM-ENT-000001:admin";
@@ -57,8 +58,26 @@ export function readAftercareOrder(scope:Scope,source:SourceRef):CommerceOrder|n
 export function isDemoEvidence(value:unknown):value is string{
  return typeof value==="string"&&value.length<=260000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(value);
 }
-export function savedDemoReturnAddress(scope:Scope):ReturnAddress|undefined{
- try{return readAftercare(scope).filter(c=>c.source.kind==="preferred"&&c.savedReturnAddress&&c.returnAddress).at(-1)?.returnAddress}catch{return undefined}
+// Resolve the exact purchased product and approved application, never an
+// unrelated supplier's saved address. A confirmed case keeps its own snapshot.
+function addressSource(scope:Scope,source:SourceRef){
+ if(!permitted(scope)||source.kind!=="preferred")return undefined;
+ const store=readDemoStoreBindings(scope.organizationId).find(s=>s.id===source.storeId);
+ if(!store)return undefined;
+ const rows=JSON.parse(localStorage.getItem("shuomi:demo-orders:"+scope.organizationId+":"+source.storeId)||"[]") as Order[];
+ const r=rows.find(x=>x.id===source.originalId&&x.storeId===source.storeId&&x.purchaseId===source.id);
+ if(!r)return undefined;
+ const o=linkHistoricalApparelDemo(r,scope.organizationId,store.ownerMemberId,store.region.replace(/站$/,""));
+ return o.providerPurchase?.ownerMemberId===scope.memberId&&o.providerPurchase?.productId===o.supplyProductId&&o.providerPurchase?.skuId===o.supplySkuId?o.providerPurchase:undefined;
+}
+export function defaultDemoReturnAddress(scope:Scope,source:SourceRef):ReturnAddress|undefined{
+ try{
+  const p=addressSource(scope,source);if(!p)return undefined;
+  const saved=readAftercare(scope).filter(c=>c.savedReturnAddress&&c.returnAddress&&c.source.kind==="preferred").reverse().find(c=>{const other=addressSource(scope,c.source);return other?.applicationId===p.applicationId&&other.productId===p.productId});
+  if(saved?.returnAddress)return saved.returnAddress;
+  const product=selectedCatalogFixtures.find(x=>x.id===p.productId&&x.skus.some(s=>s.id===p.skuId)&&p.applicationId==="APPAREL-DEMO-CATALOG:"+x.supplierId);
+  return product?.demoReturnAddress;
+ }catch{return undefined}
 }
 type Action={type:"request";kind:AftercareCase["kind"];reason:string;requestedCents:number;requestedDelivery?:DeliveryFees;returnQuantity?:number;evidence?:string}|{type:"respond";id:string;agree:boolean;note:string;address?:ReturnAddress;saveAddress?:boolean}|{type:"tracking";id:string;tracking:string;carrier:string;note?:string}|{type:"receipt";id:string;received:boolean;note:string};
 export async function changeDemoAftercare(scope:Scope,source:SourceRef,action:Action){
