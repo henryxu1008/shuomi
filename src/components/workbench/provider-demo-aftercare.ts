@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
-import {requestAftercare,supplierRespond,submitReturn,confirmReturn,type AftercareCase} from "@/lib/workbench/provider-aftercare";
-import {orderAmounts,type CommerceOrder} from "@/lib/workbench/provider-commerce";
+import {requestAftercare,supplierRespond,submitReturn,confirmReturn,decideAftercare,recordRefundSuccess,type AftercareCase} from "@/lib/workbench/provider-aftercare";
+import {orderAmounts,applyConfirmedRefund,type CommerceOrder} from "@/lib/workbench/provider-commerce";
 import {isPaidProviderPurchase,purchaseStatusOf} from "./showcase-procurement-model";
 import {readDemoStoreBindings} from "./store-binding-demo";
 import type {Order} from "./stores/showcase-order-demo";
@@ -9,7 +9,19 @@ export const aftercareChanged="shuomi:provider-aftercare-demo-changed";
 export const aftercareKey="shuomi:provider-aftercare-demo-v1:SM-ENT-000001:admin";
 type Scope={organizationId:string;memberId:string};
 export type SourceRef={kind:"preferred";id:string;storeId:string;originalId:string}|{kind:"ecology";id:string};
-export type DemoCase=AftercareCase&{source:SourceRef;createdAt:string};
+type AdminCommand={id:string;type:"approve";customerCents:number;supplierCents:number;note:string}|{id:string;type:"reject";note:string}|{id:string;type:"refund";actualCents:number};
+type Snapshot={customerCents:number;supplierCents:number;platformDifferenceCents:number;remainingCustomerCents:number;remainingSupplierCents:number};
+export type DemoCase=AftercareCase&{source:SourceRef;createdAt:string;snapshot?:Snapshot;pendingAdmin?:AdminCommand;adminError?:string;refundAt?:string};
+function snapshot(order:CommerceOrder):Snapshot{
+ const net=orderAmounts(order);
+ return {customerCents:order.price.customerCents,supplierCents:order.price.supplierCents,platformDifferenceCents:order.price.platformDifferenceCents,remainingCustomerCents:net.customerCents,remainingSupplierCents:net.supplierCents};
+}
+function withConfirmedCases(order:CommerceOrder,scope:Scope,source:SourceRef){
+ return readAftercare(scope).filter(c=>sameSource(c.source,source)&&c.status==="completed").reduce((o,c)=>{
+  if(!c.paymentReference||c.approvedCents===undefined||c.supplierCents===undefined||!c.refundAt)throw Error("退款记录不完整");
+  return applyConfirmedRefund(o,{id:c.id,customerCents:c.approvedCents,supplierCents:c.supplierCents,reason:c.reason});
+ },order);
+}
 const permitted=(s:Scope)=>s.organizationId==="SM-ENT-000001"&&s.memberId==="admin";
 export const caseOpen=(c:AftercareCase)=>c.status!=="completed"&&c.status!=="rejected";
 export const aftercareLabel:Record<AftercareCase["status"],string>={supplier_pending:"待供货商处理",return_pending:"待退货",receipt_pending:"待收货",admin_pending:"待平台审核",refund_pending:"待退款",completed:"已完成",rejected:"已驳回"};
@@ -31,13 +43,13 @@ export function readAftercareOrder(scope:Scope,source:SourceRef):CommerceOrder|n
    if(matches.length!==1)return null;
    const r=matches[0];
    if(purchaseStatusOf(r)==="已关闭")return null;
-   return {id:source.id,price:r.providerPurchase!.price,paid:true,fulfillment:purchaseStatusOf(r)==="已完成"?"completed":"pending",eligibleAt:null,openDispute:false,refunds:[]};
+   return withConfirmedCases({id:source.id,price:r.providerPurchase!.price,paid:true,fulfillment:purchaseStatusOf(r)==="已完成"?"completed":"pending",eligibleAt:null,openDispute:false,refunds:[]},scope,source);
   }
   const rows=JSON.parse(localStorage.getItem("shuomi:eco-demo-requests-v2:"+org+":"+scope.memberId)||"[]") as {id:string;commerce?:CommerceOrder&{payment?:{id:string;amountCents:number;demo:boolean}}}[];
   const matches=rows.filter(r=>r.id===source.id);
   if(matches.length!==1)return null;
   const x=matches[0].commerce;
-  return x?.id===source.id&&x.paid&&x.price.kind==="ecology"&&x.price.providerId===org&&x.price.currency==="CNY"&&x.payment?.demo===true&&x.payment.id==="PAY-DEMO-"+source.id&&x.payment.amountCents===x.price.customerCents?x:null;
+  return x?.id===source.id&&x.paid&&x.price.kind==="ecology"&&x.price.providerId===org&&x.price.currency==="CNY"&&x.payment?.demo===true&&x.payment.id==="PAY-DEMO-"+source.id&&x.payment.amountCents===x.price.customerCents?withConfirmedCases(x,scope,source):null;
  }catch{return null}
 }
 type Action={type:"request";kind:AftercareCase["kind"];reason:string;requestedCents:number}|{type:"respond";id:string;agree:boolean;note:string}|{type:"tracking";id:string;tracking:string}|{type:"receipt";id:string;received:boolean;note:string};
@@ -50,7 +62,7 @@ export async function changeDemoAftercare(scope:Scope,source:SourceRef,action:Ac
   let next:DemoCase;
   if(action.type==="request"){
    if(action.kind==="return_refund"&&order.fulfillment!=="completed")throw Error("仅已签收商品支持退货退款");
-   next={...requestAftercare(order,rows,{id:"AF-DEMO-"+crypto.randomUUID(),kind:action.kind,reason:action.reason,requestedCents:action.requestedCents}),source,createdAt:new Date().toISOString()};
+   next={...requestAftercare(order,rows,{id:"AF-DEMO-"+crypto.randomUUID(),kind:action.kind,reason:action.reason,requestedCents:action.requestedCents}),source,createdAt:new Date().toISOString(),snapshot:snapshot(order)};
   }else{
    const c=rows.find(x=>x.id===action.id&&sameSource(x.source,source));
    if(!c)throw Error("售后记录不存在");
@@ -72,3 +84,45 @@ export function useDemoAftercare(scope:Scope){
  try{return readAftercare(scope)}catch{return []}
 }
 export function refundableCents(order:CommerceOrder){return orderAmounts(order).customerCents}
+
+/** The static admin submits an intent. Only the original scoped client can
+ * validate its paid order and apply the shared domain functions. The same
+ * lock and single case write make demo refund evidence and state atomic.
+ * This is not production authorization or a real payment callback. */
+async function reconcileAdminAftercare(scope:Scope){
+ if(!permitted(scope)||!navigator.locks?.request)return;
+ await navigator.locks.request(aftercareKey+":write",()=>{
+  const rows=readAftercare(scope);
+  for(const c of rows){
+   const command=c.pendingAdmin;
+   if(!command)continue;
+   let next:DemoCase;
+   try{
+    const order=readAftercareOrder(scope,c.source);
+    if(!order)continue; // original session not available; do not claim success
+    if(!c.snapshot||c.snapshot.customerCents!==order.price.customerCents||c.snapshot.supplierCents!==order.price.supplierCents)throw Error("成交快照不一致");
+    if(command.type==="approve"||command.type==="reject"){
+     const updated=decideAftercare(order,c,{approved:command.type==="approve",customerCents:command.type==="approve"?command.customerCents:0,supplierCents:command.type==="approve"?command.supplierCents:0,note:command.note});
+     next={...c,...updated,snapshot:snapshot(order),pendingAdmin:undefined,adminError:undefined};
+    }else if(command.type==="refund"){
+     const reference="REFUND-DEMO-"+c.id;
+     const updated=recordRefundSuccess(order,c,reference,command.actualCents,rows.filter(x=>x.id!==c.id&&x.status==="completed").map(x=>x.paymentReference||""));
+     next={...c,...updated.aftercare,snapshot:snapshot(updated.order),refundAt:c.refundAt||new Date().toISOString(),pendingAdmin:undefined,adminError:undefined};
+    }else throw Error("未知审核操作");
+   }catch(e){next={...c,pendingAdmin:undefined,adminError:e instanceof Error?e.message:"审核失败"}}
+   // Reload within the lock to preserve earlier commands from this batch.
+   const fresh=readAftercare(scope);
+   localStorage.setItem(aftercareKey,JSON.stringify(fresh.map(x=>x.id===next.id?next:x)));
+   window.dispatchEvent(new Event(aftercareChanged));
+  }
+ });
+}
+export function useAdminAftercareCommands(scope:Scope,enabled:boolean){
+ useEffect(()=>{
+  if(!enabled||!permitted(scope))return;
+  const reconcile=()=>{void reconcileAdminAftercare(scope).catch(()=>{/* retain pending command on storage failure */})};
+  const onStorage=(e:StorageEvent)=>{if(e.key===aftercareKey||e.key===null)reconcile()};
+  window.addEventListener("storage",onStorage);window.addEventListener("focus",reconcile);reconcile();
+  return()=>{window.removeEventListener("storage",onStorage);window.removeEventListener("focus",reconcile)};
+ },[scope.organizationId,scope.memberId,enabled]);
+}

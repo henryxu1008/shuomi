@@ -18,7 +18,7 @@ export function DemoAftercarePanel({organizationId,memberId,source,actor,caseId}
  };
  return <section className={css.aftercarePanel} aria-label={actor==="buyer"?"订单售后":"供货售后处理"}>
   <h3>售后记录</h3>
-  {(caseId?current?[current]:[]:rows).map(c=><div key={c.id} className={styles.requestIntro}><strong>{aftercareLabel[c.status]} · {c.kind==="refund"?"仅退款":"退货退款"}</strong><p>售后编号：{c.id}</p><p>原交易：{c.orderId} · 申请退款：¥{(c.requestedCents/100).toFixed(2)}</p><p>原因：{c.reason}</p>{c.supplierNote&&<p>供货商意见：{c.supplierNote}</p>}{c.tracking&&<p>退货运单：{c.tracking}</p>}</div>)}
+  {(caseId?current?[current]:[]:rows).map(c=><div key={c.id} className={styles.requestIntro}><strong>{aftercareLabel[c.status]} · {c.kind==="refund"?"仅退款":"退货退款"}</strong><p>售后编号：{c.id}</p><p>原交易：{c.orderId} · 申请退款：¥{(c.requestedCents/100).toFixed(2)}</p><p>原因：{c.reason}</p>{c.supplierNote&&<p>供货商意见：{c.supplierNote}</p>}{c.tracking&&<p>退货运单：{c.tracking}</p>}{c.adminNote&&<p>平台审核：{c.adminNote}</p>}{actor==="buyer"&&c.approvedCents!==undefined&&<p>核准退款：¥{(c.approvedCents/100).toFixed(2)}</p>}{actor==="supplier"&&c.supplierCents!==undefined&&<p>{c.status==="completed"?"已扣减供货款":"拟扣减供货款"}：¥{(c.supplierCents/100).toFixed(2)}</p>}{c.status==="completed"&&<p>模拟退款凭证：{c.paymentReference}</p>}</div>)}
   {!rows.length&&<p>暂无售后申请</p>}
   {error&&<p role="alert">{error}</p>}
   {actor==="buyer"&&!rows.some(caseOpen)&&refundableCents(order)>0&&<button type="button" onClick={()=>setExpanded(v=>!v)}>{expanded?"取消申请":"申请售后"}</button>}

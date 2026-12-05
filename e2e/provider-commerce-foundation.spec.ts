@@ -144,6 +144,26 @@ test("my supply remains hidden before onboarding and opens after verified ecolog
   await supplyAfter.getByRole("button",{name:"同意售后"}).click();
   await expect(afterRow).toContainText("待平台审核");
   await expect(after).toContainText("待平台审核");
+  const finance=await context.newPage();
+  try{
+   await finance.goto("/shuomi/admin/#finance/aftercare");
+   const fr=finance.getByRole("row").filter({hasText:orderId});
+   await fr.getByRole("button",{name:"去审核"}).click();
+   await finance.locator("#afterSupplier").fill("60");
+   await finance.locator("#afterNote").fill("供货商承担60元，硕米承担40元");
+   await finance.getByRole("button",{name:"确认退款方案"}).click();
+   await expect(after).toContainText("待退款");
+   await expect(fr).toContainText("待退款");
+   await fr.getByRole("button",{name:"去退款"}).click();
+   await finance.getByRole("button",{name:"确认模拟退款成功"}).click();
+   await expect(after).toContainText("模拟退款凭证：REFUND-DEMO-");
+   await expect(supplyAfter).toContainText("已扣减供货款：¥60.00");
+   await expect(fr).toContainText("已完成");
+   await fr.getByRole("button",{name:"查看"}).click();
+   await expect(finance.getByRole("dialog")).toContainText("¥1081.00");
+   await expect(finance.getByRole("dialog")).toContainText("¥920.00");
+   await expect(finance.getByRole("dialog")).toContainText("¥161.00");
+  }finally{await finance.close()}
  }finally{await supplier.close()}
  await dialog.getByRole("button",{name:"关闭",exact:true}).click();
  await nav.getByRole("link",{name:"我的供应",exact:true}).click();
