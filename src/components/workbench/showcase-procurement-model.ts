@@ -8,7 +8,11 @@ export type ProviderPurchaseSnapshot={schema:1;applicationId:string;productId:st
 export type PurchaseServiceProgress=Partial<Record<DeliveryFeeKey,{status:"pending"|"completed";at:string}>>;
 export const purchaseServiceLabels:Record<DeliveryFeeKey,string>={inspection:"质检",packing:"打包",labeling:"贴标",freight:"国际运费"};
 export function initialPurchaseServices(at:string):PurchaseServiceProgress{return Object.fromEntries(deliveryFeeKeys.map(k=>[k,{status:"pending",at}]))}
-export function purchaseDeliveryRefundLimit(o:PurchaseFields&{stage?:number;shippedAt?:string},fees:DeliveryFees):DeliveryFees{const shipped=Boolean(o.shippedAt)||(o.stage??0)>=3||["运输中","已完成"].includes(purchaseStatusOf(o));return Object.fromEntries(deliveryFeeKeys.map(k=>[k,!shipped&&o.purchaseServiceProgress?.[k]?.status==="pending"?fees[k]:0])) as DeliveryFees}
+export function purchaseDeliveryServiceState(o:PurchaseFields&{stage?:number;shippedAt?:string}):Record<DeliveryFeeKey,"pending"|"completed"|"unknown">{
+ const shipped=Boolean(o.shippedAt)||(o.stage??0)>=3||["运输中","已完成"].includes(purchaseStatusOf(o));
+ return Object.fromEntries(deliveryFeeKeys.map(k=>[k,shipped?"completed":o.purchaseServiceProgress?.[k]?.status??"unknown"])) as Record<DeliveryFeeKey,"pending"|"completed"|"unknown">;
+}
+export function purchaseDeliveryRefundLimit(o:PurchaseFields&{stage?:number;shippedAt?:string},fees:DeliveryFees):DeliveryFees{const state=purchaseDeliveryServiceState(o);return Object.fromEntries(deliveryFeeKeys.map(k=>[k,state[k]==="pending"?fees[k]:0])) as DeliveryFees}
 export type PurchaseFields={purchaseServiceProgress?:PurchaseServiceProgress;providerPurchase?:ProviderPurchaseSnapshot;purchaseId?:string;purchaseAmountCny?:number;purchaseCreatedAt?:string;purchaseStatus?:PurchaseStatus;purchasePayment?:PurchasePayment;purchaseCost?:PurchaseCost;purchaseSupplier?:string;purchaseCompletedAt?:string};
 export function quotePurchase(product:SelectedCatalogProduct,skuId:string,country:string,quantity:number):PurchaseCost|null{
  const sku=product.skus.find(s=>s.id===skuId);if(!sku||!Number.isSafeInteger(quantity)||quantity<1)return null;

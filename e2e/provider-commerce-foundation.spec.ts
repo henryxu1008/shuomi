@@ -352,7 +352,8 @@ test("physical procurement browser: pending shipment hold, rejection, return log
  let buyer=historyDialog.getByRole("region",{name:"订单售后"});
  let form=page.getByRole("dialog",{name:"申请退款",exact:true});
  await expect(form).toBeVisible();
- await form.getByLabel("申请退款金额（元）").fill("48");
+ await expect(form.getByLabel("申请退款金额（元）")).toHaveCount(0);
+ await expect(form.getByRole("region",{name:"退款费用明细"})).toContainText("待核实，暂不退");
  await form.getByLabel("退款原因",{exact:true}).selectOption("不想要了");
  await form.getByLabel("售后原因").fill("未发货取消采购");
  await form.getByRole("button",{name:"提交申请",exact:true}).click();
@@ -393,9 +394,10 @@ test("physical procurement browser: pending shipment hold, rejection, return log
   form=page.getByRole("dialog",{name:"申请退款",exact:true});
   await form.getByLabel("售后类型").selectOption("return_refund");
   await form.getByLabel(/退货数量/).fill("2");
-  await form.getByLabel("申请退款金额（元）").fill("48");
+  await expect(form.getByLabel("申请退款金额（元）")).toHaveCount(0);
+  await expect(form.getByRole("region",{name:"退款费用明细"})).toContainText("¥48.00");
   await expect(form.getByRole("button",{name:"费用明细",exact:true})).toHaveCount(0);
-  await expect(form).toContainText("商品已发货，仅支持商品采购价退款");
+  await expect(form).toContainText("已发货仅退商品采购价");
   await form.getByLabel("退款原因",{exact:true}).selectOption("商品质量问题");
   await form.getByLabel("售后原因").fill("演示全部退货");
   await form.getByRole("button",{name:"提交申请",exact:true}).click();
@@ -581,4 +583,39 @@ test("delivery refund eligibility is separate from retained paid fees and blocks
  const net=recordRefundSuccess(shipped,approved,"DEMO-R",shipped.price.customerCents).order;
  expect(totalRefundableCustomerCents(net)).toBe(0);
  expect(totalRemainingCustomerCents(net)).toBe(3250);
+});
+
+test("buyer refund amount is read-only, derives from supplier service execution and freezes further supplier work",async({page,context})=>{
+ test.setTimeout(90000);
+ const base="/shuomi/#/workbench",id="SIM-PURCHASE-SIM-AFTERCARE-DEMO-SHIP";
+ await page.goto(base+"/store-purchases");
+ const search=page.getByLabel("搜索采购记录");
+ await search.fill(id);await page.getByRole("button",{name:"确认",exact:true}).click();
+ const row=page.getByRole("row").filter({hasText:id});
+ await row.getByRole("button",{name:"查看详情"}).click();
+ const detail=page.getByRole("dialog",{name:"采购详情"});
+ const seller=await context.newPage();
+ try{
+  await seller.goto(base+"/store-purchases");await seller.goto(base+"/my-supply");
+  const root=seller.locator("[data-my-supply]"),srow=root.getByRole("row").filter({hasText:id});
+  await srow.getByRole("button",{name:"去发货"}).click();
+  const sd=seller.getByRole("dialog",{name:"供应记录详情"});
+  await sd.getByRole("checkbox",{name:"质检已发生"}).check();
+  await sd.getByRole("checkbox",{name:"贴标已发生"}).check();
+  await sd.getByRole("button",{name:"确认服务进度（演示）"}).click();
+  await detail.getByRole("button",{name:"申请退款",exact:true}).click();
+  const form=page.getByRole("dialog",{name:"申请退款",exact:true}),fees=form.getByRole("region",{name:"退款费用明细"});
+  await expect(form).toContainText("¥58.50");
+  await expect(fees).toContainText("已发生，不退");
+  await expect(fees).toContainText("未发生，可退");
+  await expect(fees.getByRole("checkbox")).toHaveCount(0);
+  await expect(fees.getByRole("textbox")).toHaveCount(0);
+  await form.getByLabel("退款原因",{exact:true}).selectOption("不想要了");
+  await form.getByRole("button",{name:"提交申请",exact:true}).click();
+  await expect(form).not.toBeVisible();
+  await expect(srow).toContainText("售后暂停");
+  await expect(srow.getByRole("button",{name:"去发货"})).toHaveCount(0);
+  await srow.getByRole("button",{name:"详情",exact:true}).click();
+  await expect(sd.getByRole("button",{name:"确认服务进度（演示）"})).toHaveCount(0);
+ }finally{await seller.close()}
 });

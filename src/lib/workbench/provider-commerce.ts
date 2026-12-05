@@ -102,6 +102,7 @@ export type CommerceOrder = Readonly<{
   deliveryFees?:DeliveryFees;
   /** Optional purchase policy: only fees verified as not incurred may be refunded. */
   deliveryRefundLimit?:DeliveryFees;
+  deliveryServiceState?:Readonly<Record<DeliveryFeeKey,"pending"|"completed"|"unknown">>;
 }>;
 export function remainingDeliveryFees(order:CommerceOrder):DeliveryFees{
  const original=order.deliveryFees??emptyDeliveryFees();

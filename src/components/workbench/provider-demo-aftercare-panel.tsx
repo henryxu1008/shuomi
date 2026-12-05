@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {remainingReturnQuantity,returnQuantityCap} from "@/lib/workbench/provider-aftercare";
-import {deliveryFeeKeys,deliveryTotal,refundableDeliveryFees,totalRefundableCustomerCents,type DeliveryFeeKey,type DeliveryFees} from "@/lib/workbench/provider-commerce";
+import {deliveryFeeKeys,deliveryTotal,refundableDeliveryFees,totalRefundableCustomerCents,type DeliveryFeeKey} from "@/lib/workbench/provider-commerce";
 const feeLabels:Record<DeliveryFeeKey,string>={inspection:"质检费",packing:"打包费",labeling:"贴标费",freight:"国际运费"};
 import {aftercareLabel,caseOpen,changeDemoAftercare,readAftercareOrder,refundableCents,sameSource,useDemoAftercare,defaultDemoReturnAddress,isDemoEvidence,type SourceRef} from "./provider-demo-aftercare";
 import styles from "./showcase-ecology-services.module.css";
@@ -11,8 +11,7 @@ export function DemoAftercarePanel({organizationId,memberId,source,actor,caseId,
  const rows=useDemoAftercare(scope).filter(c=>sameSource(c.source,source));
  const order=readAftercareOrder(scope,source);
  const current=caseId?rows.find(c=>c.id===caseId):rows.find(caseOpen)??rows[rows.length-1];
- const [fees,setFees]=useState<Record<DeliveryFeeKey,string>>(()=>Object.fromEntries(deliveryFeeKeys.map(k=>[k,requestOnly&&unshipped&&order?(refundableDeliveryFees(order)[k]/100).toFixed(2):"0"])) as Record<DeliveryFeeKey,string>);
- const [editFees,setEditFees]=useState(false),[reasonCategory,setReasonCategory]=useState("");
+ const [reasonCategory,setReasonCategory]=useState("");
  const [quantity,setQuantity]=useState("1"),[evidence,setEvidence]=useState<string|undefined>(),[encoding,setEncoding]=useState(false),[saveAddress,setSaveAddress]=useState(false);
  const [kind,setKind]=useState<"refund"|"return_refund">("refund");
  const [amount,setAmount]=useState(()=>requestOnly&&order?(refundableCents(order)/100).toFixed(2):""),[reason,setReason]=useState(""),[note,setNote]=useState(""),[tracking,setTracking]=useState("");
@@ -20,7 +19,10 @@ export function DemoAftercarePanel({organizationId,memberId,source,actor,caseId,
  useEffect(()=>{if(openRequest>0)setExpanded(true)},[openRequest]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[expanded,setExpanded]=useState(requestOnly);
  if(!order||compact&&!rows.length&&!expanded)return null;
- const remainingQuantity=remainingReturnQuantity(order,rows),savedAddress=actor==="supplier"?defaultDemoReturnAddress(scope,source):undefined;
+ const systemCalculated=source.kind==="preferred",systemFees=refundableDeliveryFees(order);
+ const remainingQuantity=remainingReturnQuantity(order,rows);
+ let systemGoods=refundableCents(order);if(kind==="return_refund"){try{systemGoods=returnQuantityCap(order,Number(quantity),remainingQuantity)}catch{systemGoods=0}}
+ const savedAddress=actor==="supplier"?defaultDemoReturnAddress(scope,source):undefined;
  const imageEvidence=async(file?:File)=>{
   if(!file)return;setError("");setEncoding(true);setEvidence(undefined);
   try{
@@ -37,7 +39,7 @@ export function DemoAftercarePanel({organizationId,memberId,source,actor,caseId,
  };
  const act=async(action:Parameters<typeof changeDemoAftercare>[2])=>{
   if(busy)return;setBusy(true);setError("");
-  try{await changeDemoAftercare(scope,source,action);setExpanded(false);setQuantity("1");setEvidence(undefined);setSaveAddress(false);setFees({inspection:"0",packing:"0",labeling:"0",freight:"0"});setAmount("");setReason("");setNote("");setTracking("");setCarrier("");setRecipient("");setPhone("");setAddress("");setInstructions("");if(action.type==="request"&&requestOnly)onRequestClose?.()}catch(e){setError(e instanceof Error?e.message:"售后操作失败")}finally{setBusy(false)}
+  try{await changeDemoAftercare(scope,source,action);setExpanded(false);setQuantity("1");setEvidence(undefined);setSaveAddress(false);setAmount("");setReason("");setNote("");setTracking("");setCarrier("");setRecipient("");setPhone("");setAddress("");setInstructions("");if(action.type==="request"&&requestOnly)onRequestClose?.()}catch(e){setError(e instanceof Error?e.message:"售后操作失败")}finally{setBusy(false)}
  };
  return <section className={css.aftercarePanel+(requestOnly?" "+css.requestOnly:"")} aria-label={requestOnly?"退款申请表":actor==="buyer"?"订单售后":"供货售后处理"}>
   {!requestOnly&&<><h3>售后记录</h3>
@@ -45,11 +47,11 @@ export function DemoAftercarePanel({organizationId,memberId,source,actor,caseId,
   {!rows.length&&<p>暂无售后申请</p>}</>}
   {error&&<p role="alert">{error}</p>}
   {actor==="buyer"&&!requestOnly&&!compact&&!rows.some(caseOpen)&&totalRefundableCustomerCents(order)>0&&<button type="button" onClick={()=>setExpanded(v=>!v)}>{expanded?"取消申请":"申请售后"}</button>}
-  {actor==="buyer"&&expanded&&!rows.some(caseOpen)&&<form onSubmit={e=>{e.preventDefault();const valid=(v:string)=>/^\d+(?:\.\d{1,2})?$/.test(v.trim());if(!valid(amount)||deliveryFeeKeys.some(k=>!valid(fees[k]))){setError("请输入有效退款金额");return}const requestedDelivery=source.kind==="preferred"?Object.fromEntries(deliveryFeeKeys.map(k=>[k,Math.round(Number(fees[k])*100)])) as DeliveryFees:undefined;if(requestOnly&&!reasonCategory){setError("请选择退款原因");return}void act({type:"request",kind,reason:requestOnly?reasonCategory+(reason.trim()?"："+reason.trim():""):reason,requestedCents:Math.round(Number(amount)*100),requestedDelivery,returnQuantity:kind==="return_refund"?Number(quantity):undefined,evidence})}}>
-   {requestOnly&&<div className={css.refundTotal}><span>本次申请退款</span><strong>¥{((Number(amount)||0)+deliveryFeeKeys.reduce((n,k)=>n+(Number(fees[k])||0),0)).toFixed(2)}</strong><small>最多可退 ¥{(totalRefundableCustomerCents(order)/100).toFixed(2)}，以实际责任审核为准</small></div>}
+  {actor==="buyer"&&expanded&&!rows.some(caseOpen)&&<form onSubmit={e=>{e.preventDefault();const valid=(v:string)=>/^\d+(?:\.\d{1,2})?$/.test(v.trim());if(!systemCalculated&&!valid(amount)){setError("请输入有效退款金额");return}const requestedDelivery=systemCalculated?systemFees:undefined;if(requestOnly&&!reasonCategory){setError("请选择退款原因");return}void act({type:"request",kind,reason:requestOnly?reasonCategory+(reason.trim()?"："+reason.trim():""):reason,requestedCents:systemCalculated?systemGoods:Math.round(Number(amount)*100),requestedDelivery,returnQuantity:kind==="return_refund"?Number(quantity):undefined,evidence})}}>
+   {requestOnly&&<div className={css.refundTotal}><span>本次申请退款</span><strong>¥{(systemCalculated?(systemGoods+deliveryTotal(systemFees))/100:Number(amount)||0).toFixed(2)}</strong><small>最多可退 ¥{(totalRefundableCustomerCents(order)/100).toFixed(2)}，以实际责任审核为准</small></div>}
    <label>售后类型<select value={kind} onChange={e=>{const next=e.target.value==="return_refund"?"return_refund":"refund";setKind(next);if(next==="return_refund"){setQuantity("1");try{setAmount((returnQuantityCap(order,1,remainingQuantity)/100).toFixed(2))}catch{setAmount("")}}}}><option value="refund">仅退款</option>{source.kind==="preferred"&&order.fulfillment==="completed"&&remainingQuantity>0&&<option value="return_refund">退货退款</option>}</select></label>
    {kind==="return_refund"&&<label>退货数量（剩余 {remainingQuantity} 件）<input type="number" min="1" max={remainingQuantity} step="1" required value={quantity} onChange={e=>{setQuantity(e.target.value);try{setAmount((returnQuantityCap(order,Number(e.target.value),remainingQuantity)/100).toFixed(2))}catch{setAmount("")}}}/></label>}
-   <label>{requestOnly?"商品退款金额（元）":"申请退款金额（元）"}<input aria-label="申请退款金额（元）" required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>{!requestOnly&&<p>商品 / 服务剩余可退金额：¥{(refundableCents(order)/100).toFixed(2)}。</p>}{source.kind==="preferred"&&order.deliveryFees&&<>{requestOnly?<div className={css.refundFees}><span>可退配送费：¥{deliveryTotal(refundableDeliveryFees(order))/100===0?"0.00":(deliveryTotal(refundableDeliveryFees(order))/100).toFixed(2)}</span>{deliveryTotal(refundableDeliveryFees(order))>0&&<button type="button" onClick={()=>setEditFees(v=>!v)}>{editFees?"收起费用":"费用明细"}</button>}</div>:<h3>采购配送费用（按实际责任审核）</h3>}{requestOnly&&<small>{unshipped?"已完成或未核实的服务费用暂不可退，仅退已确认未发生的费用。":"商品已发货，仅支持商品采购价退款，质检、打包、贴标和运费不退。"}</small>}{(!requestOnly||editFees)&&<div className={requestOnly?css.feeGrid:undefined}>{deliveryFeeKeys.map(k=><label key={k}>{feeLabels[k]}（元，剩余 ¥{(refundableDeliveryFees(order)[k]/100).toFixed(2)}）<input required inputMode="decimal" readOnly={requestOnly} value={fees[k]} onChange={e=>setFees(p=>({...p,[k]:e.target.value}))}/></label>)}</div>}{!requestOnly&&<p>配送费用单独核算，不自动扣减供货商商品款；退货运费和赔偿暂不纳入。</p>}</>}
+   {systemCalculated?<section className={css.refundBreakdown} aria-label="退款费用明细"><h3>退款费用明细</h3><small>根据供货商履约记录自动计算，采购商无需选择或填写金额。</small><dl><div><dt>商品采购价</dt><dd>可退</dd><dd>¥{(systemGoods/100).toFixed(2)}</dd></div>{deliveryFeeKeys.map(k=>{const state=order.deliveryServiceState?.[k]??"unknown",remaining=systemFees[k],original=order.deliveryFees?.[k]??0;return <div key={k}><dt>{feeLabels[k]}</dt><dd>{state==="pending"?(remaining>0?"未发生，可退":"无剩余可退金额"):state==="completed"?"已发生，不退":"待核实，暂不退"}</dd><dd>¥{(remaining/100).toFixed(2)}{remaining!==original&&<small>原 ¥{(original/100).toFixed(2)}</small>}</dd></div>})}</dl><small>{unshipped?"已发生费用不可退；待核实费用由平台核实。":"已发货仅退商品采购价，配送服务费用不退。"}</small></section>:<><label>申请退款金额（元）<input aria-label="申请退款金额（元）" required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>{!requestOnly&&<p>服务剩余可退金额：¥{(refundableCents(order)/100).toFixed(2)}。</p>}</>}
    {requestOnly&&<label>退款原因<select aria-label="退款原因" required value={reasonCategory} onChange={e=>setReasonCategory(e.target.value)}><option value="">请选择退款原因</option>{["不想要了","信息填错","价格或时效原因","商品质量问题","商品与描述不符","其他"].map(v=><option key={v}>{v}</option>)}</select></label>}
    <label>{requestOnly?"原因说明（选填）":"售后原因"}<textarea aria-label="售后原因" required={!requestOnly} rows={2} maxLength={450} value={reason} onChange={e=>setReason(e.target.value)}/></label>
    {source.kind==="preferred"&&<><label>售后凭证（选填）<input type="file" accept="image/jpeg,image/png,image/webp" disabled={encoding} onChange={e=>void imageEvidence(e.target.files?.[0])}/></label>{evidence&&<div><img src={evidence} alt="待提交售后凭证" style={{maxWidth:120,maxHeight:120}}/><button type="button" onClick={()=>setEvidence(undefined)}>移除凭证</button></div>}<small>仅保存在本浏览器演示记录中，不上传外部服务器。</small></>}
