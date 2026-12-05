@@ -458,12 +458,30 @@ test("purchase management initializes thirteen append-only source-backed demo sc
  await page.reload();
  await expect.poll(async()=>(await read()).length).toBe(13);
  expect(await read()).toEqual(before);
+ // The pristine fixture has 01-002 at sale stage zero, not a purchase.
+ // Reproduce the existing customer's prior paid demo transaction in this
+ // isolated test browser; the production initializer must not change it.
+ await page.evaluate(k=>{
+  const rows=JSON.parse(localStorage.getItem(k)||"[]");
+  const o=rows.find((r:{id:string})=>r.id==="SIM-APPAREL-ORDER-01-002");
+  if(!o||o.purchaseId||o.supplySkuId!=="SMYX-001-BK-L")throw Error("unexpected original sale fixture");
+  Object.assign(o,{stage:2,purchaseId:"SIM-PURCHASE-"+o.id,purchaseStatus:"待发货",purchaseCreatedAt:o.created,purchaseSupplier:"演示供货商 · 织造工厂",purchaseAmountCny:60.5,purchaseCost:{supplyPrice:28,inspection:1.2,packing:1.5,labeling:.8,freight:29,quantity:1,country:"美国",total:60.5,currency:"CNY"},purchasePayment:{id:"SIM-PURCHASE-"+o.id,method:"历史模拟采购",paidAt:o.created,amountCny:60.5,status:"模拟支付成功",demo:true}});
+  localStorage.setItem(k,JSON.stringify(rows));
+ },key);
+ await page.reload();
  const search=page.getByLabel("搜索采购记录");
- await search.fill("SIM-PURCHASE-SIM-APPAREL-ORDER-01-002");await page.getByRole("button",{name:"确认",exact:true}).click();
- const row=page.getByRole("row").filter({hasText:"SIM-PURCHASE-SIM-APPAREL-ORDER-01-002"});
- await row.getByRole("button",{name:"查看详情"}).click();
  const dialog=page.getByRole("dialog",{name:"采购详情"});
- await expect(dialog.getByRole("button",{name:"申请退款",exact:true})).toBeVisible();
- await expect(dialog.getByRole("button",{name:"模拟供应商发货"})).toHaveCount(0);
+ for(const suffix of ["01-002","01-005","01-008"]){
+  const purchaseId="SIM-PURCHASE-SIM-APPAREL-ORDER-"+suffix;
+  await search.fill(purchaseId);await page.getByRole("button",{name:"确认",exact:true}).click();
+  const row=page.getByRole("row").filter({hasText:purchaseId});
+  await expect(row).toHaveCount(1);
+  await row.getByRole("button",{name:"查看详情"}).click();
+  await expect(dialog.getByRole("button",{name:"申请退款",exact:true})).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"模拟供应商发货"})).toHaveCount(0);
+  await expect(dialog).toContainText("¥60.50");
+  await dialog.getByRole("button",{name:"关闭",exact:true}).last().click();
+ }
+ expect(await read()).toEqual(before);
  const admin=await context.newPage();try{await admin.goto("/shuomi/admin/#finance/aftercare");await expect(admin.getByRole("row").filter({hasText:"AF-DEMO-SCENARIO-REVIEW"})).toContainText("待平台审核")}finally{await admin.close()}
 });
