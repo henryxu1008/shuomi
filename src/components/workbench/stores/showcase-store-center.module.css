@@ -763,3 +763,6 @@
 
 /* Highlight only the verified SKU reached from a project inventory task. */
 .productDataTable tr[data-inventory-target="true"]{outline:2px solid var(--primary,#7367f0);outline-offset:-2px;background:color-mix(in srgb,var(--primary,#7367f0) 7%,transparent)}
+
+/* Detail-only hosts do not occupy layout space or mount a second business list. */
+.commerceHost,.commerceEmbedded{display:block!important;width:0!important;height:0!important;min-width:0!important;padding:0!important;margin:0!important;max-width:none!important}.commerceHost:empty{display:none!important}
