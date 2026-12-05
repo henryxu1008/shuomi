@@ -1,9 +1,10 @@
 "use client";
 import {useEffect,useState} from "react";
 import {requestAftercare,supplierRespond,submitReturn,confirmReturn,decideAftercare,recordRefundSuccess,remainingReturnQuantity,type AftercareCase,type ReturnAddress} from "@/lib/workbench/provider-aftercare";
-import {orderAmounts,applyConfirmedRefund,deliveryTotal,remainingDeliveryFees,totalRemainingCustomerCents,type DeliveryFees,type CommerceOrder} from "@/lib/workbench/provider-commerce";
-import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf} from "./showcase-procurement-model";
+import {orderAmounts,applyConfirmedRefund,deliveryTotal,deliveryFeeKeys,refundableDeliveryFees,totalRefundableCustomerCents,type DeliveryFees,type CommerceOrder} from "@/lib/workbench/provider-commerce";
+import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf,purchaseDeliveryRefundLimit,purchaseDeliveryServiceState} from "./showcase-procurement-model";
 import {readDemoStoreBindings} from "./store-binding-demo";
+import {selectedCatalogFixtures} from "./showcase-selected-catalog-fixtures";
 import type {Order} from "./stores/showcase-order-demo";
 export const aftercareChanged="shuomi:provider-aftercare-demo-changed";
 export const aftercareKey="shuomi:provider-aftercare-demo-v1:SM-ENT-000001:admin";
@@ -14,7 +15,7 @@ type Snapshot={customerCents:number;supplierCents:number;platformDifferenceCents
 export type DemoCase=AftercareCase&{evidence?:string;savedReturnAddress?:boolean;source:SourceRef;createdAt:string;snapshot?:Snapshot;pendingAdmin?:AdminCommand;adminError?:string;refundAt?:string};
 export function snapshot(order:CommerceOrder):Snapshot{
  const net=orderAmounts(order);
- return {customerCents:order.price.customerCents,supplierCents:order.price.supplierCents,platformDifferenceCents:order.price.platformDifferenceCents,remainingCustomerCents:net.customerCents,remainingSupplierCents:net.supplierCents,remainingDelivery:remainingDeliveryFees(order),remainingTotalCents:totalRemainingCustomerCents(order)};
+ return {customerCents:order.price.customerCents,supplierCents:order.price.supplierCents,platformDifferenceCents:order.price.platformDifferenceCents,remainingCustomerCents:net.customerCents,remainingSupplierCents:net.supplierCents,remainingDelivery:refundableDeliveryFees(order),remainingTotalCents:totalRefundableCustomerCents(order)};
 }
 function withConfirmedCases(order:CommerceOrder,scope:Scope,source:SourceRef){
  return readAftercare(scope).filter(c=>sameSource(c.source,source)&&c.status==="completed").reduce((o,c)=>{
@@ -45,7 +46,7 @@ export function readAftercareOrder(scope:Scope,source:SourceRef):CommerceOrder|n
    if(purchaseStatusOf(r)==="已关闭")return null;
    const p=r.providerPurchase!,q=p.price.quantity,deliveryFees={inspection:p.delivery.inspectionCents*q,packing:p.delivery.packingCents*q,labeling:p.delivery.labelingCents*q,freight:p.delivery.freightCents*q};
    if(deliveryTotal(deliveryFees)!==p.deliveryCents)return null;
-   return withConfirmedCases({id:source.id,price:p.price,deliveryFees,paid:true,fulfillment:purchaseStatusOf(r)==="已完成"?"completed":"pending",eligibleAt:null,openDispute:false,refunds:[]},scope,source);
+   return withConfirmedCases({id:source.id,price:p.price,deliveryFees,deliveryRefundLimit:purchaseDeliveryRefundLimit(r,deliveryFees),deliveryServiceState:purchaseDeliveryServiceState(r),paid:true,fulfillment:purchaseStatusOf(r)==="已完成"?"completed":"pending",eligibleAt:null,openDispute:false,refunds:[]},scope,source);
   }
   const rows=JSON.parse(localStorage.getItem("shuomi:eco-demo-requests-v2:"+org+":"+scope.memberId)||"[]") as {id:string;commerce?:CommerceOrder&{payment?:{id:string;amountCents:number;demo:boolean}}}[];
   const matches=rows.filter(r=>r.id===source.id);
@@ -57,8 +58,26 @@ export function readAftercareOrder(scope:Scope,source:SourceRef):CommerceOrder|n
 export function isDemoEvidence(value:unknown):value is string{
  return typeof value==="string"&&value.length<=260000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(value);
 }
-export function savedDemoReturnAddress(scope:Scope):ReturnAddress|undefined{
- try{return readAftercare(scope).filter(c=>c.source.kind==="preferred"&&c.savedReturnAddress&&c.returnAddress).at(-1)?.returnAddress}catch{return undefined}
+// Resolve the exact purchased product and approved application, never an
+// unrelated supplier's saved address. A confirmed case keeps its own snapshot.
+function addressSource(scope:Scope,source:SourceRef){
+ if(!permitted(scope)||source.kind!=="preferred")return undefined;
+ const store=readDemoStoreBindings(scope.organizationId).find(s=>s.id===source.storeId);
+ if(!store)return undefined;
+ const rows=JSON.parse(localStorage.getItem("shuomi:demo-orders:"+scope.organizationId+":"+source.storeId)||"[]") as Order[];
+ const r=rows.find(x=>x.id===source.originalId&&x.storeId===source.storeId&&x.purchaseId===source.id);
+ if(!r)return undefined;
+ const o=linkHistoricalApparelDemo(r,scope.organizationId,store.ownerMemberId,store.region.replace(/站$/,""));
+ return o.providerPurchase?.ownerMemberId===scope.memberId&&o.providerPurchase?.productId===o.supplyProductId&&o.providerPurchase?.skuId===o.supplySkuId?o.providerPurchase:undefined;
+}
+export function defaultDemoReturnAddress(scope:Scope,source:SourceRef):ReturnAddress|undefined{
+ try{
+  const p=addressSource(scope,source);if(!p)return undefined;
+  const saved=readAftercare(scope).filter(c=>c.savedReturnAddress&&c.returnAddress&&c.source.kind==="preferred").reverse().find(c=>{const other=addressSource(scope,c.source);return other?.applicationId===p.applicationId&&other.productId===p.productId});
+  if(saved?.returnAddress)return saved.returnAddress;
+  const product=selectedCatalogFixtures.find(x=>x.id===p.productId&&x.skus.some(s=>s.id===p.skuId)&&p.applicationId==="APPAREL-DEMO-CATALOG:"+x.supplierId);
+  return product?.demoReturnAddress;
+ }catch{return undefined}
 }
 type Action={type:"request";kind:AftercareCase["kind"];reason:string;requestedCents:number;requestedDelivery?:DeliveryFees;returnQuantity?:number;evidence?:string}|{type:"respond";id:string;agree:boolean;note:string;address?:ReturnAddress;saveAddress?:boolean}|{type:"tracking";id:string;tracking:string;carrier:string;note?:string}|{type:"receipt";id:string;received:boolean;note:string};
 export async function changeDemoAftercare(scope:Scope,source:SourceRef,action:Action){
@@ -72,6 +91,7 @@ export async function changeDemoAftercare(scope:Scope,source:SourceRef,action:Ac
    if(action.kind==="return_refund"&&order.fulfillment!=="completed")throw Error("仅已签收商品支持退货退款");
    if(action.kind==="return_refund"&&(!Number.isSafeInteger(action.returnQuantity)||action.returnQuantity!<=0))throw Error("请填写退货数量");
    if(action.evidence!==undefined&&!isDemoEvidence(action.evidence))throw Error("售后凭证格式或大小无效");
+   if(source.kind==="preferred"&&deliveryFeeKeys.some(k=>(action.requestedDelivery?.[k]??0)!==refundableDeliveryFees(order)[k]))throw Error("履约费用已变化，请重新查看系统计算的退款金额后提交");
    next={...requestAftercare(order,rows,{id:"AF-DEMO-"+crypto.randomUUID(),kind:action.kind,reason:action.reason,requestedCents:action.requestedCents,requestedDelivery:action.requestedDelivery,returnQuantity:action.returnQuantity}),evidence:action.evidence,source,createdAt:new Date().toISOString(),snapshot:snapshot(order)};
   }else{
    const c=rows.find(x=>x.id===action.id&&sameSource(x.source,source));
@@ -141,5 +161,5 @@ export function useAdminAftercareCommands(scope:Scope,enabled:boolean){
 export function purchaseAftercareState(scope:Scope,source:SourceRef){
  const cases=readAftercare(scope).filter(c=>sameSource(c.source,source));
  const order=readAftercareOrder(scope,source);
- return {active:cases.some(caseOpen),hasCase:cases.length>0,returnPending:cases.some(c=>c.status==="return_pending"),fullyRefunded:!!order&&totalRemainingCustomerCents(order)===0};
+ return {active:cases.some(caseOpen),hasCase:cases.length>0,returnPending:cases.some(c=>c.status==="return_pending"),fullyRefunded:!!order&&totalRefundableCustomerCents(order)===0};
 }

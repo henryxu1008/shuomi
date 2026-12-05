@@ -100,6 +100,9 @@ export type CommerceOrder = Readonly<{
   openDispute: boolean;
   refunds: readonly ConfirmedRefund[];
   deliveryFees?:DeliveryFees;
+  /** Optional purchase policy: only fees verified as not incurred may be refunded. */
+  deliveryRefundLimit?:DeliveryFees;
+  deliveryServiceState?:Readonly<Record<DeliveryFeeKey,"pending"|"completed"|"unknown">>;
 }>;
 export function remainingDeliveryFees(order:CommerceOrder):DeliveryFees{
  const original=order.deliveryFees??emptyDeliveryFees();
@@ -111,6 +114,8 @@ export function remainingDeliveryFees(order:CommerceOrder):DeliveryFees{
  }
  return remaining;
 }
+export function refundableDeliveryFees(order:CommerceOrder):DeliveryFees{const left=remainingDeliveryFees(order);return Object.fromEntries(deliveryFeeKeys.map(k=>[k,Math.min(left[k],order.deliveryRefundLimit?.[k]??left[k])])) as DeliveryFees}
+export function totalRefundableCustomerCents(order:CommerceOrder){return safe(orderAmounts(order).customerCents+deliveryTotal(refundableDeliveryFees(order)))}
 export function totalRemainingCustomerCents(order:CommerceOrder){return safe(orderAmounts(order).customerCents+deliveryTotal(remainingDeliveryFees(order)))}
 export function orderAmounts(order: CommerceOrder) {
   const customerRefundCents=order.refunds.reduce((n,r)=>safe(n+unsigned(r.customerCents,"退款金额")),0);

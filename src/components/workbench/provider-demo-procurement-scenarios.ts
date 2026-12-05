@@ -1,11 +1,11 @@
 "use client";
 import {aftercareKey,aftercareChanged,readAftercare,snapshot,type DemoCase} from "./provider-demo-aftercare";
-import {fixedCatalogDemoSnapshot,quotePurchase,type PurchaseStatus} from "./showcase-procurement-model";
+import {fixedCatalogDemoSnapshot,quotePurchase,initialPurchaseServices,purchaseDeliveryRefundLimit,type PurchaseStatus} from "./showcase-procurement-model";
 import {apparelDemoEntries} from "./showcase-apparel-sales-demo";
 import {buildAdminStoreSyncDemo} from "./stores/store-product-snapshot-demo";
 import type {Order} from "./stores/showcase-order-demo";
 import {requestAftercare,supplierRespond,submitReturn,confirmReturn,decideAftercare,recordRefundSuccess,type AftercareStatus} from "@/lib/workbench/provider-aftercare";
-import {deliveryTotal,type CommerceOrder,type DeliveryFees} from "@/lib/workbench/provider-commerce";
+import {deliveryTotal,deliveryFeeKeys,type CommerceOrder,type DeliveryFees} from "@/lib/workbench/provider-commerce";
 
 export const procurementDemoSeedKey="shuomi:procurement-aftercare-scenarios-v1:SM-ENT-000001:admin";
 const plans:readonly {code:string;status:PurchaseStatus;caseStatus?:AftercareStatus;partial?:boolean}[]=[
@@ -49,19 +49,19 @@ export async function seedProcurementAftercareScenarios(org:string,member:string
    let o:Order={...sale,purchaseId,purchaseCreatedAt:at(120),purchaseStatus:"待支付",purchaseAmountCny:cost.total,purchaseCost:cost,purchaseSupplier:e.product.supplierName,providerPurchase};
    if(plan.status==="已关闭")o={...o,purchaseStatus:"已关闭"};
    else if(plan.status!=="待支付"){
-    o={...o,stage:1,purchaseStatus:"待发货",purchasePayment:{id:purchaseId,method:"支付宝",paidAt:at(90),amountCny:cost.total,status:"模拟支付成功",demo:true}};
+    o={...o,stage:1,purchaseStatus:"待发货",purchaseServiceProgress:initialPurchaseServices(at(90)),purchasePayment:{id:purchaseId,method:"支付宝",paidAt:at(90),amountCny:cost.total,status:"模拟支付成功",demo:true}};
     if(plan.status==="运输中"||plan.status==="已完成"){
-     o={...o,stage:3,purchaseStatus:"运输中",carrier:"演示物流",trackingNumber:"SIM-OUTBOUND-"+plan.code,shippedAt:at(60),platformSync:"模拟同步成功"};
+     o={...o,stage:3,purchaseStatus:"运输中",purchaseServiceProgress:Object.fromEntries(deliveryFeeKeys.map(k=>[k,{status:"completed",at:at(60)}])),carrier:"演示物流",trackingNumber:"SIM-OUTBOUND-"+plan.code,shippedAt:at(60),platformSync:"模拟同步成功"};
      if(plan.status==="已完成")o={...o,stage:4,purchaseStatus:"已完成",purchaseCompletedAt:at(30)};
     }
    }
    added.push(o);
    if(!plan.caseStatus)continue;
    const p=providerPurchase,deliveryFees:DeliveryFees={inspection:p.delivery.inspectionCents,packing:p.delivery.packingCents,labeling:p.delivery.labelingCents,freight:p.delivery.freightCents};
-   const order:CommerceOrder={id:purchaseId,price:p.price,paid:true,fulfillment:plan.status==="已完成"?"completed":"pending",eligibleAt:null,openDispute:false,refunds:[],deliveryFees};
+   const order:CommerceOrder={id:purchaseId,price:p.price,paid:true,fulfillment:plan.status==="已完成"?"completed":"pending",eligibleAt:null,openDispute:false,refunds:[],deliveryFees,deliveryRefundLimit:purchaseDeliveryRefundLimit(o,deliveryFees)};
    const returning=["return_pending","receipt_pending","admin_pending","refund_pending","completed"].includes(plan.caseStatus)&&!plan.partial;
    const requestedCents=plan.partial?Math.floor(p.price.customerCents/2):p.price.customerCents;
-   const requestedDelivery=plan.caseStatus==="completed"&&!plan.partial?deliveryFees:undefined;
+   const requestedDelivery=plan.caseStatus==="supplier_pending"?purchaseDeliveryRefundLimit(o,deliveryFees):undefined;
    let c=requestAftercare(order,[],{id:"AF-DEMO-SCENARIO-"+plan.code,kind:returning?"return_refund":"refund",returnQuantity:returning?1:undefined,reason:plan.partial?"演示：部分商品款补偿":"演示：采购售后流程",requestedCents,requestedDelivery});
    if(plan.caseStatus!=="supplier_pending")c=supplierRespond(c,plan.caseStatus!=="rejected","演示供货商处理意见",returning?{recipient:"演示退货仓",phone:"DEMO-ONLY",address:"演示退货地址（非实际收货地址）"}:undefined);
    if(returning&&plan.caseStatus!=="return_pending")c=submitReturn(c,"SIM-RETURN-"+plan.code,"演示物流","演示退货");

@@ -11,7 +11,7 @@ import {readDemoCollectionBatches,addSelectedCatalogProducts,type DemoCollectedP
 import {QrCode} from "lucide-react";
 import {readDemoStoreBindings} from "./store-binding-demo";
 import {quoteProviderOrder} from "@/lib/workbench/provider-commerce";
-import {quotePurchase,fixedCatalogDemoSnapshot,type PurchaseFields,type ProviderPurchaseSnapshot} from "./showcase-procurement-model";
+import {quotePurchase,fixedCatalogDemoSnapshot,initialPurchaseServices,type PurchaseFields,type ProviderPurchaseSnapshot} from "./showcase-procurement-model";
 import {getDemoMembership} from "../../../showcase/demo-identity";
 import css from "./showcase-selected-market.module.css";
 
@@ -105,8 +105,9 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
  const [batchName,setBatchName]=useState("硕米优选采集批次"),[batchId,setBatchId]=useState("");
  const [batches,setBatches]=useState<DemoCollectionBatch[]>([]);
  const [notice,setNotice]=useState(""),[error,setError]=useState("");
- const [purchase,setPurchase]=useState<{orderId:string;storeId:string;productId:string;skuId:string;quantity:number;source:string;org:string;member:string;storeName:string;region:string;destinationCountry:string;orderAmount:string;orderCreated:string}|null>(null);
+ const [purchase,setPurchase]=useState<{orderId:string;storeId:string;productId:string;skuId:string;quantity:number;source:string;org:string;member:string;storeName:string;region:string;destinationCountry:string;orderAmount:string;orderCreated:string;pendingPurchaseId?:string}|null>(null);
  const [purchaseError,setPurchaseError]=useState("");
+ const [purchaseBusy,setPurchaseBusy]=useState(false),purchaseBusyRef=useRef(false),paymentPurchaseId=useRef<string|null>(null);
  const [paymentOpen,setPaymentOpen]=useState(false),[paymentMethod,setPaymentMethod]=useState<"微信支付"|"支付宝">("微信支付"),[paymentExpires,setPaymentExpires]=useState(0),[paymentNow,setPaymentNow]=useState(0),[paymentError,setPaymentError]=useState("");
  const paymentDialog=useRef<HTMLDialogElement>(null);
  useEffect(()=>{const d=paymentDialog.current;if(paymentOpen&&d&&!d.open)d.showModal();else if(!paymentOpen&&d?.open)d.close()},[paymentOpen]);
@@ -194,7 +195,7 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
  // Exactly the active member's batches from 我的数据, including manually-created batches.
  const ownedBatches=batches.filter(b=>b.organizationId===organizationId&&b.ownerMemberId===memberId&&!archivedBatchIds.has(b.id));
  const purchaseTotal=selectedCost?.unitTotal!=null&&selectedCost.currency==="CNY"&&purchase?Math.round(selectedCost.unitTotal*purchase.quantity*100)/100:null;
- const persistPurchase=async(paid:boolean)=>{
+ const persistPurchase=async(paid:boolean,expectedId?:string)=>{
   if(!purchase||!current||current.id!==purchase.productId||selectedSku?.id!==purchase.skuId)throw Error("采购商品或SKU不匹配。");
   const quote=quotePurchase(current,selectedSku.id,targetCountry,purchase.quantity);
   if(!quote||purchaseTotal===null||quote.total!==purchaseTotal||targetCountry!==purchase.destinationCountry||(terms?.moq??current.moq)>purchase.quantity||selectedSku.stock<purchase.quantity)throw Error("订单供货条件或配送报价不完整，不能采购。");
@@ -202,10 +203,11 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
   if(!store)throw Error("订单所属店铺或目标国家不匹配。");
   const key="shuomi:demo-orders:"+organizationId+":"+purchase.storeId;
   if(!navigator.locks?.request)throw Error("当前浏览器不支持安全的演示采购写入");
-  await navigator.locks.request(key+":write",()=>{
+  return navigator.locks.request(key+":write",()=>{
   const rows=JSON.parse(localStorage.getItem(key)||"[]") as (PurchaseFields&{id:string;storeId:string;stage:number;supplyProductId?:string;supplySkuId?:string})[];
   const order=rows.find(o=>o.id===purchase.orderId&&o.storeId===purchase.storeId&&o.stage<3&&(!o.purchaseId||o.purchaseStatus==="待支付"||o.purchaseStatus==="已关闭")&&o.supplyProductId===purchase.productId&&o.supplySkuId===purchase.skuId);
   if(!order)throw Error("订单不可采购或已采购。");
+  if(expectedId&&(order.purchaseId!==expectedId||order.purchaseStatus!=="待支付"))throw Error("原采购单状态已变化，请返回采购管理。");
   const id=order.purchaseStatus==="已关闭"?"SIM-PURCHASE-"+order.id+"-"+Date.now():order.purchaseId||"SIM-PURCHASE-"+order.id;
   const now=new Date().toISOString();
   if(order.purchaseStatus==="待支付"&&order.purchaseAmountCny!==quote.total)throw Error("采购报价已变化，请取消原采购单后重新发起。");
@@ -235,16 +237,21 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
    if(order.providerPurchase&&order.purchaseStatus==="待支付"&&JSON.stringify(order.providerPurchase)!==JSON.stringify(snapshot))throw Error("演示报价已变化，请重新采购");
    providerPurchase=snapshot;
   }
-  localStorage.setItem(key,JSON.stringify(rows.map(o=>o.id===order.id?{...o,providerPurchase,purchaseId:id,purchaseCreatedAt:order.purchaseStatus==="待支付"?order.purchaseCreatedAt||now:now,purchaseAmountCny:quote.total,purchaseCost:quote,purchaseSupplier:current.supplierName,purchaseStatus:paid?"待发货":"待支付",purchasePayment:paid?{id,method:paymentMethod,paidAt:now,amountCny:quote.total,status:"模拟支付成功",demo:true}:undefined,stage:paid?1:o.stage}:o)));
+  localStorage.setItem(key,JSON.stringify(rows.map(o=>o.id===order.id?{...o,providerPurchase,purchaseId:id,purchaseCreatedAt:order.purchaseStatus==="待支付"?order.purchaseCreatedAt||now:now,purchaseAmountCny:quote.total,purchaseCost:quote,purchaseSupplier:current.supplierName,purchaseStatus:paid?"待发货":"待支付",purchasePayment:paid?{id,method:paymentMethod,paidAt:now,amountCny:quote.total,status:"模拟支付成功",demo:true}:undefined,purchaseServiceProgress:paid?initialPurchaseServices(now):undefined,stage:paid?1:o.stage}:o)));
   window.dispatchEvent(new Event("shuomi:demo-orders-updated"));
+  return id;
   });
  };
- const beginPayment=async()=>{setPurchaseError("");try{await persistPurchase(false);refreshPayment("微信支付");setPaymentOpen(true)}catch(e){setPurchaseError(e instanceof Error?e.message:"采购单创建失败")}};
- const confirmPurchase=async()=>{
+ const openPurchaseRecord=(id:string)=>{sessionStorage.setItem("shuomi:purchase-detail:"+organizationId+":"+memberId,id);closePayment();paymentPurchaseId.current=null;setPurchase(null);setActive(null);router.push("/workbench/store-purchases?preview=1")};
+ const withPurchaseBusy=async(operation:()=>Promise<void>)=>{if(purchaseBusyRef.current)return;purchaseBusyRef.current=true;setPurchaseBusy(true);try{await operation()}finally{purchaseBusyRef.current=false;setPurchaseBusy(false)}};
+ const submitProcurement=()=>withPurchaseBusy(async()=>{setPurchaseError("");try{const id=await persistPurchase(false,purchase?.pendingPurchaseId);openPurchaseRecord(id)}catch(e){setPurchaseError(e instanceof Error?e.message:"采购单创建失败")}});
+ const beginPayment=()=>withPurchaseBusy(async()=>{setPurchaseError("");try{const id=await persistPurchase(false,purchase?.pendingPurchaseId);paymentPurchaseId.current=id;setPurchase(p=>p?{...p,pendingPurchaseId:id}:p);refreshPayment("微信支付");setPaymentOpen(true)}catch(e){setPurchaseError(e instanceof Error?e.message:"采购单创建失败")}});
+ const deferPayment=()=>{if(purchaseBusyRef.current)return;const id=paymentPurchaseId.current;if(id)openPurchaseRecord(id);else closePayment()};
+ const confirmPurchase=()=>withPurchaseBusy(async()=>{
   // Only the explicit demonstration callback can complete this local purchase.
-  if(!paymentOpen||Date.now()>=paymentExpires){setPaymentError("支付二维码已过期，请刷新。");return}
-  try{await persistPurchase(true);closePayment();setPurchase(null);setActive(null);router.push("/workbench/store-orders?preview=1")}catch(e){setPaymentError(e instanceof Error?e.message:"采购保存失败")}
- };
+  if(!paymentOpen||!paymentPurchaseId.current||Date.now()>=paymentExpires){setPaymentError("支付二维码已过期，请刷新。");return}
+  try{const id=await persistPurchase(true,paymentPurchaseId.current);openPurchaseRecord(id)}catch(e){setPaymentError(e instanceof Error?e.message:"采购保存失败")}
+ });
  const submit=()=>{
   setError("");
   try{
@@ -258,7 +265,7 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
  const choose=(id:string)=>setChosen(ids=>ids.includes(id)?ids.filter(v=>v!==id):[...ids,id]);
  useEffect(()=>{
   if(!active&&!collectOpen)return;
-  const dismiss=(e:KeyboardEvent)=>{if(e.key==="Escape"){if(paymentOpen){closePayment();return}setActive(null);setCollectOpen(false);setPurchase(null);setPurchaseError("")}};
+  const dismiss=(e:KeyboardEvent)=>{if(e.key==="Escape"){if(paymentOpen){deferPayment();return}setActive(null);setCollectOpen(false);setPurchase(null);setPurchaseError("")}};
   window.addEventListener("keydown",dismiss);return()=>window.removeEventListener("keydown",dismiss);
  },[active,collectOpen,paymentOpen]);
  return <main className={css.page} aria-label="硕米优选" data-selected-market="true" data-organization={organizationId}>
@@ -336,10 +343,10 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
     {(terms?.countries||[]).map(country=>{const quote=terms?.shipping.find(q=>q.country===country);return <tr key={country}><td>{country}</td><td>{quote?.method||"待确认"}</td><td>{quote?.freight===null||quote?.freight===undefined?"待供应商报价":formatMoney(quote.freight,quote.currency)+"（演示）"}</td><td>{quote?.transitDays||"待供应商提供"}</td></tr>})}
     {!terms?.countries.length?<tr><td colSpan={4}>当前 SKU 可配送国家及物流报价待供应商提供</td></tr>:null}
     </tbody></table></div><p>运输时效不包含备货 / 出库时间；具体费用需按 SKU、数量、目的地邮编与计费重量核算。</p></section>
-   {purchase&&purchase.productId===current.id?<section className={css.purchaseSummary} aria-label="关联订单及采购结算"><header><h3>关联订单</h3><span>订单信息自动关联 · 演示采购</span></header><div className={css.purchaseTable}><table><thead><tr><th>订单编号</th><th>所属店铺 / 站点</th><th>商品 / SKU</th><th>配送国家</th><th>数量</th><th>订单金额</th></tr></thead><tbody><tr><td>{purchase.orderId}</td><td>{purchase.storeName} · {purchase.region}</td><td>{current.name} · {selectedSku?.label}</td><td>{purchase.destinationCountry}</td><td>{purchase.quantity} 件</td><td>{purchase.orderAmount||"—"}</td></tr></tbody></table></div><div className={css.purchaseTotals} data-external-payment="true"><div><span>采购数量</span><strong>{purchase.quantity} 件</strong></div><div><span>本次采购应付</span><strong>{purchaseTotal===null?"待报价":formatMoney(purchaseTotal,"CNY")}</strong></div></div><small>支持微信或支付宝扫码支付，不使用企业钱包。当前为演示流程，不产生真实支付。</small>{purchaseError?<p role="alert">{purchaseError}</p>:null}</section>:null}
-   <footer><button type="button" onClick={()=>{setActive(null);setPurchase(null);setPurchaseError("")}}>取消</button>{purchase&&purchase.productId===current.id?<button type="button" className={css.primary} disabled={selectedSku?.id!==purchase.skuId||!selectedSku||(terms?.moq??current.moq)>purchase.quantity||selectedSku.stock<purchase.quantity||purchaseTotal===null||purchaseTotal<=0} onClick={beginPayment}>确认支付</button>:<button type="button" className={css.primary} onClick={()=>{setChosen([current.id]);setExcludedSkus([]);setCollectOpen(true);setError("")}}>加入采集批次</button>}</footer>
+   {purchase&&purchase.productId===current.id?<section className={css.purchaseSummary} aria-label="关联订单及采购结算"><header><h3>关联订单</h3><span>订单信息自动关联 · 演示采购</span></header><div className={css.purchaseTable}><table><thead><tr><th>订单编号</th><th>所属店铺 / 站点</th><th>商品 / SKU</th><th>配送国家</th><th>数量</th><th>订单金额</th></tr></thead><tbody><tr><td>{purchase.orderId}</td><td>{purchase.storeName} · {purchase.region}</td><td>{current.name} · {selectedSku?.label}</td><td>{purchase.destinationCountry}</td><td>{purchase.quantity} 件</td><td>{purchase.orderAmount||"—"}</td></tr></tbody></table></div><div className={css.purchaseTotals} data-external-payment="true"><div><span>采购数量</span><strong>{purchase.quantity} 件</strong></div><div><span>本次采购应付</span><strong>{purchaseTotal===null?"待报价":formatMoney(purchaseTotal,"CNY")}</strong></div></div><small>{purchase.pendingPurchaseId?"该采购单已提交，可继续支付。":"提交采购后进入待支付，立即支付则同时打开扫码窗口。"} 支持微信或支付宝扫码支付，不使用企业钱包。当前为演示流程，不产生真实支付。</small>{purchaseError?<p role="alert">{purchaseError}</p>:null}</section>:null}
+   <footer><button type="button" onClick={()=>{setActive(null);setPurchase(null);setPurchaseError("")}}>取消</button>{purchase&&purchase.productId===current.id?<>{!purchase.pendingPurchaseId&&<button type="button" disabled={purchaseBusy||selectedSku?.id!==purchase.skuId||!selectedSku||(terms?.moq??current.moq)>purchase.quantity||selectedSku.stock<purchase.quantity||purchaseTotal===null||purchaseTotal<=0} onClick={submitProcurement}>提交采购</button>}<button type="button" className={css.primary} disabled={purchaseBusy||selectedSku?.id!==purchase.skuId||!selectedSku||(terms?.moq??current.moq)>purchase.quantity||selectedSku.stock<purchase.quantity||purchaseTotal===null||purchaseTotal<=0} onClick={beginPayment}>{purchase.pendingPurchaseId?"继续支付":"立即支付"}</button></>:<button type="button" className={css.primary} onClick={()=>{setChosen([current.id]);setExcludedSkus([]);setCollectOpen(true);setError("")}}>加入采集批次</button>}</footer>
   </section></div>:null}
-  {paymentOpen&&purchase&&purchaseTotal!==null?<dialog ref={paymentDialog} className={css.paymentDialog} aria-label="扫码支付" onCancel={e=>{e.preventDefault();closePayment()}}><form onSubmit={e=>e.preventDefault()}><header><h2>确认支付</h2><button type="button" aria-label="关闭支付确认" onClick={closePayment}>×</button></header><div className={css.paymentAmount}><span>本次采购应付</span><strong>{formatMoney(purchaseTotal,"CNY")}</strong><small>商品采购 · {purchase.quantity} 件</small></div><div className={css.paymentMethods}>{(["微信支付","支付宝"] as const).map(method=><button key={method} type="button" aria-pressed={method===paymentMethod} onClick={()=>refreshPayment(method)}><span style={{color:method==="微信支付"?"#07c160":"#1677ff"}}>●</span> {method}</button>)}</div><div className={css.paymentQr}><div className={css.paymentQrPreview}><QrCode size={112} color="#222"/><span>演示 · 不可扫码</span></div><strong>{paymentRemaining?"请使用"+paymentMethod+"扫码支付":"二维码已过期"}</strong><small>{paymentRemaining?"等待支付 · "+Math.floor(paymentRemaining/60)+":"+String(paymentRemaining%60).padStart(2,"0"):"请刷新二维码后重试"}</small><button type="button" onClick={()=>refreshPayment(paymentMethod)}>刷新二维码</button></div><small className={css.paymentHint}>尚未接入真实商户接口。以下按钮仅用于模拟第三方支付成功回调。</small>{paymentError?<p role="alert">{paymentError}</p>:null}<footer><button type="button" onClick={closePayment}>取消支付</button><button type="button" className={css.primary} disabled={!paymentRemaining} onClick={confirmPurchase}>模拟支付成功</button></footer></form></dialog>:null}
+  {paymentOpen&&purchase&&purchaseTotal!==null?<dialog ref={paymentDialog} className={css.paymentDialog} aria-label="扫码支付" onCancel={e=>{e.preventDefault();deferPayment()}}><form onSubmit={e=>e.preventDefault()}><header><h2>确认支付</h2><button type="button" aria-label="关闭支付确认" disabled={purchaseBusy} onClick={deferPayment}>×</button></header><div className={css.paymentAmount}><span>本次采购应付</span><strong>{formatMoney(purchaseTotal,"CNY")}</strong><small>商品采购 · {purchase.quantity} 件</small></div><div className={css.paymentMethods}>{(["微信支付","支付宝"] as const).map(method=><button key={method} type="button" aria-pressed={method===paymentMethod} onClick={()=>refreshPayment(method)}><span style={{color:method==="微信支付"?"#07c160":"#1677ff"}}>●</span> {method}</button>)}</div><div className={css.paymentQr}><div className={css.paymentQrPreview}><QrCode size={112} color="#222"/><span>演示 · 不可扫码</span></div><strong>{paymentRemaining?"请使用"+paymentMethod+"扫码支付":"二维码已过期"}</strong><small>{paymentRemaining?"等待支付 · "+Math.floor(paymentRemaining/60)+":"+String(paymentRemaining%60).padStart(2,"0"):"请刷新二维码后重试"}</small><button type="button" onClick={()=>refreshPayment(paymentMethod)}>刷新二维码</button></div><small className={css.paymentHint}>尚未接入真实商户接口。以下按钮仅用于模拟第三方支付成功回调。</small>{paymentError?<p role="alert">{paymentError}</p>:null}<footer><button type="button" disabled={purchaseBusy} onClick={deferPayment}>稍后支付</button><button type="button" className={css.primary} disabled={purchaseBusy||!paymentRemaining} onClick={confirmPurchase}>模拟支付成功</button></footer></form></dialog>:null}
   {collectOpen?<div className={css.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setCollectOpen(false)}}><section className={css.modal} role="dialog" aria-modal="true" aria-label="加入我的采集批次">
    <header><h2>加入我的采集批次</h2><button type="button" onClick={()=>setCollectOpen(false)}>关闭</button></header>
    <p>已选择 {chosen.length} 件商品、{selectedVariantCount} 个 SKU。默认采集全部变体，可取消不需要的颜色和规格；不修改共享货盘源数据。</p>

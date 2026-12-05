@@ -5,6 +5,7 @@ export type SupplyType="现货"|"定制"|"POD"|"待确认";
 export type SelectedCatalogProduct={
  id:string;name:string;category:string;description:string;supplierId:string;supplierName:string;
  price:number;moq:number;stock:number;dispatch:string;origin:string;returns:string;
+ demoReturnAddress?:{recipient:string;phone:string;address:string;instructions?:string};
  supplyType?:SupplyType;warehouseCountry?:string;shipToCountries?:string[];dropship?:boolean;
  /** Supplier-supplied offer information, or explicitly marked demonstration estimates. */
  quotationCurrency?:string;packagingWeightKg?:number;packagingLengthCm?:number;packagingWidthCm?:number;packagingHeightCm?:number;
@@ -16,8 +17,8 @@ export type SelectedCatalogProduct={
   packagingWeightKg?:number;packagingLengthCm?:number;packagingWidthCm?:number;packagingHeightCm?:number;
   serviceFees?:SelectedCatalogProduct["serviceFees"];shippingQuotes?:SelectedCatalogProduct["shippingQuotes"]}>;
 };
-const supplierA={supplierId:"DEMO-SUP-A",supplierName:"演示供货商 · 织造工厂"};
-const supplierB={supplierId:"DEMO-SUP-B",supplierName:"演示供货商 · 生活用品"};
+const supplierA={supplierId:"DEMO-SUP-A",supplierName:"演示供货商 · 织造工厂",demoReturnAddress:{recipient:"织造工厂演示退货仓",phone:"DEMO-RETURN-A",address:"浙江义乌 · 织造工厂演示退货仓（非实际地址）",instructions:"请先申请售后，确认后寄回；此地址不可实际寄件。"}};
+const supplierB={supplierId:"DEMO-SUP-B",supplierName:"演示供货商 · 生活用品",demoReturnAddress:{recipient:"生活用品演示退货仓",phone:"DEMO-RETURN-B",address:"广东汕头 · 生活用品演示退货仓（非实际地址）",instructions:"请先申请售后，确认后寄回；此地址不可实际寄件。"}};
 const teePhotos=(color:"black"|"white")=>Array.from({length:4},(_,i)=>((typeof window!=="undefined"&&(window.location.pathname==="/shuomi"||window.location.pathname.startsWith("/shuomi/")))?"/shuomi":"")+"/assets/selected-market/SMYX-DEMO-001/"+color+"-0"+(i+1)+".png");
 const selectedPhotos=(id:string,color:string)=>Array.from({length:4},(_,i)=>((typeof window!=="undefined"&&(window.location.pathname==="/shuomi"||window.location.pathname.startsWith("/shuomi/")))?"/shuomi":"")+"/assets/selected-market/SMYX-DEMO-"+id+"/"+color+"-0"+(i+1)+".png");
 const hoodiePhotos=(color:"black"|"gray")=>Array.from({length:4},(_,i)=>((typeof window!=="undefined"&&(window.location.pathname==="/shuomi"||window.location.pathname.startsWith("/shuomi/")))?"/shuomi":"")+"/assets/selected-market/SMYX-DEMO-002/"+color+"-0"+(i+1)+".png");
