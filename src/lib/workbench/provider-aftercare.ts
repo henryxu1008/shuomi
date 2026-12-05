@@ -1,4 +1,4 @@
-import {applyConfirmedRefund,orderAmounts,settlementPosition,deliveryFeeKeys,deliveryTotal,remainingDeliveryFees,type DeliveryFees,type CommerceOrder} from "./provider-commerce";
+import {applyConfirmedRefund,orderAmounts,settlementPosition,deliveryFeeKeys,deliveryTotal,refundableDeliveryFees,type DeliveryFees,type CommerceOrder} from "./provider-commerce";
 
 /** Pure aftersales workflow; callers must authenticate actors and atomically
  * persist order, case, payment evidence and immutable ledger entries server-side.
@@ -30,7 +30,7 @@ export function returnQuantityCap(order:CommerceOrder,quantity:number,remaining:
 export function requestAftercare(order:CommerceOrder,existing:readonly AftercareCase[],input:{id:string;kind:AftercareCase["kind"];reason:string;requestedCents:number;requestedDelivery?:DeliveryFees;returnQuantity?:number}):AftercareCase{
  if(!order.paid||existing.some(c=>c.orderId===order.id&&active(c)))throw Error("订单未支付或已有处理中售后");
  if(existing.some(c=>c.id===input.id))throw Error("售后编号重复");
- if(!["refund","return_refund"].includes(input.kind)||!(amount(input.requestedCents)+deliveryTotal(input.requestedDelivery))||input.requestedCents>orderAmounts(order).customerCents||deliveryFeeKeys.some(k=>(input.requestedDelivery?.[k]??0)>remainingDeliveryFees(order)[k]))throw Error("退款金额或类型无效");
+ if(!["refund","return_refund"].includes(input.kind)||!(amount(input.requestedCents)+deliveryTotal(input.requestedDelivery))||input.requestedCents>orderAmounts(order).customerCents||deliveryFeeKeys.some(k=>(input.requestedDelivery?.[k]??0)>refundableDeliveryFees(order)[k]))throw Error("退款金额或类型无效");
  if(input.kind==="return_refund"&&order.price.kind!=="preferred")throw Error("服务订单仅支持退款申请");
  if(input.returnQuantity!==undefined&&(input.kind!=="return_refund"||input.requestedCents>returnQuantityCap(order,input.returnQuantity,remainingReturnQuantity(order,existing))))throw Error("商品退款金额超过所选退货数量对应的成交金额");
  return {id:required(input.id),orderId:order.id,kind:input.kind,reason:required(input.reason),requestedCents:input.requestedCents,returnQuantity:input.returnQuantity,requestedDelivery:input.requestedDelivery,status:"supplier_pending"};
@@ -59,7 +59,7 @@ export function decideAftercare(order:CommerceOrder,c:AftercareCase,decision:{ap
  const adminNote=required(decision.note);
  if(!decision.approved)return {...c,adminNote,status:"rejected"};
  const customerCents=amount(decision.customerCents),supplierCents=amount(decision.supplierCents);
- if(!(customerCents+deliveryTotal(decision.deliveryRefunds))||customerCents>c.requestedCents||supplierCents>customerCents||deliveryFeeKeys.some(k=>(decision.deliveryRefunds?.[k]??0)>(c.requestedDelivery?.[k]??0)))throw Error("退款或责任分配超出范围");
+ if(!(customerCents+deliveryTotal(decision.deliveryRefunds))||customerCents>c.requestedCents||supplierCents>customerCents||deliveryFeeKeys.some(k=>(decision.deliveryRefunds?.[k]??0)>Math.min(c.requestedDelivery?.[k]??0,refundableDeliveryFees(order)[k])))throw Error("退款或责任分配超出范围");
  // Validate cumulative caps without posting any monetary change.
  applyConfirmedRefund(order,{id:c.id,customerCents,supplierCents,deliveryRefunds:decision.deliveryRefunds,reason:c.reason});
  return {...c,approvedCents:customerCents,approvedDelivery:decision.deliveryRefunds,supplierCents,adminNote,status:"refund_pending"};
@@ -73,6 +73,7 @@ export function recordRefundSuccess(order:CommerceOrder,c:AftercareCase,paymentR
   return {order,aftercare:c};
  }
  if(c.status!=="refund_pending"||total!==actualCents||c.approvedCents===undefined||c.supplierCents===undefined||usedReferences.includes(reference))throw Error("退款未审核、金额不符或凭证重复");
+ if(deliveryFeeKeys.some(k=>(c.approvedDelivery?.[k]??0)>refundableDeliveryFees(order)[k]))throw Error("配送费退款超出当前履约规则，请重新审核");
  const next=applyConfirmedRefund(order,{id:c.id,customerCents:c.approvedCents,supplierCents:c.supplierCents,deliveryRefunds:c.approvedDelivery,reason:c.reason});
  return {order:next,aftercare:{...c,status:"completed" as const,paymentReference:reference}};
 }

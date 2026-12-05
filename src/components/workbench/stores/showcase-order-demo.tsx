@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from "react";
 import {seedProcurementAftercareScenarios} from "../provider-demo-procurement-scenarios";
 import {useDemoAftercare,readAftercare,sameSource,caseOpen,readAftercareOrder,aftercareKey,type SourceRef} from "../provider-demo-aftercare";
-import {totalRemainingCustomerCents} from "@/lib/workbench/provider-commerce";
+import {totalRefundableCustomerCents} from "@/lib/workbench/provider-commerce";
 import {Truck} from "lucide-react";
 import type {DemoStoreBinding} from "../store-binding-demo";
 import {buildAdminStoreSyncDemo,readStoreProductSnapshot} from "./store-product-snapshot-demo";
@@ -75,7 +75,7 @@ export function ShowcaseOrderDemo({organizationId,memberId,stores,onStores,onPur
  const scope=stores.map(s=>s.id).join(",");
  const aftercare=useDemoAftercare({organizationId,memberId});
  const sourceOf=(o:Order):SourceRef=>({kind:"preferred",id:o.purchaseId||"",storeId:o.storeId,originalId:o.id});
- const procurementStatus=(o:Order)=>{if(!o.purchaseId)return "未采购";const source=sourceOf(o),cases=aftercare.filter(c=>sameSource(c.source,source));if(cases.some(caseOpen))return "售后中";const net=cases.length?readAftercareOrder({organizationId,memberId},source):null;return net&&totalRemainingCustomerCents(net)===0?"已关闭":purchaseStatusOf(o)};
+ const procurementStatus=(o:Order)=>{if(!o.purchaseId)return "未采购";const source=sourceOf(o),cases=aftercare.filter(c=>sameSource(c.source,source));if(cases.some(caseOpen))return "售后中";const net=cases.length?readAftercareOrder({organizationId,memberId},source):null;return net&&totalRefundableCustomerCents(net)===0?"已关闭":purchaseStatusOf(o)};
  const goPurchaseDetail=(o:Order)=>{try{sessionStorage.setItem("shuomi:purchase-detail:"+organizationId+":"+memberId,o.purchaseId!)}catch{}setSelected(null);onPurchase("/workbench/store-purchases")};
  useEffect(()=>{const refresh=()=>setOrders(readDemoOrders(organizationId,stores));refresh();setSelected(null);window.addEventListener("shuomi:demo-orders-updated",refresh);window.addEventListener("storage",refresh);if(memberId==="admin"&&stores.some(s=>s.id==="SIM-ADMIN-01"&&s.ownerMemberId==="admin"&&!s.archived))void seedProcurementAftercareScenarios(organizationId,memberId).catch(e=>setNotice(e instanceof Error?e.message:"模拟订单同步失败"));return()=>{window.removeEventListener("shuomi:demo-orders-updated",refresh);window.removeEventListener("storage",refresh)}},[organizationId,memberId,allowed,scope]);
  const visible=allowed?orders.filter(o=>stores.some(s=>s.id===o.storeId)):[],filtered=visible.filter(o=>(filter==="全部状态"||orderStatus(o)===filter)&&[o.id,o.name,o.sku].join(" ").toLowerCase().includes(search.toLowerCase())&&(sourceFilter==="全部来源"||supplyFor(organizationId,o).source===sourceFilter)),record=visible.find(o=>o.id===selected);

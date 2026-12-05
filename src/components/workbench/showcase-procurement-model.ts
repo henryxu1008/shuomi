@@ -1,11 +1,15 @@
-import {quoteProviderOrder,type PriceSnapshot} from "@/lib/workbench/provider-commerce";
+import {quoteProviderOrder,deliveryFeeKeys,type DeliveryFeeKey,type DeliveryFees,type PriceSnapshot} from "@/lib/workbench/provider-commerce";
 import type {DemoDeliveryTerms} from "./provider-demo-pricing";
 import {selectedCatalogFixtures,type SelectedCatalogProduct} from "./showcase-selected-catalog-fixtures";
 export type PurchaseStatus="待支付"|"待发货"|"运输中"|"已完成"|"已关闭"|"售后中";
 export type PurchaseCost={supplyPrice:number;inspection:number;packing:number;labeling:number;freight:number;quantity:number;country:string;total:number;currency:"CNY"};
 export type PurchasePayment={id:string;method:"微信支付"|"支付宝"|"历史模拟采购";paidAt:string;amountCny:number;status:"模拟支付成功";demo:true};
 export type ProviderPurchaseSnapshot={schema:1;applicationId:string;productId:string;skuId:string;price:PriceSnapshot;delivery:DemoDeliveryTerms;deliveryCents:number;totalCents:number;ownerMemberId:string};
-export type PurchaseFields={providerPurchase?:ProviderPurchaseSnapshot;purchaseId?:string;purchaseAmountCny?:number;purchaseCreatedAt?:string;purchaseStatus?:PurchaseStatus;purchasePayment?:PurchasePayment;purchaseCost?:PurchaseCost;purchaseSupplier?:string;purchaseCompletedAt?:string};
+export type PurchaseServiceProgress=Partial<Record<DeliveryFeeKey,{status:"pending"|"completed";at:string}>>;
+export const purchaseServiceLabels:Record<DeliveryFeeKey,string>={inspection:"质检",packing:"打包",labeling:"贴标",freight:"国际运费"};
+export function initialPurchaseServices(at:string):PurchaseServiceProgress{return Object.fromEntries(deliveryFeeKeys.map(k=>[k,{status:"pending",at}]))}
+export function purchaseDeliveryRefundLimit(o:PurchaseFields&{stage?:number;shippedAt?:string},fees:DeliveryFees):DeliveryFees{const shipped=Boolean(o.shippedAt)||(o.stage??0)>=3||["运输中","已完成"].includes(purchaseStatusOf(o));return Object.fromEntries(deliveryFeeKeys.map(k=>[k,!shipped&&o.purchaseServiceProgress?.[k]?.status==="pending"?fees[k]:0])) as DeliveryFees}
+export type PurchaseFields={purchaseServiceProgress?:PurchaseServiceProgress;providerPurchase?:ProviderPurchaseSnapshot;purchaseId?:string;purchaseAmountCny?:number;purchaseCreatedAt?:string;purchaseStatus?:PurchaseStatus;purchasePayment?:PurchasePayment;purchaseCost?:PurchaseCost;purchaseSupplier?:string;purchaseCompletedAt?:string};
 export function quotePurchase(product:SelectedCatalogProduct,skuId:string,country:string,quantity:number):PurchaseCost|null{
  const sku=product.skus.find(s=>s.id===skuId);if(!sku||!Number.isSafeInteger(quantity)||quantity<1)return null;
  const fees=sku.serviceFees??product.serviceFees,shipping=(sku.shippingQuotes??product.shippingQuotes??[]).find(s=>s.country===country);

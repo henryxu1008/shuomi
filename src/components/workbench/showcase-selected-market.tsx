@@ -11,7 +11,7 @@ import {readDemoCollectionBatches,addSelectedCatalogProducts,type DemoCollectedP
 import {QrCode} from "lucide-react";
 import {readDemoStoreBindings} from "./store-binding-demo";
 import {quoteProviderOrder} from "@/lib/workbench/provider-commerce";
-import {quotePurchase,fixedCatalogDemoSnapshot,type PurchaseFields,type ProviderPurchaseSnapshot} from "./showcase-procurement-model";
+import {quotePurchase,fixedCatalogDemoSnapshot,initialPurchaseServices,type PurchaseFields,type ProviderPurchaseSnapshot} from "./showcase-procurement-model";
 import {getDemoMembership} from "../../../showcase/demo-identity";
 import css from "./showcase-selected-market.module.css";
 
@@ -237,7 +237,7 @@ export function ShowcaseSelectedMarket({organizationId,memberId}:{organizationId
    if(order.providerPurchase&&order.purchaseStatus==="待支付"&&JSON.stringify(order.providerPurchase)!==JSON.stringify(snapshot))throw Error("演示报价已变化，请重新采购");
    providerPurchase=snapshot;
   }
-  localStorage.setItem(key,JSON.stringify(rows.map(o=>o.id===order.id?{...o,providerPurchase,purchaseId:id,purchaseCreatedAt:order.purchaseStatus==="待支付"?order.purchaseCreatedAt||now:now,purchaseAmountCny:quote.total,purchaseCost:quote,purchaseSupplier:current.supplierName,purchaseStatus:paid?"待发货":"待支付",purchasePayment:paid?{id,method:paymentMethod,paidAt:now,amountCny:quote.total,status:"模拟支付成功",demo:true}:undefined,stage:paid?1:o.stage}:o)));
+  localStorage.setItem(key,JSON.stringify(rows.map(o=>o.id===order.id?{...o,providerPurchase,purchaseId:id,purchaseCreatedAt:order.purchaseStatus==="待支付"?order.purchaseCreatedAt||now:now,purchaseAmountCny:quote.total,purchaseCost:quote,purchaseSupplier:current.supplierName,purchaseStatus:paid?"待发货":"待支付",purchasePayment:paid?{id,method:paymentMethod,paidAt:now,amountCny:quote.total,status:"模拟支付成功",demo:true}:undefined,purchaseServiceProgress:paid?initialPurchaseServices(now):undefined,stage:paid?1:o.stage}:o)));
   window.dispatchEvent(new Event("shuomi:demo-orders-updated"));
   return id;
   });

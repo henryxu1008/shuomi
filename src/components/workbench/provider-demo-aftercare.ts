@@ -1,8 +1,8 @@
 "use client";
 import {useEffect,useState} from "react";
 import {requestAftercare,supplierRespond,submitReturn,confirmReturn,decideAftercare,recordRefundSuccess,remainingReturnQuantity,type AftercareCase,type ReturnAddress} from "@/lib/workbench/provider-aftercare";
-import {orderAmounts,applyConfirmedRefund,deliveryTotal,remainingDeliveryFees,totalRemainingCustomerCents,type DeliveryFees,type CommerceOrder} from "@/lib/workbench/provider-commerce";
-import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf} from "./showcase-procurement-model";
+import {orderAmounts,applyConfirmedRefund,deliveryTotal,refundableDeliveryFees,totalRefundableCustomerCents,type DeliveryFees,type CommerceOrder} from "@/lib/workbench/provider-commerce";
+import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf,purchaseDeliveryRefundLimit} from "./showcase-procurement-model";
 import {readDemoStoreBindings} from "./store-binding-demo";
 import {selectedCatalogFixtures} from "./showcase-selected-catalog-fixtures";
 import type {Order} from "./stores/showcase-order-demo";
@@ -15,7 +15,7 @@ type Snapshot={customerCents:number;supplierCents:number;platformDifferenceCents
 export type DemoCase=AftercareCase&{evidence?:string;savedReturnAddress?:boolean;source:SourceRef;createdAt:string;snapshot?:Snapshot;pendingAdmin?:AdminCommand;adminError?:string;refundAt?:string};
 export function snapshot(order:CommerceOrder):Snapshot{
  const net=orderAmounts(order);
- return {customerCents:order.price.customerCents,supplierCents:order.price.supplierCents,platformDifferenceCents:order.price.platformDifferenceCents,remainingCustomerCents:net.customerCents,remainingSupplierCents:net.supplierCents,remainingDelivery:remainingDeliveryFees(order),remainingTotalCents:totalRemainingCustomerCents(order)};
+ return {customerCents:order.price.customerCents,supplierCents:order.price.supplierCents,platformDifferenceCents:order.price.platformDifferenceCents,remainingCustomerCents:net.customerCents,remainingSupplierCents:net.supplierCents,remainingDelivery:refundableDeliveryFees(order),remainingTotalCents:totalRefundableCustomerCents(order)};
 }
 function withConfirmedCases(order:CommerceOrder,scope:Scope,source:SourceRef){
  return readAftercare(scope).filter(c=>sameSource(c.source,source)&&c.status==="completed").reduce((o,c)=>{
@@ -46,7 +46,7 @@ export function readAftercareOrder(scope:Scope,source:SourceRef):CommerceOrder|n
    if(purchaseStatusOf(r)==="已关闭")return null;
    const p=r.providerPurchase!,q=p.price.quantity,deliveryFees={inspection:p.delivery.inspectionCents*q,packing:p.delivery.packingCents*q,labeling:p.delivery.labelingCents*q,freight:p.delivery.freightCents*q};
    if(deliveryTotal(deliveryFees)!==p.deliveryCents)return null;
-   return withConfirmedCases({id:source.id,price:p.price,deliveryFees,paid:true,fulfillment:purchaseStatusOf(r)==="已完成"?"completed":"pending",eligibleAt:null,openDispute:false,refunds:[]},scope,source);
+   return withConfirmedCases({id:source.id,price:p.price,deliveryFees,deliveryRefundLimit:purchaseDeliveryRefundLimit(r,deliveryFees),paid:true,fulfillment:purchaseStatusOf(r)==="已完成"?"completed":"pending",eligibleAt:null,openDispute:false,refunds:[]},scope,source);
   }
   const rows=JSON.parse(localStorage.getItem("shuomi:eco-demo-requests-v2:"+org+":"+scope.memberId)||"[]") as {id:string;commerce?:CommerceOrder&{payment?:{id:string;amountCents:number;demo:boolean}}}[];
   const matches=rows.filter(r=>r.id===source.id);
@@ -160,5 +160,5 @@ export function useAdminAftercareCommands(scope:Scope,enabled:boolean){
 export function purchaseAftercareState(scope:Scope,source:SourceRef){
  const cases=readAftercare(scope).filter(c=>sameSource(c.source,source));
  const order=readAftercareOrder(scope,source);
- return {active:cases.some(caseOpen),hasCase:cases.length>0,returnPending:cases.some(c=>c.status==="return_pending"),fullyRefunded:!!order&&totalRemainingCustomerCents(order)===0};
+ return {active:cases.some(caseOpen),hasCase:cases.length>0,returnPending:cases.some(c=>c.status==="return_pending"),fullyRefunded:!!order&&totalRefundableCustomerCents(order)===0};
 }
