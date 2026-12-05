@@ -311,3 +311,113 @@ test("physical return quantity limits cumulative returned units and allocated me
  expect(a.remainingReturnQuantity(done.order,[{...done.aftercare,returnQuantity:undefined}])).toBe(0);
  expect(a.remainingReturnQuantity(original,[{...c,status:"rejected"}])).toBe(10);
 });
+
+/** Browser fixture only: derived from an existing repository-backed apparel
+ * sale and a deterministic test quote. Never migrate or overwrite user orders.
+ * The payment/price seed isolates the downstream aftercare browser flow;
+ * it is not a test of live checkout or supplier onboarding. */
+test("physical procurement browser: pending shipment hold, rejection, return logistics and full refund",async({page,context})=>{
+ test.setTimeout(90000);
+ const base="/shuomi/#/workbench",storeId="SIM-ADMIN-01",key="shuomi:demo-orders:SM-ENT-000001:"+storeId;
+ await page.goto(base+"/store-purchases");
+ await expect(page.getByRole("heading",{name:"采购管理",exact:true})).toBeVisible();
+ const original=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]").find((o:{id:string;purchaseCost?:unknown;supplyProductId?:string;supplySkuId?:string})=>o.id.startsWith("SIM-APPAREL-ORDER-")&&o.purchaseCost&&o.supplyProductId&&o.supplySkuId),key);
+ expect(original).toBeTruthy();
+ const price=quoteProviderOrder({kind:"preferred",providerId:"SM-ENT-000001",itemId:original.supplyProductId+":"+original.supplySkuId,currency:"CNY",quantity:2,supplierUnitCents:2000,rules:{platform:rule}});
+ const delivery={warehouseCountry:"中国",country:"美国",inspectionCents:100,packingCents:100,labelingCents:50,freightCents:600,method:"演示物流",transitDays:"5天"};
+ const deliveryCents=1700,totalCents=price.customerCents+deliveryCents;
+ const cost={supplyPrice:24,inspection:1,packing:1,labeling:0.5,freight:6,quantity:2,country:"美国",total:totalCents/100,currency:"CNY"};
+ const ids=["SIM-PURCHASE-E2E-HOLD","SIM-PURCHASE-E2E-RETURN"];
+ await page.evaluate(({key,original,price,delivery,deliveryCents,totalCents,cost,ids})=>{
+  const rows=JSON.parse(localStorage.getItem(key)||"[]");
+  const now=new Date().toISOString();
+  for(let i=0;i<ids.length;i++){
+   if(rows.some((r:{purchaseId?:string})=>r.purchaseId===ids[i]))throw Error("测试编号重复");
+   rows.push({...original,id:"SIM-E2E-SALE-"+i,purchaseId:ids[i],stage:i===0?2:4,purchaseStatus:i===0?"待发货":"已完成",purchaseCreatedAt:now,purchaseCompletedAt:i===0?undefined:now,shippedAt:i===0?undefined:now,carrier:i===0?undefined:"演示物流",trackingNumber:i===0?undefined:"SIM-OUTBOUND-01",platformSync:i===0?undefined:"模拟同步成功",purchaseAmountCny:totalCents/100,purchaseCost:cost,purchasePayment:{id:ids[i],method:"支付宝",paidAt:now,amountCny:totalCents/100,status:"模拟支付成功",demo:true},providerPurchase:{schema:1,applicationId:"E2E-FIXTURE",productId:original.supplyProductId,skuId:original.supplySkuId,price,delivery,deliveryCents,totalCents,ownerMemberId:"admin"}});
+  }
+  localStorage.setItem(key,JSON.stringify(rows));
+  window.dispatchEvent(new Event("shuomi:demo-orders-updated"));
+ },{key,original,price,delivery,deliveryCents,totalCents,cost,ids});
+ const search=page.getByLabel("搜索采购记录");
+ const find=async(id:string)=>{await search.fill(id);await page.getByRole("button",{name:"确认",exact:true}).click();return page.getByRole("row").filter({hasText:id})};
+ const buyerDialog=page.getByRole("dialog",{name:"采购详情"});
+ let row=await find(ids[0]);await expect(row).toContainText("待发货");
+ await row.getByRole("button",{name:"查看详情"}).click();
+ await buyerDialog.getByRole("button",{name:"申请退款",exact:true}).click();
+ let buyer=buyerDialog.getByRole("region",{name:"订单售后"});
+ await buyer.getByLabel("申请退款金额（元）").fill("48");
+ await buyer.getByLabel("售后原因").fill("未发货取消采购");
+ await buyer.getByRole("button",{name:"提交售后申请"}).click();
+ await expect(buyer).toContainText("待供货商处理");
+ await expect(buyerDialog).toContainText("售后中");
+ const supplier=await context.newPage(),admin=await context.newPage();
+ try{
+  await supplier.goto(base+"/store-purchases"); // initialize this tab's store scope
+  await supplier.goto(base+"/my-supply");
+  const supply=supplier.locator("[data-my-supply]");
+  await expect(supply.getByRole("heading",{name:"我的供应"})).toBeVisible();
+  const hold=supply.getByRole("row").filter({hasText:ids[0]});
+  await expect(hold).toContainText("售后暂停");
+  await expect(hold.getByRole("button",{name:"去发货"})).toHaveCount(0);
+  await supply.getByRole("button",{name:"售后订单",exact:true}).click();
+  await supply.getByRole("row").filter({hasText:ids[0]}).getByRole("button",{name:"去处理"}).click();
+  let seller=supply.getByRole("region",{name:"供货售后处理"});
+  await seller.getByLabel("处理说明").fill("验收争议转平台");
+  await seller.getByRole("button",{name:"提交异议至平台"}).click();
+  await expect(buyer).toContainText("待平台审核");
+  await admin.goto("/shuomi/admin/#finance/aftercare");
+  let ar=admin.getByRole("row").filter({hasText:ids[0]});
+  await ar.getByRole("button",{name:"去审核"}).click();
+  await admin.locator("#afterNote").fill("演示驳回以验证发货恢复");
+  await admin.getByRole("button",{name:"驳回",exact:true}).click();
+  await expect(buyer).toContainText("已驳回");
+  await supply.getByRole("button",{name:"供货订单",exact:true}).click();
+  await expect(supply.getByRole("row").filter({hasText:ids[0]}).getByRole("button",{name:"去发货"})).toBeVisible();
+  await buyerDialog.getByRole("button",{name:"关闭",exact:true}).last().click();
+  row=await find(ids[1]);await expect(row).toContainText("已完成");
+  await row.getByRole("button",{name:"查看详情"}).click();
+  await buyerDialog.getByRole("button",{name:"申请退款",exact:true}).click();
+  buyer=buyerDialog.getByRole("region",{name:"订单售后"});
+  await buyer.getByLabel("售后类型").selectOption("return_refund");
+  await buyer.getByLabel(/退货数量/).fill("2");
+  await buyer.getByLabel("申请退款金额（元）").fill("48");
+  for(const [label,value] of [["质检费","2"],["打包费","2"],["贴标费","1"],["国际运费","12"]])await buyer.getByLabel(new RegExp(label+"（元")).fill(value);
+  await buyer.getByLabel("售后原因").fill("演示全部退货");
+  await buyer.getByRole("button",{name:"提交售后申请"}).click();
+  await expect(buyer).toContainText("待供货商处理");
+  await supply.getByRole("button",{name:"售后订单",exact:true}).click();
+  await supply.getByRole("row").filter({hasText:ids[1]}).getByRole("button",{name:"去处理"}).click();
+  seller=supply.getByRole("region",{name:"供货售后处理"});
+  await seller.getByLabel("处理说明").fill("同意退货");
+  await expect(seller.getByRole("button",{name:"同意退货"})).toBeDisabled();
+  await seller.getByLabel("收件人").fill("测试收货仓");
+  await seller.getByLabel("联系电话").fill("DEMO-RETURN");
+  await seller.getByLabel("退货地址",{exact:true}).fill("演示退货地址");
+  await seller.getByRole("checkbox",{name:"保存为常用退货地址"}).check();
+  await seller.getByRole("button",{name:"同意退货"}).click();
+  await expect(buyer).toContainText("测试收货仓");
+  await expect(buyer.getByRole("button",{name:"提交退货物流"})).toBeDisabled();
+  await buyer.getByLabel("退货物流商").fill("演示物流");
+  await buyer.getByLabel("退货运单号").fill("SIM-RETURN-E2E");
+  await buyer.getByRole("button",{name:"提交退货物流"}).click();
+  await expect(seller).toContainText("SIM-RETURN-E2E");
+  await seller.getByLabel("处理说明").fill("两件均已收货");
+  await seller.getByRole("button",{name:"确认收货"}).click();
+  await expect(buyer).toContainText("待平台审核");
+  ar=admin.getByRole("row").filter({hasText:ids[1]});
+  await ar.getByRole("button",{name:"去审核"}).click();
+  await admin.locator("#afterSupplier").fill("40");
+  await admin.locator("#afterNote").fill("全额退款，商品供货款40元，配送费独立核算");
+  await admin.getByRole("button",{name:"确认退款方案"}).click();
+  await expect(buyer).toContainText("待退款");
+  await ar.getByRole("button",{name:"去退款"}).click();
+  await admin.getByRole("button",{name:"确认模拟退款成功"}).click();
+  await expect(buyer).toContainText("模拟退款凭证：REFUND-DEMO-");
+  await expect(buyerDialog).toContainText("已关闭");
+  await expect(buyerDialog).toContainText("¥0.00");
+  await expect(seller).toContainText("已扣减供货款：¥40.00");
+  await buyerDialog.getByRole("button",{name:"关闭",exact:true}).last().click();
+  await page.reload();
+  row=await find(ids[1]);await expect(row).toContainText("已关闭");
+ }finally{await supplier.close();await admin.close()}
+});
