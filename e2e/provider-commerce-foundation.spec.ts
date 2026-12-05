@@ -660,3 +660,20 @@ test("order fulfillment status cards, supplier shipping and retry use the same r
   await expect(row).toHaveCount(0);
  }finally{await supplier.close()}
 });
+
+test("closed procurement metric reflects real records and filters using the existing status tab",async({page})=>{
+ await page.goto("/shuomi/#/workbench/store-purchases");
+ const cards=page.getByRole("region",{name:"采购状态统计"}),tabs=page.getByRole("navigation",{name:"采购状态"});
+ await expect(cards.getByRole("button")).toHaveCount(6);
+ const search=page.getByLabel("搜索采购记录");
+ await search.fill("SIM-PURCHASE-SIM-AFTERCARE-DEMO-CANCEL");
+ await page.getByRole("button",{name:"确认",exact:true}).click();
+ const closed=cards.getByRole("button",{name:/已关闭/});
+ await expect(closed).toContainText("1");
+ await closed.click();
+ await expect(closed).toHaveAttribute("aria-pressed","true");
+ await expect(tabs.getByRole("button",{name:/已关闭/})).toHaveAttribute("aria-pressed","true");
+ await expect(page.getByRole("row").filter({hasText:"SIM-PURCHASE-SIM-AFTERCARE-DEMO-CANCEL"})).toContainText("已关闭");
+ await closed.click();
+ await expect(tabs.getByRole("button",{name:/全部采购/})).toHaveAttribute("aria-pressed","true");
+});
