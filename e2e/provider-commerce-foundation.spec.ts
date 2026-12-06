@@ -215,6 +215,7 @@ test("ecology service access requires approval independently of preferred suppli
  await expect(nav.getByRole("link",{name:"我的供应",exact:true})).toBeVisible();
  await expect(root.getByRole("heading",{name:"生态服务",exact:true})).toBeVisible();
  await root.getByRole("button",{name:"结算管理",exact:true}).click();
+ await root.getByRole("button",{name:"结算明细",exact:true}).click();
  await expect(root.getByText("负向退款调整",{exact:true})).toBeVisible();
  await expect(root.getByText("¥-60.00",{exact:true})).toBeVisible();
 });
@@ -965,8 +966,9 @@ test("platform warehouse replenishment requires supplier dispatch and accepted i
  const base="/shuomi/#/workbench";
  await page.goto(base+"/my-supply/preferred");
  const root=page.locator("[data-my-supply]"),row=root.getByRole("row").filter({hasText:"SMYX-DEMO-001"});
- await row.getByRole("button",{name:"补货",exact:true}).click();
+ await row.getByRole("button",{name:"管理",exact:true}).click();
  const detail=root.getByRole("dialog",{name:"供应记录详情"});
+ await detail.getByRole("button",{name:"申请补货",exact:true}).click();
  await detail.getByLabel("补货数量 SMYX-001-BK-M",{exact:true}).fill("10");
  await detail.getByLabel("预计发货日期").fill("2099-01-01");
  await detail.getByRole("button",{name:"提交补货申请"}).click();
@@ -992,11 +994,13 @@ test("platform warehouse replenishment requires supplier dispatch and accepted i
   await admin.getByRole("button",{name:"确认验收入库"}).click();
   await expect(arow).toContainText("已入库");
   await expect(detail).toContainText("合格 8");
+  await detail.getByRole("button",{name:"商品概况",exact:true}).click();
   await expect(detail.getByRole("table").filter({hasText:"累计合格入库"}).getByRole("row").filter({hasText:"SMYX-001-BK-M"})).toContainText("8 件");
   await expect(detail.getByRole("button",{name:"申请补货",exact:true})).toBeVisible();
   await page.reload();
   await expect(row).toHaveCount(1);
   await row.getByRole("button",{name:"管理",exact:true}).click();
+  await detail.getByRole("button",{name:"申请补货",exact:true}).click();
   await expect(detail).toContainText("合格 8");
  }finally{await admin.close()}
 });
@@ -1022,7 +1026,7 @@ test("platform warehouse outbound is processed through original paid purchase, n
  await page.getByLabel("订单履约状态").selectOption("待硕米发货");
  const seller=page.locator("[data-my-supply]"),r=seller.getByRole("row").filter({hasText:"硕米仓库"}).first();
  await expect(r).toBeVisible();await expect(r.getByRole("button",{name:"去发货"})).toHaveCount(0);
- const id=(await r.locator("td").first().textContent())!.trim();
+ const id=(await r.locator("td").nth(1).textContent())!.trim();
  const admin=await context.newPage();
  try{
   await admin.goto("/shuomi/admin/#supply/platformOutbound");
@@ -1144,6 +1148,8 @@ test("supplier stock return reserves selected SKU and releases physical stock on
  const d=root.getByRole("dialog",{name:"供应记录详情"});await d.getByRole("group",{name:"选择 SKU"}).getByRole("button",{name:"白色 / L",exact:true}).click();
  const row=d.getByRole("table").filter({hasText:"累计合格入库"}).getByRole("row").filter({hasText:"SMYX-001-WH-L"});const actual=Number(await row.locator("td").nth(2).textContent()),available=Number(await row.locator("td").nth(4).textContent());
  await d.getByRole("button",{name:"申请退货",exact:true}).click();await d.getByLabel("退货数量").fill("5");await d.getByLabel("退回供应商仓库（演示）").fill("供应商演示退货仓");await d.getByLabel("收货人",{exact:true}).fill("演示收货人");await d.getByLabel("联系电话",{exact:true}).fill("DEMO-123");await d.getByLabel("退货原因").fill("演示退回未售库存");await d.getByRole("button",{name:"提交退货申请"}).click();
+ await expect(d.getByRole("heading",{name:"当前 SKU 退货记录",exact:true})).toBeVisible();
+ await d.getByRole("button",{name:"商品概况",exact:true}).click();
  await expect(row.locator("td").nth(2)).toHaveText(String(actual));await expect(row.locator("td").nth(4)).toHaveText(String(available-5));
  const admin=await context.newPage();try{await admin.goto("/shuomi/admin/#supply/warehouseReturns");const ar=admin.getByRole("row").filter({hasText:"SMYX-001-WH-L"});await ar.getByRole("button",{name:"去审核"}).click();await admin.locator("#whReturnNote").fill("同意退回");await admin.getByRole("button",{name:"审核通过"}).click();await ar.getByRole("button",{name:"去退货"}).click();await admin.locator("#whReturnCarrier").fill("演示物流");await admin.locator("#whReturnTracking").fill("DEMO-RETURN-01");await admin.getByRole("button",{name:"确认退货出库"}).click();await expect(ar).toContainText("已退仓");await expect(row.locator("td").nth(2)).toHaveText(String(actual-5));await expect(row.locator("td").nth(4)).toHaveText(String(available-5));}finally{await admin.close()}
 });
@@ -1154,7 +1160,7 @@ test("supplier management switches independent state cards and external dispatch
  await root.getByRole("button",{name:"商品管理",exact:true}).click();await root.getByRole("row").filter({hasText:"SMYX-DEMO-001"}).getByRole("button",{name:"管理",exact:true}).click();
  const d=root.getByRole("dialog",{name:"供应记录详情"});await d.getByRole("group",{name:"选择 SKU"}).getByRole("button",{name:"白色 / L",exact:true}).click();
  const row=d.getByRole("table").filter({hasText:"累计合格入库"}).getByRole("row").filter({hasText:"SMYX-001-WH-L"}),actual=Number(await row.locator("td").nth(2).textContent()),available=Number(await row.locator("td").nth(4).textContent());
- await d.getByRole("button",{name:"发货",exact:true}).click();const op=root.getByRole("dialog",{name:"发货申请"});await op.getByLabel("发货数量").fill("3");await op.getByLabel("外部订单编号").fill("EXTERNAL-DEMO-001");await op.getByLabel("收货人").fill("演示客户");await op.getByLabel("联系电话").fill("DEMO-123");await op.getByLabel("客户收货地址").fill("演示地址");await op.getByRole("button",{name:"提交申请"}).click();await expect(row.locator("td").nth(4)).toHaveText(String(available-3));
+ await d.getByRole("button",{name:"发货",exact:true}).click();const op=d.getByRole("region",{name:"发货申请"});await op.getByLabel("发货数量").fill("3");await op.getByLabel("外部订单编号").fill("EXTERNAL-DEMO-001");await op.getByLabel("收货人").fill("演示客户");await op.getByLabel("联系电话").fill("DEMO-123");await op.getByLabel("客户收货地址").fill("演示地址");await op.getByRole("button",{name:"提交申请"}).click();await expect(d.getByRole("heading",{name:"当前 SKU 发货记录",exact:true})).toBeVisible();await d.getByRole("button",{name:"商品概况",exact:true}).click();await expect(row.locator("td").nth(4)).toHaveText(String(available-3));
  const admin=await context.newPage();try{await admin.goto("/shuomi/admin/#supply/skuOperations");const ar=admin.getByRole("row").filter({hasText:"商家代发"});await ar.getByRole("button",{name:"去审核"}).click();await admin.locator("#skuOpNote").fill("同意");await admin.getByRole("button",{name:"审核通过"}).click();await ar.getByRole("button",{name:"去发货"}).click();await admin.locator("#skuOpCarrier").fill("演示物流");await admin.locator("#skuOpTracking").fill("DEMO-TRACK-01");await admin.getByRole("button",{name:"确认发货"}).click();await expect(row.locator("td").nth(2)).toHaveText(String(actual-3));await d.getByRole("button",{name:"关闭",exact:true}).click();await root.getByRole("button",{name:"订单管理",exact:true}).click();await root.getByLabel("订单来源").selectOption("商家代发订单");await expect(root.getByRole("row").filter({hasText:"EXTERNAL-DEMO-001"})).toContainText("已发货")}finally{await admin.close()}
 });
 
@@ -1168,4 +1174,120 @@ test("supplier top status cards use cockpit-style badge layout and switch with e
   expect(geometry.layout).toBe("flex");expect(geometry.height).toBeGreaterThanOrEqual(88);expect(geometry.left).toBeLessThan(geometry.right);
   await firstCard.click();await expect(firstCard).toHaveAttribute("aria-pressed","true");await firstCard.click();await expect(firstCard).toHaveAttribute("aria-pressed","false");
  }
+});
+
+test("platform supplier product detail defaults to overview and isolates each operation tab",async({page})=>{
+ await page.goto("/shuomi/#/workbench/my-supply/preferred");
+ const root=page.locator("[data-my-supply]");await root.getByRole("row").filter({hasText:"SMYX-DEMO-001"}).getByRole("button",{name:"管理",exact:true}).click();
+ const d=root.getByRole("dialog",{name:"供应记录详情"});
+ const panels=["商品资料","硕米仓库补货记录","当前 SKU 退货记录","当前 SKU 停售记录","当前 SKU 发货记录","商品变更与版本记录"];
+ const tabs=["商品概况","申请补货","申请退货","申请停售","发货","申请变更价格"];
+ await expect(d.getByRole("button",{name:tabs[0],exact:true})).toHaveAttribute("aria-pressed","true");
+ for(let i=0;i<tabs.length;i++){
+  const button=d.getByRole("button",{name:tabs[i],exact:true});
+  await button.click();await expect(button).toHaveAttribute("aria-pressed","true");
+  for(let j=0;j<panels.length;j++){
+   const h=d.getByRole("heading",{name:panels[j],exact:true});
+   if(i===j)await expect(h).toBeVisible();else await expect(h).toHaveCount(0);
+  }
+  await expect(d.getByRole("group",{name:"选择 SKU"})).toBeVisible();
+  await expect(root.getByRole("dialog",{name:"发货申请"})).toHaveCount(0);
+ }
+ await d.getByRole("button",{name:"关闭",exact:true}).click();
+ await root.getByRole("row").filter({hasText:"SMYX-DEMO-001"}).getByRole("button",{name:"管理",exact:true}).click();
+ await expect(d.getByRole("button",{name:"商品概况",exact:true})).toHaveAttribute("aria-pressed","true");
+});
+
+test("supplier order table leads with exact SKU image and opens existing gallery",async({page})=>{
+ await page.goto("/shuomi/#/workbench/store-orders");
+ await page.goto("/shuomi/#/workbench/my-supply/preferred");
+ const root=page.locator("[data-my-supply]");
+ await root.getByRole("button",{name:"订单管理",exact:true}).click();
+ const table=root.getByRole("table").filter({hasText:"订单编号"});
+ await expect(table.getByRole("columnheader").first()).toHaveText("商品 / SKU");
+ for(const [sku,color] of [["SMYX-001-BK-L","black"],["SMYX-001-WH-M","white"]]){
+  const row=table.getByRole("row").filter({hasText:sku}).first();
+  const cell=row.getByRole("cell").first(),thumb=cell.getByRole("button",{name:/放大查看/});
+  await expect(cell).toContainText(sku);
+  await expect(thumb.locator("img")).toHaveAttribute("src",new RegExp(color+"-01\\.png$"));
+  await thumb.click();
+  const gallery=root.getByRole("dialog",{name:"商品图片预览"});
+  await expect(gallery).toBeVisible();
+  await expect(gallery.locator('[class*="photoViewport"] img')).toHaveAttribute("src",new RegExp(color+"-01\\.png$"));
+  await gallery.getByRole("button",{name:"放大图片",exact:true}).click();
+  await expect(gallery.getByRole("button",{name:"缩小图片",exact:true})).toBeVisible();
+  await gallery.getByRole("button",{name:"关闭",exact:true}).click();
+ }
+});
+
+test("supplier aftercare exposes product SKU and accurate refund and supplier deduction status",async({page})=>{
+ await page.goto("/shuomi/#/workbench/store-orders");
+ await page.goto("/shuomi/#/workbench/my-supply/preferred");
+ const root=page.locator("[data-my-supply]");
+ await root.getByRole("button",{name:"售后管理",exact:true}).click();
+ const table=root.getByRole("table").filter({hasText:"售后编号"});
+ await expect(table.getByRole("columnheader")).toHaveText(["商品 / SKU","售后编号","原交易编号","售后类型","售后数量","退款金额","供货款扣减","履约仓库","申请时间","状态","操作"]);
+ const pending=table.getByRole("row").filter({hasText:"AF-DEMO-SCENARIO-SUPPLIER"});
+ await expect(pending.getByRole("cell").nth(4)).toHaveText("—");
+ await expect(pending.getByRole("cell").nth(5)).toContainText("申请金额");
+ await expect(pending.getByRole("cell").nth(6)).toHaveText("待核定");
+ await expect(pending.getByRole("cell").first().getByRole("button",{name:/放大查看/})).toBeVisible();
+ const refunded=table.getByRole("row").filter({hasText:"AF-DEMO-SCENARIO-REFUNDED"});
+ await expect(refunded.getByRole("cell").nth(5)).toContainText("已退款");
+ await expect(refunded.getByRole("cell").nth(6)).toContainText("已扣减");
+ const rejected=table.getByRole("row").filter({hasText:"AF-DEMO-SCENARIO-REJECTED"});
+ await expect(rejected.getByRole("cell").nth(6)).toHaveText("—");
+ await pending.getByRole("cell").first().getByRole("button",{name:/放大查看/}).click();
+ await expect(root.getByRole("dialog",{name:"商品图片预览"})).toBeVisible();
+});
+
+test("supplier settlement actions align right and records switch independently",async({page})=>{
+ await page.goto("/shuomi/#/workbench/store-orders");
+ await page.goto("/shuomi/#/workbench/my-supply/preferred");
+ const root=page.locator("[data-my-supply]");
+ await root.getByRole("button",{name:"结算管理",exact:true}).click();
+ const tabs=root.getByLabel("结算记录分类",{exact:true});
+ await expect(tabs.getByRole("button",{name:"应收及结算进度"})).toHaveAttribute("aria-pressed","true");
+ const account=root.locator('[class*="accountBar"]'),actions=account.locator('[class*="accountActions"]');
+ await expect(actions.getByRole("button",{name:"配置账户"})).toBeVisible();
+ await expect(actions.getByRole("button",{name:"导出结算明细"})).toBeVisible();
+ const g=await account.evaluate(el=>{const a=el.querySelector('[class*="accountActions"]')!;return {right:el.getBoundingClientRect().right,actionsRight:a.getBoundingClientRect().right}});
+ expect(Math.abs(g.right-g.actionsRight)).toBeLessThan(3);
+ const table=root.getByRole("table");
+ await expect(table).toHaveCount(1);
+ await expect(table.getByRole("columnheader").first()).toHaveText("商品 / SKU");
+ await expect(table.getByRole("columnheader",{name:"已入账"})).toBeVisible();
+ const row=table.getByRole("row").filter({hasText:"SIM-PURCHASE-SIM-AFTERCARE-DEMO-SHIP"});
+ await expect(row.getByRole("button",{name:/放大查看/})).toBeVisible();
+ await row.getByRole("button",{name:"查看原订单"}).click();
+ await expect(root.getByRole("dialog",{name:"供应记录详情"})).toContainText("SIM-PURCHASE-SIM-AFTERCARE-DEMO-SHIP");
+ await root.getByRole("dialog",{name:"供应记录详情"}).getByRole("button",{name:"关闭",exact:true}).click();
+ await tabs.getByRole("button",{name:"结算账单"}).click();
+ await expect(table).toHaveCount(1);await expect(table.getByRole("columnheader").first()).toHaveText("结算账单");
+ await tabs.getByRole("button",{name:"结算明细"}).click();
+ await expect(table).toHaveCount(1);await expect(table.getByRole("columnheader",{name:"到账状态"})).toBeVisible();
+ await root.getByLabel("当前板块状态",{exact:true}).getByRole("button",{name:/未满足结算条件/}).click();
+ await expect(tabs.getByRole("button",{name:"应收及结算进度"})).toHaveAttribute("aria-pressed","true");
+ await root.getByLabel("当前板块状态",{exact:true}).getByRole("button",{name:/累计已结算/}).click();
+ await expect(tabs.getByRole("button",{name:"结算账单"})).toHaveAttribute("aria-pressed","true");
+});
+
+test("supplier product table shows real inventory and uses one management entry",async({page})=>{
+ await page.goto("/shuomi/#/workbench/my-supply/preferred");
+ const root=page.locator("[data-my-supply]"),table=root.getByRole("table");
+ await expect(table.getByRole("columnheader")).toHaveText(["供应商品","供货结算价","仓储方式","供货方式","库存情况","状态","操作"]);
+ const row=table.getByRole("row").filter({hasText:"SMYX-DEMO-001"});
+ await expect(row.getByRole("cell").nth(2)).toContainText("硕米仓库");
+ await expect(row.getByRole("cell").nth(4)).toContainText("可售");
+ await expect(row.getByRole("cell").nth(4)).toContainText("实际");
+ await expect(row.getByRole("cell").nth(4)).toContainText("占用");
+ await expect(row.getByRole("cell").nth(4)).toContainText("待入库");
+ await expect(row.getByRole("cell").nth(5)).toContainText("正常销售");
+ await expect(row.getByRole("cell").last().getByRole("button")).toHaveCount(1);
+ await expect(row.getByRole("button",{name:"补货",exact:true})).toHaveCount(0);
+ await row.getByRole("button",{name:"管理",exact:true}).click();
+ const d=root.getByRole("dialog",{name:"供应记录详情"});
+ await expect(d.getByRole("button",{name:"商品概况",exact:true})).toHaveAttribute("aria-pressed","true");
+ await d.getByRole("button",{name:"申请补货",exact:true}).click();
+ await expect(d.getByRole("button",{name:"提交补货申请"})).toBeVisible();
 });
