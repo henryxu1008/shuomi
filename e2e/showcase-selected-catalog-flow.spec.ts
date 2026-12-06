@@ -64,6 +64,21 @@ test("selected catalog shows renamed metrics, MOQ slider and country shipping de
 });
 
 test("selected product detail uses square gallery, SKU switching and per-item service fees",async({page})=>{
+ // Read the actual available balance from the supplier-side inventory ledger.
+ // 900 is the opening quantity, not a constant market-facing stock number.
+ await page.goto("/shuomi/#/workbench/store-orders");
+ const key="shuomi:demo-orders:SM-ENT-000001:SIM-ADMIN-01";
+ await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]").some((r:{id:string})=>r.id==="SIM-APPAREL-ORDER-01-002"),key)).toBe(true);
+ await page.goto("/shuomi/#/workbench/my-supply/preferred");
+ const supplier=page.locator("[data-my-supply]");
+ await supplier.getByRole("row").filter({hasText:"SMYX-DEMO-001"}).getByRole("button",{name:"管理",exact:true}).click();
+ const inventory=supplier.getByRole("dialog",{name:"供应记录详情"}).getByRole("table").filter({hasText:"累计合格入库"});
+ const stockRow=inventory.getByRole("row").filter({hasText:"SMYX-001-BK-L"});
+ await expect(stockRow).toHaveCount(1);
+ await expect(stockRow.locator("td").nth(4)).toHaveText(/^\d+$/);
+ const actual=Number(await stockRow.locator("td").nth(2).textContent()),reserved=Number(await stockRow.locator("td").nth(3).textContent()),available=Number(await stockRow.locator("td").nth(4).textContent());
+ expect(Number.isSafeInteger(actual)&&Number.isSafeInteger(reserved)&&Number.isSafeInteger(available)).toBe(true);
+ expect(actual).toBeLessThanOrEqual(900);expect(reserved).toBeGreaterThanOrEqual(0);expect(available).toBe(Math.max(0,actual-reserved));expect(available).toBeGreaterThan(0);
  await page.goto("/shuomi/#/workbench/supply/selected");
  const market=page.locator('[data-selected-market="true"]');
  await market.locator('[data-selected-product="SMYX-DEMO-001"]').getByRole("button",{name:"查看详情"}).click();
@@ -75,7 +90,7 @@ test("selected product detail uses square gallery, SKU switching and per-item se
  await expect(detail.getByRole("heading",{name:"目标国家及成本"})).toBeVisible();
  await detail.getByRole("button",{name:"选择变体 黑色 / L"}).click();
  await expect(detail.getByText("SKU：SMYX-001-BK-L")).toBeVisible();
- await expect(detail.getByText("库存：900")).toBeVisible();
+ await expect(detail.getByText("库存："+available,{exact:true})).toBeVisible();
  await expect(detail.getByRole("button",{name:"选择变体 黑色 / L"})).toHaveAttribute("aria-pressed","true");
  await detail.getByRole("button",{name:"选择变体 白色 / M"}).click();
  await expect(detail.getByText("SKU：SMYX-001-WH-M")).toBeVisible();
