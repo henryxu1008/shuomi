@@ -75,8 +75,11 @@ test("selected product detail uses square gallery, SKU switching and per-item se
  const inventory=supplier.getByRole("dialog",{name:"供应记录详情"}).getByRole("table").filter({hasText:"累计合格入库"});
  const stockRow=inventory.getByRole("row").filter({hasText:"SMYX-001-BK-L"});
  await expect(stockRow).toHaveCount(1);
- await expect(stockRow.locator("td").nth(4)).toHaveText(/^\d+$/);
- const actual=Number(await stockRow.locator("td").nth(2).textContent()),reserved=Number(await stockRow.locator("td").nth(3).textContent()),available=Number(await stockRow.locator("td").nth(4).textContent());
+ const headers=await inventory.getByRole("columnheader").allTextContents();
+ const actualIndex=headers.indexOf("实际库存"),reservedIndex=headers.indexOf("订单占用"),availableIndex=headers.indexOf("可售库存");
+ expect([actualIndex,reservedIndex,availableIndex].every(i=>i>=0)).toBe(true);
+ await expect(stockRow.locator("td").nth(availableIndex)).toHaveText(/^\d+$/);
+ const actual=Number(await stockRow.locator("td").nth(actualIndex).textContent()),reserved=Number(await stockRow.locator("td").nth(reservedIndex).textContent()),available=Number(await stockRow.locator("td").nth(availableIndex).textContent());
  expect(Number.isSafeInteger(actual)&&Number.isSafeInteger(reserved)&&Number.isSafeInteger(available)).toBe(true);
  expect(actual).toBeLessThanOrEqual(900);expect(reserved).toBeGreaterThanOrEqual(0);expect(available).toBe(Math.max(0,actual-reserved));expect(available).toBeGreaterThan(0);
  await page.goto("/shuomi/#/workbench/supply/selected");

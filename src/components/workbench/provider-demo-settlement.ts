@@ -1,11 +1,12 @@
 "use client";
 import {useEffect,useState} from "react";
-import {appendRefundAdjustments,bookedFor,closeSettlement,emptySettlementBook,pendingSettlement,type SettlementBook,type SettlementSource} from "@/lib/workbench/provider-settlement";
+import {appendDispatchFees,appendRefundAdjustments,bookedFor,closeSettlement,emptySettlementBook,pendingSettlement,type SettlementBook,type SettlementSource} from "@/lib/workbench/provider-settlement";
 import {orderAmounts,type ProviderKind} from "@/lib/workbench/provider-commerce";
 import {aftercareSettlementCandidate} from "@/lib/workbench/provider-aftercare";
 import {aftercareKey,aftercareChanged,readAftercare,readAftercareOrder,sameSource,type SourceRef} from "./provider-demo-aftercare";
 import {readProviderPurchases} from "./provider-demo-purchases";
 import {readProviderDemoRequests,ecologyRequestChanged} from "./showcase-ecology-services";
+import {readSkuOperationsStrict,skuOperationKey} from "./provider-demo-sku-operations";
 export const settlementKey="shuomi:provider-settlement-demo-v1:SM-ENT-000001:admin";
 const event="shuomi:provider-settlement-demo-changed";
 type Scope={organizationId:string;memberId:string};
@@ -84,6 +85,7 @@ async function reconcile(scope:Scope){
    try{
    const src=sources(scope,kind,v.terms[kind]);
    v.books[kind]=appendRefundAdjustments(v.books[kind],src,now);
+   if(kind==="preferred")v.books[kind]=appendDispatchFees(v.books[kind],readSkuOperationsStrict().filter(r=>r.kind==="dispatch"&&r.status==="已发货"&&r.fee&&r.shippedAt).map(r=>({id:r.id,amountCents:r.fee!.totalCents,at:r.shippedAt!})));
    if(cmd?.kind===kind&&cmd.type==="close"&&!v.error){
     try{if(!v.terms[kind])throw Error("未确认演示售后协议");v.books[kind]=closeSettlement(v.books[kind],src,{id:cmd.id,cutoff:cmd.cutoff,now})}catch(e){v.error=e instanceof Error?e.message:"结算失败"}
    }
@@ -123,8 +125,8 @@ export function useSettlementReconcile(scope:Scope,enabled:boolean){
  useEffect(()=>{
   if(!enabled||!allowed(scope))return;
   const run=()=>{void reconcile(scope).catch(()=>{/* invalid or unavailable ledger stays unchanged */})};
-  const onStorage=(e:StorageEvent)=>{if(!e.key||e.key===settlementKey||e.key===aftercareKey||e.key.startsWith("shuomi:demo-orders:")||e.key.startsWith("shuomi:eco-demo-requests-v2:"))run()};
-  const events=[aftercareChanged,ecologyRequestChanged,"shuomi:demo-orders-updated","focus"];
+  const onStorage=(e:StorageEvent)=>{if(!e.key||e.key===settlementKey||e.key===aftercareKey||e.key===skuOperationKey||e.key.startsWith("shuomi:demo-orders:")||e.key.startsWith("shuomi:eco-demo-requests-v2:"))run()};
+  const events=["shuomi:demo-apparel-inventory-changed",aftercareChanged,ecologyRequestChanged,"shuomi:demo-orders-updated","focus"];
   events.forEach(e=>window.addEventListener(e,run));window.addEventListener("storage",onStorage);
   const timer=window.setInterval(run,2000);run();
   return()=>{events.forEach(e=>window.removeEventListener(e,run));window.removeEventListener("storage",onStorage);window.clearInterval(timer)};
