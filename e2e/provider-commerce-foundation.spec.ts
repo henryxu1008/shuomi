@@ -1023,7 +1023,8 @@ test("warehouse inventory projection separates reservations and physical stock f
 test("platform warehouse outbound is processed through original paid purchase, never supplier dispatch",async({page,context})=>{
  const base="/shuomi/#/workbench";await page.goto(base+"/store-orders");await page.goto(base+"/my-supply/preferred");
  await page.getByRole("button",{name:"订单管理",exact:true}).click();
- await page.getByLabel("订单履约状态").selectOption("待硕米发货");
+ await page.getByLabel("履约仓库").selectOption("platform");
+ await page.getByLabel("当前板块状态",{exact:true}).getByRole("button",{name:/待发货/}).click();
  const seller=page.locator("[data-my-supply]"),r=seller.getByRole("row").filter({hasText:"硕米仓库"}).first();
  await expect(r).toBeVisible();await expect(r.getByRole("button",{name:"去发货"})).toHaveCount(0);
  const id=(await r.locator("td").nth(1).textContent())!.trim();
@@ -1036,7 +1037,7 @@ test("platform warehouse outbound is processed through original paid purchase, n
   await admin.getByLabel("出库运单号").fill("SIM-PLATFORM-OUT-001");
   await admin.getByRole("button",{name:"确认出库发货"}).click();
   await expect(ar).toContainText("运输中");
-  await page.getByLabel("订单履约状态").selectOption("全部订单");
+  await page.getByLabel("当前板块状态",{exact:true}).getByRole("button",{name:/待发货/}).click();
   const sr=seller.getByRole("row").filter({hasText:id});await expect(sr).toContainText("运输中");
   await expect(ar.getByRole("button",{name:"去出库"})).toHaveCount(0);
  }finally{await admin.close()}
@@ -1478,6 +1479,7 @@ test("supplier order source, status cards and fulfillment filters share the same
  await d.getByRole("button",{name:"调货代发",exact:true}).click();
  const form=d.locator("#supplier-dispatch-form");
  await form.getByLabel("代发数量 SMYX-001-BK-M",{exact:true}).fill("2");
+ await form.getByLabel("代发数量 SMYX-001-WH-L",{exact:true}).fill("3");
  await form.getByLabel("外部订单编号").fill("EXT-SOURCE-FILTER-01");
  await form.getByLabel("收货人",{exact:true}).fill("演示客户");
  await form.getByLabel("联系电话",{exact:true}).fill("DEMO-123");
@@ -1486,7 +1488,7 @@ test("supplier order source, status cards and fulfillment filters share the same
  await expect(d.getByRole("heading",{name:"调货代发记录"})).toBeVisible();
  await d.getByRole("button",{name:"关闭",exact:true}).click();
  await root.getByRole("button",{name:"订单管理",exact:true}).click();
- const source=root.getByLabel("订单来源"),status=root.getByLabel("订单履约状态"),cards=root.getByLabel("当前板块状态",{exact:true}),table=root.getByRole("table");
+ const source=root.getByLabel("订单来源"),warehouse=root.getByLabel("履约仓库"),cards=root.getByLabel("当前板块状态",{exact:true}),table=root.getByRole("table");
  await source.selectOption("调货代发订单");
  await expect(table.locator("tbody tr")).toHaveCount(1);
  await expect(table.locator("tbody")).toContainText("EXT-SOURCE-FILTER-01");
@@ -1495,12 +1497,13 @@ test("supplier order source, status cards and fulfillment filters share the same
  await cards.getByRole("button",{name:/待审核/}).click();
  await expect(source).toHaveValue("调货代发订单");
  await expect(table.locator("tbody tr")).toHaveCount(1);
- await status.selectOption("已发货");
+ await warehouse.selectOption("supplier");
  await expect(table.locator("tbody tr")).toHaveCount(0);
- await status.selectOption("待审核");
+ await expect(cards.getByRole("button",{name:/待审核/}).locator("strong")).toHaveText("0");
+ await warehouse.selectOption("platform");
  await expect(table.locator("tbody tr")).toHaveCount(1);
  await source.selectOption("硕米优选订单");
- await expect(status).toHaveValue("全部订单");
+ await expect(warehouse).toHaveValue("platform");
  await expect(table.locator("tbody")).not.toContainText("EXT-SOURCE-FILTER-01");
  const waiting=cards.getByRole("button",{name:/待发货/}),n=Number(await waiting.locator("strong").textContent());
  await waiting.click();
@@ -1509,10 +1512,14 @@ test("supplier order source, status cards and fulfillment filters share the same
  await source.selectOption("全部来源");
  await expect(table.locator("tbody")).toContainText("EXT-SOURCE-FILTER-01");
  await root.getByLabel("搜索供应记录").fill("EXT-SOURCE-FILTER-01");
- await expect(cards.getByRole("button",{name:/待发货/}).locator("strong")).toHaveText("1");
+ await expect(cards.getByRole("button",{name:/待审核/}).locator("strong")).toHaveText("1");
+ await expect(table.locator("tbody")).toContainText("SMYX-001-BK-M");await expect(table.locator("tbody")).toContainText("SMYX-001-WH-L");
+ await expect(table.locator("tbody")).toContainText("¥22.50");
+ await table.getByRole("button",{name:"详情",exact:true}).click();
+ const detail=root.getByRole("dialog",{name:"调货代发详情"});await expect(detail.getByRole("table").locator("tbody tr")).toHaveCount(2);await detail.getByRole("button",{name:"关闭",exact:true}).click();
  await expect(table.locator("tbody tr")).toHaveCount(1);
  await root.getByRole("button",{name:"重置",exact:true}).click();
- await expect(source).toHaveValue("全部来源");await expect(status).toHaveValue("全部订单");
+ await expect(source).toHaveValue("全部来源");await expect(warehouse).toHaveValue("");
 });
 
 test("dispatch fee settlement is idempotent, respects cutoff and carries unpaid fees forward",async()=>{
@@ -1555,4 +1562,27 @@ test("dispatch fee config is explicit and pending or rejected orders do not incu
   await d.getByRole("button",{name:"关闭",exact:true}).click();await root.getByRole("button",{name:"结算管理",exact:true}).click();await root.getByRole("button",{name:"结算明细",exact:true}).click();
   await expect(root.getByRole("table").getByRole("row").filter({hasText:"DEMO-FEE-REJECT"})).toHaveCount(0);
  }finally{await admin.close()}
+});
+
+test("supplier product, aftercare and settlement filters expose attributes without duplicating status cards",async({page})=>{
+ await page.goto("/shuomi/#/workbench/store-orders");await page.goto("/shuomi/#/workbench/my-supply/preferred");
+ const root=page.locator("[data-my-supply]"),table=root.getByRole("table"),cards=root.getByLabel("当前板块状态",{exact:true});
+ const warehouse=root.getByLabel("仓储方式"),kind=root.getByLabel("供货类型");
+ await expect(warehouse).toBeVisible();await expect(kind).toBeVisible();
+ await warehouse.selectOption("platform");await expect(table.locator("tbody tr")).toHaveCount(1);await expect(table.locator("tbody")).toContainText("SMYX-DEMO-001");
+ await expect(cards.getByRole("button",{name:/正常销售/}).locator("strong")).toHaveText("1");
+ await cards.getByRole("button",{name:/正常销售/}).click();await expect(warehouse).toHaveValue("platform");await expect(table.locator("tbody tr")).toHaveCount(1);
+ await warehouse.selectOption("supplier");await expect(table.locator("tbody")).toContainText("SMYX-DEMO-002");await expect(table.locator("tbody")).not.toContainText("SMYX-DEMO-001");
+ await root.getByRole("button",{name:"重置",exact:true}).click();await expect(warehouse).toHaveValue("");await expect(kind).toHaveValue("");
+ await root.getByRole("button",{name:"订单管理",exact:true}).click();await expect(root.getByLabel("订单履约状态")).toHaveCount(0);await expect(root.getByLabel("履约仓库")).toBeVisible();
+ await root.getByRole("button",{name:"售后管理",exact:true}).click();const type=root.getByLabel("售后类型");await expect(type).toBeVisible();await expect(root.getByLabel("履约仓库")).toBeVisible();
+ await type.selectOption("refund");for(const row of await table.locator("tbody tr").all())await expect(row).toContainText("仅退款");
+ await root.getByLabel("开始日期").fill("2099-01-01");await expect(table.locator("tbody tr")).toHaveCount(0);await expect(cards.getByRole("button",{name:/待我处理/}).locator("strong")).toHaveText("0");
+ await root.getByRole("button",{name:"结算管理",exact:true}).click();
+ await expect(root.getByLabel("搜索结算记录")).toBeVisible();await expect(root.getByLabel("当前资金汇总")).toBeVisible();await expect(root.getByLabel("履约仓库")).toBeVisible();
+ await root.getByLabel("搜索结算记录").fill("NO-SUCH-RECORD-20261206");await expect(table.locator("tbody tr")).toHaveCount(0);await expect(cards.getByRole("button",{name:/待结算/}).locator("strong")).toHaveText("¥0.00");
+ await root.getByRole("button",{name:"重置",exact:true}).click();await root.getByRole("button",{name:"结算账单",exact:true}).click();await expect(root.getByLabel("开始日期")).toBeVisible();await expect(root.getByLabel("履约仓库")).toHaveCount(0);await expect(root.getByLabel("结算类型")).toHaveCount(0);
+ await root.getByRole("button",{name:"结算明细",exact:true}).click();await expect(root.getByLabel("结算类型")).toBeVisible();await root.getByLabel("结算类型").selectOption("dispatch_fee");for(const row of await table.locator("tbody tr").all())await expect(row).toContainText("调货代发费用");
+ await root.getByLabel("开始日期").fill("2099-01-01");await expect(table.locator("tbody tr")).toHaveCount(0);await expect(root.getByLabel("当前资金汇总")).toContainText("¥0.00");
+ await root.getByRole("button",{name:"应收及结算进度",exact:true}).click();await expect(root.getByLabel("开始日期")).toHaveCount(0);await root.getByRole("button",{name:"结算明细",exact:true}).click();await expect(root.getByLabel("开始日期")).toHaveValue("");await expect(root.getByLabel("结算类型")).toHaveValue("");
 });

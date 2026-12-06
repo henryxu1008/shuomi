@@ -60,3 +60,5 @@
 .restockFooter .rowActions button{margin-left:0}
 .warehouseAddress .rowActions{margin-top:8px}
 .warehouseAddress .addressPair{margin-top:8px}
+
+.fundingSummary{display:flex;align-items:center;flex-wrap:wrap;gap:10px 24px;padding:12px 16px;border:1px solid var(--eco-border,#44485e);border-radius:7px;font-size:13px}.fundingSummary span{display:flex;align-items:baseline;gap:8px;white-space:nowrap}.fundingSummary strong{font-size:16px;font-variant-numeric:tabular-nums}.fundingSummary span:last-child{margin-left:auto}.metrics article:nth-child(n+5){min-width:0}@media(max-width:800px){.fundingSummary span:last-child{margin-left:0}}
