@@ -59,3 +59,12 @@ export const selectedCatalogFixtures:SelectedCatalogProduct[]=baseSelectedCatalo
    transitDays:packing.shipping[country]?.days??null,method:"演示标准运输",demo:true
   }))};
 });
+
+/** Explicit ownership of only the two existing apparel demonstration listings.
+ * Reuse the repository catalog and historical purchase application ID. Do not create
+ * a second listing, invent an approval receipt, or assign other suppliers' fixtures.
+ */
+export function readOwnedApparelSupplyFixtures(org:string,member:string){
+ if(org!=="SM-ENT-000001"||member!=="admin")return [];
+ return selectedCatalogFixtures.filter(p=>["SMYX-DEMO-001","SMYX-DEMO-002"].includes(p.id)&&p.supplierId==="DEMO-SUP-A").map(product=>({product,applicationId:"APPAREL-DEMO-CATALOG:"+product.supplierId}));
+}

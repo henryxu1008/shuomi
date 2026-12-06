@@ -1,6 +1,7 @@
 "use client";
 import {aftercareKey,aftercareChanged,readAftercare,snapshot,type DemoCase} from "./provider-demo-aftercare";
 import {fixedCatalogDemoSnapshot,quotePurchase,initialPurchaseServices,purchaseDeliveryRefundLimit,type PurchaseStatus} from "./showcase-procurement-model";
+import {historicalAftercareWarehouse} from "./provider-demo-warehouse";
 import {apparelDemoEntries} from "./showcase-apparel-sales-demo";
 import {buildAdminStoreSyncDemo} from "./stores/store-product-snapshot-demo";
 import type {Order} from "./stores/showcase-order-demo";
@@ -46,7 +47,7 @@ export async function seedProcurementAftercareScenarios(org:string,member:string
    // platform order to the one canonical store order record. Then simulate
    // procurement creation, payment, dispatch and receipt in sequence.
    const sale:Order={id,storeId:e.store.id,productId:listing.platformProductId,sku:sku.id,name:e.product.name,image:sku.images?.[0],origin:"shuomi",amount:e.plan.price,created:at(180),stage:0,fulfillmentSource:"硕米优选",supplyProductId:e.product.id,supplySkuId:sku.id,demoSaleSync:{kind:"SHEIN_DEMO",listingReceiptId:e.receiptId,syncedAt:at(179)}};
-   let o:Order={...sale,purchaseId,purchaseCreatedAt:at(120),purchaseStatus:"待支付",purchaseAmountCny:cost.total,purchaseCost:cost,purchaseSupplier:e.product.supplierName,providerPurchase};
+   let o:Order={...sale,purchaseId,purchaseCreatedAt:at(120),purchaseStatus:"待支付",purchaseAmountCny:cost.total,purchaseCost:cost,purchaseSupplier:e.product.supplierName,providerPurchase:{...providerPurchase,warehouse:historicalAftercareWarehouse()}};
    if(plan.status==="已关闭")o={...o,purchaseStatus:"已关闭"};
    else if(plan.status!=="待支付"){
     o={...o,stage:1,purchaseStatus:"待发货",purchaseServiceProgress:initialPurchaseServices(at(90)),purchasePayment:{id:purchaseId,method:"支付宝",paidAt:at(90),amountCny:cost.total,status:"模拟支付成功",demo:true}};

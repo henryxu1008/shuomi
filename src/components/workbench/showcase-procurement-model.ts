@@ -1,10 +1,23 @@
 import {quoteProviderOrder,deliveryFeeKeys,type DeliveryFeeKey,type DeliveryFees,type PriceSnapshot} from "@/lib/workbench/provider-commerce";
 import type {DemoDeliveryTerms} from "./provider-demo-pricing";
 import {selectedCatalogFixtures,type SelectedCatalogProduct} from "./showcase-selected-catalog-fixtures";
+import {apparelWarehouse,historicalAftercareWarehouse,validWarehouse,type WarehouseAssignment} from "./provider-demo-warehouse";
 export type PurchaseStatus="待支付"|"待发货"|"运输中"|"已完成"|"已关闭"|"售后中";
 export type PurchaseCost={supplyPrice:number;inspection:number;packing:number;labeling:number;freight:number;quantity:number;country:string;total:number;currency:"CNY"};
 export type PurchasePayment={id:string;method:"微信支付"|"支付宝"|"历史模拟采购";paidAt:string;amountCny:number;status:"模拟支付成功";demo:true};
-export type ProviderPurchaseSnapshot={schema:1;applicationId:string;productId:string;skuId:string;price:PriceSnapshot;delivery:DemoDeliveryTerms;deliveryCents:number;totalCents:number;ownerMemberId:string};
+export type ProviderPurchaseSnapshot={schema:1;applicationId:string;productId:string;skuId:string;price:PriceSnapshot;delivery:DemoDeliveryTerms;deliveryCents:number;totalCents:number;ownerMemberId:string;warehouse?:WarehouseAssignment};
+/** Read the immutable order assignment. Compatibility is limited to exact
+ * named demo lineage; other historical records stay read-only until confirmed. */
+export function purchaseWarehouse(o:PurchaseFields&{id?:string;storeId?:string}):WarehouseAssignment|undefined{
+ const s=o.providerPurchase;
+ if(!s)return undefined;
+ if(s.warehouse!==undefined)return validWarehouse(s.warehouse)?s.warehouse:undefined;
+ if(s.applicationId!=="APPAREL-DEMO-CATALOG:DEMO-SUP-A"||s.price.providerId!=="SM-ENT-000001"||s.ownerMemberId!=="admin")return undefined;
+ if(o.storeId==="SIM-ADMIN-01"&&/^SIM-AFTERCARE-DEMO-(PAY|SHIP|TRANSIT|DONE|CANCEL|SUPPLIER|RETURN|RECEIPT|REVIEW|REFUND|REFUNDED|REJECTED|PARTIAL)$/.test(o.id||"")&&s.productId==="SMYX-DEMO-001"&&o.purchaseId==="SIM-PURCHASE-"+o.id)return historicalAftercareWarehouse();
+ if(/^SIM-APPAREL-ORDER-(01|03)-\d{3}$/.test(o.id||"")&&o.purchaseId==="SIM-PURCHASE-"+o.id)return apparelWarehouse(s.productId);
+ return undefined;
+}
+export function supplierMayFulfill(o:PurchaseFields&{id?:string;storeId?:string}){return purchaseWarehouse(o)?.kind==="supplier";}
 export type PurchaseServiceProgress=Partial<Record<DeliveryFeeKey,{status:"pending"|"completed";at:string}>>;
 export const purchaseServiceLabels:Record<DeliveryFeeKey,string>={inspection:"质检",packing:"打包",labeling:"贴标",freight:"国际运费"};
 export function initialPurchaseServices(at:string):PurchaseServiceProgress{return Object.fromEntries(deliveryFeeKeys.map(k=>[k,{status:"pending",at}]))}
@@ -71,7 +84,7 @@ export function linkHistoricalApparelDemo<T extends PurchaseFields&{id:string;st
  const delivery={warehouseCountry:product.warehouseCountry,country,inspectionCents:Math.round(c.inspection*100),packingCents:Math.round(c.packing*100),labelingCents:Math.round(c.labeling*100),freightCents:Math.round(c.freight*100),method:shipping.method,transitDays:shipping.transitDays};
  const deliveryCents=delivery.inspectionCents+delivery.packingCents+delivery.labelingCents+delivery.freightCents,totalCents=Math.round(c.total*100);
  if(price.customerCents+deliveryCents!==totalCents)return o;
- return {...o,providerPurchase:{schema:1,applicationId:"APPAREL-DEMO-CATALOG:"+product.supplierId,productId:pid,skuId:sku.id,price,delivery,deliveryCents,totalCents,ownerMemberId:"admin"}};
+ return {...o,providerPurchase:{schema:1,applicationId:"APPAREL-DEMO-CATALOG:"+product.supplierId,productId:pid,skuId:sku.id,price,delivery,deliveryCents,totalCents,ownerMemberId:"admin",warehouse:apparelWarehouse(pid)}};
 }
 
 /** Explicit zero-markup demonstration offer for the repository's fixed catalog.
@@ -85,5 +98,5 @@ export function fixedCatalogDemoSnapshot(org:string,member:string,productId:stri
  const price=quoteProviderOrder({kind:"preferred",providerId:org,itemId:productId+":"+skuId,currency:"CNY",quantity,supplierUnitCents:Math.round(cost.supplyPrice*100),rules:{item:{id:"APPAREL-DEMO-CATALOG-ZERO-MARKUP",version:product.version,mode:"percent",basisPoints:0,fixedCents:0,fixedBasis:"unit"}}});
  const delivery={warehouseCountry:product.warehouseCountry,country,inspectionCents:Math.round(cost.inspection*100),packingCents:Math.round(cost.packing*100),labelingCents:Math.round(cost.labeling*100),freightCents:Math.round(cost.freight*100),method:shipping.method,transitDays:shipping.transitDays};
  const deliveryCents=(delivery.inspectionCents+delivery.packingCents+delivery.labelingCents+delivery.freightCents)*quantity,totalCents=Math.round(cost.total*100);
- return price.customerCents+deliveryCents===totalCents?{schema:1,applicationId:"APPAREL-DEMO-CATALOG:"+product.supplierId,productId,skuId,price,delivery,deliveryCents,totalCents,ownerMemberId:member}:null;
+ return price.customerCents+deliveryCents===totalCents?{schema:1,applicationId:"APPAREL-DEMO-CATALOG:"+product.supplierId,productId,skuId,price,delivery,deliveryCents,totalCents,ownerMemberId:member,warehouse:apparelWarehouse(productId)}:null;
 }

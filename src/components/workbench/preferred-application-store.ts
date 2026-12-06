@@ -11,11 +11,24 @@ import {readOptimizedDatasets,optimizedDatasetsChanged,type OptimizedDataset,typ
 export type PreferredDecision="待审核"|"已通过"|"未通过";
 export type PreferredSupply={stock:string;moq:string;dispatch:string;origin:string;pricing:string;returns:string; supplyKind?:"现货"|"定制"|"POD";warehouseMode?:"硕米仓库"|"已验证自有仓"|"新增自有仓";warehouseId?:string;warehouseName?:string;warehouseAddress?:string;currency?:string;unitPrice?:string;maxQuantity?:string;dropship?:boolean;packageWeight?:string;packageSize?:string;shippingCountries?:string;skuPrices?:Record<string,{price:string;quantity:string;moq?:string;weight?:string;size?:string}>;skuOverrides?:Record<string,{price?:string;quantity?:string;moq?:string;weight?:string;size?:string}>;defaultSkuQuantity?:string;defaultSkuMoq?:string;supplierName?:string;supplierContact?:string;supplierPhone?:string;supplierLocation?:string;supplierAgreement?:boolean;productionCapacity?:string; tierPrices?:string};
 export const emptyPreferredSupply:PreferredSupply={stock:"",moq:"",dispatch:"",origin:"",pricing:"",returns:""};
+export type PreferredSkuSnapshot={id:number;skuCode:string;name:string;images:string[]};
 export type PreferredProductSnapshot={
  sourceProductId:string;sku:string;name:string;image:string;category:string;
  batchId:string;versionId:string;versionName:string;platform:string;site:string;
  description:string;skuCount:number;
+ /** Captured at application submission; never hydrate from editable source after approval. */
+ skuSnapshots?:PreferredSkuSnapshot[];
 };
+export function preferredApprovedImages(product:PreferredProductSnapshot):string[]{
+ return [...new Set([product.image,...(product.skuSnapshots??[]).flatMap(s=>s.images)].filter((s):s is string=>typeof s==="string"&&s.trim().length>0))];
+}
+export function preferredApprovedSku(product:PreferredProductSnapshot,offerKey:string):PreferredSkuSnapshot|undefined{
+ return product.skuSnapshots?.find(s=>offerKey===product.sourceProductId+":"+String(s.id));
+}
+/** Legacy rows retain only their recorded main image and opaque SKU offer keys. Do not substitute live source photos. */
+export function preferredApprovedSkuId(product:PreferredProductSnapshot,offerKey:string):string{
+ return preferredApprovedSku(product,offerKey)?.skuCode||offerKey;
+}
 export type PreferredApplicationRecord={
  id:string;createdAt:string;updatedAt:string;status:PreferredDecision;
  reviewNote:string;reviewOrigin:"未审核"|"仅演示";
@@ -91,7 +104,8 @@ export function readPreferredCandidates(org:string,member:string):PreferredCandi
    platform:"硕米平台",
    site:"自有商品库",
    description:product.skus[0].description,
-   skuCount:product.skus.length
+   skuCount:product.skus.length,
+   skuSnapshots:product.skus.map(s=>({id:s.id,skuCode:s.skuCode||String(s.id),name:s.name,images:[...s.images]}))
   };
   const status:PreferredCandidate["status"]=latest?.status==="已通过"
     ?latest.secondaryOptimization==="已完成"?"已入选":"待二次优化"

@@ -1,7 +1,8 @@
 "use client";
-import {submitDemoReview,useDemoReview,simulateDemoReviewDecision,readDemoReview} from "./admin-demo-review";
-import {makeDemoProviderQuote,readDemoProviderSale,readDemoProviderPrice,providerPricingChanged} from "./provider-demo-pricing";
-import type {CommerceOrder} from "@/lib/workbench/provider-commerce";
+import {submitDemoReview,useDemoReview,simulateDemoReviewDecision,readDemoReview,readDemoReviewHistory,withDemoReviewLock,type DemoReview} from "./admin-demo-review";
+import {makeDemoProviderQuote,readDemoProviderSale,readDemoProviderPrice,providerPricingChanged,providerQuotePrefix} from "./provider-demo-pricing";
+import {quoteProviderOrder,type CommerceOrder} from "@/lib/workbench/provider-commerce";
+import {parseDemoCny} from "./provider-demo-pricing";
 import {DemoAftercarePanel} from "./provider-demo-aftercare-panel";
 import {useAdminDemoReleases,type AdminDemoRelease} from "./admin-demo-catalog";
 
@@ -11,7 +12,7 @@ import styles from "./showcase-ecology-services.module.css";
 
 type Service = {
   id: string; name: string; category: "企业服务" | "店铺服务"; description: string;
-  points: readonly string[]; color: string; providerNote: string; Icon: typeof Building2; finalCents?:number;
+  points: readonly string[]; color: string; providerNote: string; Icon: typeof Building2; finalCents?:number;offerRevision?:number;
 };
 const services: Service[] = [
   { id: "company", name: "公司注册", category: "企业服务", description: "协助梳理企业设立所需资料，了解办理事项与申请流程。", points: ["注册方案咨询", "申请资料指导", "办理进度跟进"], color: "#4fd1bd", providerNote: "根据企业注册地区和主体情况确认资料、流程与周期。", Icon: Building2 },
@@ -66,12 +67,108 @@ export function readApprovedEcologyProvider(org:string,member:string){
  readDemoReview("providerReview",org,member,row.bridgeReviewId)?.status!=="已通过")return null;
  return {id:row.id,name:row.offer.name,price:row.offer.price,description:row.offer.description,duration:row.offer.duration,applicationId:row.bridgeReviewId,quoteItemId:row.id+":"+(row.offerRevision||"legacy")};
 }
+/** Seed exactly one explicitly simulated approved provider for the existing apparel-demo account.
+ * Caller checks paid apparel lineage; do not overwrite any existing onboarding application,
+ * provider offer, pricing decision, orders or real credentials. This is not production approval.
+ */
+export async function seedExistingApparelEcologyDemo(org:string,member:string){
+ if(org!=="SM-ENT-000001"||member!=="admin"||typeof window==="undefined"||!navigator.locks?.request)return false;
+ return withDemoReviewLock(()=>{
+  const joinKey=scopeKey(ECO_JOIN_KEY,org,member),applicationId="DEMO-APPAREL-ECOLOGY-20261205",id="JOIN-DEMO-APPAREL-ECOLOGY",revision="DEMO-V1";
+  if(localStorage.getItem(joinKey)!==null||readScopedJoin(org,member)||readDemoReviewHistory("providerReview",org,member).length)return false;
+  const reviewKey="shuomi:admin-review-demo-v1:providerReview:"+encodeURIComponent(applicationId);
+  const now="2026-12-05T00:00:00.000Z";
+  const offer={name:"SHEIN 店铺运营诊断",price:"¥ 300 / 次",duration:"3 天",description:"基于店铺经营数据提供运营问题诊断、商品优化建议及改进清单；仅演示服务。"};
+  const quote=makeDemoProviderQuote(org,member,"ecology",applicationId,id+":"+revision,offer.price);
+  if(!quote)return false;
+  const quoteKey=providerQuotePrefix+quote.id,decisionKey="shuomi:provider-pricing-demo-v1:decision:"+quote.id;
+  if([reviewKey,quoteKey,decisionKey].some(k=>localStorage.getItem(k)!==null))return false;
+  const review:DemoReview={schema:1,section:"providerReview",id:applicationId,organizationId:org,memberId:member,status:"已通过",createdAt:now,updatedAt:now,reviewNote:"既有服装供货账号的生态服务入驻演示；主体与服务模拟审核通过，非正式认证。"};
+  const record:JoinRecord={id,bridgeReviewId:applicationId,status:"已入驻",company:"当前管理员演示企业",contact:"仅演示，不提供真实联系方式",category:"店铺服务",region:"美国站",description:"跨境电商运营诊断演示",subjectType:"企业",subjectVerified:true,documents:[],reviewNote:review.reviewNote,agreementAt:now,offerRevision:revision,offer};
+  const decision={schema:1,quoteId:quote.id,supplierUnitCents:quote.supplierUnitCents,currency:"CNY",rule:{id:"DEMO-APPAREL-ECOLOGY-MARKUP",version:"DEMO-V1",mode:"percent",basisPoints:2000,fixedCents:0,fixedBasis:"unit"},customerCents:36000};
+  const inserted:string[]=[];
+  try{
+   for(const [key,value] of [[reviewKey,review],[quoteKey,quote],[decisionKey,decision],[joinKey,record]] as const){localStorage.setItem(key,JSON.stringify(value));inserted.push(key)}
+   if(!readApprovedEcologyProvider(org,member)||readDemoProviderPrice(quote)?.customerCents!==36000)throw Error("演示服务审核或核价不一致");
+  }catch{for(const key of inserted)localStorage.removeItem(key);return false}
+  window.dispatchEvent(new Event("shuomi:admin-review-demo-changed"));
+  window.dispatchEvent(new Event(providerPricingChanged));window.dispatchEvent(new Event(ecologyProviderChanged));
+  return true;
+ });
+}
 // One scoped source record, with a serialized write for payment and fulfillment.
 // Browser-local demonstration only. No production buyer/provider authorization.
 function ecoLocked<T>(org:string,member:string,operation:()=>T):Promise<T>{
  if(!navigator.locks?.request)return Promise.reject(Error("当前浏览器不支持安全的演示订单写入"));
  return navigator.locks.request(ecoOrdersKey(org,member)+":write",operation);
 }
+
+export type EcologyCategory="企业服务"|"店铺服务";
+export const ecologyExpansionKey="shuomi:demo-ecology-expansion-v1:SM-ENT-000001:admin";
+type CategoryApplication={id:string;providerId:string;kind:"category";category:EcologyCategory;reason:string;status:"待审核"|"已通过"|"已驳回";createdAt:string;note?:string};
+type ServiceVersion={id:string;providerId:string;kind:"offer";serviceId:string;revision:number;baseRevision:number;category:EcologyCategory;name:string;description:string;duration:string;supplierCents:number;reason:string;status:"待审核"|"待核价发布"|"已发布"|"已驳回";createdAt:string;note?:string;basisPoints?:number;customerCents?:number;publishedAt?:string};
+type Expansion=CategoryApplication|ServiceVersion;
+const expansionScoped=(org:string,member:string)=>org==="SM-ENT-000001"&&member==="admin"&&typeof window!=="undefined";
+const categoryValid=(c:unknown):c is EcologyCategory=>c==="企业服务"||c==="店铺服务";
+const priceForVersion=(v:ServiceVersion)=>quoteProviderOrder({kind:"ecology",providerId:"SM-ENT-000001",itemId:v.serviceId+":"+v.revision,currency:"CNY",quantity:1,supplierUnitCents:v.supplierCents,rules:{item:{id:"ECO-DEMO-EXPANSION:"+v.serviceId,version:"V"+v.revision,mode:"percent",basisPoints:v.basisPoints!,fixedCents:0,fixedBasis:"unit"}}});
+function expansionRows():Expansion[]{
+ const rows=JSON.parse(localStorage.getItem(ecologyExpansionKey)||"[]");
+ if(!Array.isArray(rows)||new Set(rows.map(r=>r?.id)).size!==rows.length||!rows.every(r=>r&&typeof r.id==="string"&&typeof r.providerId==="string"&&categoryValid(r.category)&&typeof r.reason==="string"&&r.reason.trim()&&r.reason.length<=500&&typeof r.createdAt==="string"&&(r.kind==="category"?["待审核","已通过","已驳回"].includes(r.status):r.kind==="offer"&&typeof r.serviceId==="string"&&Number.isSafeInteger(r.revision)&&r.revision>=1&&Number.isSafeInteger(r.baseRevision)&&r.baseRevision>=0&&r.baseRevision<r.revision&&typeof r.name==="string"&&r.name.trim()&&r.name.length<=120&&typeof r.description==="string"&&r.description.trim()&&r.description.length<=1000&&typeof r.duration==="string"&&r.duration.trim()&&r.duration.length<=100&&Number.isSafeInteger(r.supplierCents)&&r.supplierCents>0&&r.supplierCents<=100000000&&["待审核","待核价发布","已发布","已驳回"].includes(r.status)&&(r.status!=="已发布"||Number.isSafeInteger(r.basisPoints)&&r.basisPoints>=0&&r.basisPoints<=1000000&&r.customerCents===priceForVersion(r).customerCents&&typeof r.publishedAt==="string"))))throw Error("生态服务扩展记录异常");
+ return rows;
+}
+export function readEcologyExpansion(org:string,member:string):Expansion[]{
+ if(!expansionScoped(org,member))return [];
+ const provider=readApprovedEcologyProvider(org,member);if(!provider)return [];
+ try{return expansionRows().filter(r=>r.providerId===provider.id)}catch{return []}
+}
+export function approvedEcologyCategories(org:string,member:string):EcologyCategory[]{
+ const p=readApprovedEcologyProvider(org,member),join=readScopedJoin(org,member);
+ if(!p||!join||!expansionScoped(org,member))return [];
+ const base:EcologyCategory=join.category==="店铺服务"?"店铺服务":"企业服务";
+ return [...new Set([base,...readEcologyExpansion(org,member).filter((r):r is CategoryApplication=>r.kind==="category"&&r.status==="已通过").map(r=>r.category)])];
+}
+type ApprovedEcologyOffer=NonNullable<ReturnType<typeof readApprovedEcologyProvider>>&{category:EcologyCategory;revision:number;version?:ServiceVersion};
+export function readApprovedEcologyOffers(org:string,member:string):ApprovedEcologyOffer[]{
+ const p=readApprovedEcologyProvider(org,member),join=readScopedJoin(org,member);if(!p||!join)return [];
+ const base:ApprovedEcologyOffer={...p,category:join.category==="店铺服务"?"店铺服务":"企业服务",revision:1};
+ if(!expansionScoped(org,member))return [base];
+ const rows=readEcologyExpansion(org,member),categories=approvedEcologyCategories(org,member),byId=new Map<string,ApprovedEcologyOffer>([[base.id,base]]);
+ for(const r of rows){
+  if(r.kind!=="offer"||r.status!=="已发布"||!categories.includes(r.category))continue;
+  const previous=byId.get(r.serviceId);if(previous&&previous.revision>=r.revision)continue;
+  byId.set(r.serviceId,{id:r.serviceId,name:r.name,price:"¥ "+(r.supplierCents/100).toFixed(2)+" / 次",description:r.description,duration:r.duration,applicationId:r.id,quoteItemId:r.serviceId+":"+r.revision,category:r.category,revision:r.revision,version:r});
+ }
+ return [...byId.values()];
+}
+export function readEcologyOfferPrice(org:string,member:string,offer:ApprovedEcologyOffer){
+ return offer.version?priceForVersion(offer.version):readDemoProviderPrice(makeDemoProviderQuote(org,member,"ecology",offer.applicationId,offer.quoteItemId,offer.price));
+}
+export async function submitEcologyCategory(org:string,member:string,category:EcologyCategory,reason:string){
+ if(!expansionScoped(org,member)||!categoryValid(category)||!reason.trim()||reason.trim().length>500)throw Error("请填写有效类别及申请说明");
+ return ecoLocked(org,member,()=>{
+  const p=readApprovedEcologyProvider(org,member);if(!p)throw Error("请先完成服务商入驻");
+  const rows=expansionRows();
+  if(approvedEcologyCategories(org,member).includes(category)||rows.some(r=>r.kind==="category"&&r.providerId===p.id&&r.category===category&&r.status==="待审核"))throw Error("类别已开通或正在审核");
+  const row:CategoryApplication={id:"ECO-CATEGORY-"+crypto.randomUUID(),providerId:p.id,kind:"category",category,reason:reason.trim(),status:"待审核",createdAt:new Date().toISOString()};
+  localStorage.setItem(ecologyExpansionKey,JSON.stringify([row,...rows]));window.dispatchEvent(new Event(ecologyProviderChanged));return row;
+ });
+}
+export async function submitEcologyOffer(org:string,member:string,category:EcologyCategory,name:string,price:string,duration:string,description:string,reason:string,serviceId?:string,expectedRevision?:number){
+ const cents=parseDemoCny(price);name=name.trim();duration=duration.trim();description=description.trim();reason=reason.trim();
+ if(!expansionScoped(org,member)||!categoryValid(category)||!name||name.length>120||cents===null||!duration||duration.length>100||!description||description.length>1000||!reason||reason.length>500)throw Error("请完整填写名称、供货价、周期、服务说明及申请原因");
+ return ecoLocked(org,member,()=>{
+  const p=readApprovedEcologyProvider(org,member);if(!p)throw Error("请先完成服务商入驻");
+  if(!approvedEcologyCategories(org,member).includes(category))throw Error("服务类别尚未审核通过");
+  const rows=expansionRows(),current=serviceId?readApprovedEcologyOffers(org,member).find(o=>o.id===serviceId):undefined;
+  if(serviceId&&(!current||current.revision!==expectedRevision||current.category!==category))throw Error("服务生效版本已变化，请重新打开");
+  const id=serviceId||"ECO-OFFER-"+crypto.randomUUID(),history=rows.filter((r):r is ServiceVersion=>r.kind==="offer"&&r.providerId===p.id&&r.serviceId===id);
+  if(history.some(r=>r.status==="待审核"||r.status==="待核价发布"))throw Error("该服务已有待审核申请");
+  if(current&&current.name===name&&parseDemoCny(current.price)===cents&&current.duration===duration&&current.description===description)throw Error("服务资料没有变化");
+  const row:ServiceVersion={id:"ECO-VERSION-"+crypto.randomUUID(),providerId:p.id,kind:"offer",serviceId:id,revision:Math.max(current?.revision??0,...history.map(r=>r.revision))+1,baseRevision:current?.revision??0,category,name,description,duration,supplierCents:cents,reason,status:"待审核",createdAt:new Date().toISOString()};
+  localStorage.setItem(ecologyExpansionKey,JSON.stringify([row,...rows]));window.dispatchEvent(new Event(ecologyProviderChanged));return row;
+ });
+}
+
 function writeEcoRows(org:string,member:string,rows:ServiceRecord[]){
  localStorage.setItem(ecoOrdersKey(org,member),JSON.stringify(rows));
  window.dispatchEvent(new Event(ecologyOrdersChanged));
@@ -81,16 +178,15 @@ function validDemoPayment(r:ServiceRecord){
  return !!(x?.paid&&x.payment?.demo&&x.payment.id==="PAY-DEMO-"+r.id&&x.payment.amountCents===x.price.customerCents);
 }
 export function readProviderDemoRequests(org:string,member:string){
- const provider=readApprovedEcologyProvider(org,member);
- if(!provider)return [];
- return readScopedEcoOrders(org,member).filter(r=>r.serviceId===provider.id&&(!r.commerce||validDemoPayment(r)));
+ const ids=new Set(readApprovedEcologyOffers(org,member).map(o=>o.id));
+ return readScopedEcoOrders(org,member).filter(r=>ids.has(r.serviceId||"")&&(!r.commerce||validDemoPayment(r)));
 }
 export async function advanceProviderDemoRequest(org:string,member:string,id:string,expected?:ServiceRecord["status"]){
  return ecoLocked(org,member,()=>{
-  const provider=readApprovedEcologyProvider(org,member);
-  if(!provider)throw Error("没有已入驻的服务商身份");
+  const ids=new Set(readApprovedEcologyOffers(org,member).map(o=>o.id));
+  if(!ids.size)throw Error("没有已入驻的服务商身份");
   const rows=readScopedEcoOrders(org,member);
-  const r=rows.find(x=>x.id===id&&x.serviceId===provider.id);
+  const r=rows.find(x=>x.id===id&&ids.has(x.serviceId||""));
   if(!r||(r.commerce&&!validDemoPayment(r))||!["待确认","服务中"].includes(r.status)||(expected&&r.status!==expected))throw Error("订单状态已变化或未支付，请刷新");
   const status:ServiceRecord["status"]=r.status==="待确认"?"服务中":"待验收";
   const next:ServiceRecord={...r,status,progress:stageLabel(status),updated:new Date().toLocaleString("sv-SE").slice(0,16),next:status==="待验收"?"服务商已提交演示交付，等待需求方验收。":"服务商已确认演示需求。",...(r.commerce&&status==="待验收"?{commerce:{...r.commerce,deliveredAt:new Date().toISOString()}}:{})};
@@ -115,12 +211,16 @@ async function changeBuyerCommercialOrder(org:string,member:string,id:string,ope
 }
 const joinActions:Record<JoinStatus,string>={"待审核":"查看申请进度","待补充资料":"补充申请资料","审核通过":"签署合作协议","已签署":"配置服务","服务待审核":"查看审核进度","已入驻":"管理我的供应"};
 
-function marketplaceServices(joinRecord:JoinRecord|null):Service[]{
- const q=joinRecord?.offer&&joinRecord.bridgeReviewId?makeDemoProviderQuote("SM-ENT-000001","admin","ecology",joinRecord.bridgeReviewId,joinRecord.id+":"+(joinRecord.offerRevision||"legacy"),joinRecord.offer.price):null;
- const sale=readDemoProviderSale(q);
- return joinRecord?.status==="已入驻"&&joinRecord.offer?[...services,{id:joinRecord.id,name:joinRecord.offer.name,category:joinRecord.category==="店铺服务"?"店铺服务":"企业服务",description:joinRecord.offer.description,points:[joinRecord.company,"交付周期："+joinRecord.offer.duration,sale?"服务价：¥"+(sale.totalCents/100).toFixed(2)+" / 次":"服务价待平台核定"],color:"#4fd1bd",providerNote:joinRecord.region,Icon:Building2,finalCents:sale?.totalCents}]:services}
-/** Public, approved marketplace offers only; no private request/contact records are exposed. */
-export function readShowcaseEcologyCatalog(){return marketplaceServices(readApprovedEcologyProvider("SM-ENT-000001","admin")?readScopedJoin("SM-ENT-000001","admin"):null).map(({id,name,category,description})=>({id,name,category,description}));}
+function marketplaceServices(org:string,member:string):Service[]{
+ const join=readScopedJoin(org,member);if(!join)return services;
+ return [...services,...readApprovedEcologyOffers(org,member).map(o=>{
+  const price=readEcologyOfferPrice(org,member,o);
+  return {id:o.id,name:o.name,category:o.category,description:o.description,points:[join.company,"交付周期："+o.duration,price?"服务价：¥"+(price.customerCents/100).toFixed(2)+" / 次":"服务价待平台核定"],color:"#4fd1bd",providerNote:join.region,Icon:Building2,finalCents:price?.customerCents,offerRevision:o.revision};
+ })];
+}
+/** Public approved marketplace metadata only. */
+export function readShowcaseEcologyCatalog(){return marketplaceServices("SM-ENT-000001","admin").map(({id,name,category,description})=>({id,name,category,description}));}
+
 type DialogState =
   | { kind: "service"; service: Service }
   | { kind: "request"; service: Service }
@@ -186,8 +286,8 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
   const [agreement,setAgreement]=useState(false);
   const [offer,setOffer]=useState({name:"",price:"",duration:"",description:""});
   const [priceRevision,setPriceRevision]=useState(0);
-  useEffect(()=>{const refresh=()=>setPriceRevision(v=>v+1);const storage=(e:StorageEvent)=>{if(!e.key||e.key.startsWith("shuomi:provider-pricing-demo-v1:"))refresh()};window.addEventListener("storage",storage);window.addEventListener(providerPricingChanged,refresh);return()=>{window.removeEventListener("storage",storage);window.removeEventListener(providerPricingChanged,refresh)}},[]);
-  const marketServices=useMemo(()=>marketplaceServices(joinRecord?.status==="已入驻"&&!readApprovedEcologyProvider(organizationId,memberId)?null:joinRecord),[joinRecord,organizationId,memberId,priceRevision]);
+  useEffect(()=>{const refresh=()=>setPriceRevision(v=>v+1);const storage=(e:StorageEvent)=>{if(!e.key||e.key===ecologyExpansionKey||e.key.startsWith("shuomi:provider-pricing-demo-v1:"))refresh()};window.addEventListener("storage",storage);window.addEventListener(providerPricingChanged,refresh);window.addEventListener(ecologyProviderChanged,refresh);return()=>{window.removeEventListener("storage",storage);window.removeEventListener(providerPricingChanged,refresh);window.removeEventListener(ecologyProviderChanged,refresh)}},[]);
+  const marketServices=useMemo(()=>marketplaceServices(organizationId,memberId),[joinRecord,organizationId,memberId,priceRevision]);
   const [showExamples,setShowExamples]=useState(true);
   const allRecords=useMemo(()=>[...extraRecords,...(showExamples?records:[])],[extraRecords,showExamples]);
   const saveJoin=(next:JoinRecord)=>{try{localStorage.setItem(joinKey,JSON.stringify(next));setJoinRecord(next);window.dispatchEvent(new Event(ecologyProviderChanged))}catch{setJoinError("保存失败，请检查浏览器存储权限")}};
@@ -197,10 +297,9 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
     try{
      const record=await ecoLocked(organizationId,memberId,()=>{
       const now=new Date(),id="DEMO-"+crypto.randomUUID();
-      const provider=readApprovedEcologyProvider(organizationId,memberId);
-      const ownOffer=provider?.id===selected.id?provider:null;
-      const price=ownOffer?readDemoProviderPrice(makeDemoProviderQuote(organizationId,memberId,"ecology",ownOffer.applicationId,ownOffer.quoteItemId,ownOffer.price)):null;
-      if(!services.some(s=>s.id===selected.id)&&(!ownOffer||!price||price.customerCents!==selected.finalCents))throw Error("服务尚未核价或价格已变化，请返回市场重新确认");
+      const ownOffer=readApprovedEcologyOffers(organizationId,memberId).find(o=>o.id===selected.id);
+      const price=ownOffer?readEcologyOfferPrice(organizationId,memberId,ownOffer):null;
+      if(!services.some(s=>s.id===selected.id)&&(!ownOffer||!price||price.customerCents!==selected.finalCents||ownOffer.revision!==selected.offerRevision))throw Error("服务尚未核价或价格已变化，请返回市场重新确认");
       const status:ServiceRecord["status"]=price?"待支付":"待确认";
       const row:ServiceRecord={id,service:selected.name,serviceId:selected.id,status,progress:stageLabel(status),updated:now.toLocaleString("sv-SE").slice(0,16),action:price?"去支付":"查看进度",next:price?"已锁定本次服务价，模拟付款后由服务商处理。":"需求已保存，等待演示确认。",detail:draft.details,contact:draft.contactName+" · "+draft.contactWay,region:draft.region,...(price?{commerce:{id,price,paid:false,fulfillment:"pending" as const,eligibleAt:null,openDispute:false,refunds:[]}}:{})};
       writeEcoRows(organizationId,memberId,[row,...readScopedEcoOrders(organizationId,memberId)]);return row;

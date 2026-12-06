@@ -4,7 +4,9 @@ import {showcaseTenant as tenant} from "@/components/workbench/account/showcase-
 import type {Member} from "@/components/workbench/account/showcase-account-state";
 import {colleagueId,colleagueOtherMemberships,getDemoMembership,type DemoIdentity,type DemoOrganization} from "./demo-identity";
 
-export type Notice = { id:number; title:string; body:string; time:string; type:string; category:"official"|"business" };
+import {queueSupplyNotice,type SupplyNotice} from "@/components/workbench/provider-demo-supply-notices";
+export type NoticeId=number|string;
+export type Notice = { id:NoticeId; title:string; body:string; time:string; type:string; category:"official"|"business" };
 export const demoNotices:Notice[] = [
  {id:1,title:"AI工作台 2.0 能力升级",body:"新增多店铺诊断、任务自动拆解与项目模板能力。",time:"今天 10:24",type:"产品更新",category:"official"},
  {id:2,title:"平台服务维护通知",body:"本周日 02:00–04:00 将进行数据服务升级，不影响已运行任务。",time:"昨天 18:30",type:"系统公告",category:"official"},
@@ -14,8 +16,8 @@ export const demoNotices:Notice[] = [
  {id:6,title:"企业资源用量提醒",body:"可前往套餐与权益查看资源使用情况和可用额度。",time:"昨天 16:20",type:"用量提醒",category:"business"}
 ];
 
-export function ShowcaseTopbarActions({ navigate, pathname, light, onTheme, read, identity, organizations, members, onSwitchIdentity }: {
- navigate:(path:string)=>void; pathname:string; light:boolean; onTheme:()=>void; read:number[];
+export function ShowcaseTopbarActions({ navigate, pathname, light, onTheme, read, identity, organizations, members, onSwitchIdentity, supplyNotices=[] }: {
+ navigate:(path:string)=>void; pathname:string; light:boolean; onTheme:()=>void; read:NoticeId[];supplyNotices?:SupplyNotice[];
  identity:DemoIdentity; organizations:DemoOrganization[]; members:Member[];
  onSwitchIdentity:(next:DemoIdentity)=>void
 }) {
@@ -77,7 +79,7 @@ export function ShowcaseTopbarActions({ navigate, pathname, light, onTheme, read
       </div>}
     </section>}
    </div>
-   <button className="showcase-action-icon" type="button" aria-label="通知" title="通知中心" onClick={()=>{setPanel(null);navigate("/workbench/notifications")}}><Bell size={19}/>{demoNotices.some(n=>n.category==="official"&&!read.includes(n.id))&&<i className="showcase-notification-dot" aria-hidden="true"/>}</button>
+   <button className="showcase-action-icon" type="button" aria-label="通知" title="通知中心" onClick={()=>{setPanel(null);navigate("/workbench/notifications")}}><Bell size={19}/>{[...demoNotices.filter(n=>n.category==="official"),...supplyNotices].some(n=>!read.includes(n.id))&&<i className="showcase-notification-dot" aria-hidden="true"/>}</button>
    <button className="showcase-action-icon" type="button" aria-label={light?"切换深色主题":"切换浅色主题"} aria-pressed={light} title={light?"切换深色主题":"切换浅色主题"} onClick={onTheme}>{light?<Sun size={19}/>:<MoonStar size={19}/>}</button>
    <div className="showcase-action-wrap">
     <button className="showcase-account-icon" type="button" aria-label={displayName+"账户"} title={displayName} aria-expanded={panel==="account"} onClick={()=>{toggle("account");setAccountView("menu")}}><UserRound size={21}/><i/></button>
@@ -143,15 +145,18 @@ export function ShowcaseTopbarActions({ navigate, pathname, light, onTheme, read
  </>;
 }
 
-export function ShowcaseNotifications({ navigate, read, markRead, markAll }: {
- navigate:(path:string)=>void;read:number[];markRead:(id:number)=>void;markAll:(ids:number[])=>void
+export function ShowcaseNotifications({ navigate, read, markRead, markAll, identity, supplyNotices=[] }: {
+ navigate:(path:string)=>void;read:NoticeId[];markRead:(id:NoticeId)=>void;markAll:(ids:NoticeId[])=>void;identity?:DemoIdentity;supplyNotices?:SupplyNotice[]
 }) {
  const [tab,setTab]=useState<"official"|"business">("official");
- const [detail,setDetail]=useState<number|null>(null);
+ const [detail,setDetail]=useState<NoticeId|null>(null);
+ const [locateError,setLocateError]=useState("");
  const [onlyUnread,setOnlyUnread]=useState(false);
- const items=demoNotices.filter(n=>n.category===tab);
+ const notices=[...demoNotices,...supplyNotices];
+ const items=notices.filter(n=>n.category===tab);
  const visible=items.filter(n=>!onlyUnread||!read.includes(n.id));
- const current=demoNotices.find(n=>n.id===detail);
+ const current=notices.find(n=>n.id===detail);
+ const target=supplyNotices.find(n=>n.id===detail)?.target;
  const unread=items.filter(n=>!read.includes(n.id)).length;
  return <main className="showcase-notifications" data-showcase-notifications>
   <header className="showcase-notification-heading"><small>通知中心 / {tab==="official"?"硕米官方通知":"商家经营触发通知"}</small><h1>通知中心</h1><p>集中查看平台公告、产品更新与商家经营触发消息。</p></header>
@@ -160,13 +165,13 @@ export function ShowcaseNotifications({ navigate, read, markRead, markAll }: {
     <button type="button" role="tab" aria-selected={tab==="official"} onClick={()=>{setTab("official");setDetail(null);setOnlyUnread(false)}}>硕米官方通知</button>
     <button type="button" role="tab" aria-selected={tab==="business"} onClick={()=>{setTab("business");setDetail(null);setOnlyUnread(false)}}>商家经营触发通知</button><span>{unread} 条未读</span>
    </div>
-   {current?<><div className="showcase-notice-controls"><button type="button" onClick={()=>setDetail(null)}><ArrowLeft size={15}/>返回列表</button><span>{current.type}</span></div><article className="showcase-notice-detail"><h2>{current.title}</h2><small><Clock3 size={14}/>{current.time} · 演示消息</small><p>{current.body}</p></article></>
+   {current?<><div className="showcase-notice-controls"><button type="button" onClick={()=>setDetail(null)}><ArrowLeft size={15}/>返回列表</button><span>{current.type}</span></div><article className="showcase-notice-detail"><h2>{current.title}</h2><small><Clock3 size={14}/>{current.time} · 演示消息</small><p>{current.body}</p>{identity&&target&&<button type="button" className="showcase-menu-primary" onClick={()=>{if(!queueSupplyNotice(identity,target)){setLocateError("当前无法定位业务记录，请重试。");return}navigate("/workbench/my-supply/"+target.role)}}>查看原业务记录</button>}{locateError&&<p role="alert">{locateError}</p>}</article></>
    :<><div className="showcase-notice-controls"><strong>最新通知</strong><div><label><input type="checkbox" checked={onlyUnread} onChange={e=>setOnlyUnread(e.target.checked)}/>仅看未读</label><button type="button" disabled={unread===0} onClick={()=>markAll(items.map(n=>n.id))}><CheckCheck size={15}/>全部标为已读</button></div></div>
-    {visible.length?<div className="showcase-notice-list">{visible.map((n,i)=><button key={n.id} type="button" className="showcase-notice-row" data-read={read.includes(n.id)} onClick={()=>{markRead(n.id);setDetail(n.id)}}>
+    {visible.length?<div className="showcase-notice-list">{visible.map((n,i)=><button key={n.id} type="button" className="showcase-notice-row" data-read={read.includes(n.id)} onClick={()=>{markRead(n.id);setLocateError("");setDetail(n.id)}}>
      <i data-color={i%4}/><span><strong>{n.title}</strong><small>{n.body}</small></span><span><time>{n.time}</time><em>{n.type}</em></span>
     </button>)}</div>:<p className="showcase-notice-empty">当前筛选下暂无通知。</p>}</>}
   </section>
-  <p className="showcase-notice-note">仅为 GitHub Pages 演示消息，阅读状态在本次会话生效；不代表真实通知数量。</p>
+  <p className="showcase-notice-note">官方消息为演示内容；供应业务通知来自当前账号本地业务记录，阅读状态在本次会话生效。</p>
   <button className="showcase-notice-return" type="button" onClick={()=>navigate("/workbench")}><ArrowLeft size={15}/>返回运营驾驶舱</button>
  </main>;
 }

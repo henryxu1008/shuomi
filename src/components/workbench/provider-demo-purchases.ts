@@ -1,7 +1,8 @@
 "use client";
 import {readDemoStoreBindings} from "./store-binding-demo";
-import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf,type PurchaseServiceProgress} from "./showcase-procurement-model";
+import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf,supplierMayFulfill,purchaseWarehouse,type PurchaseServiceProgress} from "./showcase-procurement-model";
 import {deliveryFeeKeys,type DeliveryFeeKey} from "@/lib/workbench/provider-commerce";
+import {apparelInventory,demoInventoryLock} from "./provider-demo-inventory";
 import type {Order} from "./stores/showcase-order-demo";
 import {aftercareKey,readAftercare,sameSource,caseOpen,readAftercareOrder,refundableCents} from "./provider-demo-aftercare";
 const key=(org:string,storeId:string)=>"shuomi:demo-orders:"+org+":"+storeId;
@@ -16,20 +17,27 @@ export function readProviderPurchases(org:string,member:string){
  return readDemoStoreBindings(org).flatMap(store=>readRows(org,store.id).filter(r=>paid(r,org,member)));
 }
 export async function shipProviderPurchase(org:string,member:string,storeId:string,orderId:string,purchaseId:string,carrier:string,tracking:string){
+ return shipPurchase(org,member,storeId,orderId,purchaseId,carrier,tracking,"supplier");
+}
+async function shipPurchase(org:string,member:string,storeId:string,orderId:string,purchaseId:string,carrier:string,tracking:string,actor:"supplier"|"platform"){
  if(!permitted(org,member)||!readDemoStoreBindings(org).some(s=>s.id===storeId))throw Error("无权处理该采购单");
  carrier=carrier.trim();tracking=tracking.trim();
  if(!carrier||!tracking||carrier.length>80||tracking.length>100)throw Error("请填写有效物流商和运单号");
  if(!navigator.locks?.request)throw Error("当前浏览器不支持安全的演示采购写入");
- await navigator.locks.request(aftercareKey+":write",()=>navigator.locks.request(key(org,storeId)+":write",()=>{
+ await navigator.locks.request(aftercareKey+":write",()=>navigator.locks.request(demoInventoryLock,()=>navigator.locks.request(key(org,storeId)+":write",()=>{
   const rows=readRows(org,storeId),r=rows.find(x=>x.id===orderId&&x.purchaseId===purchaseId);
   if(!r||!paid(r,org,member)||purchaseStatusOf(r)!=="待发货"||r.stage>=3||r.platformOrderClosed)throw Error("采购单未付款或状态已变化");
+  if(actor==="supplier"?!supplierMayFulfill(r):purchaseWarehouse(r)?.kind!=="platform")throw Error("当前处理方无权履约该订单");
+  const s=r.providerPurchase!,inventory=apparelInventory(org,member,s.productId,s.skuId);
+  if(actor==="platform"&&(!inventory||!inventory.valid||inventory.onHand<s.price.quantity))throw Error("硕米仓库库存不足或待核实，无法出库");
+  if(actor==="supplier"&&purchaseWarehouse(r)?.id==="DEMO-SUP-A-WH"&&(!inventory||!inventory.valid||inventory.onHand<s.price.quantity))throw Error("认证自有仓库存不足或待核实，无法发货");
   const scope={organizationId:org,memberId:member},source={kind:"preferred" as const,id:purchaseId,storeId,originalId:orderId};
   const order=readAftercareOrder(scope,source);
   if(!order||refundableCents(order)===0||readAftercare(scope).some(c=>sameSource(c.source,source)&&caseOpen(c)))throw Error("售后处理中或商品款已全退，禁止发货");
   const now=new Date().toISOString();
   localStorage.setItem(key(org,storeId),JSON.stringify(rows.map(x=>x.id===orderId?{...x,stage:3,purchaseStatus:"运输中",carrier,trackingNumber:tracking,shippedAt:now,platformSync:"模拟同步成功",purchaseServiceProgress:Object.fromEntries(deliveryFeeKeys.map(k=>[k,{status:"completed",at:now}]))}:x)));
   window.dispatchEvent(new Event("shuomi:demo-orders-updated"));
- }));
+ })));
 }
 
 /** Record only explicitly confirmed demo supplier service execution, under the
@@ -39,6 +47,7 @@ export async function confirmProviderPurchaseServices(org:string,member:string,s
  await navigator.locks.request(aftercareKey+":write",()=>navigator.locks.request(key(org,storeId)+":write",()=>{
   const rows=readRows(org,storeId),r=rows.find(x=>x.id===orderId&&x.purchaseId===purchaseId);
   if(!r||!paid(r,org,member)||purchaseStatusOf(r)!=="待发货"||r.stage>=3||r.platformOrderClosed)throw Error("采购单状态已变化");
+  if(!supplierMayFulfill(r))throw Error("此订单不是已认证自有仓履约，供应商无权发货或确认配送服务");
   const scope={organizationId:org,memberId:member},source={kind:"preferred" as const,id:purchaseId,storeId,originalId:orderId},order=readAftercareOrder(scope,source);
   if(!order||refundableCents(order)===0||readAftercare(scope).some(c=>sameSource(c.source,source)&&caseOpen(c)))throw Error("售后处理中，暂停修改服务进度");
   const now=new Date().toISOString(),progress:PurchaseServiceProgress={};
@@ -46,4 +55,38 @@ export async function confirmProviderPurchaseServices(org:string,member:string,s
   localStorage.setItem(key(org,storeId),JSON.stringify(rows.map(x=>x.id===orderId?{...x,purchaseServiceProgress:progress}:x)));
   window.dispatchEvent(new Event("shuomi:demo-orders-updated"));
  }));
+}
+
+/** Administrative commands are local demo instructions, never direct admin writes
+ * to purchase rows. Recheck exact original paid order, warehouse, stock and aftercare
+ * before using the common dispatch transaction. No real external carrier call. */
+const outboundKey="shuomi:demo-platform-outbound-v1:SM-ENT-000001:admin";
+type OutboundRow={purchaseId:string;storeId:string;orderId:string;productId:string;skuId:string;warehouse:string;quantity:number;status:string;blocked:boolean;tracking?:string;carrier?:string};
+type OutboundCommand={id:string;purchaseId:string;storeId:string;orderId:string;carrier:string;tracking:string};
+type OutboundBook={schema:1;rows:OutboundRow[];command?:OutboundCommand;result?:{id:string;ok:boolean;message:string}};
+function readOutboundBook():OutboundBook{
+ const raw=localStorage.getItem(outboundKey);if(raw===null)return {schema:1,rows:[]};
+ const x=JSON.parse(raw);if(x?.schema!==1||!Array.isArray(x.rows))throw Error("出库演示记录异常");
+ return x;
+}
+export async function syncDemoPlatformOutbound(org:string,member:string){
+ if(typeof window==="undefined"||!permitted(org,member)||!navigator.locks?.request)return;
+ return navigator.locks.request(outboundKey+":write",async()=>{
+  let book=readOutboundBook();
+  const scope={organizationId:org,memberId:member};
+  if(book.command){
+   const c=book.command;let message="",ok=false;
+   try{
+    if(!c||![c.id,c.purchaseId,c.storeId,c.orderId,c.carrier,c.tracking].every(v=>typeof v==="string"&&v.trim())||c.id.length>120)throw Error("出库指令无效");
+    await shipPurchase(org,member,c.storeId,c.orderId,c.purchaseId,c.carrier,c.tracking,"platform");ok=true;message="硕米仓库演示出库成功";
+   }catch(e){message=e instanceof Error?e.message:"出库失败"}
+   book={...book,command:undefined,result:{id:c.id,ok,message}};
+  }
+  const rows=readProviderPurchases(org,member).filter(r=>purchaseWarehouse(r)?.kind==="platform").map(r=>{
+   const s=r.providerPurchase!,source={kind:"preferred" as const,id:r.purchaseId!,storeId:r.storeId,originalId:r.id};
+   const order=readAftercareOrder(scope,source),blocked=!order||refundableCents(order)===0||readAftercare(scope).some(c=>sameSource(c.source,source)&&caseOpen(c))||!!r.platformOrderClosed;
+   return {purchaseId:r.purchaseId!,storeId:r.storeId,orderId:r.id,productId:s.productId,skuId:s.skuId,warehouse:purchaseWarehouse(r)!.name,quantity:s.price.quantity,status:purchaseStatusOf(r),blocked,tracking:r.trackingNumber,carrier:r.carrier};
+  });
+  const next:OutboundBook={...book,rows};const raw=JSON.stringify(next);if(localStorage.getItem(outboundKey)!==raw)localStorage.setItem(outboundKey,raw);
+ });
 }

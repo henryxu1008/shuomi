@@ -32,7 +32,10 @@ test("notification button navigates to full Figma-style center, read/mark-all ac
  await page.getByRole("button",{name:"全部标为已读"}).click();
  await expect(page.getByText("0 条未读")).toBeVisible();
  await page.getByRole("tab",{name:"商家经营触发通知"}).click();
- await expect(page.getByText("2 条未读")).toBeVisible();
+ const business=page.locator("[data-showcase-notifications]"),unreadRows=business.locator(".showcase-notice-row[data-read=false]");
+ await expect(business.getByRole("button",{name:/店铺经营状态提醒/})).toBeVisible();
+ await expect(business.getByRole("button",{name:/企业资源用量提醒/})).toBeVisible();
+ await expect.poll(async()=>{const count=await unreadRows.count();return count>=2&&await business.getByText(count+" 条未读",{exact:true}).isVisible()}).toBe(true);
  await page.getByRole("checkbox",{name:"仅看未读"}).check();
  await page.getByRole("button",{name:"全部标为已读"}).click();
  await expect(page.getByText("当前筛选下暂无通知。")).toBeVisible();

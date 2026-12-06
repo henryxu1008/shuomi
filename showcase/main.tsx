@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Menu, X } from "lucide-react";
-import { ShowcaseTopbarActions, ShowcaseNotifications } from "./topbar-interactions";
+import { ShowcaseTopbarActions, ShowcaseNotifications,type NoticeId } from "./topbar-interactions";
 import {useDemoIdentity,getDemoMembership} from "./demo-identity";
 import {useShowcaseSuite,permissionKey} from "@/components/workbench/account/showcase-account-state";
 import {showcaseTenant as tenant} from "@/components/workbench/account/showcase-tenant";
 import {useMySupply,isMySupplyPath} from "@/components/workbench/showcase-my-supply";
 import {useAdminAftercareCommands} from "@/components/workbench/provider-demo-aftercare";
-import {useSettlementReconcile} from "@/components/workbench/provider-demo-settlement";
+import {useSettlementReconcile,useDemoSettlement} from "@/components/workbench/provider-demo-settlement";
+import {readSupplyNotices} from "@/components/workbench/provider-demo-supply-notices";
 import { DemoWorkbenchPreview } from "@/components/workbench/demo-workbench-preview";
 import { CockpitPreview } from "@/components/workbench/cockpit/cockpit-preview";
 import { ConsoleNavigation } from "@/components/workbench/console/console-navigation";
@@ -41,12 +42,14 @@ function Showcase() {
   const supply=useMySupply(identity);
   useAdminAftercareCommands(identity,!!member&&!restricted);
   useSettlementReconcile(identity,!!member&&!restricted);
-  const mySupplyAvailable=!!member&&!restricted&&(supply.preferred.length>0||supply.purchases.length>0||!!supply.ecology);
+  const noticeLedger=useDemoSettlement(identity);
+  const supplyNotices=!!member&&!restricted?readSupplyNotices(identity,noticeLedger):[];
+  const mySupplyAvailable=!!member&&!restricted&&(supply.preferred.length>0||supply.fixtureSupplies.length>0||supply.purchases.length>0||!!supply.ecology);
   const canView=isMySupplyPath(router.pathname)?mySupplyAvailable: !restricted||router.pathname==="/workbench/notifications"||ownReferralPreview||permissions.includes(permissionKey(router.pathname,"view"));
   const changeIdentity=(next:typeof identity)=>{switchIdentity(next);router.push("/workbench");};
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [readNoticeIds,setReadNoticeIds] = useState<number[]>([4]);
+  const [readNoticeIds,setReadNoticeIds] = useState<NoticeId[]>([4]);
   // Preserve the selected theme across refreshes and direct navigation.
   const [isLightTheme, setIsLightTheme] = useState(() => {
     try { return window.localStorage.getItem("shuomi-showcase-theme") === "light"; }
@@ -87,9 +90,9 @@ function Showcase() {
       <header className="showcase-topbar">
         <button className="showcase-mobile-menu-toggle" type="button" aria-label="打开侧边栏" aria-expanded={mobileMenuOpen} aria-controls="workbench-desktop-navigation" onClick={() => setMobileMenuOpen(true)}><Menu size={22} aria-hidden="true" /></button>
         <div className="showcase-brand-message"><strong>打造属于自己的AI电商团队</strong><span>SHUOMI AI ENGINE</span></div>
-        <ShowcaseTopbarActions navigate={router.push} pathname={router.pathname} light={isLightTheme} onTheme={() => setIsLightTheme(value => !value)} read={readNoticeIds} identity={identity} organizations={organizations} members={accountState.members} onSwitchIdentity={changeIdentity} />
+        <ShowcaseTopbarActions navigate={router.push} pathname={router.pathname} light={isLightTheme} onTheme={() => setIsLightTheme(value => !value)} read={readNoticeIds} supplyNotices={supplyNotices} identity={identity} organizations={organizations} members={accountState.members} onSwitchIdentity={changeIdentity} />
       </header>
-      <main className="showcase-content" data-route={router.pathname}>{identity.organizationId!==tenant.id&&externalMembership&&((router.pathname==="/workbench/account/referrals"||router.pathname.startsWith("/workbench/account/referrals/"))||externalStorePreview) ? <DemoWorkbenchPreview pathname={router.pathname} memberId={identity.memberId} organizationId={identity.organizationId} organizationName={demoOrg?.name||identity.organizationId} /> : identity.organizationId!==tenant.id ? <section className="showcase-switch-boundary" role="status"><h2>{demoOrg?.name||"模拟组织"} · 独立演示空间</h2><p>当前身份：{externalMembership?.name||"无有效成员关系"} · {selectedRole}（{externalMembership?.email||"未关联"}）。该企业尚未接入独立业务数据；不会显示原企业的店铺、权益和收益。</p><button type="button" onClick={()=>changeIdentity({organizationId:tenant.id,memberId:"admin"})}>返回原企业管理员</button></section> : (!member||!canView) ? <section className="showcase-switch-boundary" role="status"><h2>当前子账号没有该页面的访问权限</h2><p>已切换为 {member?.name||"无效账号"}（{selectedRole}）。仅展示角色已授予的演示页面；正式权限仍须服务端校验。</p><button type="button" onClick={()=>changeIdentity({organizationId:tenant.id,memberId:"admin"})}>返回管理员</button></section> : router.pathname === "/workbench/notifications" ? <ShowcaseNotifications navigate={router.push} read={readNoticeIds} markRead={id => setReadNoticeIds(ids => ids.includes(id) ? ids : [...ids,id])} markAll={ids => setReadNoticeIds(current => [...new Set([...current,...ids])])} /> : router.pathname === "/workbench" ? <CockpitPreview key={identity.organizationId+"::"+identity.memberId} organizationId={identity.organizationId} memberId={identity.memberId} /> : <DemoWorkbenchPreview pathname={router.pathname} memberId={identity.memberId} organizationId={identity.organizationId} organizationName={demoOrg?.name||tenant.name} />}</main>
+      <main className="showcase-content" data-route={router.pathname}>{identity.organizationId!==tenant.id&&externalMembership&&((router.pathname==="/workbench/account/referrals"||router.pathname.startsWith("/workbench/account/referrals/"))||externalStorePreview) ? <DemoWorkbenchPreview pathname={router.pathname} memberId={identity.memberId} organizationId={identity.organizationId} organizationName={demoOrg?.name||identity.organizationId} /> : identity.organizationId!==tenant.id ? <section className="showcase-switch-boundary" role="status"><h2>{demoOrg?.name||"模拟组织"} · 独立演示空间</h2><p>当前身份：{externalMembership?.name||"无有效成员关系"} · {selectedRole}（{externalMembership?.email||"未关联"}）。该企业尚未接入独立业务数据；不会显示原企业的店铺、权益和收益。</p><button type="button" onClick={()=>changeIdentity({organizationId:tenant.id,memberId:"admin"})}>返回原企业管理员</button></section> : (!member||!canView) ? <section className="showcase-switch-boundary" role="status"><h2>当前子账号没有该页面的访问权限</h2><p>已切换为 {member?.name||"无效账号"}（{selectedRole}）。仅展示角色已授予的演示页面；正式权限仍须服务端校验。</p><button type="button" onClick={()=>changeIdentity({organizationId:tenant.id,memberId:"admin"})}>返回管理员</button></section> : router.pathname === "/workbench/notifications" ? <ShowcaseNotifications navigate={router.push} identity={identity} supplyNotices={supplyNotices} read={readNoticeIds} markRead={id => setReadNoticeIds(ids => ids.includes(id) ? ids : [...ids,id])} markAll={ids => setReadNoticeIds(current => [...new Set([...current,...ids])])} /> : router.pathname === "/workbench" ? <CockpitPreview key={identity.organizationId+"::"+identity.memberId} organizationId={identity.organizationId} memberId={identity.memberId} /> : <DemoWorkbenchPreview pathname={router.pathname} memberId={identity.memberId} organizationId={identity.organizationId} organizationName={demoOrg?.name||tenant.name} />}</main>
     </div>
   </div>;
   </div>;
