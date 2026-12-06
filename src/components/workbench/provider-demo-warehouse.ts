@@ -1,3 +1,4 @@
+import {skuOperationLock,skuReplenishmentStopped} from "./provider-demo-sku-operations";
 /** Repository demo only. No production warehouse certification, receipt or shipping. */
 export type WarehouseAssignment={kind:"platform"|"supplier";id:string;name:string;revision:string};
 export function apparelWarehouse(productId:string):WarehouseAssignment|undefined{
@@ -65,13 +66,14 @@ export async function requestDemoReplenishment(org:string,member:string,productI
  const w=apparelWarehouse(productId);
  if(org!=="SM-ENT-000001"||member!=="admin"||!w||w.kind!=="platform"||!navigator.locks?.request)throw Error("当前商品不允许向硕米仓库申请补货");
  if(!validLines(lines,true)||!/^\d{4}-\d{2}-\d{2}$/.test(expectedDate)||!Number.isFinite(Date.parse(expectedDate))||expectedDate<new Date().toISOString().slice(0,10)||note.length>500)throw Error("请检查补货 SKU、数量、预计日期及备注");
- return navigator.locks.request(key+":write",()=>{
+ return navigator.locks.request(skuOperationLock,()=>navigator.locks.request(key+":write",()=>{
+  if(lines.some(l=>skuReplenishmentStopped(org,member,productId,l.sku)))throw Error("当前 SKU 已申请停售，不再补货");
   const rows=readStrict();
   if(rows.some(r=>r.productId===productId&&replenishmentActive(r)))throw Error("已有进行中的补货单，请先查看现有申请");
   const now=new Date().toISOString();
   const row:DemoReplenishment={id:"BH-DEMO-"+crypto.randomUUID(),productId,warehouse:w,lines,expectedDate,note,status:"待硕米确认",createdAt:now,revision:1,events:[{status:"待硕米确认",at:now,actor:"supplier",note}]};
   localStorage.setItem(key,JSON.stringify([row,...rows]));window.dispatchEvent(new Event(replenishmentChanged));return row;
- });
+ }));
 }
 export async function dispatchDemoReplenishment(org:string,member:string,id:string,revision:number,carrier:string,tracking:string){
  if(org!=="SM-ENT-000001"||member!=="admin"||!navigator.locks?.request)throw Error("无权处理补货单");
