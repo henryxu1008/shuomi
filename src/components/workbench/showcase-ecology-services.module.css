@@ -581,3 +581,5 @@
 }
 
 .platformPrice{display:flex;align-items:baseline;justify-content:space-between;gap:8px;color:var(--accent);font-size:15px}.platformPrice small{font-size:12px;color:inherit}.platformPrice strong{font-size:23px;font-variant-numeric:tabular-nums;white-space:nowrap}:global(.light) .platformPrice{color:#5143bc}@media(max-width:900px){.serviceGrid{grid-template-columns:1fr}}
+
+.categoryGroup{margin:0 0 16px}.categoryGroup>h2{font-size:18px;margin:0 0 12px;color:inherit}.cashier{display:grid;gap:12px;margin:12px 0}.cashier h3{margin:0}.cashier .requestIntro{margin:0}

@@ -76,7 +76,7 @@ export function readAdminOperationsProjection(org:string,member:string){
   if(["pod.design.agent","product.content.agent"].includes(id))add("agentGrants",id,"智能体 "+id,[name,"指定演示企业","未配置正式有效期"],"已启用（演示）","来源：当前企业会话已启用智能体；不代表模型或执行服务正常。");
  }
  for(const row of readEcologyOrderMonitor(org,member)){
-  if(idSafe(row.id))add("serviceOrders",row.id,"服务 "+row.id,["演示需求",row.status,row.updated],row.status,"来源：指定企业及成员已保存的生态服务订单。预置案例及归属不明的历史记录不计入；无真实服务交付或资金证明。");
+  if(idSafe(row.id))add("serviceOrders",row.id,"服务 "+row.id,[row.service,row.purchaseId?row.purchaseId+" · 供货 ¥"+(row.supplierCents!/100).toFixed(2)+" · 销售 ¥"+(row.saleCents!/100).toFixed(2):row.status,row.updated],row.status,"来源：指定企业及成员已保存的生态服务订单。预置案例及归属不明的历史记录不计入；无真实服务交付或资金证明。");
  }
  // Record only observed anomalies. A missing record or paused workflow is not proof of recovery.
  const observed=rows.filter(r=>r.section==="recovery");

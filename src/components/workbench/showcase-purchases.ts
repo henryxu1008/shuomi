@@ -30,7 +30,7 @@ export function reconcileDemoPurchases(purchases:readonly DemoPurchase[],organiz
  for(const row of [...purchases].reverse()){
   if(seen.has(row.id)){issues.push("重复交易编号："+row.id);continue}seen.add(row.id);
   const topup=row.type==="账户充值"&&row.status==="模拟充值成功";
-  const purchase=["店铺服务","token 积分","数据资源","企业存储"].includes(row.type)&&row.status==="模拟购买成功";
+  const purchase=["店铺服务","token 积分","数据资源","企业存储","生态服务"].includes(row.type)&&row.status==="模拟购买成功";
   if(!topup&&!purchase||!Number.isSafeInteger(cents(row.amountCny))||row.amountCny<=0||!Number.isFinite(row.balanceAfter)){issues.push("无效交易："+row.id);continue}
   balance+=topup?cents(row.amountCny):-cents(row.amountCny);
   if(balance<0||balance!==cents(row.balanceAfter))issues.push("余额不一致："+row.id);
@@ -67,6 +67,23 @@ export async function commitDemoPurchaseItems(organizationId:string,items:readon
    entries.push({id:ids[index],at,type,quantity,amountCny,detail:bundle?detail+" · 组合 "+requestId:detail,balanceAfter:balanceCents/100,status:type==="账户充值"?"模拟充值成功":"模拟购买成功",tariffVersion:demoTariffVersion,...(bundle?{bundleId:requestId}:{})});
   }
   const next=[...entries.reverse(),...fresh];if(!writeDemoPurchases(next,organizationId))throw Error("当前浏览器无法保存交易，未扣款。");return next;
+ });
+}
+/** Shared wallet ledger: only an exact approved showcase service tariff can debit a wallet. */
+export async function commitDemoEcologyWalletPayment(organizationId:string,service:string,cents:number,requestId:string){
+ const price:Record<string,number>={"中国公司注册":50000,"美国公司注册":80000,"中国商标注册":60000};
+ if(organizationId!==PRIMARY_DEMO_ORG||price[service]!==cents||!requestId.startsWith("ECO-WALLET-DEMO-")||!navigator.locks?.request)throw Error("无效的演示服务交易");
+ return navigator.locks.request("shuomi:demo-wallet:"+organizationId,{mode:"exclusive"},()=>{
+  const fresh=readDemoPurchases(organizationId),raw=localStorage.getItem(demoPurchaseKey(organizationId));
+  if(raw!==null){const parsed=JSON.parse(raw);if(!Array.isArray(parsed)||parsed.length!==fresh.length)throw Error("演示账本不完整");}
+  const reconciliation=reconcileDemoPurchases(fresh,organizationId);if(!reconciliation.ok)throw Error("演示账本对账异常");
+  const existing=fresh.find(p=>p.id===requestId);
+  if(existing){if(existing.type!=="生态服务"||Math.round(existing.amountCny*100)!==cents||existing.detail!==service)throw Error("交易编号冲突");return fresh;}
+  if(fresh.length>=200)throw Error("演示账本达到上限");
+  const balance=Math.round(reconciliation.recordedBalance*100)-cents;
+  if(balance<0)throw Error("钱包余额不足");
+  const row:DemoPurchase={id:requestId,at:new Date().toISOString(),type:"生态服务",quantity:cents/100,amountCny:cents/100,detail:service,balanceAfter:balance/100,status:"模拟购买成功",tariffVersion:demoTariffVersion};
+  const next=[row,...fresh];if(!writeDemoPurchases(next,organizationId))throw Error("模拟扣款保存失败");return next;
  });
 }
 /** Existing recorded purchase time is the demo activation time. Never delete expired files or payment records. */

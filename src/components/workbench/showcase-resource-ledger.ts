@@ -18,6 +18,7 @@ export function buildShowcaseResourceLedger(org:string,purchases:readonly DemoPu
   if(type==="店铺服务"){periods+=q;rows.push([at,"店铺费用","企业续费期数池",detail+" · "+id+" · 已购买 "+money(fee),"+"+count(q)+" 期","累计到账 "+count(periods)+" 期"])}
   else if(type==="token 积分"){points+=q;rows.push([at,"token 积分","企业积分",detail+" · "+id,"+"+count(q)+" 积分","累计到账 "+count(points)+" 积分"])}
   else if(type==="数据资源"){data+=q;rows.push([at,"数据额度","企业数据额度",detail+" · "+id,"+"+count(q)+" 条","累计到账 "+count(data)+" 条"])}
+  else if(type==="生态服务"){rows.push([at,"生态服务","服务订单",detail+" · "+id,"-"+money(fee),"已支付"])}
   else if(type==="企业存储"){capacity+=q;rows.push([at,"企业存储","企业扩容",detail+" · "+id,"+"+q.toFixed(2)+" GiB","购买容量 "+capacity.toFixed(2)+" GiB"])}
  };
  if(admin){

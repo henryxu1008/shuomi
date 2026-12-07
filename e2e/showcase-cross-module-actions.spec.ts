@@ -377,22 +377,23 @@ test("V7 scoped ecology order progress reaches admin and private or foreign reco
  try{
   await page.goto(base+"/services/market");
   await page.locator("article").filter({has:page.getByRole("heading",{name:"美国公司注册",exact:true})}).getByRole("button",{name:"查看详情",exact:true}).click();
-  await page.getByRole("dialog").getByRole("button",{name:"提交需求",exact:true}).click();
+  await page.getByRole("dialog").getByRole("button",{name:"立即购买",exact:true}).click();
   await page.getByLabel("服务地区").fill("美国");
   await page.getByLabel("需求说明").fill("PRIVATE-V7-DETAIL");
   await page.getByLabel("联系人").fill("PRIVATE-V7-CONTACT");
   await page.getByLabel("联系方式").fill("private@example.invalid");
-  await page.getByRole("button",{name:"确认提交需求",exact:true}).click();
+  await page.getByRole("button",{name:"提交订单",exact:true}).click();
   const key="shuomi:eco-demo-requests-v2:SM-ENT-000001:admin";
   await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]").length,key)).toBe(1);
   const id=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!)[0].id,key);
   await admin.goto("/shuomi/admin/#ecosystem/serviceOrders");
   const row=admin.locator("#tablearea tr").filter({hasText:id});
+  await expect(row).toContainText("待支付");
+  await expect(row).not.toContainText("供货 ¥350.00");
+  await page.getByRole("dialog").getByRole("button",{name:"模拟支付成功"}).click();
   await expect(row).toContainText("待确认");
-  for(const state of ["服务中","待验收","已完成"]){
-   await page.getByRole("dialog").getByRole("button",{name:"模拟推进至下一阶段"}).click();
-   await expect(row).toContainText(state);
-  }
+  await expect(row).toContainText("供货 ¥350.00");
+  await expect(row).toContainText("销售 ¥800.00");
   await page.evaluate(()=>{
    const foreign={id:"FOREIGN-V7-ORDER",service:"foreign",status:"待确认",updated:"2026-12-05"};
    localStorage.setItem("shuomi:eco-demo-requests-v2:OTHER:admin",JSON.stringify([foreign]));

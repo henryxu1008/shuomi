@@ -26,8 +26,10 @@ test("Shuomi market has exactly three curated fixed price services and functiona
   await expect(card).toHaveCount(1);
   await expect(card).toContainText(price);
  }
- await page.getByRole("button",{name:"企业服务 3"}).click();
- await expect(cards).toHaveCount(3);
+ await page.getByRole("button",{name:"公司注册 2"}).click();
+ await expect(cards).toHaveCount(2);
+ await page.getByRole("button",{name:"商标注册 1"}).click();
+ await expect(cards).toHaveCount(1);
  await page.getByRole("button",{name:"全部服务 3"}).click();
  await page.getByRole("textbox",{name:"搜索服务名称或关键词"}).fill("商标");
  await page.getByRole("button",{name:"确认",exact:true}).click();
@@ -43,20 +45,25 @@ test("service details and request onboarding save a local demo record and suppor
  await company.getByRole("button",{name:"查看详情"}).click();
  const modal=page.getByRole("dialog");
  await expect(modal).toContainText("申请资料指导");
- await modal.getByRole("button",{name:"提交需求",exact:true}).click();
+ await modal.getByRole("button",{name:"立即购买",exact:true}).click();
  await expect(modal).toContainText("演示申请保存在当前浏览器");
  await expect(modal).toContainText("硕米服务价：¥800.00");
- await expect(modal).toContainText("当前仅提交需求，不收款");
+ await expect(modal).toContainText("确认需求后进入统一模拟收银台");
  await modal.getByRole("textbox",{name:/服务地区/}).fill("美国");
  await modal.getByRole("textbox",{name:/需求说明/}).fill("公司注册模拟流程验收");
  await modal.getByRole("textbox",{name:/联系人/}).fill("演示用户");
  await modal.getByRole("textbox",{name:/联系方式/}).fill("demo@example.test");
- await modal.getByRole("button",{name:"确认提交需求"}).click();
+ await modal.getByRole("button",{name:"提交订单"}).click();
  await expect(page).toHaveURL(/\/services\/mine\?preview=1/);
  await expect(modal).toContainText("办理阶段");
  await expect(modal).toContainText("公司注册模拟流程验收");
- await modal.getByRole("button",{name:"模拟推进至下一阶段"}).click();
- await expect(modal).toContainText("正在办理服务");
+ await expect(modal).toContainText("待支付");
+ await modal.getByRole("button",{name:"钱包支付",exact:true}).click();
+ await expect(modal).toContainText("支付后余额：¥7361.00");
+ await modal.getByRole("button",{name:"确认钱包模拟支付"}).click();
+ await expect(modal).toContainText("模拟支付成功");
+ await expect(modal).toContainText("待确认");
+ await expect(modal.getByRole("button",{name:"模拟推进至下一阶段"})).toHaveCount(0);
  await page.keyboard.press("Escape");
  await expect(modal).toHaveCount(0);
  await expect(page.locator('[class*="recordRow"]').filter({hasText:"公司注册"}).first()).toBeVisible();
@@ -122,7 +129,7 @@ test("centered Vuexy layouts at 1440 and 2560 do not overflow or clip key conten
    if(route==="/market"){
      const tops=await page.locator('article[class*="serviceCard"]').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().top));
      expect(tops).toHaveLength(3);
-     for(const top of tops) expect(Math.abs(top-tops[0]),"Figma service-card row alignment at "+width).toBeLessThan(2);
+     expect(Math.abs(tops[1]-tops[0]),"company row alignment at "+width).toBeLessThan(2);expect(tops[2]).toBeGreaterThan(tops[0]);
    }
 
    if(route==="")await page.screenshot({path:"test-results/ecology-home-"+width+".png",fullPage:true});
@@ -179,7 +186,7 @@ test("admin configures supplier cost independently without publishing other prod
   const cards=buyer.locator('article[class*="serviceCard"]');
   await expect(cards).toHaveCount(3);
   await expect(cards.filter({has:buyer.getByRole("heading",{name:"中国公司注册",exact:true})})).toContainText("¥500.00");
-  await expect(cards).not.toContainText("¥350.00");
-  await expect(cards).not.toContainText("¥360.00");
+  await expect(cards.filter({hasText:"¥350.00"})).toHaveCount(0);
+  await expect(cards.filter({hasText:"¥360.00"})).toHaveCount(0);
  }finally{await buyer.close()}
 });
