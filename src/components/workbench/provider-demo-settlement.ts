@@ -71,7 +71,7 @@ export function readDemoSettlement(scope:Scope):Ledger{
 function sources(scope:Scope,kind:ProviderKind,terms?:Terms):SettlementSource[]{
  const org=scope.organizationId,member=scope.memberId;
  const cases=readAftercare(scope);
- const refs:{ref:SourceRef;completedAt?:string}[]=kind==="preferred"?readProviderPurchases(org,member).map(r=>({ref:{kind:"preferred",id:r.purchaseId!,storeId:r.storeId,originalId:r.id},completedAt:r.purchaseCompletedAt})):readProviderDemoRequests(org,member).filter(r=>r.commerce?.paid).map(r=>({ref:{kind:"ecology",id:r.id},completedAt:r.commerce?.acceptedAt}));
+ const refs:{ref:SourceRef;completedAt?:string}[]=kind==="preferred"?readProviderPurchases(org,member).map(r=>({ref:{kind:"preferred",id:r.purchaseId!,storeId:r.storeId,originalId:r.id},completedAt:r.purchaseCompletedAt})):readProviderDemoRequests(org,member).filter(r=>r.commerce?.paid&&(!r.procurement||r.procurement.assignee?.organizationId===org&&r.procurement.assignee.memberId===member)).map(r=>({ref:{kind:"ecology",id:r.id},completedAt:r.commerce?.acceptedAt}));
  // Already-created cases remain linked even if provider offer is no longer active.
  for(const c of cases.filter(x=>x.source.kind===kind))if(!refs.some(r=>sameSource(r.ref,c.source)))refs.push({ref:c.source});
  const seen=new Set<string>();

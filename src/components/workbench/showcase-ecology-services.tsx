@@ -20,9 +20,11 @@ const services: Service[] = [
   { id: "shuomi-cn-trademark", name: "中国商标注册", category: "商标注册", description: "中国商标申请准备及注册办理支持。", points: ["注册前查询", "申请材料整理", "注册进度跟进"], color: "#ad8aff", providerNote: "适用于中国商标注册；申请类别、数量及包含费用由硕米确认。", Icon: BadgeCheck, finalCents:60000 },
 ];
 
+type PlatformServiceProcurement={id:string;saleId:string;serviceId:string;supplierCents:number;createdAt:string;status:"待接单"|"服务中"|"待硕米审核"|"待用户验收"|"已完成";assignee?:{organizationId:string;memberId:string;offerId:string};claimedAt?:string;submittedAt?:string;reviewedAt?:string;completedAt?:string};
 type ServiceRecord = {
   id: string; service: string; status: "服务中" | "待确认" | "待验收" | "已完成" | "待支付";
   progress: string; updated: string; action: string; next: string; detail?: string; contact?: string; region?: string; serviceId?:string;
+  procurement?:PlatformServiceProcurement;
   commerce?:CommerceOrder & {payment?:{id:string;at:string;amountCents:number;demo:true;method?:"wallet"|"alipay"|"wechat"};deliveredAt?:string;acceptedAt?:string};
 };
 const records: ServiceRecord[] = [
@@ -179,7 +181,7 @@ function validDemoPayment(r:ServiceRecord){
 function supplierCanHandle(r:ServiceRecord,org:string,member:string){
  const offers=readApprovedEcologyOffers(org,member);
  const product=services.find(p=>p.id===r.serviceId);
- if(product)return validDemoPayment(r)&&!!r.commerce&&offers.some(o=>o.category==="企业服务"&&o.name===product.name&&parseDemoCny(o.price)===r.commerce!.price.supplierCents);
+ if(product){if(!expansionScoped(org,member)||!validDemoPayment(r)||!r.commerce)return false;const p=r.procurement;if(p&&(p.id!=="PO-"+r.id||p.saleId!==r.id||p.serviceId!==product.id||p.supplierCents!==r.commerce.price.supplierCents))return false;const a=p?.assignee;if(a)return a.organizationId===org&&a.memberId===member;if(p&&p.status!=="待接单")return false;return offers.some(o=>o.category==="企业服务"&&o.name===product.name&&parseDemoCny(o.price)===r.commerce!.price.supplierCents);}
  return offers.some(o=>o.id===r.serviceId)&&(!r.commerce||validDemoPayment(r));
 }
 export function readProviderDemoRequests(org:string,member:string){
@@ -192,6 +194,15 @@ export async function advanceProviderDemoRequest(org:string,member:string,id:str
   const rows=readScopedEcoOrders(org,member);
   const r=rows.find(x=>x.id===id&&supplierCanHandle(x,org,member));
   if(!r||(r.commerce&&!validDemoPayment(r))||!["待确认","服务中"].includes(r.status)||(expected&&r.status!==expected))throw Error("订单状态已变化或未支付，请刷新");
+  if(r.procurement){
+   const p=r.procurement,now=new Date().toISOString();
+   if(p.saleId!==r.id||p.id!=="PO-"+r.id||p.serviceId!==r.serviceId||p.supplierCents!==r.commerce?.price.supplierCents)throw Error("采购单凭证不一致");
+   let next:ServiceRecord;
+   if(r.status==="待确认"&&p.status==="待接单"&&!p.assignee){const offer=readApprovedEcologyOffers(org,member).find(o=>o.category==="企业服务"&&o.name===r.service&&parseDemoCny(o.price)===p.supplierCents);if(!offer)throw Error("没有匹配服务及供货价的承接资格");next={...r,status:"服务中",progress:"硕米已安排服务办理",updated:new Date().toLocaleString("sv-SE").slice(0,16),next:"由硕米统一协调办理资料及进度。",procurement:{...p,status:"服务中",assignee:{organizationId:org,memberId:member,offerId:offer.id},claimedAt:now}};}
+   else if(r.status==="服务中"&&p.status==="服务中"&&p.assignee?.organizationId===org&&p.assignee.memberId===member){next={...r,progress:"服务成果待硕米审核",updated:new Date().toLocaleString("sv-SE").slice(0,16),next:"服务成果已提交硕米，审核后由硕米交付。",procurement:{...p,status:"待硕米审核",submittedAt:now}};}
+   else throw Error("采购状态已变化，不能重复接单或提交");
+   writeEcoRows(org,member,rows.map(x=>x.id===id?next:x));return next;
+  }
   const status:ServiceRecord["status"]=r.status==="待确认"?"服务中":"待验收";
   const next:ServiceRecord={...r,status,progress:stageLabel(status),updated:new Date().toLocaleString("sv-SE").slice(0,16),next:status==="待验收"?"服务商已提交演示交付，等待需求方验收。":"服务商已确认演示需求。",...(r.commerce&&status==="待验收"?{commerce:{...r.commerce,deliveredAt:new Date().toISOString()}}:{})};
   writeEcoRows(org,member,rows.map(x=>x.id===id?next:x));return next;
@@ -204,14 +215,14 @@ async function changeBuyerCommercialOrder(org:string,member:string,id:string,ope
   const now=new Date().toISOString();
   let next:ServiceRecord;
   if(operation==="pay"){
-   if(r.status!=="待支付"||x.paid||x.payment)throw Error("订单已支付或状态变化");
-   if(org!=="SM-ENT-000001"||member!=="admin")throw Error("当前仅管理员演示账号可模拟支付");
+   if(r.status!=="待支付"||x.paid||x.payment||r.procurement)throw Error("订单已支付或状态变化");
+   if(!expansionScoped(org,member))throw Error("仅指定管理员演示账号可支付");
     const walletId="ECO-WALLET-"+id;
     if(method==="wallet"||readDemoPurchases(org).some(p=>p.id===walletId)){await commitDemoEcologyWalletPayment(org,r.service,x.price.customerCents,walletId);method="wallet";}
-   next={...r,status:"待确认",progress:stageLabel("待确认"),action:"查看进度",next:"演示付款成功，等待供应商接单。",updated:new Date().toLocaleString("sv-SE").slice(0,16),commerce:{...x,paid:true,payment:{id:"PAY-DEMO-"+id,at:now,amountCents:x.price.customerCents,demo:true,method}}};
+   next={...r,...(services.some(s=>s.id===r.serviceId)?{procurement:{id:"PO-"+id,saleId:id,serviceId:r.serviceId!,supplierCents:x.price.supplierCents,createdAt:now,status:"待接单" as const}}:{}),status:"待确认",progress:stageLabel("待确认"),action:"查看进度",next:"演示付款成功，由硕米安排服务办理。",updated:new Date().toLocaleString("sv-SE").slice(0,16),commerce:{...x,paid:true,payment:{id:"PAY-DEMO-"+id,at:now,amountCents:x.price.customerCents,demo:true,method}}};
   }else{
-   if(r.status!=="待验收"||!validDemoPayment(r)||!x.deliveredAt||x.acceptedAt)throw Error("尚未完成交付或已验收");
-   next={...r,status:"已完成",progress:stageLabel("已完成"),action:"查看成果",next:"买家已确认演示验收。未配置合同售后期限，暂不允许结算。",updated:new Date().toLocaleString("sv-SE").slice(0,16),commerce:{...x,fulfillment:"completed",acceptedAt:now}};
+   if(r.status!=="待验收"||!validDemoPayment(r)||!x.deliveredAt||x.acceptedAt||r.procurement&&r.procurement.status!=="待用户验收")throw Error("尚未完成交付或已验收");
+   next={...r,...(r.procurement?{procurement:{...r.procurement,status:"已完成" as const,completedAt:now}}:{}),status:"已完成",progress:stageLabel("已完成"),action:"查看成果",next:"买家已确认演示验收。未配置合同售后期限，暂不允许结算。",updated:new Date().toLocaleString("sv-SE").slice(0,16),commerce:{...x,fulfillment:"completed",acceptedAt:now}};
   }
   writeEcoRows(org,member,rows.map(y=>y.id===id?next:y));return next;
  });
