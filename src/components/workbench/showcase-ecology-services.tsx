@@ -205,6 +205,7 @@ async function changeBuyerCommercialOrder(org:string,member:string,id:string,ope
   let next:ServiceRecord;
   if(operation==="pay"){
    if(r.status!=="待支付"||x.paid||x.payment)throw Error("订单已支付或状态变化");
+   if(org!=="SM-ENT-000001"||member!=="admin")throw Error("当前仅管理员演示账号可模拟支付");
     const walletId="ECO-WALLET-"+id;
     if(method==="wallet"||readDemoPurchases(org).some(p=>p.id===walletId)){await commitDemoEcologyWalletPayment(org,r.service,x.price.customerCents,walletId);method="wallet";}
    next={...r,status:"待确认",progress:stageLabel("待确认"),action:"查看进度",next:"演示付款成功，等待供应商接单。",updated:new Date().toLocaleString("sv-SE").slice(0,16),commerce:{...x,paid:true,payment:{id:"PAY-DEMO-"+id,at:now,amountCents:x.price.customerCents,demo:true,method}}};
@@ -286,6 +287,8 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
   const [paymentMethod,setPaymentMethod]=useState<"wallet"|"alipay"|"wechat">("alipay");
   const {purchases}=useDemoPurchases(organizationId);
   const wallet=reconcileDemoPurchases(purchases,organizationId);
+  const walletReceipt=dialog?.kind==="record"&&dialog.record.commerce?purchases.find(p=>p.id==="ECO-WALLET-"+dialog.record.id&&p.type==="生态服务"&&p.status==="模拟购买成功"&&Math.round(p.amountCny*100)===dialog.record.commerce!.price.customerCents&&p.detail===dialog.record.service):undefined;
+  const activePaymentMethod=walletReceipt?"wallet":paymentMethod;
   const [showExamples,setShowExamples]=useState(true);
   const allRecords=useMemo(()=>[...extraRecords,...(showExamples?records:[])],[extraRecords,showExamples]);
   const saveJoin=(next:JoinRecord)=>{try{localStorage.setItem(joinKey,JSON.stringify(next));setJoinRecord(next);window.dispatchEvent(new Event(ecologyProviderChanged))}catch{setJoinError("保存失败，请检查浏览器存储权限")}};
@@ -306,7 +309,7 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
       const row:ServiceRecord={id,service:product.name,serviceId:product.id,status,progress:stageLabel(status),updated:now.toLocaleString("sv-SE").slice(0,16),action:"去支付",next:"等待模拟支付；付款后生成采购待办。",detail:draft.details,contact:draft.contactName+" · "+draft.contactWay,region:draft.region,commerce:{id,price,paid:false,fulfillment:"pending",eligibleAt:null,openDispute:false,refunds:[]}};
       writeEcoRows(organizationId,memberId,[row,...readScopedEcoOrders(organizationId,memberId)]);return row;
      });
-     setRequestDraft({region:"",details:"",contactName:"",contactWay:""});setDialog({kind:"record",record});go("/mine");
+     setRequestDraft({region:"",details:"",contactName:"",contactWay:""});setPaymentMethod("alipay");setDialog({kind:"record",record});go("/mine");
     }catch(e){setCommerceError(e instanceof Error?e.message:"保存失败")}finally{setCommerceBusy(false)}
   };
   const advanceRecord=async(record:ServiceRecord)=>{
@@ -322,7 +325,7 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
   };
   const buyerAction=async(record:ServiceRecord,action:"pay"|"accept")=>{
    if(commerceBusy)return;setCommerceBusy(true);setCommerceError("");
-   try{const updated=await changeBuyerCommercialOrder(organizationId,memberId,record.id,action,paymentMethod);setDialog({kind:"record",record:updated})}
+   try{const updated=await changeBuyerCommercialOrder(organizationId,memberId,record.id,action,activePaymentMethod);setDialog({kind:"record",record:updated})}
    catch(e){setCommerceError(e instanceof Error?e.message:"处理失败")}finally{setCommerceBusy(false)}
   };
   const go = (route: string) => navigate("/workbench/services" + route + "?preview=1");
@@ -412,7 +415,7 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
             <div><strong>{r.service}</strong><small>{r.id}</small></div>
             <div><span className={styles.status} data-status={r.status}>{r.status}</span></div>
             <div>{r.progress}</div><time dateTime={r.updated.replace(" ","T")}>{r.updated}</time>
-            <button type="button" onClick={()=>{setCommerceError("");setDialog({kind:"record",record:r})}}>{r.action}</button>
+            <button type="button" onClick={()=>{setCommerceError("");setPaymentMethod("alipay");setDialog({kind:"record",record:r})}}>{r.action}</button>
           </div>)}
           {!filteredRecords.length&&<p className={styles.empty}>没有符合筛选条件的服务记录。</p>}
         </div></div>
@@ -482,9 +485,9 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
       {dialog.record.detail?<div className={styles.requestIntro}><strong>申请信息</strong><p>{dialog.record.region} · {dialog.record.detail}</p><small>{dialog.record.contact}</small></div>:null}
       {dialog.record.commerce&&<div className={styles.requestIntro}><strong>成交价：¥{(dialog.record.commerce.price.customerCents/100).toFixed(2)}</strong><p>{validDemoPayment(dialog.record)?"模拟支付成功 · "+dialog.record.commerce.payment?.id:"待模拟支付"}</p></div>}
       {commerceError&&<p role="alert">{commerceError}</p>}
-      {dialog.record.status==="待支付"&&dialog.record.commerce&&<section className={styles.cashier} aria-label="支付方式"><h3>选择支付方式</h3><div className={styles.drawerTabs}><button type="button" aria-pressed={paymentMethod!=="wallet"} onClick={()=>setPaymentMethod("alipay")}>扫码支付</button>{services.some(p=>p.id===dialog.record.serviceId)&&<button type="button" aria-pressed={paymentMethod==="wallet"} onClick={()=>setPaymentMethod("wallet")}>钱包支付</button>}</div>{paymentMethod==="wallet"?<div className={styles.requestIntro}><strong>钱包可用余额：¥{wallet.recordedBalance.toFixed(2)}</strong><p>{wallet.ok&&wallet.recordedBalance*100>=dialog.record.commerce.price.customerCents?"支付后余额：¥"+(wallet.recordedBalance-dialog.record.commerce.price.customerCents/100).toFixed(2):"钱包余额不足或账本异常，请选择扫码支付。"}</p></div>:<div className={styles.requestIntro}><div className={styles.drawerTabs}><button type="button" aria-pressed={paymentMethod==="alipay"} onClick={()=>setPaymentMethod("alipay")}>支付宝</button><button type="button" aria-pressed={paymentMethod==="wechat"} onClick={()=>setPaymentMethod("wechat")}>微信支付</button></div><p>扫码支付模拟：当前未接入商户支付接口，不提供可付款二维码。</p></div>}</section>}
+      {dialog.record.status==="待支付"&&dialog.record.commerce&&<section className={styles.cashier} aria-label="支付方式"><h3>选择支付方式</h3><div className={styles.drawerTabs}><button type="button" aria-pressed={activePaymentMethod!=="wallet"} disabled={!!walletReceipt} onClick={()=>setPaymentMethod("alipay")}>扫码支付</button>{organizationId==="SM-ENT-000001"&&memberId==="admin"&&services.some(p=>p.id===dialog.record.serviceId)&&<button type="button" aria-pressed={activePaymentMethod==="wallet"} onClick={()=>setPaymentMethod("wallet")}>钱包支付</button>}</div>{activePaymentMethod==="wallet"?<div className={styles.requestIntro}><strong>钱包可用余额：¥{wallet.recordedBalance.toFixed(2)}</strong><p>{walletReceipt?"已有钱包扣款凭证，确认后恢复原交易，不会重复扣款。":wallet.ok&&wallet.recordedBalance*100>=dialog.record.commerce.price.customerCents?"支付后余额：¥"+(wallet.recordedBalance-dialog.record.commerce.price.customerCents/100).toFixed(2):"钱包余额不足或账本异常，请选择扫码支付。"}</p></div>:<div className={styles.requestIntro}><div className={styles.drawerTabs}><button type="button" aria-pressed={activePaymentMethod==="alipay"} onClick={()=>setPaymentMethod("alipay")}>支付宝</button><button type="button" aria-pressed={activePaymentMethod==="wechat"} onClick={()=>setPaymentMethod("wechat")}>微信支付</button></div><p>扫码支付模拟：当前未接入商户支付接口，不提供可付款二维码。</p></div>}</section>}
       {validDemoPayment(dialog.record)&&<DemoAftercarePanel key={dialog.record.id} organizationId={organizationId} memberId={memberId} source={{kind:"ecology",id:dialog.record.id}} actor="buyer"/>}<p className={styles.demoHint}>本地模拟流程，不代表真实服务商已受理或实际完成交付。</p>
-      <footer className={styles.dialogActions}><button type="button" onClick={()=>setDialog(null)}>关闭</button>{dialog.record.commerce?dialog.record.status==="待支付"?<button type="button" className={styles.primary} disabled={commerceBusy||(paymentMethod==="wallet"&&(!wallet.ok||Math.round(wallet.recordedBalance*100)<dialog.record.commerce.price.customerCents))} onClick={()=>void buyerAction(dialog.record,"pay")}>{paymentMethod==="wallet"?"确认钱包模拟支付":"模拟支付成功"}</button>:dialog.record.status==="待验收"?<button type="button" className={styles.primary} disabled={commerceBusy} onClick={()=>void buyerAction(dialog.record,"accept")}>确认验收（演示）</button>:null:dialog.record.id.startsWith("DEMO-")&&dialog.record.status!=="已完成"?<button type="button" className={styles.primary} disabled={commerceBusy} onClick={()=>void advanceRecord(dialog.record)}>模拟推进至下一阶段</button>:null}</footer>
+      <footer className={styles.dialogActions}><button type="button" onClick={()=>setDialog(null)}>关闭</button>{dialog.record.commerce?dialog.record.status==="待支付"?<button type="button" className={styles.primary} disabled={commerceBusy||(activePaymentMethod==="wallet"&&(!wallet.ok||!walletReceipt&&Math.round(wallet.recordedBalance*100)<dialog.record.commerce.price.customerCents))} onClick={()=>void buyerAction(dialog.record,"pay")}>{activePaymentMethod==="wallet"?"确认钱包模拟支付":"模拟支付成功"}</button>:dialog.record.status==="待验收"?<button type="button" className={styles.primary} disabled={commerceBusy} onClick={()=>void buyerAction(dialog.record,"accept")}>确认验收（演示）</button>:null:dialog.record.id.startsWith("DEMO-")&&dialog.record.status!=="已完成"?<button type="button" className={styles.primary} disabled={commerceBusy} onClick={()=>void advanceRecord(dialog.record)}>模拟推进至下一阶段</button>:null}</footer>
     </AccessibleDialog>}
     {dialog?.kind==="join" && <AccessibleDialog key={"join:"+dialog.tab} title="申请加入 · 入驻资料" onClose={()=>setDialog(null)}>
       <div className={styles.drawerTabs}><button type="button" aria-pressed={dialog.tab==="requirements"} onClick={()=>setDialog({kind:"join",tab:"requirements"})}>申请资料</button><button type="button" aria-pressed={dialog.tab==="preview"} onClick={()=>setDialog({kind:"join",tab:"preview"})}>后续流程</button></div>

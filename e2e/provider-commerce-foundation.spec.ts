@@ -897,6 +897,13 @@ test("order fulfillment reuses the existing store switch dialog, preserves colum
  await expect(filter).toHaveValue("待支付");
  await cards.getByRole("button",{name:/待发货/}).click();
  await expect(row.getByRole("button",{name:"去支付"})).toBeVisible();
+ await row.getByRole("button",{name:"查看详情",exact:true}).click();
+ const orderDetail=page.getByRole("dialog",{name:"订单详情"});
+ await expect(orderDetail.getByText("平台订单状态",{exact:true})).toBeVisible();
+ await expect(orderDetail.getByText("履约状态",{exact:true})).toBeVisible();
+ await expect(orderDetail.locator("dl > div").filter({has:page.getByText("平台订单状态",{exact:true})}).locator("dd")).toHaveText("待发货");
+ await expect(orderDetail.locator("dl > div").filter({has:page.getByText("履约状态",{exact:true})}).locator("dd")).toHaveText("待支付");
+ await orderDetail.getByRole("button",{name:"关闭",exact:true}).first().click();
  await filter.selectOption("待采购");
  await expect(row).toHaveCount(0);
  await expect(cards.getByRole("button",{name:/待发货/})).toHaveAttribute("aria-pressed","true");
@@ -1434,8 +1441,7 @@ test("supplier batch warehouse return shows all SKUs and atomically reserves req
  expect(geometry.width).toBeLessThan(geometry.formWidth/2);
  await submit.click();
  await expect(d.getByRole("heading",{name:"硕米仓库退货记录"})).toBeVisible();
- const records=await page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:demo-warehouse-return-v1:SM-ENT-000001:admin")||"[]").map((r:{skuId:string;quantity:number;status:string})=>({skuId:r.skuId,quantity:r.quantity,status:r.status})));
- expect(records).toEqual([{skuId:"SMYX-001-BK-M",quantity:3,status:"待审核"},{skuId:"SMYX-001-WH-L",quantity:5,status:"待审核"}]);
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:demo-warehouse-return-v1:SM-ENT-000001:admin")||"[]").map((r:{skuId:string;quantity:number;status:string})=>({skuId:r.skuId,quantity:r.quantity,status:r.status})))).toEqual([{skuId:"SMYX-001-BK-M",quantity:3,status:"待审核"},{skuId:"SMYX-001-WH-L",quantity:5,status:"待审核"}]);
  await d.getByRole("button",{name:"新建退货申请"}).click();
  await expect(form.getByLabel("退货数量 SMYX-001-BK-M",{exact:true})).toBeDisabled();
  await expect(form.getByLabel("退货数量 SMYX-001-WH-L",{exact:true})).toBeDisabled();
@@ -1652,10 +1658,10 @@ test("supplier product, aftercare and settlement filters expose attributes witho
  await root.getByLabel("开始日期").fill("2099-01-01");await expect(table.locator("tbody tr")).toHaveCount(0);await expect(cards.getByRole("button",{name:/待我处理/}).locator("strong")).toHaveText("0");
  await root.getByRole("button",{name:"结算管理",exact:true}).click();
  await expect(root.getByLabel("搜索结算记录")).toBeVisible();await expect(root.getByLabel("当前资金汇总")).toBeVisible();await expect(root.getByLabel("履约仓库")).toBeVisible();
- await root.getByLabel("搜索结算记录").fill("NO-SUCH-RECORD-20261206");await expect(table.locator("tbody tr")).toHaveCount(0);await expect(cards.getByRole("button",{name:/待结算/}).locator("strong")).toHaveText("¥0.00");
+ await root.getByLabel("搜索结算记录").fill("NO-SUCH-RECORD-20261206");await expect(table.locator("tbody tr")).toHaveCount(0);await expect(cards.getByRole("button",{name:/待结算/}).locator("strong")).toHaveText("¥0.00");await expect(root.getByRole("button",{name:"导出结算明细",exact:true})).toBeDisabled();
  await root.getByRole("button",{name:"重置",exact:true}).click();await root.getByRole("button",{name:"结算账单",exact:true}).click();await expect(root.getByLabel("开始日期")).toBeVisible();await expect(root.getByLabel("履约仓库")).toHaveCount(0);await expect(root.getByLabel("结算类型")).toHaveCount(0);
  await root.getByRole("button",{name:"结算明细",exact:true}).click();await expect(root.getByLabel("结算类型")).toBeVisible();await root.getByLabel("结算类型").selectOption("dispatch_fee");for(const row of await table.locator("tbody tr").all())await expect(row).toContainText("调货代发费用");
- await root.getByLabel("开始日期").fill("2099-01-01");await expect(table.locator("tbody tr")).toHaveCount(0);await expect(root.getByLabel("当前资金汇总")).toContainText("¥0.00");
+ await root.getByLabel("开始日期").fill("2099-01-01");await expect(table.locator("tbody tr")).toHaveCount(0);await expect(root.getByLabel("当前资金汇总")).toContainText("¥0.00");await expect(root.getByRole("button",{name:"导出结算明细",exact:true})).toBeDisabled();
  await root.getByRole("button",{name:"应收及结算进度",exact:true}).click();await expect(root.getByLabel("开始日期")).toHaveCount(0);await root.getByRole("button",{name:"结算明细",exact:true}).click();await expect(root.getByLabel("开始日期")).toHaveValue("");await expect(root.getByLabel("结算类型")).toHaveValue("");
 });
 

@@ -173,7 +173,7 @@ const lightModules: Array<[string,string]> = [
   ["/workbench",'[class*="metricsDigest"]'],
   ["/workbench/supply",'[class*="supplyCard"]:not([class*="supplyCards"])'],
   ["/workbench/data",'[class*="dataCard"]:not([class*="dataCards"])'],
-  ["/workbench/store-center",'[data-store-center-showcase="home"] [class*="homeIntro"]'],
+  ["/workbench/store-center",'[data-store-center-showcase="home"] [aria-label="核心业务入口"] article'],
   ["/workbench/plans",'[class*="planOverview"]'],
   ["/workbench/account",'[class*="accountOverview"]'],
   ["/workbench/ai",'[class*="aiCards"] article'],
