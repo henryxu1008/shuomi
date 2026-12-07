@@ -129,7 +129,16 @@ test("centered Vuexy layouts at 1440 and 2560 do not overflow or clip key conten
    if(route==="/market"){
      const tops=await page.locator('article[class*="serviceCard"]').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().top));
      expect(tops).toHaveLength(3);
-     expect(Math.abs(tops[1]-tops[0]),"company row alignment at "+width).toBeLessThan(2);expect(tops[2]).toBeGreaterThan(tops[0]);
+     for(const top of tops)expect(Math.abs(top-tops[0]),"all services share one row at "+width).toBeLessThan(2);
+     const grid=page.getByRole("region",{name:"服务列表"});
+     const tracks=await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length);
+     expect(tracks).toBe(4);
+     const firstWidth=await grid.locator("article").first().evaluate(el=>el.getBoundingClientRect().width);
+     await page.getByRole("button",{name:"公司注册 2"}).click();
+     await expect(grid.locator("article")).toHaveCount(2);
+     expect(await grid.locator("article").first().evaluate(el=>el.getBoundingClientRect().width)).toBeCloseTo(firstWidth,0);
+     await page.getByRole("button",{name:"全部服务 3"}).click();
+     await expect(grid.locator("article")).toHaveCount(3);
    }
 
    if(route==="")await page.screenshot({path:"test-results/ecology-home-"+width+".png",fullPage:true});

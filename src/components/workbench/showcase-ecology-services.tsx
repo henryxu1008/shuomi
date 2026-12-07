@@ -379,13 +379,13 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
           <button type="button" onClick={reset}>重置</button><button type="submit" className={styles.primary}>确认</button>
         </form>
       </div>
-      {filteredServices.length ? <section aria-label="服务列表">{["公司注册","商标注册"].filter(c=>filteredServices.some(s=>s.category===c)).map(group=><div key={group} className={styles.categoryGroup}><h2>{group}</h2><div className={styles.serviceGrid}>
-        {filteredServices.filter(s=>s.category===group).map(s => <article key={s.id} className={styles.serviceCard} style={{ "--accent": s.color } as CSSProperties}>
+      {filteredServices.length ? <section className={styles.serviceGrid} aria-label="服务列表">
+        {filteredServices.map(s => <article key={s.id} className={styles.serviceCard} style={{ "--accent": s.color } as CSSProperties}>
           <div className={styles.serviceCardTop}><span className={styles.serviceIcon}><s.Icon size={23} aria-hidden="true" /></span><div><div className={styles.serviceCardTitle}><h2>{s.name}</h2></div><p>{s.description}</p></div></div>
           <div className={styles.points}><strong>服务要点</strong><ul>{s.points.map(point=><li key={point}>{point}</li>)}</ul></div>
            <div className={styles.platformPrice}><small>硕米服务价</small><strong>¥{(s.finalCents!/100).toFixed(2)}</strong></div>
           <button type="button" onClick={()=>{setCommerceError("");setDialog({kind:"service",service:s})}}>查看详情</button>
-        </article>)}</div></div>)}
+        </article>)}
       </section> : <p className={styles.empty}>没有找到匹配的服务，请调整分类或搜索条件。</p>}
       <section className={styles.marketNotes}>
         <article><h2>服务流程</h2><div><span>了解方案</span><span>确认需求</span><span>服务交付</span></div><p>办理与交付进展，可在「我的服务」中查看。</p></article>
