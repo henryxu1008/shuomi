@@ -143,3 +143,34 @@ test("light theme maintains contrast for service points, filters and details",as
  await page.screenshot({path:"test-results/ecology-light-market-1440.png",fullPage:true});
  await page.keyboard.press("Escape");
 });
+
+test("admin configures supplier cost independently without publishing other products or activating payment",async({page,context})=>{
+ await page.goto("/shuomi/admin/#ecosystem/services");
+ const rows=page.locator("#tablearea tbody tr");
+ await expect(rows).toHaveCount(3);
+ const china=rows.filter({hasText:"中国公司注册"});
+ await expect(china).toContainText("¥500.00");
+ await expect(china).toContainText("待配置");
+ await china.getByRole("button",{name:"配置供货价"}).click();
+ const dialog=page.getByRole("dialog");
+ await dialog.getByLabel("供货价（元）").fill("550");
+ await dialog.getByLabel("费用包含范围及交付约定").fill("仅演示服务资料整理，不包含第三方费用");
+ await dialog.getByRole("button",{name:"保存配置"}).click();
+ await expect(dialog.getByRole("alert")).toContainText("不得高于销售价");
+ await dialog.getByLabel("供货价（元）").fill("350");
+ await expect(dialog.locator("#shuomiServiceDifference")).toHaveText("¥150.00");
+ await dialog.getByRole("button",{name:"保存配置"}).click();
+ await expect(dialog).not.toBeVisible();
+ await expect(china).toContainText("¥350.00");
+ await expect(china).toContainText("¥150.00");
+ await page.reload();
+ await expect(china).toContainText("已配置 · 待接入履约");
+ const buyer=await context.newPage();
+ try{
+  await buyer.goto(root+"/market");
+  const cards=buyer.locator('article[class*="serviceCard"]');
+  await expect(cards).toHaveCount(3);
+  await expect(cards.filter({has:buyer.getByRole("heading",{name:"中国公司注册",exact:true})})).toContainText("¥500.00");
+  await expect(cards).not.toContainText("¥350.00");
+ }finally{await buyer.close()}
+});
