@@ -41,7 +41,8 @@ export function buildAdminCommercialProjection(purchases:readonly DemoPurchase[]
  const seed=plansDemoWalletCredit;payment(seed.id,seed.occurredAt,"账户充值",seed.amountCny,seed.amountCny,true);
  for(const p of plansDemoPurchases)payment(p.id,p.at,p.type,p.amountCny,p.quantity,false);
  for(const p of purchases){
-  if(p.status==="模拟充值成功"&&p.type==="账户充值")payment(p.id,p.at,p.type,p.amountCny,p.quantity,true);
+  if(p.status==="模拟收益转入"&&p.type==="收益转入钱包"&&safeId(p.id)&&validTime(p.at))add("billing",p.id,"收益转入 "+p.id,["收益转入钱包",money(p.amountCny),"已转入钱包"],"模拟成功",p.at,"非外部充值，来源凭证："+p.creditSource?.sourceId);
+  else if(p.status==="模拟充值成功"&&p.type==="账户充值")payment(p.id,p.at,p.type,p.amountCny,p.quantity,true);
   else if(p.status==="模拟购买成功"&&p.type!=="账户充值"){
    const q=p.type==="token 积分"?Math.round(p.quantity*plansDemoRates.aiPointsPerCny):p.type==="数据资源"?Math.round(p.quantity/plansDemoRates.dataCnyPerRow):p.quantity;
    payment(p.id,p.at,p.type,p.amountCny,q,false);
@@ -68,9 +69,9 @@ export function buildAdminCommercialProjection(purchases:readonly DemoPurchase[]
  const sum=(items:Record<string,number>)=>Object.values(items).filter(n=>Number.isFinite(n)&&n>=0).reduce((a,b)=>a+b,0);
  if(suite){
   for(const item of suite.withdrawals){
-   if(!safeId(item.id)||!Number.isFinite(item.at)||!Number.isFinite(item.amount)||item.amount<=0||item.status!=="模拟审核通过")continue;
+   if(!safeId(item.id)||!Number.isFinite(item.at)||!Number.isFinite(item.amount)||item.amount<=0||!["模拟审核通过","已转入钱包","提现中","已驳回"].includes(item.status))continue;
    const at=new Date(item.at);if(!Number.isFinite(at.getTime()))continue;
-   add("withdrawal",item.id,"提现 "+item.id,["推广佣金",money(item.amount),"模拟审核通过"],"模拟审核通过",at.toISOString(),"来源：指定演示企业已记录的推广佣金提现；不表示真实打款，不计入充值钱包，不共享收款账户。");
+   add("withdrawal",item.id,"提现 "+item.id,["推广佣金 · "+(item.status==="已转入钱包"?"企业钱包":"收款账户"),money(item.amount),item.status],item.status,at.toISOString(),"来源：指定演示企业推广佣金提现；仅模拟，不代表真实打款。"+(item.reason?" 核对说明："+item.reason:""));
   }
   const resources=[["store","店铺续费期数",gross.renewalPeriods,sum(suite.storeAllocations),countPoolConsumedStorePeriods(stores),"期"],["ai","AI积分",gross.aiPoints,sum(suite.pointAllocations),usage.aiPoints,"积分"],["data","数据额度",gross.dataRows,sum(suite.dataAllocations),usage.dataRows,"条"],["storage","企业存储",gross.storageGiB,sum(suite.allocations),usage.storageBytes/GIB,"GiB"]] as const;
   for(const [id,label,total,allocated,used,unit] of resources){
@@ -89,12 +90,13 @@ export function buildAdminCommercialProjection(purchases:readonly DemoPurchase[]
  // No refund or service settlement source exists. Do not create speculative cash movements.
  add("payment","demo-wallet","演示钱包",["本地模拟","CNY","无外部支付接口"],"仅模拟","","本地演示交易不调用支付渠道、不保存支付密钥、不支持真实退款或结算。");
  const topups=plansDemoFacts.walletTopUpsCny+purchases.filter(p=>p.type==="账户充值"&&p.status==="模拟充值成功").reduce((n,p)=>n+p.amountCny,0);
+ const credits=purchases.filter(p=>p.type==="收益转入钱包"&&p.status==="模拟收益转入").reduce((n,p)=>n+p.amountCny,0);
  const spent=plansDemoFacts.walletSpentCny+purchases.filter(p=>p.type!=="账户充值"&&p.status==="模拟购买成功").reduce((n,p)=>n+p.amountCny,0);
  const wallet=purchases.length?purchases[0].balanceAfter:plansDemoFacts.walletBalanceCny;
  const reconciliation=reconcileDemoPurchases(purchases);
- add("cost","wallet-reconcile","演示钱包对账",["模拟钱包","累计至当前快照",money(wallet)],reconciliation.ok?"对账一致":"对账异常","","累计充值 "+money(topups)+" · 累计支出 "+money(spent)+" · 应有余额 "+money(reconciliation.expectedBalance)+"；"+(reconciliation.ok?"逐笔余额校验一致":reconciliation.issues.length+" 条异常；暂停新增模拟交易"));
+ add("cost","wallet-reconcile","演示钱包对账",["模拟钱包","累计至当前快照",money(wallet)],reconciliation.ok?"对账一致":"对账异常","", "累计充值 "+money(topups)+" · 收益转入 "+money(credits)+" · 累计支出 "+money(spent)+" · 应有余额 "+money(reconciliation.expectedBalance)+"；"+(reconciliation.ok?"逐笔余额校验一致":reconciliation.issues.length+" 条异常；暂停新增模拟交易"));
  add("cost","gross-purchases","模拟购买支出",["资源购买","累计至当前快照",money(spent)],"仅模拟","","不计为平台真实收入、成本或利润；退款和结算未接入。");
- return {schema:1,organizationId:"SM-ENT-000001",memberId:"admin",rows,summary:{wallet,topups,spent,aiUsed:usage.aiPoints,dataUsed:usage.dataRows,storageBytes:usage.storageBytes,reconciled:reconciliation.ok,reconciliationIssues:reconciliation.issues.length}};
+ return {schema:1,organizationId:"SM-ENT-000001",memberId:"admin",rows,summary:{wallet,topups,credits,spent,aiUsed:usage.aiPoints,dataUsed:usage.dataRows,storageBytes:usage.storageBytes,reconciled:reconciliation.ok,reconciliationIssues:reconciliation.issues.length}};
 }
 export function useAdminCommercialProjection(org:string,member:string,revision:string){
  useEffect(()=>{

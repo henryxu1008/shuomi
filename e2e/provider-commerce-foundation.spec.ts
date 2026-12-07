@@ -32,7 +32,8 @@ test("provider commerce allocates platform-responsible refunds without deducting
  expect(settlementPosition({...next,paid:false},"2026-12-11T00:00:00Z",0).availableCents).toBe(0);
 });
 
-test("ecology service access requires approval independently of preferred supplier history",async({page,context})=>{
+for(const destination of ["account","wallet"] as const)test("ecology service access requires approval independently of preferred supplier history · "+destination,async({page,context})=>{
+ test.setTimeout(120000);
  const base="/shuomi/#/workbench";
  await page.goto(base+"/my-supply");
  const nav=page.getByRole("navigation",{name:"工作台导航"});
@@ -164,6 +165,21 @@ test("ecology service access requires approval independently of preferred suppli
    await expect(cards.getByRole("button",{name:/可提现/}).locator("strong")).toHaveText("¥980.00");
    await workspace.getByRole("button",{name:"申请提现",exact:true}).click();
    const wd=workspace.getByRole("dialog",{name:"申请提现"});
+   if(destination==="wallet"){
+    const key="shuomi-showcase-plans-direct-purchases-v1",before=await supplier.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]"),key);
+    await wd.getByRole("radio",{name:/提现到硕米钱包/}).check();
+    await wd.getByRole("button",{name:"确认转入钱包"}).click();
+    await expect(wd).not.toBeVisible();
+    await expect.poll(()=>supplier.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]").filter((r:{creditSource?:{kind:string}})=>r.creditSource?.kind==="ecology").length,key)).toBe(1);
+    const after=await supplier.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]"),key);
+    expect(after).toHaveLength(before.length+1);expect(after[0]).toMatchObject({type:"收益转入钱包",amountCny:980,status:"模拟收益转入",creditSource:{kind:"ecology"}});
+    await expect(settlementAdmin.locator("#tablearea")).toContainText("已模拟到账");
+    await workspace.getByRole("button",{name:"申请提现",exact:true}).click();
+    await wd.getByRole("radio",{name:/提现到硕米钱包/}).check();
+    await expect(wd.getByRole("button",{name:"确认转入钱包"})).toBeDisabled();
+    await wd.getByRole("button",{name:"取消",exact:true}).click();
+    expect(await supplier.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]"),key)).toEqual(after);
+   }else{
    await expect(wd.getByRole("button",{name:"确认申请提现",exact:true})).toBeDisabled();
    await wd.getByRole("button",{name:"前往配置账户",exact:true}).click();
    const payout=workspace.getByRole("dialog",{name:"配置账户"});
@@ -194,6 +210,7 @@ test("ecology service access requires approval independently of preferred suppli
    await settlementAdmin.getByRole("button",{name:"确认模拟到账",exact:true}).click();await settlementAdmin.getByRole("button",{name:"确认记录模拟到账",exact:true}).click();
    await expect(settlementAdmin.locator("#tablearea")).toContainText("已模拟到账");await expect(settlementAdmin.locator("#tablearea")).toContainText("PAYOUT-DEMO-ST-DEMO-");
    await expect(settlementAdmin.getByRole("button",{name:"确认模拟到账",exact:true})).toHaveCount(0);
+   }
    await expect(cards.getByRole("button",{name:/累计已到账/}).locator("strong")).toHaveText("¥980.00");
    await expect(cards.getByRole("button",{name:/提现中/}).locator("strong")).toHaveText("¥0.00");
   }finally{await settlementAdmin.close()}
@@ -621,13 +638,13 @@ test("procurement submit and immediate payment are separate and keep the same pe
  await linkedSale.getByRole("button",{name:"查看采购",exact:true}).click();
  await expect(detail).toBeVisible();
  await expect(page.locator("[data-commerce-dialog-host]")).toHaveCount(1);
- await expect(page.getByRole("dialog",{name:"扫码支付"})).toHaveCount(0);
+ await expect(page.getByRole("dialog",{name:"确认支付"})).toHaveCount(0);
  const before=await read(id1);expect(before.purchaseStatus).toBe("待支付");expect(before.purchasePayment).toBeUndefined();
  await detail.getByRole("button",{name:"去支付",exact:true}).click();
  product=page.getByRole("dialog",{name:"优选商品详情"});
  await expect(product.getByRole("button",{name:"提交采购",exact:true})).toHaveCount(0);
  await product.getByRole("button",{name:"继续支付",exact:true}).click();
- let pay=page.getByRole("dialog",{name:"扫码支付"});
+ let pay=page.getByRole("dialog",{name:"确认支付"});
  await expect(pay).toBeVisible();
  await pay.getByRole("button",{name:"稍后支付",exact:true}).click();
  await expect(detail).toContainText("待支付");
@@ -650,9 +667,19 @@ test("procurement submit and immediate payment are separate and keep the same pe
  await product.getByRole("button",{name:"立即支付",exact:true}).click();
  await expect(pay).toBeVisible();
  const second=await read(id2);expect(second.purchaseStatus).toBe("待支付");
- await pay.getByRole("button",{name:"模拟支付成功",exact:true}).click();
+ const walletKey="shuomi-showcase-plans-direct-purchases-v1";
+ const walletBefore=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]"),walletKey);
+ await pay.getByRole("button",{name:"钱包余额"}).click();
+ await expect(pay).toContainText("企业钱包可用余额");
+ await pay.getByRole("button",{name:"确认钱包支付",exact:true}).click();
  await expect(detail).toContainText("待发货");
- expect((await read(id2)).purchaseId).toBe(second.purchaseId);
+ const paid=await read(id2);expect(paid.purchaseId).toBe(second.purchaseId);expect(paid.purchasePayment.method).toBe("钱包余额");
+ const walletAfter=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]"),walletKey);
+ expect(walletAfter).toHaveLength(walletBefore.length+1);
+ expect(walletAfter[0]).toMatchObject({type:"商品采购",amountCny:paid.purchasePayment.amountCny,procurementSource:{purchaseId:paid.purchaseId,orderId:id2}});
+ await page.reload();
+ expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]"),walletKey)).toEqual(walletAfter);
+ expect((await read(id2)).purchasePayment.method).toBe("钱包余额");
 });
 
 test("delivery refund eligibility is separate from retained paid fees and blocks shipped delivery refunds",async()=>{
@@ -1576,6 +1603,10 @@ test("dispatch fee settlement is idempotent, respects cutoff and carries unpaid 
  expect(()=>b.closeSettlement(book,[],{id:"FEE-2",cutoff:now,now})).toThrow();
 });
 test("dispatch fee config is explicit and pending or rejected orders do not incur fees",async({page,context})=>{
+ // Initialize the shared order fixtures before measuring available inventory;
+ // the async seed must not reserve another unit between the two measurements.
+ await page.goto("/shuomi/#/workbench/store-orders");
+ await expect.poll(()=>page.evaluate(()=>{const rows=JSON.parse(localStorage.getItem("shuomi:demo-orders:SM-ENT-000001:SIM-ADMIN-01")||"[]") as {id:string}[];return rows.some(r=>r.id==="SIM-APPAREL-ORDER-01-002")&&rows.filter(r=>r.id.startsWith("SIM-AFTERCARE-DEMO-")).length===13})).toBe(true);
  await page.goto("/shuomi/#/workbench/my-supply/preferred");
  const root=page.locator("[data-my-supply]");
  await root.getByRole("row").filter({hasText:"SMYX-DEMO-001"}).getByRole("button",{name:"管理",exact:true}).click();

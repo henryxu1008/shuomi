@@ -89,7 +89,7 @@ test("synthetic enterprise uses one tenant across account home, members, roles a
  await expect(suite).toContainText("50,000");
  await expect(suite).toContainText("0.0 GiB");
 });
-test("synthetic referral earnings are attributed to store consumption and manual withdrawals remain usable",async({page})=>{
+test("synthetic referral earnings are attributed to store consumption and manual withdrawals remain usable",async({page,context})=>{
  await page.goto(base+"/referrals");
  const suite=page.locator("[data-account-suite]");
  await expect(suite).toContainText("¥336.00");
@@ -108,16 +108,28 @@ test("synthetic referral earnings are attributed to store consumption and manual
  await configureDemoPayout(account,"TEST-PAYOUT-001");
  await suite.getByRole("button",{name:"申请提现"}).click();
  const withdrawal=suite.getByRole("dialog",{name:"申请提现"});
+ await withdrawal.getByRole("radio",{name:/提现到收款账户/}).check();
  await withdrawal.getByRole("spinbutton",{name:"模拟提现金额"}).fill("120");
- await withdrawal.getByRole("button",{name:"确认提现"}).click();
- await expect(suite).toContainText("模拟审核通过");
+ await withdrawal.getByRole("button",{name:"提交提现申请"}).click();
+ await expect(withdrawal).not.toBeVisible();
+ const pending=suite.getByRole("row").filter({hasText:"¥120.00"}).filter({hasText:"提现中"});
+ await expect(pending).toHaveCount(1);
+ const admin=await context.newPage();try{
+  await admin.goto("/shuomi/admin/#finance/withdrawal");
+  const row=admin.getByRole("row").filter({hasText:"¥120.00"}).filter({hasText:"提现中"});
+  await row.getByRole("button",{name:"去审核"}).click();
+  await admin.locator("#referralReviewNote").fill("确认演示提现");
+  await admin.getByRole("button",{name:"确认模拟到账"}).click();
+  await expect(pending).toHaveCount(0);
+  await expect(suite.getByRole("row").filter({hasText:"¥120.00"})).toContainText("模拟审核通过");
+ }finally{await admin.close()}
  await page.goto(base+"/referrals/earnings");
  await expect(suite).toContainText("已提现（模拟）");
  await page.goto(base);
  await expect(page.locator('[data-commerce-unified="account"]')).toContainText("可提现 ¥236.00");
  await expect(page.locator('[data-commerce-unified="account"]')).toContainText("累计收益 ¥456.00");
  await page.goto(base+"/organization/audit");
- await expect(suite).toContainText("模拟提现并审核通过");
+ await expect(suite).toContainText("演示提现审核：");
 });
 test("three colleagues and thirty invited users keep twenty paid commissions after Figma alignment",async({page})=>{
  await page.goto(base+"/organization/members");
@@ -243,10 +255,10 @@ test("30 attributed visitors 25 registered 20 paid stay consistent across referr
  await suite.getByRole("button",{name:"申请提现"}).click();
  const withdrawal=suite.getByRole("dialog",{name:"申请提现"});
  await withdrawal.getByRole("spinbutton",{name:"模拟提现金额"}).fill("9999");
- await withdrawal.getByRole("button",{name:"确认提现"}).click();
+ await withdrawal.getByRole("button",{name:"确认转入钱包"}).click();
  await expect(withdrawal.getByRole("alert")).toBeVisible();
  await withdrawal.getByRole("spinbutton",{name:"模拟提现金额"}).fill("50");
- await withdrawal.getByRole("button",{name:"确认提现"}).click();
+ await withdrawal.getByRole("button",{name:"确认转入钱包"}).click();
  await expect(suite).toContainText("¥50.00");
  await page.goto(base+"/referrals/earnings");
  await expect(suite).toContainText("已提现（模拟）");
@@ -418,7 +430,16 @@ test("partial withdrawals retain remaining earnings and save independent withdra
  await suite.getByRole("button",{name:"申请提现"}).click();
  dialog=suite.getByRole("dialog",{name:"申请提现"});
  await dialog.getByRole("spinbutton",{name:"模拟提现金额"}).fill("45.50");
- await dialog.getByRole("button",{name:"确认提现"}).click();
+ const walletKey="shuomi-showcase-plans-direct-purchases-v1";
+ const before=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]"),walletKey);
+ await dialog.getByRole("button",{name:"确认转入钱包"}).click();
+ await expect(dialog).not.toBeVisible();
+ await expect(suite.getByRole("row").filter({hasText:"¥45.50"})).toContainText("已转入钱包");
+ const after=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]"),walletKey);
+ expect(after).toHaveLength(before.length+1);
+ expect(after[0]).toMatchObject({type:"收益转入钱包",amountCny:45.5,status:"模拟收益转入",creditSource:{kind:"referral"}});
+ await page.reload();await expect(suite.getByRole("row").filter({hasText:"¥45.50"})).toContainText("已转入钱包");
+ expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]"),walletKey)).toEqual(after);
  await expect(suite).toContainText("¥310.50"); // ¥336 seeded - ¥100 admin demo withdrawals + ¥120 manual - ¥45.50 withdrawn
  await expect(suite).toContainText("¥45.50");
  await page.goto(base+"/referrals/earnings");

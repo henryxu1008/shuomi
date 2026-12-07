@@ -24,6 +24,8 @@ export function buildShowcaseResourceLedger(org:string,purchases:readonly DemoPu
  if(admin){
   if(primary){const c=plansDemoWalletCredit;rows.push([c.occurredAt,"钱包充值","企业钱包",c.description+" · "+c.id,"+"+money(c.amountCny),money(c.amountCny)]);for(const p of plansDemoPurchases)grants(p.id,p.at,p.type,p.quantity,p.amountCny,p.detail);}
   for(const p of [...purchases].reverse()){
+   if(p.type==="商品采购"&&p.status==="模拟购买成功"){rows.push([p.at,"商品采购","企业钱包",p.detail+" · "+p.id,"-"+money(p.amountCny),money(p.balanceAfter)]);continue}
+   if(p.status==="模拟收益转入"&&p.type==="收益转入钱包"){rows.push([p.at,"收益转入钱包","企业钱包",p.detail+" · "+p.id,"+"+money(p.amountCny),money(p.balanceAfter)]);continue}
    if(p.status==="模拟充值成功"&&p.type==="账户充值"){rows.push([p.at,"钱包充值","企业钱包",p.detail+" · "+p.id,"+"+money(p.amountCny),money(p.balanceAfter)]);continue}
    if(p.status!=="模拟购买成功")continue;
    const quantity=p.type==="token 积分"?Math.round(p.quantity*plansDemoRates.aiPointsPerCny):p.type==="数据资源"?Math.round(p.quantity/plansDemoRates.dataCnyPerRow):p.quantity;

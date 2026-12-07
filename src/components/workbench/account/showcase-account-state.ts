@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {showcaseTenant as tenant} from "./showcase-tenant";
+import {commitDemoWalletCredit,demoWalletCredits,DEMO_PURCHASES_EVENT,demoPurchaseKey} from "../showcase-purchases";
 import {resetLegacyAccountDemoOnce} from "./showcase-data-reset";
 import {consoleNavigation, type ConsoleNavNode} from "@/lib/workbench/console-navigation";
 
@@ -9,7 +10,7 @@ export type AccountEvent={id:string;at:number;actor:string;category:string;messa
 export type ReferralItem={id:string;at:number;referred:string;amount:number;status:"已结算"|"已提现";orderId?:string;paidCny?:number;rate?:number};
 export type ReferredCustomer={id:string;name:string;registeredAt:number;walletTopUpCny:number;storeId:string;storeOrderId:string;storeFeeCny:number;walletBalanceCny:number;commissionCny:number;status:"模拟绑定已消费"};
 export type TrackedVisit={id:string;visitedAt:number;source:"推广链接"|"推广码"|"推广二维码";registeredAt?:number;verifiedAt?:number;registeredName?:string};
-export type Withdrawal={id:string;at:number;amount:number;account:string;status:"模拟审核通过"};
+export type Withdrawal={id:string;at:number;amount:number;account:string;status:"模拟审核通过"|"已转入钱包"|"提现中"|"已驳回";reason?:string;resolvedAt?:number};
 // Role permissions in Showcase mirror the actual sidebar. They are local demo
 // settings, not authoritative server authorization grants.
 export const permissionTree:readonly ConsoleNavNode[]=consoleNavigation;
@@ -260,7 +261,7 @@ function seedAdminWithdrawals(state:SuiteState):SuiteState{
 }
 export const initialSuite:SuiteState=seedAdminWithdrawals(initialSuiteBase);
 const valid=(value:unknown):value is SuiteState=>!!value&&typeof value==="object"&&Array.isArray((value as SuiteState).members)&&Array.isArray((value as SuiteState).audit)&&Array.isArray((value as SuiteState).roles)&&Array.isArray((value as SuiteState).referrals)&&Array.isArray((value as SuiteState).withdrawals);
-export function readSuite():SuiteState{resetLegacyAccountDemoOnce();try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(valid(v)){
+function readSuiteBase():SuiteState{resetLegacyAccountDemoOnce();try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(valid(v)){
   const obsolete=new Set<string>(retiredSampleRoles);
   const roles=["管理员",subaccountRole,...(Array.isArray(v.roles)?v.roles:[]).filter((role:string)=>role!=="管理员"&&role!==subaccountRole&&!obsolete.has(role))];
   const allowedRoles=new Set(roles);
@@ -281,8 +282,69 @@ export function readSuite():SuiteState{resetLegacyAccountDemoOnce();try{const v=
   const referrals=[...originalReferrals,...demoReferralEarnings.filter(item=>!referralIds.has(item.id))];
   return seedAdminWithdrawals({...structuredClone(initialSuiteBase),...v,roles,rolePermissions,members,referredCustomers,trackedVisits,referrals,allocations:{...(v.allocations||{})},storeAllocations:{...(v.storeAllocations||{})},pointAllocations:{...(v.pointAllocations||{})},dataAllocations:{...(v.dataAllocations||{})}});
  }}catch{}return structuredClone(initialSuite)}
+/** The wallet credit is the single monetary commit. Reconstruct the exact
+ * debit from the same durable receipt, including after reload or failed UI writes. */
+export function readSuite():SuiteState{
+ let state=readSuiteBase();
+ for(const credit of [...demoWalletCredits(tenant.id,"referral")].reverse()){
+  const id=credit.id;if(state.withdrawals.some(w=>w.id===id))continue;
+  let remaining=Math.round(credit.amountCny*100);
+  const referrals=state.referrals.flatMap(item=>{
+   if(item.status!=="已结算"||remaining<=0)return [item];
+   const cents=Math.round(item.amount*100),taken=Math.min(cents,remaining);remaining-=taken;
+   if(taken===cents)return [{...item,status:"已提现" as const}];
+   return [{...item,id:item.id+"-"+id,amount:taken/100,status:"已提现" as const},{...item,amount:(cents-taken)/100,status:"已结算" as const}];
+  });
+  if(remaining!==0)throw Error("推广收益与钱包划转凭证不一致，请核对账本");
+  state={...state,referrals,withdrawals:[{id,at:Date.parse(credit.at),amount:credit.amountCny,account:"硕米钱包",status:"已转入钱包"},...state.withdrawals],audit:[{id:"AUDIT-"+id,at:Date.parse(credit.at),actor:tenant.admin,category:"提现管理",message:"推广收益转入硕米钱包："+credit.amountCny.toFixed(2)+" 元 · "+id},...state.audit.filter(a=>a.id!=="AUDIT-"+id)]};
+ }
+ return state;
+}
+export const referralWithdrawalLock="shuomi:demo-referral-withdrawal:"+tenant.id;
+export async function transferReferralToWallet(org:string,member:string,cents:number,requestId:string){
+ if(org!==tenant.id||member!=="admin"||!navigator.locks?.request||!Number.isSafeInteger(cents)||cents<=0||!requestId)throw Error("当前账号不可转入企业钱包");
+ return navigator.locks.request(referralWithdrawalLock,()=>commitDemoWalletCredit(org,{kind:"referral",sourceId:requestId},cents,()=>{
+  const fresh=readSuite();
+  if(cents>Math.round(availableEarnings(fresh)*100))throw Error("可提现余额不足或已变化");
+ }));
+}
+export const referralReviewKey="shuomi:demo-referral-review-command-v1";
+export async function requestReferralAccountWithdrawal(org:string,member:string,cents:number,account:string,requestId:string){
+ if(org!==tenant.id||member!=="admin"||!navigator.locks?.request||!Number.isSafeInteger(cents)||cents<=0||!account||!requestId)throw Error("提现申请无效");
+ return navigator.locks.request(referralWithdrawalLock,()=>{
+  const fresh=readSuite(),id="REF-WD-DEMO-"+requestId,existing=fresh.withdrawals.find(w=>w.id===id);
+  if(existing){if(existing.amount!==cents/100||existing.account!==account)throw Error("申请编号冲突");return existing}
+  if(fresh.payoutAccount!==account||cents>Math.round(availableEarnings(fresh)*100))throw Error("收款账户或可提现余额已变化");
+  const row:Withdrawal={id,at:Date.now(),amount:cents/100,account,status:"提现中"};
+  if(!writeSuite(addAudit({...fresh,withdrawals:[row,...fresh.withdrawals]},"提现管理","提交外部账户演示提现："+id)))throw Error("提现申请未保存");
+  return row;
+ });
+}
+async function processReferralReview(){
+ if(!navigator.locks?.request)return;
+ return navigator.locks.request(referralWithdrawalLock,()=>{
+  const raw=localStorage.getItem(referralReviewKey);if(!raw)return;
+  const cmd=JSON.parse(raw);if(cmd?.state!=="pending")return;
+  try{
+   if(typeof cmd.id!=="string"||!cmd.id.startsWith("REF-WD-DEMO-")||!["approve","reject"].includes(cmd.action)||typeof cmd.reason!=="string"||!cmd.reason.trim()||cmd.reason.length>500)throw Error("审核指令无效");
+   const fresh=readSuite(),w=fresh.withdrawals.find(x=>x.id===cmd.id);
+   if(!w||w.status!=="提现中")throw Error("提现申请状态已变化");
+   let remaining=cmd.action==="approve"?Math.round(w.amount*100):0;
+   const referrals=fresh.referrals.flatMap(item=>{
+    if(item.status!=="已结算"||remaining<=0)return [item];
+    const cents=Math.round(item.amount*100),taken=Math.min(cents,remaining);remaining-=taken;
+    if(taken===cents)return [{...item,status:"已提现" as const}];
+    return [{...item,id:item.id+"-"+w.id,amount:taken/100,status:"已提现" as const},{...item,amount:(cents-taken)/100,status:"已结算" as const}];
+   });
+   if(remaining)throw Error("收益余额待核对");
+   const withdrawals=fresh.withdrawals.map(x=>x.id===w.id?{...x,status:cmd.action==="approve"?"模拟审核通过" as const:"已驳回" as const,reason:cmd.reason,resolvedAt:Date.now()}:x);
+   if(!writeSuite(addAudit({...fresh,referrals,withdrawals},"提现管理","演示提现审核："+w.id+" · "+cmd.reason)))throw Error("审核结果未保存");
+   localStorage.setItem(referralReviewKey,JSON.stringify({...cmd,state:"done"}));
+  }catch(e){localStorage.setItem(referralReviewKey,JSON.stringify({...cmd,state:"error",error:e instanceof Error?e.message:"审核失败"}))}
+ });
+}
 export function writeSuite(v:SuiteState):boolean{resetLegacyAccountDemoOnce();try{localStorage.setItem(KEY,JSON.stringify(v));window.dispatchEvent(new Event("shuomi-suite-updated"));return true}catch{return false}}
 export function addAudit(state:SuiteState,category:string,message:string):SuiteState{return {...state,audit:[{id:crypto.randomUUID(),at:Date.now(),actor:tenant.admin,category,message},...state.audit]}}
-export function useShowcaseSuite(){const [state,setState]=useState<SuiteState>(initialSuite);useEffect(()=>{const sync=()=>setState(readSuite());sync();window.addEventListener("shuomi-suite-updated",sync);return()=>window.removeEventListener("shuomi-suite-updated",sync)},[]);const commit=(newState:SuiteState)=>{if(!writeSuite(newState))return false;setState(newState);return true};return {state,commit}}
+export function useShowcaseSuite(){const [state,setState]=useState<SuiteState>(initialSuite);useEffect(()=>{const sync=()=>setState(readSuite());sync();window.addEventListener("shuomi-suite-updated",sync);window.addEventListener(DEMO_PURCHASES_EVENT,sync);const onStorage=(e:StorageEvent)=>{if(e.key===KEY||e.key===demoPurchaseKey(tenant.id))sync();if(e.key===referralReviewKey)void processReferralReview().catch(()=>{})};void processReferralReview().catch(()=>{});window.addEventListener("storage",onStorage);return()=>{window.removeEventListener("shuomi-suite-updated",sync);window.removeEventListener(DEMO_PURCHASES_EVENT,sync);window.removeEventListener("storage",onStorage)}},[]);const commit=(newState:SuiteState)=>{if(!writeSuite(newState))return false;setState(newState);return true};return {state,commit}}
 export const totalEarnings=(state:SuiteState)=>state.referrals.reduce((x,r)=>x+r.amount,0);
-export const availableEarnings=(state:SuiteState)=>state.referrals.filter(r=>r.status==="已结算").reduce((x,r)=>x+r.amount,0);
+export const availableEarnings=(state:SuiteState)=>Math.max(0,Math.round(state.referrals.filter(r=>r.status==="已结算").reduce((x,r)=>x+r.amount,0)*100)-state.withdrawals.filter(w=>w.status==="提现中").reduce((n,w)=>n+Math.round(w.amount*100),0))/100;

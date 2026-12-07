@@ -4,7 +4,7 @@ import {selectedCatalogFixtures,type SelectedCatalogProduct} from "./showcase-se
 import {apparelWarehouse,historicalAftercareWarehouse,validWarehouse,type WarehouseAssignment} from "./provider-demo-warehouse";
 export type PurchaseStatus="待支付"|"待发货"|"运输中"|"已完成"|"已关闭"|"售后中";
 export type PurchaseCost={supplyPrice:number;inspection:number;packing:number;labeling:number;freight:number;quantity:number;country:string;total:number;currency:"CNY"};
-export type PurchasePayment={id:string;method:"微信支付"|"支付宝"|"历史模拟采购";paidAt:string;amountCny:number;status:"模拟支付成功";demo:true};
+export type PurchasePayment={id:string;method:"钱包余额"|"微信支付"|"支付宝"|"历史模拟采购";paidAt:string;amountCny:number;status:"模拟支付成功";demo:true};
 export type ProviderPurchaseSnapshot={schema:1;applicationId:string;productId:string;skuId:string;price:PriceSnapshot;delivery:DemoDeliveryTerms;deliveryCents:number;totalCents:number;ownerMemberId:string;warehouse?:WarehouseAssignment};
 /** Read the immutable order assignment. Compatibility is limited to exact
  * named demo lineage; other historical records stay read-only until confirmed. */
