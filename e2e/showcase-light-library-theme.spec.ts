@@ -727,7 +727,6 @@ const adminCatalogCases = [
  ["data","dataProducts","/data/market","数据市场"],
  ["supply","owned","/supply/official","硕米自营"],
  ["supply","selected","/supply/selected","硕米优选"],
- ["ecosystem","services","/services/market","服务市场"],
 ] as const;
 
 for(const [module,section,route,label] of adminCatalogCases){
@@ -776,3 +775,26 @@ for(const [module,section,route,label] of adminCatalogCases){
   }finally{await admin.close()}
  });
 }
+
+test("platform ecology catalog stays curated even when old release records exist",async({page,context})=>{
+ const admin=await context.newPage();
+ try{
+  await admin.goto("/shuomi/admin/#ecosystem/services");
+  await expect(admin.locator("#tablearea tbody tr")).toHaveCount(3);
+  await expect(admin.locator("#add")).toHaveCount(0);
+  for(const name of ["中国公司注册","美国公司注册","中国商标注册"])await expect(admin.locator("#tablearea tbody tr").filter({hasText:name})).toHaveCount(1);
+  await page.goto("/shuomi/#/workbench/services/market?preview=1");
+  await page.evaluate(()=>{
+   const key="shuomi-admin-public-catalog-v1",state=JSON.parse(localStorage.getItem(key)||'{"schema":1,"entries":[]}');
+   const entry={id:"legacy-eco-v4-regression",section:"services",name:"旧供应商服务",description:"旧服务不应展示",fields:["企业服务","线上","演示"],version:1,updated:new Date().toISOString()};
+   state.entries.push({id:entry.id,section:"services",active:true,current:entry,history:[entry]});
+   localStorage.setItem(key,JSON.stringify(state));
+  });
+  await page.reload();
+  const cards=page.locator('article[class*="serviceCard"]');
+  await expect(cards).toHaveCount(3);
+  await expect(page.getByRole("heading",{name:"旧供应商服务",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"公司注册 2"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"商标注册 1"})).toBeVisible();
+ }finally{await admin.close()}
+});

@@ -111,8 +111,11 @@ test("ecology service access requires approval independently of preferred suppli
   const k="shuomi:eco-demo-requests-v2:SM-ENT-000001:admin",rows=JSON.parse(localStorage.getItem(k)||"[]");
   rows.unshift({id:orderId,service:"供应验收海外仓",serviceId,status:"待支付",progress:"等待模拟支付",updated:"2026-12-07 10:00",action:"去支付",next:"历史服务订单待支付",detail:"验收订单：仓储服务",region:"美国",commerce:{id:orderId,price,paid:false,fulfillment:"pending",eligibleAt:null,openDispute:false,refunds:[]}});
   localStorage.setItem(k,JSON.stringify(rows));
+  window.dispatchEvent(new Event("shuomi:ecology-orders-changed"));
  },{orderId,serviceId:legacy.serviceId,price});
  await page.goto(base+"/services/mine");
+ await page.reload();
+ await expect(page.locator('[class*="recordRow"]').filter({hasText:orderId})).toHaveCount(1);
  await page.locator('[class*="recordRow"]').filter({hasText:orderId}).getByRole("button",{name:"去支付"}).click();
  await expect(dialog).toContainText("待支付");
  const supplier=await context.newPage();
