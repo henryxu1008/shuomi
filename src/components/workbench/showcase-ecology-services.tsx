@@ -446,7 +446,7 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
     </AccessibleDialog>}
     {dialog?.kind==="request" && <AccessibleDialog key={"request:"+dialog.service.id} title="提交服务需求" onClose={()=>setDialog(null)}>
       <div className={styles.requestIntro}><strong>{dialog.service.name}</strong><p>填写业务需求，创建服务申请并在「我的服务」追踪办理进度。</p></div>
-      {dialog.service.finalCents!==undefined&&<div className={styles.requestIntro}><strong>硕米服务价：¥{(dialog.service.finalCents/100).toFixed(2)}</strong><p>硕米统一展示价格；供货方案尚未配置，当前仅提交需求，不收款。</p></div>}
+      {dialog.service.finalCents!==undefined&&<div className={styles.requestIntro}><strong>硕米服务价：¥{(dialog.service.finalCents/100).toFixed(2)}</strong><p>硕米统一展示价格；服务交付及接单流程尚未开通，当前仅提交需求，不收款。</p></div>}
       {commerceError&&<p role="alert">{commerceError}</p>}
       <form className={styles.ecoForm} onSubmit={e=>{e.preventDefault();void createRequest()}}>
         <label>服务地区 *<input required value={requestDraft.region} onChange={e=>setRequestDraft(p=>({...p,region:e.target.value}))} placeholder="例如：美国 / 加利福尼亚"/></label>

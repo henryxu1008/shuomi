@@ -150,21 +150,29 @@ test("admin configures supplier cost independently without publishing other prod
  await expect(rows).toHaveCount(3);
  const china=rows.filter({hasText:"中国公司注册"});
  await expect(china).toContainText("¥500.00");
- await expect(china).toContainText("待配置");
+ for(const [name,sale,difference] of [["中国公司注册","¥500.00","¥150.00"],["美国公司注册","¥800.00","¥450.00"],["中国商标注册","¥600.00","¥250.00"]]){
+  const row=rows.filter({hasText:name});
+  await expect(row).toContainText(sale);
+  await expect(row).toContainText("¥350.00");
+  await expect(row).toContainText(difference);
+  await expect(row).toContainText("供货价已配置 · 待确认交付");
+ }
  await china.getByRole("button",{name:"配置供货价"}).click();
  const dialog=page.getByRole("dialog");
+ await expect(dialog.getByLabel("供货价（元）")).toHaveValue("350");
  await dialog.getByLabel("供货价（元）").fill("550");
  await dialog.getByLabel("费用包含范围及交付约定").fill("仅演示服务资料整理，不包含第三方费用");
  await dialog.getByRole("button",{name:"保存配置"}).click();
  await expect(dialog.getByRole("alert")).toContainText("不得高于销售价");
- await dialog.getByLabel("供货价（元）").fill("350");
- await expect(dialog.locator("#shuomiServiceDifference")).toHaveText("¥150.00");
+ await dialog.getByLabel("供货价（元）").fill("360");
+ await expect(dialog.locator("#shuomiServiceDifference")).toHaveText("¥140.00");
  await dialog.getByRole("button",{name:"保存配置"}).click();
  await expect(dialog).not.toBeVisible();
- await expect(china).toContainText("¥350.00");
- await expect(china).toContainText("¥150.00");
+ await expect(china).toContainText("¥360.00");
+ await expect(china).toContainText("¥140.00");
  await page.reload();
  await expect(china).toContainText("已配置 · 待接入履约");
+ await expect(china).toContainText("¥360.00");
  const buyer=await context.newPage();
  try{
   await buyer.goto(root+"/market");
@@ -172,5 +180,6 @@ test("admin configures supplier cost independently without publishing other prod
   await expect(cards).toHaveCount(3);
   await expect(cards.filter({has:buyer.getByRole("heading",{name:"中国公司注册",exact:true})})).toContainText("¥500.00");
   await expect(cards).not.toContainText("¥350.00");
+  await expect(cards).not.toContainText("¥360.00");
  }finally{await buyer.close()}
 });

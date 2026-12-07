@@ -211,22 +211,28 @@ const shuomiServiceCatalog=[
  {id:"shuomi-us-company",name:"美国公司注册",saleCents:80000},
  {id:"shuomi-cn-trademark",name:"中国商标注册",saleCents:60000}
 ];
-const shuomiServiceTermsKey="shuomi:ecology-platform-service-terms-demo-v1";
+const shuomiServiceTermsKey="shuomi:ecology-platform-service-terms-demo-v2";
+const shuomiServicePreviousTermsKey="shuomi:ecology-platform-service-terms-demo-v1";
+const shuomiServiceDefaultSupplierCents=35000;
 function readShuomiServiceTerms(){
- const raw=localStorage.getItem(shuomiServiceTermsKey);
- if(!raw)return {};
- const v=JSON.parse(raw);
+ const raw=localStorage.getItem(shuomiServiceTermsKey),previous=raw===null;
+ const stored=raw??localStorage.getItem(shuomiServicePreviousTermsKey);
+ const defaults=Object.fromEntries(shuomiServiceCatalog.map(p=>[p.id,{supplierCents:shuomiServiceDefaultSupplierCents,scope:"",updatedAt:"2026-12-07T00:00:00.000Z"}]));
+ if(stored===null)return defaults;
+ const v=JSON.parse(stored);
  if(!v||v.schema!==1||!v.items||typeof v.items!=="object"||Array.isArray(v.items))throw Error("服务配置格式异常，请联系管理员核对");
  for(const [id,item] of Object.entries(v.items)){
   const product=shuomiServiceCatalog.find(x=>x.id===id);
-  if(!product||!item||!Number.isSafeInteger(item.supplierCents)||item.supplierCents<=0||item.supplierCents>product.saleCents||typeof item.scope!=="string"||!item.scope.trim()||item.scope.length>1000||typeof item.updatedAt!=="string"||!Number.isFinite(Date.parse(item.updatedAt)))throw Error("服务配置格式异常，请联系管理员核对");
+  if(!product||!item||!Number.isSafeInteger(item.supplierCents)||item.supplierCents<=0||item.supplierCents>product.saleCents||typeof item.scope!=="string"||item.scope.length>1000||typeof item.updatedAt!=="string"||!Number.isFinite(Date.parse(item.updatedAt)))throw Error("服务配置格式异常，请联系管理员核对");
+  // Apply the newly approved price once, preserving any existing scope and legacy data.
+  defaults[id]={...item,supplierCents:previous?shuomiServiceDefaultSupplierCents:item.supplierCents};
  }
- return v.items;
+ return defaults;
 }
 function shuomiServiceMoney(cents){return "¥"+(cents/100).toFixed(2)}
 function drawShuomiServiceProducts(m){
  let terms={},error="";try{terms=readShuomiServiceTerms()}catch(e){error=e.message}
- $("main").innerHTML='<div class="heading"><div><h1>'+esc(m[1])+'</h1><p class="muted">硕米统一销售产品，供应商审核不自动发布到前台。</p></div><span class="pill">演示数据</span></div><div class="panel"><div class="tabs" role="tablist">'+m[4].map(t=>'<button role="tab" aria-selected="'+(t[0]===active)+'" class="tab '+(t[0]===active?"active":"")+'" data-tab="'+esc(t[0])+'">'+esc(t[1])+'</button>').join("")+'</div><div class="heading"><h2>平台服务产品</h2><span>共 3 项</span></div><p class="muted">供货价与销售价独立记录；毛差价未扣除税费、支付手续费及售后成本。当前仅演示配置，不启动收款或派单。</p><div id="tablearea">'+(error?'<p role="alert">'+esc(error)+'</p>':'<div class="tablewrap"><table><thead><tr><th>服务产品</th><th>用户销售价</th><th>供货价</th><th>硕米毛差价</th><th>配置状态</th><th>操作</th></tr></thead><tbody>'+shuomiServiceCatalog.map(p=>{const t=terms[p.id];return '<tr><td>'+esc(p.name)+'</td><td>'+shuomiServiceMoney(p.saleCents)+'</td><td>'+(t?shuomiServiceMoney(t.supplierCents):"待配置")+'</td><td>'+(t?shuomiServiceMoney(p.saleCents-t.supplierCents):"—")+'</td><td>'+(t?"已配置 · 待接入履约":"待配置")+'</td><td><button type="button" data-shuomi-service="'+esc(p.id)+'">配置供货价</button></td></tr>'}).join("")+'</tbody></table></div>')+'</div></div>';
+ $("main").innerHTML='<div class="heading"><div><h1>'+esc(m[1])+'</h1><p class="muted">硕米统一销售产品，供应商审核不自动发布到前台。</p></div><span class="pill">演示数据</span></div><div class="panel"><div class="tabs" role="tablist">'+m[4].map(t=>'<button role="tab" aria-selected="'+(t[0]===active)+'" class="tab '+(t[0]===active?"active":"")+'" data-tab="'+esc(t[0])+'">'+esc(t[1])+'</button>').join("")+'</div><div class="heading"><h2>平台服务产品</h2><span>共 3 项</span></div><p class="muted">供货价与销售价独立记录；毛差价未扣除税费、支付手续费及售后成本。当前仅演示配置，不启动收款或派单。</p><div id="tablearea">'+(error?'<p role="alert">'+esc(error)+'</p>':'<div class="tablewrap"><table><thead><tr><th>服务产品</th><th>用户销售价</th><th>供货价</th><th>硕米毛差价</th><th>配置状态</th><th>操作</th></tr></thead><tbody>'+shuomiServiceCatalog.map(p=>{const t=terms[p.id];return '<tr><td>'+esc(p.name)+'</td><td>'+shuomiServiceMoney(p.saleCents)+'</td><td>'+(t?shuomiServiceMoney(t.supplierCents):"待配置")+'</td><td>'+(t?shuomiServiceMoney(p.saleCents-t.supplierCents):"—")+'</td><td>'+(t?.scope.trim()?"已配置 · 待接入履约":t?"供货价已配置 · 待确认交付":"待配置")+'</td><td><button type="button" data-shuomi-service="'+esc(p.id)+'">配置供货价</button></td></tr>'}).join("")+'</tbody></table></div>')+'</div></div>';
  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>go(current,b.dataset.tab));
  document.querySelectorAll("[data-shuomi-service]").forEach(b=>b.onclick=()=>editShuomiService(b.dataset.shuomiService));
 }
