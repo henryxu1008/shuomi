@@ -376,7 +376,7 @@ test("V7 scoped ecology order progress reaches admin and private or foreign reco
  const admin=await context.newPage();
  try{
   await page.goto(base+"/services/market");
-  await page.locator("article").filter({has:page.getByRole("heading",{name:"公司注册",exact:true})}).getByRole("button",{name:"查看详情",exact:true}).click();
+  await page.locator("article").filter({has:page.getByRole("heading",{name:"美国公司注册",exact:true})}).getByRole("button",{name:"查看详情",exact:true}).click();
   await page.getByRole("dialog").getByRole("button",{name:"提交需求",exact:true}).click();
   await page.getByLabel("服务地区").fill("美国");
   await page.getByLabel("需求说明").fill("PRIVATE-V7-DETAIL");

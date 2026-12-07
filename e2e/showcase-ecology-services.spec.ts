@@ -17,29 +17,36 @@ test("ecology overview keeps three Figma links, four steps and two guidance card
  }
 });
 
-test("Figma market has four original services, categories and functional search/reset",async({page})=>{
+test("Shuomi market has exactly three curated fixed price services and functional search/reset",async({page})=>{
  await page.goto(root+"/market");
- await expect(page.locator('article[class*="serviceCard"]')).toHaveCount(4);
- for(const title of ["公司注册","商标注册","店铺开通服务","店铺代运营"])await expect(page.locator('article[class*="serviceCard"]').filter({hasText:title})).toBeVisible();
- await page.getByRole("button",{name:"企业服务 2"}).click();
- await expect(page.locator('article[class*="serviceCard"]')).toHaveCount(2);
- await page.getByRole("button",{name:"全部服务 4"}).click();
+ const cards=page.locator('article[class*="serviceCard"]');
+ await expect(cards).toHaveCount(3);
+ for(const [title,price] of [["中国公司注册","¥500.00"],["美国公司注册","¥800.00"],["中国商标注册","¥600.00"]]){
+  const card=cards.filter({has:page.getByRole("heading",{name:title,exact:true})});
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText(price);
+ }
+ await page.getByRole("button",{name:"企业服务 3"}).click();
+ await expect(cards).toHaveCount(3);
+ await page.getByRole("button",{name:"全部服务 3"}).click();
  await page.getByRole("textbox",{name:"搜索服务名称或关键词"}).fill("商标");
  await page.getByRole("button",{name:"确认",exact:true}).click();
  await expect(page.locator('article[class*="serviceCard"]')).toHaveCount(1);
  await expect(page.locator('article[class*="serviceCard"]')).toContainText("商标注册");
  await page.getByRole("button",{name:"重置"}).click();
- await expect(page.locator('article[class*="serviceCard"]')).toHaveCount(4);
+ await expect(page.locator('article[class*="serviceCard"]')).toHaveCount(3);
 });
 
 test("service details and request onboarding save a local demo record and support keyboard close",async({page})=>{
  await page.goto(root+"/market");
- const company=page.locator('article[class*="serviceCard"]').filter({hasText:"公司注册"});
+ const company=page.locator('article[class*="serviceCard"]').filter({has:page.getByRole("heading",{name:"美国公司注册",exact:true})});
  await company.getByRole("button",{name:"查看详情"}).click();
  const modal=page.getByRole("dialog");
  await expect(modal).toContainText("申请资料指导");
  await modal.getByRole("button",{name:"提交需求",exact:true}).click();
  await expect(modal).toContainText("演示申请保存在当前浏览器");
+ await expect(modal).toContainText("硕米服务价：¥800.00");
+ await expect(modal).toContainText("当前仅提交需求，不收款");
  await modal.getByRole("textbox",{name:/服务地区/}).fill("美国");
  await modal.getByRole("textbox",{name:/需求说明/}).fill("公司注册模拟流程验收");
  await modal.getByRole("textbox",{name:/联系人/}).fill("演示用户");
@@ -114,7 +121,7 @@ test("centered Vuexy layouts at 1440 and 2560 do not overflow or clip key conten
    if(width===2560){expect(bounds!.x).toBeGreaterThan(350);expect(width-bounds!.x-bounds!.width).toBeGreaterThan(250);}
    if(route==="/market"){
      const tops=await page.locator('article[class*="serviceCard"]').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().top));
-     expect(tops).toHaveLength(4);
+     expect(tops).toHaveLength(3);
      for(const top of tops) expect(Math.abs(top-tops[0]),"Figma service-card row alignment at "+width).toBeLessThan(2);
    }
 

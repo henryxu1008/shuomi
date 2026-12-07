@@ -1,13 +1,12 @@
 "use client";
 import {submitDemoReview,useDemoReview,simulateDemoReviewDecision,readDemoReview,readDemoReviewHistory,withDemoReviewLock,type DemoReview} from "./admin-demo-review";
-import {makeDemoProviderQuote,readDemoProviderSale,readDemoProviderPrice,providerPricingChanged,providerQuotePrefix} from "./provider-demo-pricing";
+import {makeDemoProviderQuote,readDemoProviderPrice,providerPricingChanged,providerQuotePrefix} from "./provider-demo-pricing";
 import {quoteProviderOrder,type CommerceOrder} from "@/lib/workbench/provider-commerce";
 import {parseDemoCny} from "./provider-demo-pricing";
 import {DemoAftercarePanel} from "./provider-demo-aftercare-panel";
-import {useAdminDemoReleases,type AdminDemoRelease} from "./admin-demo-catalog";
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { BadgeCheck, Building2, ChartNoAxesCombined, CheckCircle2, ClipboardCheck, Clock3, Search, Store, X } from "lucide-react";
+import { BadgeCheck, Building2, CheckCircle2, ClipboardCheck, Clock3, Search, X } from "lucide-react";
 import styles from "./showcase-ecology-services.module.css";
 
 type Service = {
@@ -15,10 +14,9 @@ type Service = {
   points: readonly string[]; color: string; providerNote: string; Icon: typeof Building2; finalCents?:number;offerRevision?:number;
 };
 const services: Service[] = [
-  { id: "company", name: "公司注册", category: "企业服务", description: "协助梳理企业设立所需资料，了解办理事项与申请流程。", points: ["注册方案咨询", "申请资料指导", "办理进度跟进"], color: "#4fd1bd", providerNote: "根据企业注册地区和主体情况确认资料、流程与周期。", Icon: Building2 },
-  { id: "trademark", name: "商标注册", category: "企业服务", description: "围绕品牌保护和注册需求，了解申请准备及办理事项。", points: ["注册前查询", "申请材料整理", "注册进度跟进"], color: "#4fd1bd", providerNote: "按注册国家、类别、商标状态确认方案和交付说明。", Icon: BadgeCheck },
-  { id: "opening", name: "店铺开通服务", category: "店铺服务", description: "协助梳理平台开户入驻准备事项，跟进资料提交与开通流程。", points: ["开通流程指导", "申请资料准备", "开通过程协助"], color: "#62a9ff", providerNote: "以目标平台的资质、国家站点和最新审核规则为准。", Icon: Store },
-  { id: "operation", name: "店铺代运营", category: "店铺服务", description: "围绕日常店铺运营与商品管理，了解可协作的服务内容。", points: ["商品与店铺管理", "日常运营执行", "经营数据分析"], color: "#ad8aff", providerNote: "合作范围、绩效指标、授权权限和服务费用需双方确认。", Icon: ChartNoAxesCombined },
+  { id: "shuomi-cn-company", name: "中国公司注册", category: "企业服务", description: "中国企业设立资料准备及注册申请办理支持。", points: ["注册方案咨询", "申请资料指导", "办理进度跟进"], color: "#4fd1bd", providerNote: "适用于中国公司注册；具体城市、主体条件及包含费用由硕米确认。", Icon: Building2, finalCents:50000 },
+  { id: "shuomi-us-company", name: "美国公司注册", category: "企业服务", description: "美国企业设立资料准备及注册申请办理支持。", points: ["注册方案咨询", "申请资料指导", "办理进度跟进"], color: "#62a9ff", providerNote: "适用于美国公司注册；具体州、主体条件及包含费用由硕米确认。", Icon: Building2, finalCents:80000 },
+  { id: "shuomi-cn-trademark", name: "中国商标注册", category: "企业服务", description: "中国商标申请准备及注册办理支持。", points: ["注册前查询", "申请材料整理", "注册进度跟进"], color: "#ad8aff", providerNote: "适用于中国商标注册；申请类别、数量及包含费用由硕米确认。", Icon: BadgeCheck, finalCents:60000 },
 ];
 
 type ServiceRecord = {
@@ -211,15 +209,8 @@ async function changeBuyerCommercialOrder(org:string,member:string,id:string,ope
 }
 const joinActions:Record<JoinStatus,string>={"待审核":"查看申请进度","待补充资料":"补充申请资料","审核通过":"签署合作协议","已签署":"配置服务","服务待审核":"查看审核进度","已入驻":"管理我的供应"};
 
-function marketplaceServices(org:string,member:string):Service[]{
- const join=readScopedJoin(org,member);if(!join)return services;
- return [...services,...readApprovedEcologyOffers(org,member).map(o=>{
-  const price=readEcologyOfferPrice(org,member,o);
-  return {id:o.id,name:o.name,category:o.category,description:o.description,points:[join.company,"交付周期："+o.duration,price?"服务价：¥"+(price.customerCents/100).toFixed(2)+" / 次":"服务价待平台核定"],color:"#4fd1bd",providerNote:join.region,Icon:Building2,finalCents:price?.customerCents,offerRevision:o.revision};
- })];
-}
-/** Public approved marketplace metadata only. */
-export function readShowcaseEcologyCatalog(){return marketplaceServices("SM-ENT-000001","admin").map(({id,name,category,description})=>({id,name,category,description}));}
+/** Platform-owned customer catalog; provider approvals cannot append public products. */
+export function readShowcaseEcologyCatalog(){return services.map(({id,name,category,description,finalCents})=>({id,name,category,description,finalCents}));}
 
 type DialogState =
   | { kind: "service"; service: Service }
@@ -256,8 +247,6 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
   const isMarket = pathname.endsWith("/market");
   const isMine = pathname.endsWith("/mine");
   const isJoin = pathname.endsWith("/join");
-  const releases=useAdminDemoReleases("services");
-  const [releaseDetail,setReleaseDetail]=useState<AdminDemoRelease|null>(null);
   const [category, setCategory] = useState("全部服务");
   const [status, setStatus] = useState("全部服务");
   const [draftSearch, setDraftSearch] = useState("");
@@ -285,9 +274,7 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
   const [documents,setDocuments]=useState<string[]>([]);
   const [agreement,setAgreement]=useState(false);
   const [offer,setOffer]=useState({name:"",price:"",duration:"",description:""});
-  const [priceRevision,setPriceRevision]=useState(0);
-  useEffect(()=>{const refresh=()=>setPriceRevision(v=>v+1);const storage=(e:StorageEvent)=>{if(!e.key||e.key===ecologyExpansionKey||e.key.startsWith("shuomi:provider-pricing-demo-v1:"))refresh()};window.addEventListener("storage",storage);window.addEventListener(providerPricingChanged,refresh);window.addEventListener(ecologyProviderChanged,refresh);return()=>{window.removeEventListener("storage",storage);window.removeEventListener(providerPricingChanged,refresh);window.removeEventListener(ecologyProviderChanged,refresh)}},[]);
-  const marketServices=useMemo(()=>marketplaceServices(organizationId,memberId),[joinRecord,organizationId,memberId,priceRevision]);
+  const marketServices=services;
   const [showExamples,setShowExamples]=useState(true);
   const allRecords=useMemo(()=>[...extraRecords,...(showExamples?records:[])],[extraRecords,showExamples]);
   const saveJoin=(next:JoinRecord)=>{try{localStorage.setItem(joinKey,JSON.stringify(next));setJoinRecord(next);window.dispatchEvent(new Event(ecologyProviderChanged))}catch{setJoinError("保存失败，请检查浏览器存储权限")}};
@@ -297,11 +284,11 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
     try{
      const record=await ecoLocked(organizationId,memberId,()=>{
       const now=new Date(),id="DEMO-"+crypto.randomUUID();
-      const ownOffer=readApprovedEcologyOffers(organizationId,memberId).find(o=>o.id===selected.id);
-      const price=ownOffer?readEcologyOfferPrice(organizationId,memberId,ownOffer):null;
-      if(!services.some(s=>s.id===selected.id)&&(!ownOffer||!price||price.customerCents!==selected.finalCents||ownOffer.revision!==selected.offerRevision))throw Error("服务尚未核价或价格已变化，请返回市场重新确认");
-      const status:ServiceRecord["status"]=price?"待支付":"待确认";
-      const row:ServiceRecord={id,service:selected.name,serviceId:selected.id,status,progress:stageLabel(status),updated:now.toLocaleString("sv-SE").slice(0,16),action:price?"去支付":"查看进度",next:price?"已锁定本次服务价，模拟付款后由服务商处理。":"需求已保存，等待演示确认。",detail:draft.details,contact:draft.contactName+" · "+draft.contactWay,region:draft.region,...(price?{commerce:{id,price,paid:false,fulfillment:"pending" as const,eligibleAt:null,openDispute:false,refunds:[]}}:{})};
+      const product=services.find(v=>v.id===selected.id);
+      if(!product||product.finalCents!==selected.finalCents)throw Error("服务或价格已变化，请返回市场重新确认");
+      // An approved supplier price is required before accepting any payment.
+      const status:ServiceRecord["status"]="待确认";
+      const row:ServiceRecord={id,service:product.name,serviceId:product.id,status,progress:stageLabel(status),updated:now.toLocaleString("sv-SE").slice(0,16),action:"查看进度",next:"需求已提交硕米，供货方案及费用范围待确认；暂未收款。",detail:draft.details,contact:draft.contactName+" · "+draft.contactWay,region:draft.region};
       writeEcoRows(organizationId,memberId,[row,...readScopedEcoOrders(organizationId,memberId)]);return row;
      });
      setRequestDraft({region:"",details:"",contactName:"",contactWay:""});setDialog({kind:"record",record});go("/mine");
@@ -331,7 +318,6 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
   const filteredServices = useMemo(() => marketServices.filter(s =>
     (category === "全部服务" || category === s.category) &&
     [s.name, s.description, s.category, ...s.points].join(" ").toLowerCase().includes(search.trim().toLowerCase())), [category, search, marketServices]);
-  const visibleReleases=releases.filter(item=>(category==="全部服务"||category===item.fields[0])&&(item.name+" "+item.description+" "+item.fields.join(" ")).toLowerCase().includes(search.trim().toLowerCase()));
   const filteredRecords = useMemo(() => allRecords.filter(r =>
     (status === "全部服务" || r.status === status) &&
     (serviceType === "全部类型" || r.service === serviceType) &&
@@ -346,9 +332,9 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
       <Header section="总览" title="连接专业服务资源，补齐跨境经营关键环节" description="连接企业设立、品牌保护和店铺运营等专业服务资源，支持需求对接、交付跟进与统一管理。" />
       <section className={styles.homeCards} aria-label="生态服务入口">
         {[
-          ["服务市场", "汇集企业设立、品牌保护与店铺运营服务，可查看服务范围、办理周期及费用说明。", "专业服务", "浏览服务市场", "/market", "#62a9ff"],
+          ["服务市场", "提供硕米统一定价的企业设立与品牌保护服务，可查看服务范围、办理周期及费用说明。", "专业服务", "浏览服务市场", "/market", "#62a9ff"],
           ["我的服务", "集中管理已提交和正在交付的服务需求，及时查看确认进度、交付节点及售后状态。", "需求管理", "查看我的服务", "/mine", "#4fd1bd"],
-          ["申请加入", "面向具备专业能力的机构与服务团队，了解入驻条件，申请审核并发布服务。", "生态合作", "了解入驻要求", "/join", "#ad8aff"],
+          ["申请加入", "面向具备专业能力的机构与服务团队，了解入驻条件，申请服务供货资格。", "生态合作", "了解入驻要求", "/join", "#ad8aff"],
         ].map(([title, body, tag, button, route, color]) => <article key={title} className={styles.homeCard} style={{ "--accent": color } as CSSProperties}>
           <div className={styles.cardHead}><h2>{title}</h2><span>{tag}</span></div><p>{body}</p><button type="button" onClick={() => go(route)}>{button}</button>
         </article>)}
@@ -357,38 +343,38 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
         <div className={styles.howtoGrid}>{[
           ["01", "查找服务", "按企业设立、品牌保护与店铺运营等业务场景筛选适合的服务，核对服务内容与适用地区。"],
           ["02", "了解方案", "了解服务范围、办理周期与费用，对关键交付条件进行确认，避免后续理解偏差。"],
-          ["03", "提交需求", "填写业务目标、地区及具体要求，确认联系方式和需求范围，由服务方进一步评估方案。"],
-          ["04", "跟进交付", "在「我的服务」查看办理阶段，跟进交付成果及待确认事项，必要时联系服务方。"],
+          ["03", "提交需求", "填写业务目标、地区及具体要求，确认联系方式和需求范围，由硕米进一步确认方案。"],
+          ["04", "跟进交付", "在「我的服务」查看办理阶段，跟进交付成果及待确认事项，必要时联系硕米。"],
         ].map(([n, name, desc], i) => <article data-step={i} key={n}><b>{n}</b><h3>{name}</h3><p>{desc}</p></article>)}</div>
       </section>
       <section className={styles.homeNotes}>
-        <article><small>服务管理</small><h3>在哪里查看进度</h3><p>进入「我的服务」后，可按服务状态跟进确认事项、办理节点及交付结果，必要时与服务方核对。</p></article>
+        <article><small>服务管理</small><h3>在哪里查看进度</h3><p>进入「我的服务」后，可按服务状态跟进确认事项、办理节点及交付结果，必要时与硕米核对。</p></article>
         <article><small>费用与资质</small><h3>服务信息如何确认</h3><p>申请前重点核对服务范围、报价与办理周期，并确认机构资质、资料要求和交付方式。</p></article>
       </section>
     </>}
 
     {isMarket && <>
-      <Header section="服务市场" title="服务市场" description="围绕企业设立、品牌保护、店铺开通和日常运营，提供专业服务支持。" />
+      <Header section="服务市场" title="服务市场" description="硕米统一定价、统一服务，提供企业注册与品牌保护服务。" />
       <div className={styles.marketControls}>
         <div className={styles.segmentRow}><div><strong>服务分类</strong><small>按业务类型筛选专业服务</small></div>
-          <div className={styles.segments}>{["全部服务",...new Set(["企业服务","店铺服务",...releases.map(x=>x.fields[0]).filter(Boolean)])].map(v=>[v,v+" "+(marketServices.filter(s=>v==="全部服务"||s.category===v).length+releases.filter(x=>v==="全部服务"||x.fields[0]===v).length)]).map(([value,label])=><button type="button" key={value} aria-pressed={category===value} onClick={()=>setCategory(value)}>{label}</button>)}</div>
+          <div className={styles.segments}>{["全部服务",...new Set(marketServices.map(s=>s.category))].map(v=>[v,v+" "+marketServices.filter(s=>v==="全部服务"||s.category===v).length]).map(([value,label])=><button type="button" key={value} aria-pressed={category===value} onClick={()=>setCategory(value)}>{label}</button>)}</div>
         </div>
         <form className={styles.filterBar} onSubmit={e=>{e.preventDefault();setSearch(draftSearch);}}>
           <label className={styles.searchBox}><Search size={16} aria-hidden="true" /><input aria-label="搜索服务名称或关键词" placeholder="搜索服务名称或关键词" value={draftSearch} onChange={e=>setDraftSearch(e.target.value)}/></label>
           <button type="button" onClick={reset}>重置</button><button type="submit" className={styles.primary}>确认</button>
         </form>
       </div>
-      {filteredServices.length||visibleReleases.length ? <section className={styles.serviceGrid} aria-label="服务列表">
-        {visibleReleases.map(item=><article key={"admin:"+item.id} className={styles.serviceCard} style={{"--accent":"#7367f0"} as CSSProperties}><div className={styles.serviceCardTop}><span className={styles.serviceIcon}><Building2 size={23} aria-hidden="true"/></span><div><div className={styles.serviceCardTitle}><h2>{item.name}</h2></div><p>{item.description}</p></div></div><div className={styles.points}><strong>目录已发布 · V{item.version}</strong><ul>{item.fields.filter(Boolean).map((point,i)=><li key={i}>{point}</li>)}</ul></div><button type="button" onClick={()=>setReleaseDetail(item)}>查看详情</button></article>)}
+      {filteredServices.length ? <section className={styles.serviceGrid} aria-label="服务列表">
         {filteredServices.map(s => <article key={s.id} className={styles.serviceCard} style={{ "--accent": s.color } as CSSProperties}>
           <div className={styles.serviceCardTop}><span className={styles.serviceIcon}><s.Icon size={23} aria-hidden="true" /></span><div><div className={styles.serviceCardTitle}><h2>{s.name}</h2></div><p>{s.description}</p></div></div>
           <div className={styles.points}><strong>服务要点</strong><ul>{s.points.map(point=><li key={point}>{point}</li>)}</ul></div>
+           <div className={styles.platformPrice}><small>硕米服务价</small><strong>¥{(s.finalCents!/100).toFixed(2)}</strong></div>
           <button type="button" onClick={()=>{setCommerceError("");setDialog({kind:"service",service:s})}}>查看详情</button>
         </article>)}
       </section> : <p className={styles.empty}>没有找到匹配的服务，请调整分类或搜索条件。</p>}
       <section className={styles.marketNotes}>
         <article><h2>服务流程</h2><div><span>了解方案</span><span>确认需求</span><span>服务交付</span></div><p>办理与交付进展，可在「我的服务」中查看。</p></article>
-        <article><h2>服务说明</h2><div><span>服务范围</span><span>费用标准</span><span>办理周期</span></div><p>服务地区、适用条件及报价由服务方确认；具体以方案为准。</p></article>
+        <article><h2>服务说明</h2><div><span>服务范围</span><span>费用标准</span><span>办理周期</span></div><p>硕米统一定价、承接需求与交付；具体办理条件及费用范围由硕米确认。</p></article>
       </section>
     </>}
 
@@ -399,7 +385,7 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
       </section>
       <form className={styles.filterBar} onSubmit={e=>{e.preventDefault();setSearch(draftSearch);}}>
         <label className={styles.searchBox}><Search size={16} aria-hidden="true"/><input aria-label="搜索服务名称或服务编号" placeholder="搜索服务名称或服务编号" value={draftSearch} onChange={e=>setDraftSearch(e.target.value)}/></label>
-        <select aria-label="服务类型" value={serviceType} onChange={e=>setServiceType(e.target.value)}>{["全部类型",...marketServices.map(s=>s.name)].map(x=><option key={x}>{x}</option>)}</select>
+        <select aria-label="服务类型" value={serviceType} onChange={e=>setServiceType(e.target.value)}>{["全部类型",...new Set([...marketServices.map(s=>s.name),...allRecords.map(r=>r.service)])].map(x=><option key={x}>{x}</option>)}</select>
         <select aria-label="更新时间" value={order} onChange={e=>setOrder(e.target.value)}><option>更新时间</option><option>最近更新</option><option>最早更新</option></select>
         <button type="button" onClick={reset}>重置</button><button type="submit" className={styles.primary}>确定</button>
       </form>
@@ -442,7 +428,6 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
       </section>
     </>}
 
-    {releaseDetail&&<AccessibleDialog key={"admin-service:"+releaseDetail.id} title={releaseDetail.name+" · V"+releaseDetail.version} onClose={()=>setReleaseDetail(null)}><div className={styles.serviceDetailPanel}><h3>服务介绍</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{releaseDetail.description}</p></div><div className={styles.serviceDetailPanel}><h3>服务范围</h3><ul className={styles.dialogList}>{["服务分类","交付方式","服务范围"].map((label,i)=><li key={label}>{label}：{releaseDetail.fields[i]||"待确认"}</li>)}</ul></div><p className={styles.disclaimer}>平台发布目录 · 本地演示。尚未绑定审核通过的服务商、报价及交付条件，不可直接提交订单。</p><footer className={styles.dialogActions}><button type="button" onClick={()=>setReleaseDetail(null)}>关闭</button></footer></AccessibleDialog>}
     {dialog?.kind==="service" && <AccessibleDialog key={"service:"+dialog.service.id} title={dialog.service.name+" · 服务详情"} onClose={()=>setDialog(null)}>
       <div className={styles.serviceDetailLead}>
         <span className={styles.serviceDetailIcon} style={{"--service-accent":dialog.service.color} as CSSProperties}><dialog.service.Icon size={27} aria-hidden="true"/></span>
@@ -456,17 +441,17 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
           <section className={styles.serviceDetailPanel}><h3>办理周期与费用</h3><p>{dialog.service.finalCents!==undefined?"平台服务价：¥"+(dialog.service.finalCents/100).toFixed(2)+" / 次":"办理周期及服务费用由服务方根据具体需求评估，并在双方确认方案后提供。"}</p></section>
         </div>
       </div>
-      <p className={styles.disclaimer}>服务信息为演示介绍，具体服务范围、资质、报价及交付条件以服务方正式确认为准。</p>
+      <p className={styles.disclaimer}>服务信息为本地演示，具体服务范围、费用包含项、办理条件及交付周期由硕米确认。</p>
       <footer className={styles.dialogActions}><button type="button" onClick={()=>setDialog(null)}>关闭</button><button type="button" className={styles.primary} disabled={!services.some(s=>s.id===dialog.service.id)&&dialog.service.finalCents===undefined} onClick={()=>setDialog({kind:"request",service:dialog.service})}>提交需求</button></footer>
     </AccessibleDialog>}
     {dialog?.kind==="request" && <AccessibleDialog key={"request:"+dialog.service.id} title="提交服务需求" onClose={()=>setDialog(null)}>
       <div className={styles.requestIntro}><strong>{dialog.service.name}</strong><p>填写业务需求，创建服务申请并在「我的服务」追踪办理进度。</p></div>
-      {dialog.service.finalCents!==undefined&&<div className={styles.requestIntro}><strong>本次服务应付：¥{(dialog.service.finalCents/100).toFixed(2)}</strong><p>提交后锁定报价，模拟付款后进入供应商待办。</p></div>}
+      {dialog.service.finalCents!==undefined&&<div className={styles.requestIntro}><strong>硕米服务价：¥{(dialog.service.finalCents/100).toFixed(2)}</strong><p>硕米统一展示价格；供货方案尚未配置，当前仅提交需求，不收款。</p></div>}
       {commerceError&&<p role="alert">{commerceError}</p>}
       <form className={styles.ecoForm} onSubmit={e=>{e.preventDefault();void createRequest()}}>
         <label>服务地区 *<input required value={requestDraft.region} onChange={e=>setRequestDraft(p=>({...p,region:e.target.value}))} placeholder="例如：美国 / 加利福尼亚"/></label>
         <label>需求说明 *<textarea required rows={4} value={requestDraft.details} onChange={e=>setRequestDraft(p=>({...p,details:e.target.value}))} placeholder="说明业务目标、当前情况及希望交付的成果"/></label>
-        <div className={styles.ecoFormRow}><label>联系人 *<input required value={requestDraft.contactName} onChange={e=>setRequestDraft(p=>({...p,contactName:e.target.value}))} placeholder="联系人姓名"/></label><label>联系方式 *<input required value={requestDraft.contactWay} onChange={e=>setRequestDraft(p=>({...p,contactWay:e.target.value}))} placeholder="邮箱、手机或微信"/></label></div>
+        <div className={styles.ecoFormRow}><label>联系人 *<input required value={requestDraft.contactName} onChange={e=>setRequestDraft(p=>({...p,contactName:e.target.value}))} placeholder="联系人姓名"/></label><label>联系方式 *<input required value={requestDraft.contactWay} onChange={e=>setRequestDraft(p=>({...p,contactWay:e.target.value}))} placeholder="仅供硕米联系，不向供应商公开"/></label></div>
         <p className={styles.demoHint}>演示申请保存在当前浏览器，不会向实际服务商发送信息或产生费用。</p>
         <footer className={styles.dialogActions}><button type="button" onClick={()=>setDialog({kind:"service",service:dialog.service})}>返回详情</button><button type="submit" className={styles.primary} disabled={commerceBusy}>确认提交需求</button></footer>
       </form>
