@@ -22,15 +22,20 @@ test("Figma payout actions show configuration and withdrawal, with saved account
  await expect(suite).toContainText("微信 · AD******UT");
  await suite.getByRole("button",{name:"申请提现"}).click();
  const dialog=suite.getByRole("dialog",{name:"申请提现"});
+ await dialog.getByRole("radio",{name:/提现到收款账户/}).check();
  await dialog.getByRole("spinbutton",{name:"模拟提现金额"}).fill("999999");
- await dialog.getByRole("button",{name:"确认提现"}).click();
+ await dialog.getByRole("button",{name:"提交提现申请",exact:true}).click();
  await expect(dialog.getByRole("alert")).toContainText("不超过可提现余额");
  await dialog.getByRole("spinbutton",{name:"模拟提现金额"}).fill("10");
- await dialog.getByRole("button",{name:"确认提现"}).click();
- await expect(suite).toContainText("¥10.00");
+ await dialog.getByRole("button",{name:"提交提现申请",exact:true}).click();
+ await expect(dialog).not.toBeVisible();
+ const record=suite.getByRole("row").filter({hasText:"¥10.00"}).filter({hasText:"微信 · AD******UT"});
+ await expect(record).toHaveCount(1);
+ await expect(record).toContainText("提现中");
  await page.reload();
  await expect(suite).toContainText("微信 · AD******UT");
- await expect(suite).toContainText("¥10.00");
+ await expect(record).toContainText("提现中");
+ await expect(record).toHaveCount(1);
 });
 
 test("Figma account configuration supports bank, Alipay and default account switching",async({page})=>{
