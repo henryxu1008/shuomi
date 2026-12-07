@@ -65,10 +65,6 @@
 .page .workbenchActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.page .workbenchActions>button{min-height:48px;text-align:left;background:var(--st-surface)}@media(max-width:440px){.page .workbenchActions{grid-template-columns:1fr}}
 
 /* Store Center home: Figma 1220:359 information architecture with approved Vuexy colors. */
-.page .homeIntro{padding:20px 24px;display:grid;gap:7px;border:1px solid var(--st-line);border-radius:10px;background:var(--st-bg)}
-.page .homeIntro .eyebrow{font-size:13px;color:var(--st-muted);margin:0}
-.page .homeIntro h2{font-size:clamp(20px,1.65vw,25px);font-weight:700;line-height:1.35;margin:0;padding-left:12px;border-left:3px solid var(--st-accent)}
-.page .homeIntro>p:last-child{font-size:14px;color:var(--st-muted);margin:0;line-height:1.6}
 .page .homeSection{display:grid;gap:13px;min-width:0}
 .page .homeSection>header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .page .homeSection>header h2,.page .noteCard h2{font-size:18px;font-weight:700;line-height:1.35;margin:0}
@@ -96,7 +92,7 @@
 .page .noteItems span{font-size:13px;color:var(--st-muted);text-align:right}
 @media(max-width:1200px){.page .homeSection .entries{grid-template-columns:repeat(2,minmax(0,1fr))}.page .homeSection .steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.page .homeNotes{grid-template-columns:1fr}.page .homeSection .steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:480px){.page .homeSection .entries,.page .homeSection .steps{grid-template-columns:1fr}.page .homeIntro{padding:18px}.page .noteItems>div{align-items:flex-start;flex-direction:column;gap:4px}.page .noteItems span{text-align:left}}
+@media(max-width:480px){.page .homeSection .entries,.page .homeSection .steps{grid-template-columns:1fr}.page .noteItems>div{align-items:flex-start;flex-direction:column;gap:4px}.page .noteItems span{text-align:left}}
 
 /* Figma My Stores: five contextual detail sections and working local group management. */
 .page .wideDialog{width:min(760px,100%)}
@@ -478,12 +474,12 @@
   --st-card-outline:#e1e8f0;
   --st-muted:#587078;
 }
-.page :is(.header,.homeIntro,.panel,.noteCard,.entries article,.metrics>div,.metrics>article,.storeMetrics button,.storeCard,.storeRow,.filters,.empty,.steps article){
+.page :is(.header,.panel,.noteCard,.entries article,.metrics>div,.metrics>article,.storeMetrics button,.storeCard,.storeRow,.filters,.empty,.steps article){
   border-color:var(--st-card-outline);
   border-radius:var(--st-radius);
   box-shadow:var(--st-premium-shadow);
 }
-.page :is(.header,.homeIntro,.panel,.noteCard,.entries article,.metrics>div,.metrics>article,.storeMetrics button,.filters){
+.page :is(.header,.panel,.noteCard,.entries article,.metrics>div,.metrics>article,.storeMetrics button,.filters){
   background:var(--st-bg);
 }
 .page :is(.storeRow,.steps article,.storeCard){background:var(--st-surface)}
@@ -496,12 +492,12 @@
     box-shadow:var(--st-premium-hover);
   }
 }
-.page :is(.header h1,.homeIntro h2,.panel h2,.homeSection>header h2,.dialog>header h2){
+.page :is(.header h1,.panel h2,.homeSection>header h2,.dialog>header h2){
   border-left:3px solid var(--st-accent);
   color:var(--st-text);
   font-weight:700;
 }
-.page :is(.header p,.homeIntro>p,.panel>header p,.homeSection>header p,.hint,.disclaimer){color:var(--st-muted)}
+.page :is(.header p,.panel>header p,.homeSection>header p,.hint,.disclaimer){color:var(--st-muted)}
 .page :is(.filters input,.filters select,.dialog input,.dialog select,.ipFormGrid input,.moveGroupLabel select){
   background:var(--st-control);
   color:var(--st-text);
@@ -561,7 +557,7 @@
   --st-bg:#fff;
   --st-control:#fff;
 }
-.page :is(.header,.homeIntro,.panel,.filters,.notice,.dialog){
+.page :is(.header,.panel,.filters,.notice,.dialog){
   background:var(--st-bg);
   border-color:var(--st-line);
   color:var(--st-text);

@@ -86,6 +86,11 @@ async function createDemo(page:any,name="Figma店铺"){
 test("Figma store center preserves new listing submenu and clean independent data",async({page})=>{
  await page.goto(root+"/store-center");
  const area=page.locator('[data-store-center-showcase="home"]');
+ await expect(area.getByRole("heading",{name:"店铺中心",exact:true,level:1})).toHaveCount(1);
+ await expect(area.getByRole("region",{name:"店铺中心介绍"})).toHaveCount(0);
+ await expect(area.getByText("统一管理店铺、刊登、商品与订单，让经营链路更清晰",{exact:true})).toHaveCount(0);
+ await expect(area.getByRole("region",{name:"核心业务入口"})).toBeVisible();
+ await expect(area.getByRole("region",{name:"店铺业务流程"})).toBeVisible();
  for(const title of ["我的店铺","刊登管理","店铺商品","订单管理"])await expect(area.getByRole("heading",{name:title,exact:true})).toBeVisible();
  await area.getByRole("button",{name:"管理我的店铺"}).click();
  await expect(page.locator('[data-store-center-showcase="stores"]').getByRole("heading",{name:"尚未绑定店铺"})).toBeVisible();
