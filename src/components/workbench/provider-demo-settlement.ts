@@ -13,10 +13,11 @@ type Scope={organizationId:string;memberId:string};
 const allowed=(s:Scope)=>s.organizationId==="SM-ENT-000001"&&s.memberId==="admin";
 const kinds=["preferred","ecology"] as const;
 type Terms={days:number;note:string;at:string};
-type Command={id:string;kind:ProviderKind;type:"terms";days:number;note:string}|{id:string;kind:ProviderKind;type:"close";cutoff:string}|{id:string;kind:ProviderKind;type:"confirm_receipt";statementId:string};
+type Command={id:string;kind:ProviderKind;type:"terms";days:number;note:string}|{id:string;kind:ProviderKind;type:"close";cutoff:string}|{id:string;kind:ProviderKind;type:"confirm_receipt";statementId:string}|{id:string;kind:ProviderKind;type:"reject_withdrawal";withdrawalId:string;reason:string};
 type Position={orderId:string;eligibleAt:string|null;availableCents:number;bookedCents:number;heldCents?:number;netCents?:number;originalCents?:number;reason?:string};
 export type DemoSettlementReceipt={statementId:string;reference:string;amountCents:number;at:string};
-type Ledger={schema:1;terms:Partial<Record<ProviderKind,Terms>>;books:Record<ProviderKind,SettlementBook>;positions:Record<ProviderKind,Position[]>;receipts?:Partial<Record<ProviderKind,DemoSettlementReceipt[]>>;command?:Command;error?:string};
+export type DemoWithdrawal={id:string;statementId:string;amountCents:number;accountId:string;accountLabel:string;at:string;status:"pending"|"rejected"|"paid";resolvedAt?:string;reason?:string};
+type Ledger={schema:1;withdrawals?:Partial<Record<ProviderKind,DemoWithdrawal[]>>;terms:Partial<Record<ProviderKind,Terms>>;books:Record<ProviderKind,SettlementBook>;positions:Record<ProviderKind,Position[]>;receipts?:Partial<Record<ProviderKind,DemoSettlementReceipt[]>>;command?:Command;error?:string};
 const blank=():Ledger=>({schema:1,terms:{},books:{preferred:emptySettlementBook("SM-ENT-000001","preferred","CNY"),ecology:emptySettlementBook("SM-ENT-000001","ecology","CNY")},positions:{preferred:[],ecology:[]}});
 function read():Ledger{
  const raw=localStorage.getItem(settlementKey);if(!raw)return blank();
@@ -25,6 +26,10 @@ function read():Ledger{
  for(const kind of kinds){
   const receipts=v.receipts?.[kind]??[],book=v.books[kind];
   if(!Array.isArray(receipts)||new Set(receipts.map(r=>r.statementId)).size!==receipts.length||receipts.some(r=>!r||r.reference!=="PAYOUT-DEMO-"+r.statementId||!Number.isFinite(Date.parse(r.at))||!book.statements.some(s=>s.id===r.statementId&&s.payableCents>0&&s.payableCents===r.amountCents)))throw Error("结算到账凭证异常");
+  const requests=v.withdrawals?.[kind]??[];
+  if(!Array.isArray(requests)||new Set(requests.map(w=>w?.id)).size!==requests.length||requests.some(w=>!w||typeof w.id!=="string"||!w.id||typeof w.accountId!=="string"||!w.accountId||typeof w.accountLabel!=="string"||!w.accountLabel.includes("*")||!Number.isFinite(Date.parse(w.at))||!["pending","rejected","paid"].includes(w.status)||!book.statements.some(s=>s.id===w.statementId&&s.payableCents>0&&s.payableCents===w.amountCents)||(w.status==="pending"&&receipts.some(r=>r.statementId===w.statementId))||(w.status==="paid"&&!receipts.some(r=>r.statementId===w.statementId))||(w.status!=="pending"&&!Number.isFinite(Date.parse(w.resolvedAt??"")))||(w.status==="rejected"&&(!w.reason||!w.reason.trim()))))throw Error("提现申请账本异常");
+  const active=requests.filter(w=>w.status!=="rejected");
+  if(new Set(active.map(w=>w.statementId)).size!==active.length)throw Error("提现申请重复");
  }
  return v;
 }
@@ -36,14 +41,18 @@ export function demoSettlementSummary(ledger:Ledger,kind:ProviderKind){
 export function demoStatementStatus(ledger:Ledger,kind:ProviderKind,id:string){
  const s=ledger.books[kind].statements.find(x=>x.id===id);
  if(!s)return "待核实";
- return s.payableCents===0?"已抵扣":ledger.receipts?.[kind]?.some(r=>r.statementId===id)?"已模拟到账":"待模拟到账";
+ return s.payableCents===0?"已抵扣":ledger.receipts?.[kind]?.some(r=>r.statementId===id)?"已模拟到账":ledger.withdrawals?.[kind]?.some(w=>w.statementId===id&&w.status==="pending")?"提现中":"待申请提现";
 }
-function verifiedDemoPayoutAccount(scope:Scope,kind:ProviderKind){
+export function verifiedDemoPayoutAccount(scope:Scope,kind:ProviderKind):{id:string;label:string}|null{
+ if(typeof window==="undefined"||!allowed(scope))return null;
+ try{
  const suffix=encodeURIComponent(scope.organizationId)+":"+encodeURIComponent(scope.memberId)+":"+kind;
  const selected=localStorage.getItem("shuomi:demo:supply-account:"+suffix);
  const key="shuomi-demo-payout-methods-v1-"+encodeURIComponent(scope.organizationId)+"::"+encodeURIComponent(scope.memberId)+"::"+encodeURIComponent("supply-"+kind);
  const rows=JSON.parse(localStorage.getItem(key)||"[]");
- return !!selected&&Array.isArray(rows)&&rows.some(r=>r&&["微信","支付宝","银行卡"].includes(r.kind)&&typeof r.id==="string"&&typeof r.masked==="string"&&r.masked.includes("*")&&r.kind+" · "+r.masked===selected);
+ const matches=selected&&Array.isArray(rows)?rows.filter(r=>r&&["微信","支付宝","银行卡"].includes(r.kind)&&typeof r.id==="string"&&r.id&&typeof r.masked==="string"&&r.masked.includes("*")&&r.kind+" · "+r.masked===selected):[];
+ return matches.length===1?{id:matches[0].id,label:selected!}:null;
+ }catch{return null}
 }
 export function readDemoSettlement(scope:Scope):Ledger{
  if(typeof window==="undefined"||!allowed(scope))return blank();
@@ -66,10 +75,43 @@ function sources(scope:Scope,kind:ProviderKind,terms?:Terms):SettlementSource[]{
   return [{order:{...order,eligibleAt},cases:cases.filter(c=>sameSource(c.source,ref))}];
  });
 }
+function withdrawalBlock(book:SettlementBook,statement:SettlementBook["statements"][number],src:readonly SettlementSource[]){
+ const originalLines=book.lines.filter(l=>statement.lineIds.includes(l.id)&&l.kind==="settlement");
+ if(!originalLines.length)return "原交易来源不可核验";
+ for(const line of originalLines){
+  const source=src.find(s=>s.order.id===line.orderId);
+  if(!source)return "原交易来源不可核验";
+  if(source.cases.some(c=>!["completed","rejected"].includes(c.status)))return "账单关联订单存在处理中售后";
+  if(book.lines.some(l=>l.orderId===line.orderId&&l.kind==="refund_adjustment"&&!statement.lineIds.includes(l.id)&&Date.parse(l.at)>=Date.parse(statement.at)))return "账单生成后出现退款调整，需人工核对账单";
+ }
+ return "";
+}
+export function demoWithdrawalOptions(scope:Scope,ledger:Ledger,kind:ProviderKind){
+ if(!allowed(scope))return [];
+ try{
+  const book=ledger.books[kind],src=sources(scope,kind,ledger.terms[kind]),updated=appendRefundAdjustments(book,src,new Date().toISOString());
+  return book.statements.filter(s=>demoStatementStatus(ledger,kind,s.id)==="待申请提现").map(s=>({statement:s,blocked:!ledger.terms[kind]?"未确认演示售后协议":withdrawalBlock(updated,s,src)}));
+ }catch{return []}
+}
+/** Whole-statement withdrawal only; write once under the settlement lock. */
+export async function requestDemoWithdrawal(scope:Scope,kind:ProviderKind,statementId:string,expectedAccountId:string,expectedAccountLabel:string,expectedAmountCents:number){
+ if(!allowed(scope)||!kinds.includes(kind)||!navigator.locks?.request)throw Error("当前环境不可提交演示提现");
+ return navigator.locks.request(aftercareKey+":write",()=>{
+  const v=read();if(v.command)throw Error("已有待核验结算指令，请稍后重试");
+  const account=verifiedDemoPayoutAccount(scope,kind);if(!account||account.id!==expectedAccountId||account.label!==expectedAccountLabel)throw Error("收款账户未配置或已变化，请重新确认");
+  const statement=v.books[kind].statements.find(s=>s.id===statementId);
+  if(!statement||statement.payableCents!==expectedAmountCents||demoStatementStatus(v,kind,statementId)!=="待申请提现")throw Error("账单已变更、已申请或已到账");
+  if(!v.terms[kind])throw Error("未确认演示售后协议");
+  const src=sources(scope,kind,v.terms[kind]),book=appendRefundAdjustments(v.books[kind],src,new Date().toISOString());
+  const blocked=withdrawalBlock(book,statement,src);if(blocked)throw Error(blocked);
+  const item:DemoWithdrawal={id:"WD-DEMO-"+crypto.randomUUID(),statementId,amountCents:statement.payableCents,accountId:account.id,accountLabel:account.label,at:new Date().toISOString(),status:"pending"};
+  localStorage.setItem(settlementKey,JSON.stringify({...v,withdrawals:{...v.withdrawals,[kind]:[...(v.withdrawals?.[kind]??[]),item]},error:undefined}));window.dispatchEvent(new Event(event));return item;
+ });
+}
 async function reconcile(scope:Scope){
  if(!allowed(scope)||!navigator.locks?.request)return;
  await navigator.locks.request(aftercareKey+":write",()=>{
-  const old=read();let v:Ledger={...old,terms:{...old.terms},books:{...old.books},positions:{...old.positions},receipts:{...old.receipts}};
+  const old=read();let v:Ledger={...old,terms:{...old.terms},books:{...old.books},positions:{...old.positions},receipts:{...old.receipts},withdrawals:{...old.withdrawals}};
   const now=new Date().toISOString(),cmd=v.command;
   if(cmd){
    try{
@@ -77,7 +119,7 @@ async function reconcile(scope:Scope){
     if(cmd.type==="terms"){
      if(!Number.isSafeInteger(cmd.days)||cmd.days<0||cmd.days>365||!cmd.note.trim())throw Error("请确认演示协议及售后期限");
      v.terms[cmd.kind]={days:cmd.days,note:cmd.note.trim(),at:now};
-    }else if(cmd.type!=="close"&&cmd.type!=="confirm_receipt")throw Error("未知结算指令");
+    }else if(cmd.type!=="close"&&cmd.type!=="confirm_receipt"&&cmd.type!=="reject_withdrawal")throw Error("未知结算指令");
     v.error=undefined;
    }catch(e){v.error=e instanceof Error?e.message:"结算指令失败"}
   }
@@ -89,19 +131,24 @@ async function reconcile(scope:Scope){
    if(cmd?.kind===kind&&cmd.type==="close"&&!v.error){
     try{if(!v.terms[kind])throw Error("未确认演示售后协议");v.books[kind]=closeSettlement(v.books[kind],src,{id:cmd.id,cutoff:cmd.cutoff,now})}catch(e){v.error=e instanceof Error?e.message:"结算失败"}
    }
+   if(cmd?.kind===kind&&cmd.type==="reject_withdrawal"&&!v.error){
+    try{
+     const rows=v.withdrawals?.[kind]??[],request=rows.find(w=>w.id===cmd.withdrawalId&&w.status==="pending");
+     if(!request||typeof cmd.reason!=="string"||!cmd.reason.trim()||cmd.reason.length>500)throw Error("提现申请或驳回原因无效");
+     v.withdrawals={...v.withdrawals,[kind]:rows.map(w=>w.id===request.id?{...w,status:"rejected",resolvedAt:now,reason:cmd.reason.trim()}:w)};
+    }catch(e){v.error=e instanceof Error?e.message:"提现驳回失败"}
+   }
    if(cmd?.kind===kind&&cmd.type==="confirm_receipt"&&!v.error){
     try{
      const statement=v.books[kind].statements.find(s=>s.id===cmd.statementId),receipts=v.receipts?.[kind]??[];
      if(!statement||statement.payableCents<=0||receipts.some(r=>r.statementId===statement.id))throw Error("账单不存在、无需打款或已经模拟到账");
-     if(!verifiedDemoPayoutAccount(scope,kind))throw Error("未配置有效的演示收款账户，请在我的供应配置账户");
-     const originalLines=v.books[kind].lines.filter(l=>statement.lineIds.includes(l.id)&&l.kind==="settlement");
-     for(const line of originalLines){
-      const source=src.find(s=>s.order.id===line.orderId);
-      if(!source)throw Error("原交易来源不可核验");
-      if(source.cases.some(c=>!["completed","rejected"].includes(c.status)))throw Error("账单关联订单存在处理中售后，暂停模拟到账");
-      if(v.books[kind].lines.some(l=>l.orderId===line.orderId&&l.kind==="refund_adjustment"&&!statement.lineIds.includes(l.id)&&Date.parse(l.at)>=Date.parse(statement.at)))throw Error("账单生成后出现退款调整，需先人工核对账单，暂不可模拟到账");
-     }
+     const requests=v.withdrawals?.[kind]??[],request=requests.find(w=>w.statementId===statement.id&&w.status==="pending");
+     if(!request)throw Error("尚无有效提现申请");
+     const account=verifiedDemoPayoutAccount(scope,kind);
+     if(!account||account.id!==request.accountId||account.label!==request.accountLabel)throw Error("收款账户已变化，请驳回后重新申请");
+     const blocked=withdrawalBlock(v.books[kind],statement,src);if(blocked)throw Error(blocked);
      v.receipts={...v.receipts,[kind]:[...receipts,{statementId:statement.id,reference:"PAYOUT-DEMO-"+statement.id,amountCents:statement.payableCents,at:now}]};
+     v.withdrawals={...v.withdrawals,[kind]:requests.map(w=>w.id===request.id?{...w,status:"paid",resolvedAt:now}:w)};
     }catch(e){v.error=e instanceof Error?e.message:"模拟到账失败"}
    }
    const pending=pendingSettlement(v.books[kind],src,now);
@@ -110,7 +157,7 @@ async function reconcile(scope:Scope){
     const reason=s.cases.some(c=>!["completed","rejected"].includes(c.status))?"售后处理中":s.order.fulfillment!=="completed"?"等待履约完成":!s.order.eligibleAt?"未确认售后期限或完成时间":Date.parse(s.order.eligibleAt)>Date.parse(now)?"售后保障期内":"已满足结算条件";
     return {orderId:s.order.id,eligibleAt:s.order.eligibleAt,availableCents:pending.find(p=>p.orderId===s.order.id)?.amountCents??0,bookedCents,heldCents:position.heldCents,netCents:orderAmounts(s.order).supplierCents,originalCents:s.order.price.supplierCents,reason};
    });
-   }catch(e){v.books[kind]=old.books[kind];v.positions[kind]=old.positions[kind];v.receipts={...v.receipts,[kind]:old.receipts?.[kind]};v.error="来源核验失败："+(e instanceof Error?e.message:"未知错误");}
+   }catch(e){v.books[kind]=old.books[kind];v.positions[kind]=old.positions[kind];v.receipts={...v.receipts,[kind]:old.receipts?.[kind]};v.withdrawals={...v.withdrawals,[kind]:old.withdrawals?.[kind]};v.error="来源核验失败："+(e instanceof Error?e.message:"未知错误");}
   }
   v.command=undefined;
   if(!localStorage.getItem(settlementKey)||JSON.stringify(v)!==JSON.stringify(old)){localStorage.setItem(settlementKey,JSON.stringify(v));window.dispatchEvent(new Event(event))}

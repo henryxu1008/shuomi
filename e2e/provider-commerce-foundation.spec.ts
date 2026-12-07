@@ -148,13 +148,45 @@ test("ecology service access requires approval independently of preferred suppli
    await expect(settlementAdmin.getByText(/已确认演示协议/)).toBeVisible();
    await settlementAdmin.getByRole("button",{name:"确认本期模拟结算"}).click();
    await expect(settlementAdmin.locator("#tablearea")).toContainText("¥980.00");
-   await expect(settlementAdmin.locator("#tablearea")).toContainText("待模拟到账");
-   await settlementAdmin.getByRole("button",{name:"确认模拟到账",exact:true}).click();await settlementAdmin.getByRole("button",{name:"确认记录模拟到账",exact:true}).click();
-   await expect(settlementAdmin.getByRole("alert")).toContainText("未配置有效的演示收款账户");
-   await settlementAdmin.evaluate(()=>{localStorage.setItem("shuomi:demo:supply-account:SM-ENT-000001:admin:ecology","支付宝 · de****01");localStorage.setItem("shuomi-demo-payout-methods-v1-SM-ENT-000001::admin::supply-ecology",JSON.stringify([{kind:"支付宝",masked:"de****01",id:"demo-fixture-account"}]))});
+   await expect(settlementAdmin.locator("#tablearea")).toContainText("待申请提现");
+   await expect(settlementAdmin.getByRole("button",{name:"确认模拟到账",exact:true})).toHaveCount(0);
+   await workspace.getByRole("button",{name:"结算管理",exact:true}).click();
+   const cards=workspace.getByLabel("当前板块状态",{exact:true});
+   await expect(cards.getByRole("button",{name:/可提现/}).locator("strong")).toHaveText("¥980.00");
+   await workspace.getByRole("button",{name:"申请提现",exact:true}).click();
+   const wd=workspace.getByRole("dialog",{name:"申请提现"});
+   await expect(wd.getByRole("button",{name:"确认申请提现",exact:true})).toBeDisabled();
+   await wd.getByRole("button",{name:"前往配置账户",exact:true}).click();
+   const payout=workspace.getByRole("dialog",{name:"配置账户"});
+   await payout.getByRole("button",{name:"设置支付宝账户",exact:true}).click();
+   await payout.getByRole("textbox",{name:"收款人姓名",exact:true}).fill("演示收款人");
+   await payout.getByRole("textbox",{name:"支付宝账号",exact:true}).fill("demo-payee-01");
+   await payout.getByRole("button",{name:"保存并验证",exact:true}).click();
+   await payout.getByRole("button",{name:"去验证",exact:true}).first().click();
+   await payout.getByRole("button",{name:"确认模拟验证并保存",exact:true}).click();
+   await expect(payout.getByText("默认收款",{exact:true})).toBeVisible();
+   await payout.getByRole("button",{name:"关闭",exact:true}).click();
+   await workspace.getByRole("button",{name:"申请提现",exact:true}).click();
+   await wd.getByRole("button",{name:"确认申请提现",exact:true}).click();
+   await expect(wd).not.toBeVisible();
+   await expect(cards.getByRole("button",{name:/可提现/}).locator("strong")).toHaveText("¥0.00");
+   await expect(cards.getByRole("button",{name:/提现中/}).locator("strong")).toHaveText("¥980.00");
+   await workspace.getByRole("button",{name:"申请提现",exact:true}).click();
+   await expect(wd.getByRole("button",{name:"确认申请提现",exact:true})).toBeDisabled();
+   await wd.getByRole("button",{name:"取消",exact:true}).click();
+   await expect(settlementAdmin.locator("#tablearea")).toContainText("提现中");
+   await settlementAdmin.getByRole("button",{name:"驳回提现",exact:true}).click();
+   await settlementAdmin.locator("#withdrawalRejectReason").fill("模拟资料复核");
+   await settlementAdmin.getByRole("button",{name:"确认驳回",exact:true}).click();
+   await expect(cards.getByRole("button",{name:/可提现/}).locator("strong")).toHaveText("¥980.00");
+   await workspace.getByRole("button",{name:"申请提现",exact:true}).click();
+   await wd.getByRole("button",{name:"确认申请提现",exact:true}).click();
+   await expect(wd).not.toBeVisible();
    await settlementAdmin.getByRole("button",{name:"确认模拟到账",exact:true}).click();await settlementAdmin.getByRole("button",{name:"确认记录模拟到账",exact:true}).click();
    await expect(settlementAdmin.locator("#tablearea")).toContainText("已模拟到账");await expect(settlementAdmin.locator("#tablearea")).toContainText("PAYOUT-DEMO-ST-DEMO-");
    await expect(settlementAdmin.getByRole("button",{name:"确认模拟到账",exact:true})).toHaveCount(0);
+   await expect(cards.getByRole("button",{name:/累计已到账/}).locator("strong")).toHaveText("¥980.00");
+   await expect(cards.getByRole("button",{name:/提现中/}).locator("strong")).toHaveText("¥0.00");
   }finally{await settlementAdmin.close()}
   const after=dialog.getByRole("region",{name:"订单售后"});
   await after.getByRole("button",{name:"申请售后",exact:true}).click();
@@ -1158,7 +1190,7 @@ test("supplier stock return reserves selected SKU and releases physical stock on
 test("supplier management switches independent state cards and external dispatch reserves and ships stock",async({page,context})=>{
  await page.addInitScript(()=>{const key="shuomi:demo-dispatch-rates-v1:SM-ENT-000001:admin";if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({version:"TEST-RATE-1",handlingCents:100,shippingCents:300,packingCents:50,extraCents:0}))});
  const base="/shuomi/#/workbench";await page.goto(base+"/my-supply/preferred");const root=page.locator("[data-my-supply]"),cards=root.locator('[class*="metrics"]').first();
- await expect(cards.getByRole("button",{name:/正常销售/})).toBeVisible();await root.getByRole("button",{name:"订单管理",exact:true}).click();await expect(cards.getByRole("button",{name:/待发货/})).toBeVisible();await root.getByRole("button",{name:"售后管理",exact:true}).click();await expect(cards.getByRole("button",{name:/待我处理/})).toBeVisible();await root.getByRole("button",{name:"结算管理",exact:true}).click();await expect(cards.getByRole("button",{name:/累计已结算/})).toBeVisible();
+ await expect(cards.getByRole("button",{name:/正常销售/})).toBeVisible();await root.getByRole("button",{name:"订单管理",exact:true}).click();await expect(cards.getByRole("button",{name:/待发货/})).toBeVisible();await root.getByRole("button",{name:"售后管理",exact:true}).click();await expect(cards.getByRole("button",{name:/待我处理/})).toBeVisible();await root.getByRole("button",{name:"结算管理",exact:true}).click();await expect(cards.getByRole("button",{name:/累计已到账/})).toBeVisible();
  await root.getByRole("button",{name:"商品管理",exact:true}).click();await root.getByRole("row").filter({hasText:"SMYX-DEMO-001"}).getByRole("button",{name:"管理",exact:true}).click();
  const d=root.getByRole("dialog",{name:"供应记录详情"});await d.getByRole("group",{name:"选择 SKU"}).getByRole("button",{name:"白色 / L",exact:true}).click();
  const row=d.getByRole("table").filter({hasText:"累计合格入库"}).getByRole("row").filter({hasText:"SMYX-001-WH-L"}),actual=Number(await row.locator("td").nth(3).textContent()),available=Number(await row.locator("td").nth(5).textContent());
@@ -1170,7 +1202,7 @@ test("supplier top status cards use cockpit-style badge layout and switch with e
  await page.goto("/shuomi/#/workbench/my-supply/preferred");
  const root=page.locator("[data-my-supply]"),cards=root.getByLabel("当前板块状态",{exact:true});
  for(const [tab,first] of [["商品管理","正常销售"],["订单管理","待发货"],["售后管理","待我处理"],["结算管理","未满足结算条件"]]){
-  await root.getByRole("button",{name:tab,exact:true}).click();await expect(cards.getByRole("button")).toHaveCount(4);
+  await root.getByRole("button",{name:tab,exact:true}).click();await expect(cards.getByRole("button")).toHaveCount(tab==="结算管理"?5:4);
   const firstCard=cards.getByRole("button",{name:new RegExp(first)});await expect(firstCard).toBeVisible();
   const geometry=await firstCard.evaluate(el=>{const strong=el.querySelector("strong")!,label=el.querySelector("span")!;return {height:el.getBoundingClientRect().height,left:strong.getBoundingClientRect().left,right:label.getBoundingClientRect().left,layout:getComputedStyle(el).display}});
   expect(geometry.layout).toBe("flex");expect(geometry.height).toBeGreaterThanOrEqual(88);expect(geometry.left).toBeLessThan(geometry.right);
@@ -1270,7 +1302,7 @@ test("supplier settlement actions align right and records switch independently",
  await expect(table).toHaveCount(1);await expect(table.getByRole("columnheader",{name:"到账状态"})).toBeVisible();
  await root.getByLabel("当前板块状态",{exact:true}).getByRole("button",{name:/未满足结算条件/}).click();
  await expect(tabs.getByRole("button",{name:"应收及结算进度"})).toHaveAttribute("aria-pressed","true");
- await root.getByLabel("当前板块状态",{exact:true}).getByRole("button",{name:/累计已结算/}).click();
+ await root.getByLabel("当前板块状态",{exact:true}).getByRole("button",{name:/累计已到账/}).click();
  await expect(tabs.getByRole("button",{name:"结算账单"})).toHaveAttribute("aria-pressed","true");
 });
 
@@ -1585,4 +1617,42 @@ test("supplier product, aftercare and settlement filters expose attributes witho
  await root.getByRole("button",{name:"结算明细",exact:true}).click();await expect(root.getByLabel("结算类型")).toBeVisible();await root.getByLabel("结算类型").selectOption("dispatch_fee");for(const row of await table.locator("tbody tr").all())await expect(row).toContainText("调货代发费用");
  await root.getByLabel("开始日期").fill("2099-01-01");await expect(table.locator("tbody tr")).toHaveCount(0);await expect(root.getByLabel("当前资金汇总")).toContainText("¥0.00");
  await root.getByRole("button",{name:"应收及结算进度",exact:true}).click();await expect(root.getByLabel("开始日期")).toHaveCount(0);await root.getByRole("button",{name:"结算明细",exact:true}).click();await expect(root.getByLabel("开始日期")).toHaveValue("");await expect(root.getByLabel("结算类型")).toHaveValue("");
+});
+
+test("supplier payout configuration has readable inputs and primary actions in both themes",async({page})=>{
+ await page.goto("/shuomi/#/workbench/my-supply/preferred");
+ const root=page.locator("[data-my-supply]");
+ await root.getByRole("button",{name:"结算管理",exact:true}).click();
+ for(const mode of ["dark","light"] as const){
+  const toggle=page.getByRole("button",{name:mode==="light"?"切换浅色主题":"切换深色主题"});
+  if(await toggle.count())await toggle.click();
+  await expect(page.locator("html")).toHaveClass(new RegExp(mode));
+  await root.getByRole("button",{name:"配置账户",exact:true}).click();
+  const d=root.getByRole("dialog",{name:"配置账户"});
+  await expect(d).toBeVisible();
+  await d.getByRole("button",{name:"设置微信账户"}).click();
+  const name=d.getByRole("textbox",{name:"收款人姓名"}),id=d.getByRole("textbox",{name:"微信号"}),upload=d.getByLabel("收款码图片");
+  for(const input of [name,id,upload]){
+   await expect(input).toBeVisible();
+   const style=await input.evaluate(e=>{const s=getComputedStyle(e);return {background:s.backgroundColor,border:s.borderTopWidth,borderStyle:s.borderTopStyle,height:e.getBoundingClientRect().height}});
+   expect(style.background).toBe(mode==="light"?"rgb(247, 250, 253)":"rgb(57, 61, 85)");
+   expect(style.border).toBe("1px");expect(style.borderStyle).toBe("solid");expect(style.height).toBeGreaterThanOrEqual(42);
+  }
+  const primary=d.getByRole("button",{name:"保存并验证"});
+  await expect(primary).toHaveCSS("background-color","rgb(115, 103, 240)");
+  await expect(primary).toHaveCSS("color","rgb(255, 255, 255)");
+  const explanation=d.getByText("配置微信账户 · 填写并确认收款信息",{exact:true});
+  await expect(explanation).toHaveCSS("color",mode==="light"?"rgb(89, 107, 128)":"rgb(191, 189, 211)");
+  await d.getByRole("button",{name:"支付宝",exact:true}).click();
+  await expect(d.getByRole("textbox",{name:"支付宝账号"})).toBeVisible();
+  await d.getByRole("button",{name:"银行卡",exact:true}).click();
+  await expect(d.getByRole("textbox",{name:"开户银行"})).toBeVisible();
+  await expect(d.getByLabel("收款码图片")).toHaveCount(0);
+  await d.getByRole("button",{name:"微信",exact:true}).click();
+  await name.fill("演示收款人");await id.fill("demo-payee");
+  await primary.click();await expect(d.getByRole("heading",{name:"安全验证"})).toBeVisible();
+  await d.getByRole("button",{name:"返回修改"}).click();
+  await d.getByRole("button",{name:"取消",exact:true}).click();
+  await d.getByRole("button",{name:"关闭",exact:true}).click();
+ }
 });

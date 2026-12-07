@@ -1,43 +1,56 @@
-/* The payout configurator inherits the approved Vuexy dark/light tokens from
-   showcase-account-suite.module.css. Never use the turquoise accent for actions. */
-.container{display:grid;gap:14px;min-width:0;color:var(--ink)}
-.explanation{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+/* Self-contained Vuexy tokens: this component is also mounted inside supplier and ecology dialogs, outside the account suite. */
+.container{--payout-surface:#2f3349;--payout-inset:#393d55;--payout-line:#555a73;--payout-ink:#e6e4f1;--payout-muted:#bfbdd3;--payout-primary:#7367f0;--payout-accent:#c3baff;--payout-error:#ff9ba0;color-scheme:dark;display:grid;gap:14px;min-width:0;color:var(--payout-ink);font-size:14px;line-height:1.5}
+:global(.light) .container{--payout-surface:#fff;--payout-inset:#f7fafd;--payout-line:#cdd7e3;--payout-ink:#263648;--payout-muted:#596b80;--payout-primary:#7367f0;--payout-accent:#594bd1;--payout-error:#b4232b;color-scheme:light}
+.container *{box-sizing:border-box}
+.explanation{margin:0;color:var(--payout-muted);font-size:13px;line-height:1.6}
 .methodList,.security{display:grid;gap:11px}
-.method{display:grid;gap:11px;min-width:0;padding:15px 16px;background:var(--inset);border:1px solid var(--line);border-radius:8px}
+.method{display:grid;gap:11px;min-width:0;padding:15px 16px;background:var(--payout-inset);border:1px solid var(--payout-line);border-radius:8px}
 .methodHeading,.account,.verifyRow{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.methodHeading strong{font-size:15px;font-weight:650;color:var(--ink)}
-.methodHeading span{font-size:12px;color:var(--muted)}
-.account{padding-top:11px;border-top:1px solid var(--line);min-width:0}
-.account>div:first-child{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere;font-size:13px;color:var(--ink)}
-.account small{color:var(--primary);font-size:12px;font-weight:600}
+.methodHeading strong{font-size:15px;font-weight:650;color:var(--payout-ink)}
+.methodHeading span{font-size:12px;color:var(--payout-muted)}
+.account{padding-top:11px;border-top:1px solid var(--payout-line);min-width:0}
+.account>div:first-child{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere;font-size:13px;color:var(--payout-ink)}
+.account small{color:var(--payout-accent);font-size:12px;font-weight:600}
 .actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex-shrink:0}
-.tip{font-size:12px;line-height:1.6;color:var(--muted);margin:0}
+.tip{font-size:12px;line-height:1.6;color:var(--payout-muted);margin:0}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-.field{display:grid;gap:7px;min-width:0;font-size:14px;color:var(--ink)}
-.field input{width:100%;min-width:0;min-height:40px}
-.field small{font-size:12px;color:var(--muted)}
-.check{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
-.check input{width:18px!important;height:18px;flex:0 0 18px;accent-color:var(--primary)}
+.field{display:grid;gap:7px;min-width:0;font-size:14px;font-weight:600;color:var(--payout-ink)}
+.container .field input{box-sizing:border-box;width:100%;min-width:0;height:42px;min-height:42px;padding:9px 12px;border:1px solid var(--payout-line);border-radius:6px;background:var(--payout-inset);color:var(--payout-ink);font:inherit;font-weight:400;outline:none}
+.container .field input::placeholder{color:var(--payout-muted);opacity:1}
+.container .field input:focus-visible{border-color:var(--payout-primary);outline:2px solid #7367f055;outline-offset:1px}
+.container .field input[type="file"]{height:auto;min-height:42px;padding:5px 8px;cursor:pointer;font-size:13px}
+.container .field input[type="file"]::file-selector-button{min-height:30px;margin-right:12px;padding:5px 11px;border:1px solid var(--payout-line);border-radius:5px;background:var(--payout-surface);color:var(--payout-ink);font:inherit;cursor:pointer}
+.container .field input[type="file"]::file-selector-button:hover{border-color:var(--payout-primary)}
+.container .field small{overflow-wrap:anywhere;font-weight:400}
+.field small{font-size:12px;color:var(--payout-muted)}
+.check{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--payout-line);border-radius:6px;background:var(--payout-inset);font-size:14px;cursor:pointer}
+.container .check input{appearance:auto;width:18px;height:18px;min-height:18px;flex:0 0 18px;margin:0;padding:0;accent-color:var(--payout-primary);cursor:pointer}
 .check span{display:grid;gap:3px}
-.check small{font-size:12px;color:var(--muted)}
-.footer{display:flex;justify-content:flex-end;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
-.verifyTitle{margin:0;color:var(--ink);font-size:16px;font-weight:650}
-.verifyRow{min-width:0;padding:13px 14px;border:1px solid var(--line);border-radius:8px;background:var(--inset)}
-.verifyRow span{display:grid;gap:4px;color:var(--ink)}
-.verifyRow small{font-size:12px;color:var(--muted)}
-.error{border:1px solid #ea545588;background:#ea545515;color:#ed6570;border-radius:6px;padding:10px;font-size:13px}
-.preview{display:block;width:140px;height:140px;object-fit:contain;border:1px solid var(--line);background:var(--inset);border-radius:8px;padding:8px}
+.check small{font-size:12px;color:var(--payout-muted)}
+.footer{display:flex;justify-content:flex-end;gap:10px;padding-top:14px;border-top:1px solid var(--payout-line)}
+.verifyTitle{margin:0;color:var(--payout-ink);font-size:16px;font-weight:650}
+.verifyRow{min-width:0;padding:13px 14px;border:1px solid var(--payout-line);border-radius:8px;background:var(--payout-inset)}
+.verifyRow span{display:grid;gap:4px;color:var(--payout-ink)}
+.verifyRow small{font-size:12px;color:var(--payout-muted)}
+.error{margin:0;border:1px solid #ea545588;background:#ea545515;color:var(--payout-error);border-radius:6px;padding:10px;font-size:13px}
+.preview{display:block;width:140px;height:140px;object-fit:contain;border:1px solid var(--payout-line);background:var(--payout-inset);border-radius:8px;padding:8px}
 /* All buttons use exactly the same dimensions, ink and Vuexy primary as the
    parent suite. Higher specificity intentionally overrides .page button. */
-.container button{box-sizing:border-box;min-height:38px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:600;line-height:20px;white-space:nowrap;cursor:pointer;transition:background-color .16s,border-color .16s,color .16s,box-shadow .16s}
-.container button:hover:not(:disabled){border-color:var(--primary);background:color-mix(in srgb,var(--primary) 9%,var(--surface));color:var(--primary)}
-.container button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.container button{box-sizing:border-box;min-height:38px;padding:8px 14px;border:1px solid var(--payout-line);border-radius:6px;background:var(--payout-surface);color:var(--payout-ink);font:inherit;font-size:13px;font-weight:600;line-height:20px;white-space:nowrap;cursor:pointer;transition:background-color .16s,border-color .16s,color .16s,box-shadow .16s}
+.container button:hover:not(:disabled){border-color:var(--payout-primary);background:color-mix(in srgb,var(--payout-primary) 9%,var(--payout-surface));color:var(--payout-primary)}
+.container button:focus-visible{outline:2px solid var(--payout-primary);outline-offset:2px}
 .container button:disabled{opacity:.46;cursor:not-allowed}
 .container .tabs button{width:100%;min-height:42px}
-.container .tabs button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 2px 8px #7367f030}
-.container .tabs button[aria-pressed="true"]:hover{background:var(--primary);border-color:var(--primary);color:#fff}
-.container .primary{background:var(--primary);border-color:var(--primary);color:#fff}
-.container .primary:hover:not(:disabled){background:#6659dd;border-color:#6659dd;color:#fff;box-shadow:0 3px 10px #7367f03d}
-.container .add{justify-self:start;color:var(--primary);border-color:color-mix(in srgb,var(--primary) 45%,var(--line));background:color-mix(in srgb,var(--primary) 8%,var(--surface))}
-.container .add:hover:not(:disabled){background:color-mix(in srgb,var(--primary) 15%,var(--surface))}
+.container .tabs button[aria-pressed="true"]{background:var(--payout-primary);border-color:var(--payout-primary);color:#fff;box-shadow:0 2px 8px #7367f030}
+.container .tabs button[aria-pressed="true"]:hover{background:var(--payout-primary);border-color:var(--payout-primary);color:#fff}
+.container .footer button.primary{background:var(--payout-primary);border-color:var(--payout-primary);color:#fff}
+.container .footer button.primary:hover:not(:disabled){background:#6659dd;border-color:#6659dd;color:#fff;box-shadow:0 3px 10px #7367f03d}
+.container button.add{justify-self:start;color:var(--payout-accent);border-color:color-mix(in srgb,var(--payout-primary) 45%,var(--payout-line));background:color-mix(in srgb,var(--payout-primary) 8%,var(--payout-surface))}
+.container button.add:hover:not(:disabled){background:color-mix(in srgb,var(--payout-primary) 15%,var(--payout-surface))}
 @media(max-width:530px){.account{align-items:flex-start;flex-direction:column}.actions{align-self:flex-end}.footer button{flex:1}.verifyRow{flex-wrap:wrap}}
+
+/* Keep secondary actions and controls readable under host light-theme button rules. */
+:global(.light) .container button:not(.primary){border-color:var(--payout-line);background:var(--payout-inset);color:var(--payout-ink)}
+:global(.light) .container .tabs button[aria-pressed="true"],:global(.light) .container .footer button.primary{background:var(--payout-primary);border-color:var(--payout-primary);color:#fff}
+:global(.light) .container button.add{color:var(--payout-accent)}
+.container .tip{color:var(--payout-muted);padding:9px 12px;border:1px solid var(--payout-line);border-radius:6px;background:var(--payout-inset)}
