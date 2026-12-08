@@ -22,7 +22,7 @@ const services: Service[] = [
   { id: "shuomi-cn-trademark", name: "中国商标注册", category: "商标注册", description: "中国商标申请准备及注册办理支持。", points: ["注册前查询", "申请材料整理", "注册进度跟进"], color: "#ad8aff", providerNote: "适用于中国商标注册；申请类别、数量及包含费用由硕米确认。", Icon: BadgeCheck, finalCents:60000 },
 ];
 
-type PlatformServiceProcurement={id:string;saleId:string;serviceId:string;supplierCents:number;createdAt:string;status:"待接单"|"服务中"|"待硕米审核"|"待用户验收"|"已完成";assignee?:{organizationId:string;memberId:string;offerId:string};claimedAt?:string;submittedAt?:string;reviewedAt?:string;completedAt?:string;workflowVersion?:1;materials?:{at:string;scope:string};deliveries?:{id:string;summary:string;at:string;status:"待审核"|"已退回"|"已通过";reviewNote?:string;reviewedAt?:string}[]};
+type PlatformServiceProcurement={id:string;saleId:string;serviceId:string;supplierCents:number;createdAt:string;status:"待接单"|"服务中"|"待硕米审核"|"待用户验收"|"已完成";assignee?:{organizationId:string;memberId:string;offerId:string};claimedAt?:string;submittedAt?:string;reviewedAt?:string;completedAt?:string;workflowVersion?:1;refundReconfirmations?:{fingerprint:string;at:string;note:string}[];costClosures?:{fingerprint:string;at:string;note:string;netSupplierCents:number}[];materials?:{at:string;scope:string};deliveries?:{id:string;summary:string;at:string;status:"待审核"|"已退回"|"已通过";reviewNote?:string;reviewedAt?:string}[]};
 type ServiceRecord = {
   id: string; service: string; status: "服务中" | "待确认" | "待验收" | "已完成" | "待支付";
   progress: string; updated: string; action: string; next: string; detail?: string; contact?: string; region?: string; serviceId?:string;
@@ -224,6 +224,24 @@ function validDemoPayment(r:ServiceRecord){
  const x=r.commerce;
  return !!(x?.paid&&x.payment?.demo&&x.payment.id==="PAY-DEMO-"+r.id&&x.payment.amountCents===x.price.customerCents);
 }
+function ecologyRefundFingerprint(order:CommerceOrder){
+ return JSON.stringify(order.refunds.map(r=>JSON.stringify([r.id,r.customerCents,r.supplierCents])).sort());
+}
+function validRefundDecision(d:{fingerprint:string;at:string;note:string}|undefined,order:CommerceOrder){
+ return !!d&&d.fingerprint===ecologyRefundFingerprint(order)&&typeof d.note==="string"&&!!d.note.trim()&&d.note.length<=500&&typeof d.at==="string"&&Number.isFinite(Date.parse(d.at));
+}
+// A platform cost approval makes only the supplier settlement source eligible;
+// it never changes buyer acceptance or service completion.
+export function ecologyCostClosureAt(org:string,member:string,id:string):string|undefined{
+ try{
+  const scope={organizationId:org,memberId:member},source={kind:"ecology" as const,id},r=readScopedEcoOrders(org,member).find(v=>v.id===id),p=r?.procurement;
+  if(!r||!p||!validDemoPayment(r)||p.id!=="PO-"+id||p.saleId!==id||p.serviceId!==r.serviceId||p.supplierCents!==r.commerce?.price.supplierCents||p.assignee?.organizationId!==org||p.assignee.memberId!==member||!p.assignee.offerId)return;
+  const order=readAftercareOrder(scope,source);
+  if(!order||readAftercare(scope).some(c=>c.source.kind==="ecology"&&c.source.id===id&&caseOpen(c)))return;
+  const n=orderAmounts(order),d=p.costClosures?.at(-1);
+  if(n.customerCents===0&&n.supplierCents>0&&validRefundDecision(d,order)&&d?.netSupplierCents===n.supplierCents)return d.at;
+ }catch{return undefined}
+}
 export function ecologyProcurementHold(org:string,member:string,id:string,assigned:boolean){
  try{
   const scope={organizationId:org,memberId:member},source={kind:"ecology" as const,id},order=readAftercareOrder(scope,source);
@@ -231,7 +249,7 @@ export function ecologyProcurementHold(org:string,member:string,id:string,assign
   const cases=readAftercare(scope).filter(c=>c.source.kind==="ecology"&&c.source.id===id);
   if(cases.some(caseOpen))return "售后处理中";
   if(orderAmounts(order).customerCents===0)return "已全额退款";
-  if(!assigned&&(cases.some(c=>c.status==="completed")||order.refunds.length))return "退款后待平台重新确认采购";
+  if(!assigned&&(cases.some(c=>c.status==="completed")||order.refunds.length)){const p=readScopedEcoOrders(org,member).find(r=>r.id===id)?.procurement;if(orderAmounts(order).customerCents<order.price.supplierCents||!validRefundDecision(p?.refundReconfirmations?.at(-1),order))return "退款后待平台重新确认采购";}
   return "";
  }catch{return "售后记录待核验"}
 }
@@ -245,7 +263,7 @@ export function readProviderDemoRequests(org:string,member:string){
  return readScopedEcoOrders(org,member).filter(r=>supplierCanHandle(r,org,member)).map(r=>({...r,contact:undefined,...(services.some(p=>p.id===r.serviceId)?{detail:"由硕米统一核验及中转服务资料；不得直接联系客户。",region:r.serviceId==="shuomi-us-company"?"美国":"中国"}:{})}));
 }
 export async function advanceProviderDemoRequest(org:string,member:string,id:string,expected?:ServiceRecord["status"],deliverySummary?:string){
- return ecoLocked(org,member,()=>{
+ return navigator.locks.request(aftercareKey+":write",()=>ecoLocked(org,member,()=>{
   if(!readApprovedEcologyProvider(org,member))throw Error("没有已入驻的服务商身份");
   const rows=readScopedEcoOrders(org,member);
   const r=rows.find(x=>x.id===id&&supplierCanHandle(x,org,member));
@@ -263,10 +281,10 @@ export async function advanceProviderDemoRequest(org:string,member:string,id:str
   const status:ServiceRecord["status"]=r.status==="待确认"?"服务中":"待验收";
   const next:ServiceRecord={...r,status,progress:stageLabel(status),updated:new Date().toLocaleString("sv-SE").slice(0,16),next:status==="待验收"?"服务商已提交演示交付，等待需求方验收。":"服务商已确认演示需求。",...(r.commerce&&status==="待验收"?{commerce:{...r.commerce,deliveredAt:new Date().toISOString()}}:{})};
   writeEcoRows(org,member,rows.map(x=>x.id===id?next:x));return next;
- });
+ }));
 }
 async function changeBuyerCommercialOrder(org:string,member:string,id:string,operation:"pay"|"accept",method:"wallet"|"alipay"|"wechat"="alipay"){
- return ecoLocked(org,member,async()=>{
+ return navigator.locks.request(aftercareKey+":write",()=>ecoLocked(org,member,async()=>{
   const rows=readScopedEcoOrders(org,member),r=rows.find(x=>x.id===id),x=r?.commerce;
   if(!r||!x||x.id!==id||x.price.kind!=="ecology"||x.price.providerId!==org)throw Error("原交易不存在");
   const now=new Date().toISOString();
@@ -283,7 +301,7 @@ async function changeBuyerCommercialOrder(org:string,member:string,id:string,ope
    next={...r,...(r.procurement?{procurement:{...r.procurement,status:"已完成" as const,completedAt:now}}:{}),status:"已完成",progress:stageLabel("已完成"),action:"查看成果",next:"买家已确认演示验收。未配置合同售后期限，暂不允许结算。",updated:new Date().toLocaleString("sv-SE").slice(0,16),commerce:{...x,fulfillment:"completed",acceptedAt:now}};
   }
   writeEcoRows(org,member,rows.map(y=>y.id===id?next:y));return next;
- });
+ }));
 }
 const joinActions:Record<JoinStatus,string>={"待审核":"查看申请进度","待补充资料":"补充申请资料","审核通过":"签署合作协议","已签署":"完成入驻","服务待审核":"查看审核进度","已入驻":"管理我的供应"};
 

@@ -5,7 +5,7 @@ import {orderAmounts,type ProviderKind} from "@/lib/workbench/provider-commerce"
 import {aftercareSettlementCandidate} from "@/lib/workbench/provider-aftercare";
 import {ecologyProcurementAssigned,aftercareKey,aftercareChanged,readAftercare,readAftercareOrder,sameSource,type SourceRef} from "./provider-demo-aftercare";
 import {readProviderPurchases} from "./provider-demo-purchases";
-import {readProviderDemoRequests,ecologyRequestChanged} from "./showcase-ecology-services";
+import {readProviderDemoRequests,ecologyRequestChanged,ecologyCostClosureAt} from "./showcase-ecology-services";
 import {commitDemoWalletCredit,demoWalletCredits,DEMO_PURCHASES_EVENT,demoPurchaseKey} from "./showcase-purchases";
 import {readSkuOperationsStrict,skuOperationKey} from "./provider-demo-sku-operations";
 export const settlementKey="shuomi:provider-settlement-demo-v1:SM-ENT-000001:admin";
@@ -79,10 +79,12 @@ function sources(scope:Scope,kind:ProviderKind,terms?:Terms):SettlementSource[]{
   const order=readAftercareOrder(scope,ref);
   if(!order||seen.has(order.id))return [];
   seen.add(order.id);
-  const at=completedAt?Date.parse(completedAt):NaN;
+  const costClosureAt=ref.kind==="ecology"&&order.fulfillment!=="completed"?ecologyCostClosureAt(org,member,ref.id):undefined;
+  const completion=completedAt??costClosureAt;
+  const at=completion?Date.parse(completion):NaN;
   // Agreement explicitly confirmed in this demo. No invented default.
   const eligibleAt=terms&&Number.isFinite(at)?new Date(at+terms.days*86400000).toISOString():null;
-  return [{order:{...order,eligibleAt},cases:cases.filter(c=>sameSource(c.source,ref))}];
+  return [{order:{...order,eligibleAt,...(costClosureAt?{fulfillment:"completed" as const}:{})},cases:cases.filter(c=>sameSource(c.source,ref))}];
  });
 }
 function withdrawalBlock(book:SettlementBook,statement:SettlementBook["statements"][number],src:readonly SettlementSource[]){
@@ -173,7 +175,7 @@ async function reconcile(scope:Scope){
    const pending=pendingSettlement(v.books[kind],src,now);
    v.positions[kind]=src.map(s=>{
     const bookedCents=bookedFor(v.books[kind],s.order.id),position=aftercareSettlementCandidate(s.order,s.cases,now,bookedCents);
-    const reason=s.cases.some(c=>!["completed","rejected"].includes(c.status))?"售后处理中":s.order.fulfillment!=="completed"?"等待履约完成":!s.order.eligibleAt?"未确认售后期限或完成时间":Date.parse(s.order.eligibleAt)>Date.parse(now)?"售后保障期内":"已满足结算条件";
+    const reason=s.cases.some(c=>!["completed","rejected"].includes(c.status))?"售后处理中":s.order.fulfillment!=="completed"?(kind==="ecology"&&orderAmounts(s.order).customerCents===0&&orderAmounts(s.order).supplierCents>0?"全额退款，服务成本待核准":"等待履约完成"):!s.order.eligibleAt?"未确认售后期限或完成时间":Date.parse(s.order.eligibleAt)>Date.parse(now)?"售后保障期内":"已满足结算条件";
     return {orderId:s.order.id,eligibleAt:s.order.eligibleAt,availableCents:pending.find(p=>p.orderId===s.order.id)?.amountCents??0,bookedCents,heldCents:position.heldCents,netCents:orderAmounts(s.order).supplierCents,originalCents:s.order.price.supplierCents,reason};
    });
    }catch(e){v.books[kind]=old.books[kind];v.positions[kind]=old.positions[kind];v.receipts={...v.receipts,[kind]:old.receipts?.[kind]};v.withdrawals={...v.withdrawals,[kind]:old.withdrawals?.[kind]};v.error="来源核验失败："+(e instanceof Error?e.message:"未知错误");}
