@@ -1339,16 +1339,18 @@ test("supplier settlement actions align right and records switch independently",
  const table=root.getByRole("table");
  await expect(table).toHaveCount(1);
  await expect(table.getByRole("columnheader").first()).toHaveText("商品 / SKU");
- await expect(table.getByRole("columnheader",{name:"已入账"})).toBeVisible();
+ await expect(actions.getByRole("button",{name:"导出结算明细"})).toBeEnabled();
+ await expect(table.getByRole("columnheader")).toHaveText(["商品 / SKU","采购订单编号","订单收入","售后扣减","净收入","结算状态","预计结算时间","操作"]);
  const row=table.getByRole("row").filter({hasText:"SIM-PURCHASE-SIM-AFTERCARE-DEMO-SHIP"});
  await expect(row.getByRole("button",{name:/放大查看/})).toBeVisible();
- await row.getByRole("button",{name:"查看原订单"}).click();
+ await row.getByRole("button",{name:"查看详情",exact:true}).click();
+ await expect(root.getByRole("region",{name:"订单结算详情"})).toContainText("已入账");
  await expect(root.getByRole("dialog",{name:"供应记录详情"})).toContainText("SIM-PURCHASE-SIM-AFTERCARE-DEMO-SHIP");
  await root.getByRole("dialog",{name:"供应记录详情"}).getByRole("button",{name:"关闭",exact:true}).click();
  await tabs.getByRole("button",{name:"结算账单"}).click();
  await expect(table).toHaveCount(1);await expect(table.getByRole("columnheader").first()).toHaveText("结算账单");
  await tabs.getByRole("button",{name:"费用扣减"}).click();
- await expect(table).toHaveCount(1);await expect(table.getByRole("columnheader",{name:"到账状态"})).toBeVisible();
+ await expect(table).toHaveCount(1);await expect(table.getByRole("columnheader",{name:"处理状态"})).toBeVisible();
  await root.getByLabel("当前板块状态",{exact:true}).getByRole("button",{name:/未满足结算条件/}).click();
  await expect(tabs.getByRole("button",{name:"订单收入"})).toHaveAttribute("aria-pressed","true");
  await root.getByLabel("当前板块状态",{exact:true}).getByRole("button",{name:/累计已到账/}).click();
@@ -1360,6 +1362,36 @@ test("supplier settlement actions align right and records switch independently",
  await root.getByLabel("当前板块状态",{exact:true}).getByRole("button",{name:/提现中/}).click();
  await expect(tabs.getByRole("button",{name:"提现记录"})).toHaveAttribute("aria-pressed","true");
  await expect(root.getByRole("button",{name:"导出提现记录",exact:true})).toBeDisabled();
+});
+
+test("supplier confirmed refund before settlement appears once in fees and income without creating a second ledger entry",async({page})=>{
+ await page.goto("/shuomi/#/workbench/store-orders");
+ await page.goto("/shuomi/#/workbench/my-supply/preferred");
+ const root=page.locator("[data-my-supply]");
+ await root.getByRole("button",{name:"结算管理",exact:true}).click();
+ const fee=await page.evaluate(()=>{
+  const cases=JSON.parse(localStorage.getItem("shuomi:provider-aftercare-demo-v1:SM-ENT-000001:admin")||"[]");
+  return cases.find((r:{id:string})=>r.id==="AF-DEMO-SCENARIO-REFUNDED") as {id:string;source:{id:string};supplierCents:number};
+ });
+ expect(fee.supplierCents).toBeGreaterThan(0);
+ const search=root.getByLabel("搜索结算记录");
+ await search.fill(fee.source.id);
+ const table=root.getByRole("table"),order=table.getByRole("row").filter({hasText:fee.source.id});
+ await expect(order).toHaveCount(1);
+ await expect(order.getByRole("cell").nth(3)).toHaveText("¥"+(fee.supplierCents/100).toFixed(2));
+ const before=await page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:provider-settlement-demo-v1:SM-ENT-000001:admin")||"{}").books?.preferred?.lines??[]);
+ await expect(root.getByRole("button",{name:"导出结算明细",exact:true})).toBeEnabled();
+ await root.getByRole("button",{name:"费用扣减",exact:true}).click();
+ await search.fill(fee.id);
+ const refund=table.getByRole("row").filter({hasText:fee.id});
+ await expect(refund).toHaveCount(1);
+ await expect(refund).toContainText("订单已扣减");
+ await expect(refund.getByRole("cell",{name:"¥"+(-fee.supplierCents/100).toFixed(2),exact:true})).toBeVisible();
+ await refund.getByRole("button",{name:"查看原订单",exact:true}).click();
+ await expect(root.getByRole("region",{name:"订单结算详情"})).toContainText(fee.id);
+ await root.getByRole("dialog",{name:"供应记录详情"}).getByRole("button",{name:"关闭",exact:true}).click();
+ const after=await page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:provider-settlement-demo-v1:SM-ENT-000001:admin")||"{}").books?.preferred?.lines??[]);
+ expect(after).toEqual(before);
 });
 
 test("supplier product table shows real inventory and uses one management entry",async({page})=>{
