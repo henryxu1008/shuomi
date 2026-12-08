@@ -327,6 +327,22 @@ for(const refundCost of [false,true])test("platform ecology purchase requires qu
   await expect(row).toContainText("PO-DEMO-");
   await expect(row).toContainText("¥350.00");
   await expect(row).not.toContainText("¥500.00");
+  await admin.goto("/shuomi/admin/#ecosystem/serviceProcurements");
+  const dispatchRow=admin.locator("#tablearea tbody tr");
+  await dispatchRow.getByRole("button",{name:"派单管理"}).click();
+  await admin.locator("#ecoDispatchNote").fill("暂缓分配，等待平台核对");
+  await admin.getByRole("button",{name:"暂停派单",exact:true}).click();
+  await expect(dispatchRow).toContainText("暂停派单");
+  await expect(row).toHaveCount(0);
+  await dispatchRow.getByRole("button",{name:"派单管理"}).click();
+  await expect(admin.getByRole("dialog")).toContainText("暂缓分配，等待平台核对");
+  await admin.locator("#ecoDispatchNote").fill("核验承接资格后指定");
+  await admin.getByRole("button",{name:"指定承接方",exact:true}).click();
+  await expect(dispatchRow).toContainText("已指定待接单");
+  await expect(row).toHaveCount(1);
+  const reserved=await page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:eco-demo-requests-v2:SM-ENT-000001:admin")||"[]")[0].procurement);
+  expect(reserved.assignee).toBeUndefined();
+  expect(reserved.dispatchHistory.map((d:{mode:string})=>d.mode)).toEqual(["paused","reserved"]);
   await row.getByRole("button",{name:"去处理"}).click();
   const detail=supplier.getByRole("dialog",{name:"供应记录详情"});
   await expect(detail).not.toContainText("buyer@example.test");
@@ -334,6 +350,8 @@ for(const refundCost of [false,true])test("platform ecology purchase requires qu
   await expect(detail).not.toContainText("¥500.00");
   await detail.getByRole("button",{name:"接单（演示）"}).click();
   await expect(row).toContainText("服务中");
+  await expect(dispatchRow).toContainText("已承接");
+  await expect(dispatchRow.getByRole("button",{name:"派单管理"})).toHaveCount(0);
   if(refundCost){
    await modal.getByRole("button",{name:"申请售后",exact:true}).click();
    await modal.getByLabel("申请退款金额（元）").fill("500");
