@@ -32,6 +32,8 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
+      - name: Verify private ecosystem file proxy and identity boundaries
+        run: pnpm exec vitest run src/lib/server/ecoservices-proxy.test.ts
       - run: pnpm run build:pages
       - name: Restore cached Chromium
         id: playwright-cache

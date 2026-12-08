@@ -73,3 +73,30 @@ it("keeps global platform scope neutral and preserves unknown mutation identity"
  expect(new Headers(fetch.mock.calls[0][1].headers).has("X-Requested-Organization-ID")).toBe(false);
  fetch.mockRejectedValueOnce(new Error("lost acknowledgement"));const response=await proxyEcoservices(new Request("http://localhost:3000/api/ecoservices/requests/"+id+"/accept",{method:"POST",headers:{...headers,"Content-Type":"application/json","Idempotency-Key":id,"If-Match":"\"7\""},body:`{"deliveryVersion":"3"}`}),"server-token","actor");expect((await response.json()).code).toBe("OUTCOME_UNKNOWN");expect(new Headers(fetch.mock.calls[1][1].headers).get("Idempotency-Key")).toBe(id);
 });
+
+
+it("forces private downloads to attachments, retains no-store, and forwards only selected identity",async()=>{
+ configure();const fetch=vi.fn().mockResolvedValue(new Response("demo text",{headers:{"Content-Type":"text/plain; charset=utf-8","Content-Disposition":"inline; filename=private.txt"}}));vi.stubGlobal("fetch",fetch);
+ const response=await proxyEcoservices(new Request("http://localhost:3000/api/ecoservices/files/"+id,{headers:{...headers,Authorization:"Bearer browser-token","X-Requested-Organization-ID":"other"}}),"server-token","actor");
+ expect(response.status).toBe(200);expect(await response.text()).toBe("demo text");
+ expect(response.headers.get("Content-Disposition")).toBe("attachment");
+ expect(response.headers.get("Content-Security-Policy")).toBe("sandbox; default-src 'none'");
+ expect(response.headers.get("Cross-Origin-Resource-Policy")).toBe("same-origin");
+ expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+ expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+ expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+ const sent=new Headers(fetch.mock.calls[0][1].headers);expect(sent.get("Authorization")).toBe("Bearer server-token");expect(sent.get("X-Requested-Organization-ID")).toBe("org");expect(sent.has("cookie")).toBe(false);
+});
+it("rejects stale identity and organization, unauthorized upstream files and unsupported or oversized downloads",async()=>{
+ configure();const fetch=vi.fn();vi.stubGlobal("fetch",fetch);
+ const url="http://localhost:3000/api/ecoservices/files/"+id;
+ for(const [h,status]of [[{...headers,"X-Expected-User-ID":"other"},409],[{...headers,"X-Expected-Organization-ID":"other"},409]] as const)expect((await proxyEcoservices(new Request(url,{headers:h}),"server-token","actor")).status).toBe(status);
+ expect(fetch).not.toHaveBeenCalled();
+ const request=()=>new Request(url,{headers});
+ fetch.mockResolvedValueOnce(Response.json({code:"PERMISSION_DENIED",message:"denied",requestId:""},{status:403}));
+ expect((await proxyEcoservices(request(),"server-token","actor")).status).toBe(403);
+ fetch.mockResolvedValueOnce(new Response("<html>invalid</html>",{headers:{"Content-Type":"text/html"}}));
+ expect((await proxyEcoservices(request(),"server-token","actor")).status).toBe(502);
+ fetch.mockResolvedValueOnce(new Response(new Uint8Array(10*1024*1024+1),{headers:{"Content-Type":"application/pdf"}}));
+ expect((await proxyEcoservices(request(),"server-token","actor")).status).toBe(502);
+});
