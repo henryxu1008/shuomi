@@ -1259,6 +1259,35 @@ test("supplier top status cards use cockpit-style badge layout and switch with e
  }
 });
 
+test("supplier management tabs retain their dimensions when switching views and filtering short lists",async({page})=>{
+ test.setTimeout(60000);
+ await page.goto("/shuomi/#/workbench/store-orders");
+ for(const role of ["preferred","ecology"]){
+  await page.goto("/shuomi/#/workbench/my-supply/"+role);
+  const root=page.locator("[data-my-supply]"),tabs=root.getByLabel("供应业务",{exact:true}),cards=root.getByLabel("当前板块状态",{exact:true});
+  await expect(tabs.getByRole("button")).toHaveCount(4);
+  for(const theme of ["dark","light"]){
+   const toggle=page.getByRole("button",{name:theme==="light"?"切换浅色主题":"切换深色主题"});
+   if(await toggle.isVisible())await toggle.click();
+   for(const viewport of [{width:1920,height:900},{width:1440,height:900}]){
+    await page.setViewportSize(viewport);
+    const measure=()=>tabs.getByRole("button").evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {width:r.width,height:r.height,font:s.fontSize,weight:s.fontWeight,transform:s.transform,scale:s.scale}}));
+    const baseline=await measure();
+    const assertStable=async()=>{const actual=await measure();expect(actual).toHaveLength(4);for(let i=0;i<4;i++){expect(actual[i].height).toBeCloseTo(38,0);expect(Math.abs(actual[i].width-baseline[i].width)).toBeLessThanOrEqual(1);expect(actual[i].font).toBe(baseline[i].font);expect(actual[i].weight).toBe(baseline[i].weight);expect(["none","matrix(1, 0, 0, 1, 0, 0)"]).toContain(actual[i].transform);expect(["none","1"]).toContain(actual[i].scale)}};
+    for(const button of await tabs.getByRole("button").all()){
+     await button.click();await expect(button).toHaveAttribute("aria-pressed","true");await assertStable();
+     const statusCard=cards.getByRole("button").last();
+     await statusCard.click();await expect(statusCard).toHaveAttribute("aria-pressed","true");await assertStable();
+     await statusCard.click();await expect(statusCard).toHaveAttribute("aria-pressed","false");await assertStable();
+    }
+    await tabs.getByRole("button",{name:"售后管理",exact:true}).click();
+    const closed=cards.getByRole("button",{name:/已关闭/});await closed.click();await expect(closed).toHaveAttribute("aria-pressed","true");await assertStable();
+    await closed.click();await assertStable();
+   }
+  }
+ }
+});
+
 test("platform supplier product detail defaults to overview and isolates each operation tab",async({page})=>{
  await page.goto("/shuomi/#/workbench/my-supply/preferred");
  const root=page.locator("[data-my-supply]");await root.getByRole("row").filter({hasText:"SMYX-DEMO-001"}).getByRole("button",{name:"管理",exact:true}).click();
