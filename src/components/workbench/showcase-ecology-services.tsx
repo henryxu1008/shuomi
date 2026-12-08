@@ -4,6 +4,8 @@ import {makeDemoProviderQuote,readDemoProviderPrice,providerPricingChanged,provi
 import {quoteProviderOrder,type CommerceOrder} from "@/lib/workbench/provider-commerce";
 import {parseDemoCny} from "./provider-demo-pricing";
 import {DemoAftercarePanel} from "./provider-demo-aftercare-panel";
+import {readAftercare,readAftercareOrder,caseOpen,aftercareChanged,aftercareKey} from "./provider-demo-aftercare";
+import {orderAmounts} from "@/lib/workbench/provider-commerce";
 import {readDemoPurchases,reconcileDemoPurchases,commitDemoEcologyWalletPayment,useDemoPurchases} from "./showcase-purchases";
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -222,10 +224,21 @@ function validDemoPayment(r:ServiceRecord){
  const x=r.commerce;
  return !!(x?.paid&&x.payment?.demo&&x.payment.id==="PAY-DEMO-"+r.id&&x.payment.amountCents===x.price.customerCents);
 }
+export function ecologyProcurementHold(org:string,member:string,id:string,assigned:boolean){
+ try{
+  const scope={organizationId:org,memberId:member},source={kind:"ecology" as const,id},order=readAftercareOrder(scope,source);
+  if(!order)return "原始订单待核验";
+  const cases=readAftercare(scope).filter(c=>c.source.kind==="ecology"&&c.source.id===id);
+  if(cases.some(caseOpen))return "售后处理中";
+  if(orderAmounts(order).customerCents===0)return "已全额退款";
+  if(!assigned&&(cases.some(c=>c.status==="completed")||order.refunds.length))return "退款后待平台重新确认采购";
+  return "";
+ }catch{return "售后记录待核验"}
+}
 function supplierCanHandle(r:ServiceRecord,org:string,member:string){
  const offers=readApprovedEcologyOffers(org,member);
  const product=services.find(p=>p.id===r.serviceId);
- if(product){if(!expansionScoped(org,member)||!validDemoPayment(r)||!r.commerce)return false;const p=r.procurement;if(p&&(p.id!=="PO-"+r.id||p.saleId!==r.id||p.serviceId!==product.id||p.supplierCents!==r.commerce.price.supplierCents))return false;const a=p?.assignee;if(a)return a.organizationId===org&&a.memberId===member;if(p&&p.status!=="待接单")return false;return !!matchingCatalogQualification(org,member,product.id,r.commerce.price.supplierCents);}
+ if(product){if(!expansionScoped(org,member)||!validDemoPayment(r)||!r.commerce)return false;const p=r.procurement;if(p&&(p.id!=="PO-"+r.id||p.saleId!==r.id||p.serviceId!==product.id||p.supplierCents!==r.commerce.price.supplierCents))return false;const a=p?.assignee;if(a)return a.organizationId===org&&a.memberId===member;if(p&&p.status!=="待接单")return false;if(ecologyProcurementHold(org,member,r.id,false))return false;return !!matchingCatalogQualification(org,member,product.id,r.commerce.price.supplierCents);}
  return offers.some(o=>o.id===r.serviceId)&&(!r.commerce||validDemoPayment(r));
 }
 export function readProviderDemoRequests(org:string,member:string){
@@ -239,6 +252,7 @@ export async function advanceProviderDemoRequest(org:string,member:string,id:str
   if(!r||(r.commerce&&!validDemoPayment(r))||!["待确认","服务中"].includes(r.status)||(expected&&r.status!==expected))throw Error("订单状态已变化或未支付，请刷新");
   if(r.procurement){
    const p=r.procurement,now=new Date().toISOString();
+   const hold=ecologyProcurementHold(org,member,r.id,!!p.assignee);if(hold)throw Error(hold+"，暂不可继续履约");
    if(p.saleId!==r.id||p.id!=="PO-"+r.id||p.serviceId!==r.serviceId||p.supplierCents!==r.commerce?.price.supplierCents)throw Error("采购单凭证不一致");
    let next:ServiceRecord;
    if(r.status==="待确认"&&p.status==="待接单"&&!p.assignee){const offer=matchingCatalogQualification(org,member,p.serviceId,p.supplierCents);if(!offer)throw Error("没有匹配服务及供货价的承接资格");next={...r,status:"服务中",progress:"硕米已安排服务办理",updated:new Date().toLocaleString("sv-SE").slice(0,16),next:"由硕米统一协调办理资料及进度。",procurement:{...p,status:"服务中",assignee:{organizationId:org,memberId:member,offerId:offer.id},claimedAt:now}};}
@@ -264,6 +278,7 @@ async function changeBuyerCommercialOrder(org:string,member:string,id:string,ope
     if(method==="wallet"||readDemoPurchases(org).some(p=>p.id===walletId)){await commitDemoEcologyWalletPayment(org,r.service,x.price.customerCents,walletId);method="wallet";}
    next={...r,...(services.some(s=>s.id===r.serviceId)?{procurement:{id:"PO-"+id,saleId:id,serviceId:r.serviceId!,supplierCents:x.price.supplierCents,createdAt:now,status:"待接单" as const,workflowVersion:1 as const}}:{}),status:"待确认",progress:stageLabel("待确认"),action:"查看进度",next:"演示付款成功，由硕米安排服务办理。",updated:new Date().toLocaleString("sv-SE").slice(0,16),commerce:{...x,paid:true,payment:{id:"PAY-DEMO-"+id,at:now,amountCents:x.price.customerCents,demo:true,method}}};
   }else{
+   if(r.procurement){const hold=ecologyProcurementHold(org,member,r.id,!!r.procurement.assignee);if(hold)throw Error(hold+"，暂不可验收")}
    if(r.status!=="待验收"||!validDemoPayment(r)||!x.deliveredAt||x.acceptedAt||r.procurement&&(r.procurement.status!=="待用户验收"||r.procurement.workflowVersion===1&&r.procurement.deliveries?.at(-1)?.status!=="已通过"))throw Error("尚未完成交付或已验收");
    next={...r,...(r.procurement?{procurement:{...r.procurement,status:"已完成" as const,completedAt:now}}:{}),status:"已完成",progress:stageLabel("已完成"),action:"查看成果",next:"买家已确认演示验收。未配置合同售后期限，暂不允许结算。",updated:new Date().toLocaleString("sv-SE").slice(0,16),commerce:{...x,fulfillment:"completed",acceptedAt:now}};
   }
@@ -323,7 +338,7 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
   const [requestDraft,setRequestDraft]=useState<RequestDraft>({region:"",details:"",contactName:"",contactWay:""});
   const [joinDraft,setJoinDraft]=useState<JoinDraft>({company:"",contact:"",category:"企业服务",region:"",description:""});
   const [joinRecord,setJoinRecord]=useState<JoinRecord|null>(()=>readScopedJoin(organizationId,memberId));
-  useEffect(()=>{setJoinRecord(readScopedJoin(organizationId,memberId));const refresh=()=>{const rows=readScopedEcoOrders(organizationId,memberId);setExtraRecords(rows);setDialog(d=>d?.kind==="record"&&rows.some(r=>r.id===d.record.id)?{kind:"record",record:rows.find(r=>r.id===d.record.id)!}:d)};const onStorage=(e:StorageEvent)=>{if(e.key===requestKey||e.key===null)refresh()};refresh();window.addEventListener(ecologyRequestChanged,refresh);window.addEventListener("storage",onStorage);return()=>{window.removeEventListener(ecologyRequestChanged,refresh);window.removeEventListener("storage",onStorage)}},[organizationId,memberId,requestKey]);
+  useEffect(()=>{setJoinRecord(readScopedJoin(organizationId,memberId));const refresh=()=>{const rows=readScopedEcoOrders(organizationId,memberId);setExtraRecords(rows);setDialog(d=>d?.kind==="record"&&rows.some(r=>r.id===d.record.id)?{kind:"record",record:rows.find(r=>r.id===d.record.id)!}:d)};const onStorage=(e:StorageEvent)=>{if(e.key===requestKey||e.key===aftercareKey||e.key===null)refresh()};refresh();window.addEventListener(ecologyRequestChanged,refresh);window.addEventListener(aftercareChanged,refresh);window.addEventListener("storage",onStorage);return()=>{window.removeEventListener(ecologyRequestChanged,refresh);window.removeEventListener(aftercareChanged,refresh);window.removeEventListener("storage",onStorage)}},[organizationId,memberId,requestKey]);
   const onboardingReview=useDemoReview("providerReview",organizationId,memberId,joinRecord?.bridgeReviewId);
   const [joinError,setJoinError]=useState("");
   useEffect(()=>{
@@ -535,13 +550,13 @@ export function ShowcaseEcologyServices({ pathname, navigate,organizationId,memb
         const current=dialog.record.status==="待支付"?0:dialog.record.status==="待确认"?1:dialog.record.status==="服务中"?2:dialog.record.status==="待验收"?3:4;
         return <div key={step} data-complete={i<current} data-active={i===Math.min(current-1,3)}><b>{i+1}</b><span><strong>{step}</strong><small>{i<current?"示例阶段":"待开始"}</small></span></div>;
       })}</div>
-      <h3>当前事项</h3><p>{dialog.record.next}</p>{dialog.record.procurement?.workflowVersion===1&&<div className={styles.requestIntro}><strong>办理资料状态</strong><p>{dialog.record.procurement.materials?"硕米已核验演示办理资料":"等待硕米核验演示办理资料"}</p>{["待验收","已完成"].includes(dialog.record.status)&&dialog.record.procurement.deliveries?.at(-1)?.status==="已通过"&&<><strong>硕米已审核交付的成果（演示）</strong><p>{dialog.record.procurement.deliveries.at(-1)?.summary}</p></>}</div>}
+      <h3>当前事项</h3><p>{dialog.record.next}</p>{dialog.record.procurement&&ecologyProcurementHold(organizationId,memberId,dialog.record.id,!!dialog.record.procurement.assignee)&&<p role="status">{ecologyProcurementHold(organizationId,memberId,dialog.record.id,!!dialog.record.procurement.assignee)}</p>}{dialog.record.procurement?.workflowVersion===1&&<div className={styles.requestIntro}><strong>办理资料状态</strong><p>{dialog.record.procurement.materials?"硕米已核验演示办理资料":"等待硕米核验演示办理资料"}</p>{["待验收","已完成"].includes(dialog.record.status)&&dialog.record.procurement.deliveries?.at(-1)?.status==="已通过"&&<><strong>硕米已审核交付的成果（演示）</strong><p>{dialog.record.procurement.deliveries.at(-1)?.summary}</p></>}</div>}
       {dialog.record.detail?<div className={styles.requestIntro}><strong>申请信息</strong><p>{dialog.record.region} · {dialog.record.detail}</p><small>{dialog.record.contact}</small></div>:null}
       {dialog.record.commerce&&<div className={styles.requestIntro}><strong>成交价：¥{(dialog.record.commerce.price.customerCents/100).toFixed(2)}</strong><p>{validDemoPayment(dialog.record)?"模拟支付成功 · "+dialog.record.commerce.payment?.id:"待模拟支付"}</p></div>}
       {commerceError&&<p role="alert">{commerceError}</p>}
       {dialog.record.status==="待支付"&&dialog.record.commerce&&<section className={styles.cashier} aria-label="支付方式"><h3>选择支付方式</h3><div className={styles.drawerTabs}><button type="button" aria-pressed={activePaymentMethod!=="wallet"} disabled={!!walletReceipt} onClick={()=>setPaymentMethod("alipay")}>扫码支付</button>{organizationId==="SM-ENT-000001"&&memberId==="admin"&&services.some(p=>p.id===dialog.record.serviceId)&&<button type="button" aria-pressed={activePaymentMethod==="wallet"} onClick={()=>setPaymentMethod("wallet")}>钱包支付</button>}</div>{activePaymentMethod==="wallet"?<div className={styles.requestIntro}><strong>钱包可用余额：¥{wallet.recordedBalance.toFixed(2)}</strong><p>{walletReceipt?"已有钱包扣款凭证，确认后恢复原交易，不会重复扣款。":wallet.ok&&wallet.recordedBalance*100>=dialog.record.commerce.price.customerCents?"支付后余额：¥"+(wallet.recordedBalance-dialog.record.commerce.price.customerCents/100).toFixed(2):"钱包余额不足或账本异常，请选择扫码支付。"}</p></div>:<div className={styles.requestIntro}><div className={styles.drawerTabs}><button type="button" aria-pressed={activePaymentMethod==="alipay"} onClick={()=>setPaymentMethod("alipay")}>支付宝</button><button type="button" aria-pressed={activePaymentMethod==="wechat"} onClick={()=>setPaymentMethod("wechat")}>微信支付</button></div><p>扫码支付模拟：当前未接入商户支付接口，不提供可付款二维码。</p></div>}</section>}
       {validDemoPayment(dialog.record)&&<DemoAftercarePanel key={dialog.record.id} organizationId={organizationId} memberId={memberId} source={{kind:"ecology",id:dialog.record.id}} actor="buyer"/>}<p className={styles.demoHint}>本地模拟流程，不代表真实服务商已受理或实际完成交付。</p>
-      <footer className={styles.dialogActions}><button type="button" onClick={()=>setDialog(null)}>关闭</button>{dialog.record.commerce?dialog.record.status==="待支付"?<button type="button" className={styles.primary} disabled={commerceBusy||(activePaymentMethod==="wallet"&&(!wallet.ok||!walletReceipt&&Math.round(wallet.recordedBalance*100)<dialog.record.commerce.price.customerCents))} onClick={()=>void buyerAction(dialog.record,"pay")}>{activePaymentMethod==="wallet"?"确认钱包模拟支付":"模拟支付成功"}</button>:dialog.record.status==="待验收"?<button type="button" className={styles.primary} disabled={commerceBusy} onClick={()=>void buyerAction(dialog.record,"accept")}>确认验收（演示）</button>:null:dialog.record.id.startsWith("DEMO-")&&dialog.record.status!=="已完成"?<button type="button" className={styles.primary} disabled={commerceBusy} onClick={()=>void advanceRecord(dialog.record)}>模拟推进至下一阶段</button>:null}</footer>
+      <footer className={styles.dialogActions}><button type="button" onClick={()=>setDialog(null)}>关闭</button>{dialog.record.commerce?dialog.record.status==="待支付"?<button type="button" className={styles.primary} disabled={commerceBusy||(activePaymentMethod==="wallet"&&(!wallet.ok||!walletReceipt&&Math.round(wallet.recordedBalance*100)<dialog.record.commerce.price.customerCents))} onClick={()=>void buyerAction(dialog.record,"pay")}>{activePaymentMethod==="wallet"?"确认钱包模拟支付":"模拟支付成功"}</button>:dialog.record.status==="待验收"?<button type="button" className={styles.primary} disabled={commerceBusy||!!(dialog.record.procurement&&ecologyProcurementHold(organizationId,memberId,dialog.record.id,!!dialog.record.procurement.assignee))} onClick={()=>void buyerAction(dialog.record,"accept")}>确认验收（演示）</button>:null:dialog.record.id.startsWith("DEMO-")&&dialog.record.status!=="已完成"?<button type="button" className={styles.primary} disabled={commerceBusy} onClick={()=>void advanceRecord(dialog.record)}>模拟推进至下一阶段</button>:null}</footer>
     </AccessibleDialog>}
     {dialog?.kind==="join" && <AccessibleDialog key={"join:"+dialog.tab} title="申请加入 · 入驻资料" onClose={()=>setDialog(null)}>
       <div className={styles.drawerTabs}><button type="button" aria-pressed={dialog.tab==="requirements"} onClick={()=>setDialog({kind:"join",tab:"requirements"})}>申请资料</button><button type="button" aria-pressed={dialog.tab==="preview"} onClick={()=>setDialog({kind:"join",tab:"preview"})}>后续流程</button></div>

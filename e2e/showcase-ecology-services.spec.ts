@@ -380,3 +380,56 @@ test("platform ecology purchase requires qualified supplier and Shuomi approval 
   expect(saved[0].commerce).toMatchObject({fulfillment:"completed",price:{supplierCents:35000,customerCents:50000,platformDifferenceCents:15000}});
  }finally{await supplier.close();await admin.close()}
 });
+
+
+test("unassigned paid ecology purchase refund is platform responsibility and cannot become supplier receivable",async({page,context})=>{
+ test.setTimeout(120000);
+ await page.goto(root+"/market");
+ const card=page.locator('article[class*="serviceCard"]').filter({has:page.getByRole("heading",{name:"中国公司注册",exact:true})});
+ await card.getByRole("button",{name:"查看详情"}).click();
+ const modal=page.getByRole("dialog");
+ await modal.getByRole("button",{name:"立即购买",exact:true}).click();
+ await modal.getByRole("textbox",{name:/服务地区/}).fill("中国");
+ await modal.getByRole("textbox",{name:/需求说明/}).fill("未接单退款演示");
+ await modal.getByRole("textbox",{name:/联系人/}).fill("演示客户");
+ await modal.getByRole("textbox",{name:/联系方式/}).fill("demo@example.test");
+ await modal.getByRole("button",{name:"提交订单"}).click();
+ await modal.getByRole("button",{name:"模拟支付成功",exact:true}).click();
+ await modal.getByRole("button",{name:"申请售后",exact:true}).click();
+ await modal.getByLabel("申请退款金额（元）").fill("500");
+ await modal.getByLabel("售后原因").fill("尚未分配采购");
+ await modal.getByRole("button",{name:"提交售后申请"}).click();
+ const aftercareKey="shuomi:provider-aftercare-demo-v1:SM-ENT-000001:admin";
+ await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]").at(-1)?.status,aftercareKey)).toBe("admin_pending");
+ const admin=await context.newPage();
+ try{
+  await admin.goto("/shuomi/admin/#finance/aftercare");
+  const row=admin.locator("#tablearea tbody tr");
+  await expect(row).toHaveCount(1);
+  await row.getByRole("button",{name:"去审核"}).click();
+  await admin.locator("#afterAmount").fill("500");
+  await admin.locator("#afterSupplier").fill("350");
+  await admin.locator("#afterNote").fill("错误责任分配测试");
+  await admin.getByRole("button",{name:"确认退款方案"}).click();
+  await expect.poll(()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]").at(-1)?.adminError,aftercareKey)).toContain("未分配采购不得扣减供应商款项");
+  await expect(row).toContainText("待平台审核");
+  await row.getByRole("button",{name:"去审核"}).click();
+  await admin.locator("#afterSupplier").fill("0");
+  await admin.locator("#afterNote").fill("硕米承担未接单退款");
+  await admin.getByRole("button",{name:"确认退款方案"}).click();
+  await expect(row).toContainText("待退款");
+  await row.getByRole("button",{name:"去退款"}).click();
+  await admin.getByRole("button",{name:"确认模拟退款成功"}).click();
+  await expect(modal).toContainText("已全额退款");
+  await admin.goto("/shuomi/admin/#ecosystem/serviceProcurements");
+  const purchase=admin.locator("#tablearea tbody tr");
+  await expect(purchase).toContainText("已关闭");
+  await expect(purchase).toContainText("尚未分配");
+  const values=await purchase.getByRole("cell").allTextContents();
+  expect(values.slice(6,11)).toEqual(["¥500.00","¥0.00","¥0.00","尚未分配","待分配"]);
+  const saleId=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||"[]").at(-1).source.id,aftercareKey);
+  const ledger=await page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:provider-settlement-demo-v1:SM-ENT-000001:admin")||"{}"));
+  expect((ledger.positions?.ecology??[]).some((p:{orderId:string})=>p.orderId===saleId)).toBe(false);
+  expect((ledger.books?.ecology?.lines??[]).some((p:{orderId:string})=>p.orderId===saleId)).toBe(false);
+ }finally{await admin.close()}
+});

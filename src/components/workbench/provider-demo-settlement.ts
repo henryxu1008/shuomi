@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 import {appendDispatchFees,appendRefundAdjustments,bookedFor,closeSettlement,emptySettlementBook,pendingSettlement,type SettlementBook,type SettlementSource} from "@/lib/workbench/provider-settlement";
 import {orderAmounts,type ProviderKind} from "@/lib/workbench/provider-commerce";
 import {aftercareSettlementCandidate} from "@/lib/workbench/provider-aftercare";
-import {aftercareKey,aftercareChanged,readAftercare,readAftercareOrder,sameSource,type SourceRef} from "./provider-demo-aftercare";
+import {ecologyProcurementAssigned,aftercareKey,aftercareChanged,readAftercare,readAftercareOrder,sameSource,type SourceRef} from "./provider-demo-aftercare";
 import {readProviderPurchases} from "./provider-demo-purchases";
 import {readProviderDemoRequests,ecologyRequestChanged} from "./showcase-ecology-services";
 import {commitDemoWalletCredit,demoWalletCredits,DEMO_PURCHASES_EVENT,demoPurchaseKey} from "./showcase-purchases";
@@ -73,7 +73,7 @@ function sources(scope:Scope,kind:ProviderKind,terms?:Terms):SettlementSource[]{
  const cases=readAftercare(scope);
  const refs:{ref:SourceRef;completedAt?:string}[]=kind==="preferred"?readProviderPurchases(org,member).map(r=>({ref:{kind:"preferred",id:r.purchaseId!,storeId:r.storeId,originalId:r.id},completedAt:r.purchaseCompletedAt})):readProviderDemoRequests(org,member).filter(r=>r.commerce?.paid&&(!r.procurement||r.procurement.assignee?.organizationId===org&&r.procurement.assignee.memberId===member)).map(r=>({ref:{kind:"ecology",id:r.id},completedAt:r.commerce?.acceptedAt}));
  // Already-created cases remain linked even if provider offer is no longer active.
- for(const c of cases.filter(x=>x.source.kind===kind))if(!refs.some(r=>sameSource(r.ref,c.source)))refs.push({ref:c.source});
+ for(const c of cases.filter(x=>x.source.kind===kind))if(!refs.some(r=>sameSource(r.ref,c.source))){if(c.source.kind==="ecology"){try{if(ecologyProcurementAssigned(scope,c.source)===false)continue}catch{continue}}refs.push({ref:c.source})}
  const seen=new Set<string>();
  return refs.flatMap(({ref,completedAt})=>{
   const order=readAftercareOrder(scope,ref);

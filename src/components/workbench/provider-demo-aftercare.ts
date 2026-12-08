@@ -101,6 +101,20 @@ function inspectedReturn(c:DemoCase,warehouse:ReceiptWarehouse,rows:DemoCase[],o
  return {...c,...confirmReturn(c,received,note),receiptWarehouse:warehouse,...(received?{inventoryReceipt:{productId:warehouse.productId,skuId:warehouse.skuId,warehouseId:warehouse.id,received:receivedQuantity,sellable:sellableQuantity,at:new Date().toISOString()}}:{})};
 }
 type Action={type:"request";kind:AftercareCase["kind"];reason:string;requestedCents:number;requestedDelivery?:DeliveryFees;returnQuantity?:number;evidence?:string}|{type:"respond";id:string;agree:boolean;note:string;address?:ReturnAddress;saveAddress?:boolean}|{type:"tracking";id:string;tracking:string;carrier:string;note?:string}|{type:"receipt";id:string;received:boolean;note:string;receivedQuantity?:number;sellableQuantity?:number};
+// undefined: legacy/non-ecology; false: platform purchase not yet assigned.
+export function ecologyProcurementAssigned(scope:Scope,source:SourceRef):boolean|undefined{
+ if(source.kind!=="ecology")return undefined;
+ const rows=JSON.parse(localStorage.getItem("shuomi:eco-demo-requests-v2:"+scope.organizationId+":"+scope.memberId)||"[]");
+ if(!Array.isArray(rows))throw Error("服务订单记录异常");
+ const matches=rows.filter(r=>r.id===source.id);
+ if(matches.length!==1)throw Error("无法核验服务订单归属");
+ const r=matches[0],p=r.procurement;
+ if(!p){if(["shuomi-cn-company","shuomi-us-company","shuomi-cn-trademark"].includes(r.serviceId))return false;return undefined}
+ if(p.id!=="PO-"+r.id||p.saleId!==r.id||p.serviceId!==r.serviceId||p.supplierCents!==r.commerce?.price?.supplierCents)throw Error("采购凭证异常");
+ if(!p.assignee)return false;
+ if(p.assignee.organizationId!==scope.organizationId||p.assignee.memberId!==scope.memberId||!p.assignee.offerId)throw Error("采购归属不匹配");
+ return true;
+}
 export async function changeDemoAftercare(scope:Scope,source:SourceRef,action:Action){
  if(!permitted(scope)||!navigator.locks?.request)throw Error("当前账号或浏览器不支持演示售后操作");
  return navigator.locks.request(aftercareKey+":write",()=>navigator.locks.request("shuomi:demo-apparel-inventory-v1:SM-ENT-000001:admin:write",()=>{
@@ -109,11 +123,13 @@ export async function changeDemoAftercare(scope:Scope,source:SourceRef,action:Ac
   const rows=readAftercare(scope);
   let next:DemoCase;
   if(action.type==="request"){
+   if(source.kind==="ecology"&&action.kind==="return_refund")throw Error("生态服务仅支持退款，不支持实物退货");
    if(action.kind==="return_refund"&&order.fulfillment!=="completed")throw Error("仅已签收商品支持退货退款");
    if(action.kind==="return_refund"&&(!Number.isSafeInteger(action.returnQuantity)||action.returnQuantity!<=0))throw Error("请填写退货数量");
    if(action.evidence!==undefined&&!isDemoEvidence(action.evidence))throw Error("售后凭证格式或大小无效");
    if(source.kind==="preferred"&&deliveryFeeKeys.some(k=>(action.requestedDelivery?.[k]??0)!==refundableDeliveryFees(order)[k]))throw Error("履约费用已变化，请重新查看系统计算的退款金额后提交");
    next={...requestAftercare(order,rows,{id:"AF-DEMO-"+crypto.randomUUID(),kind:action.kind,reason:action.reason,requestedCents:action.requestedCents,requestedDelivery:action.requestedDelivery,returnQuantity:action.returnQuantity}),evidence:action.evidence,source,createdAt:new Date().toISOString(),snapshot:snapshot(order),receiptWarehouse:action.kind==="return_refund"?demoReturnWarehouse(scope,source):undefined};
+   if(ecologyProcurementAssigned(scope,source)===false)next={...next,status:"admin_pending",supplierNote:"采购尚未分配，由硕米直接处理"};
   }else{
    const c=rows.find(x=>x.id===action.id&&sameSource(x.source,source));
    if(!c)throw Error("售后记录不存在");
@@ -163,10 +179,12 @@ async function reconcileAdminAftercare(scope:Scope){
      if(warehouse?.kind!=="platform")throw Error("退货不属于硕米仓库");
      next={...inspectedReturn(c,warehouse,rows,order,command.received,command.receivedQuantity,command.sellableQuantity,command.note),pendingAdmin:undefined,adminError:undefined};
     }else if(command.type==="approve"||command.type==="reject"){
+     if(command.type==="approve"&&ecologyProcurementAssigned(scope,c.source)===false&&command.supplierCents!==0)throw Error("未分配采购不得扣减供应商款项");
      if(command.type==="approve"&&c.returnQuantity!==undefined&&c.returnQuantity>remainingReturnQuantity(order,rows.filter(x=>sameSource(x.source,c.source))))throw Error("剩余退货数量已变化");
      const updated=decideAftercare(order,c,{approved:command.type==="approve",customerCents:command.type==="approve"?command.customerCents:0,supplierCents:command.type==="approve"?command.supplierCents:0,deliveryRefunds:command.type==="approve"?command.deliveryRefunds:undefined,note:command.note});
      next={...c,...updated,snapshot:snapshot(order),pendingAdmin:undefined,adminError:undefined};
     }else if(command.type==="refund"){
+     if(ecologyProcurementAssigned(scope,c.source)===false&&c.supplierCents!==0)throw Error("未分配采购不得扣减供应商款项");
      const reference="REFUND-DEMO-"+c.id;
      const updated=recordRefundSuccess(order,c,reference,command.actualCents,rows.filter(x=>x.id!==c.id&&x.status==="completed").map(x=>x.paymentReference||""));
      next={...c,...updated.aftercare,snapshot:snapshot(updated.order),refundAt:c.refundAt||new Date().toISOString(),pendingAdmin:undefined,adminError:undefined};
