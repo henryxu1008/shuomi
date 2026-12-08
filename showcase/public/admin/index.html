@@ -411,11 +411,29 @@ function drawEcologyQualifications(m){
  $("main").innerHTML='<div class="heading"><div><h1>'+esc(m[1])+'</h1><p class="muted">硕米标准服务承接资格 · 本地演示</p></div><span class="pill">演示数据</span></div><div class="panel"><div class="tabs" role="tablist">'+m[4].map(t=>'<button role="tab" aria-selected="'+(t[0]===active)+'" class="tab '+(t[0]===active?"active":"")+'" data-tab="'+esc(t[0])+'">'+esc(t[1])+'</button>').join("")+'</div><div class="heading"><h2>承接资格审核</h2><span>待审核 '+rows.filter(r=>r.status==="待审核").length+'</span></div><p class="muted">审核服务能力后，由服务商确认硕米统一供货结算价。此处不创建销售商品，不改变历史订单成交金额。</p><div class="tablewrap"><table><thead><tr><th>申请编号</th><th>服务名称</th><th>供货结算价</th><th>状态</th><th>操作</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.id)+'</td><td>'+esc(qualificationCatalog[r.serviceId])+'</td><td>'+afterMoney(r.supplierCents)+'</td><td>'+esc(r.status)+'</td><td><button data-eco-qual="'+esc(r.id)+'">'+(r.status==="待审核"?"去审核":"查看")+'</button></td></tr>').join("")+'</tbody></table></div>'+(error?'<p>'+esc(error)+'</p>':rows.length?"":'<div class="empty">暂无承接申请</div>')+'</div>';
  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>go(current,b.dataset.tab));document.querySelectorAll("[data-eco-qual]").forEach(b=>b.onclick=()=>showEcologyQualification(b.dataset.ecoQual));
 }
+// Read-only qualification-specific performance. No fabricated invitation denominator or SLA.
+function ecologyQualificationPerformance(q){
+ const rows=readPlatformEcoRows().filter(r=>r?.procurement?.assignee?.offerId===q.id);
+ const cases=readAdminAftercare(),valid=[],excluded=[];
+ const stamp=t=>typeof t==="string"&&Number.isFinite(Date.parse(t))?Date.parse(t):NaN;
+ for(const r of rows){
+  const p=r.procurement,n=safePlatformEcoNet(r),claim=stamp(p.claimedAt),created=stamp(p.createdAt);
+  if(!n||p.serviceId!==q.serviceId||p.assignee.organizationId!=="SM-ENT-000001"||p.assignee.memberId!=="admin"||!Number.isFinite(claim)||!Number.isFinite(created)||claim<created){excluded.push(r.id);continue}
+  const first=p.deliveries?.[0],submitted=stamp(first?.at),accepted=stamp(r.commerce.acceptedAt);
+  valid.push({id:r.id,claim,submitted,accepted:Number.isFinite(accepted)&&accepted>=claim&&p.status==="已完成"&&r.commerce.fulfillment==="completed",firstReviewed:!!first&&["已通过","已退回"].includes(first.status)&&Number.isFinite(submitted)&&submitted>=claim&&Number.isFinite(stamp(first.reviewedAt))&&stamp(first.reviewedAt)>=submitted,firstPassed:first?.status==="已通过",closed:n.netSale===0,aftercare:cases.some(c=>c.source.kind==="ecology"&&c.source.id===r.id&&c.orderId===r.id)});
+ }
+ const reviewed=valid.filter(v=>v.firstReviewed),submitted=valid.filter(v=>Number.isFinite(v.submitted)&&v.submitted>=v.claim);
+ const ratio=(num,den)=>den?num+"/"+den+"（"+(num/den*100).toFixed(1)+"%）":"暂无有效样本";
+ return [["已承接订单",String(valid.length)],["已验收订单",String(valid.filter(v=>v.accepted).length)],["全额退款订单",String(valid.filter(v=>v.closed).length)],["售后订单占比",ratio(valid.filter(v=>v.aftercare).length,valid.length)],["首次交付审核通过率",ratio(reviewed.filter(v=>v.firstPassed).length,reviewed.length)],["平均首次提交耗时",submitted.length?(submitted.reduce((n,v)=>n+v.submitted-v.claim,0)/submitted.length/3600000).toFixed(2)+" 小时（"+submitted.length+" 单）":"暂无有效样本"],["接单率 / 按时交付率","暂无完整派单邀请及约定时限，不计算"],["待核验记录",String(excluded.length)]];
+}
+function qualificationPerformanceHTML(q){
+ try{return '<div class="detail-section" aria-label="履约质量统计"><h3>履约质量统计</h3><p class="muted">按本承接资格关联的实际演示采购订单统计，历史已验收与后续退款可同时成立；售后按不同订单去重，不代表供应商责任。数据异常不纳入统计。</p><dl>'+ecologyQualificationPerformance(q).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join("")+'</dl></div>'}catch(e){return '<div class="detail-section" aria-label="履约质量统计"><h3>履约质量统计</h3><p role="alert">记录待核验，暂不计算。</p></div>'}
+}
 function showEcologyQualification(id){
  let r;try{const p=ecologyBase();r=p&&readQualificationRows().find(x=>x.id===id&&x.providerId===p.id)}catch(e){notify(e.message);return}if(!r)return;
  const review=r.status==="待审核",pause=r.status==="可接单",reconfirm=r.status==="已暂停"||r.status==="待确认结算价"||r.status==="可接单";
  const facts=[["服务",qualificationCatalog[r.serviceId]],["结算价",afterMoney(r.supplierCents)],["服务能力及资质说明",r.capability],["状态",r.status],["审核意见",r.reviewNote],["价格确认时间",r.confirmedAt]];
- modal("承接资格详情",'<div class="detail-section"><dl>'+facts.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v??"—")+'</dd>').join("")+'</dl></div>'+((review||pause||reconfirm)?'<label>处理说明<textarea id="qualificationNote" maxlength="500"></textarea></label>':""),'<button id="qualificationClose" type="button">关闭</button>'+(review?'<button id="qualificationReject" type="button">驳回</button><button id="qualificationApprove" type="button" class="primary">审核通过</button>':(pause?'<button id="qualificationPause" type="button">暂停接单</button>':"")+(reconfirm?'<button id="qualificationReconfirm" type="button" class="primary">重新确认结算价</button>':"")));
+ modal("承接资格详情",'<div class="detail-section"><dl>'+facts.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v??"—")+'</dd>').join("")+'</dl></div>'+qualificationPerformanceHTML(r)+((review||pause||reconfirm)?'<label>处理说明<textarea id="qualificationNote" maxlength="500"></textarea></label>':""),'<button id="qualificationClose" type="button">关闭</button>'+(review?'<button id="qualificationReject" type="button">驳回</button><button id="qualificationApprove" type="button" class="primary">审核通过</button>':(pause?'<button id="qualificationPause" type="button">暂停接单</button>':"")+(reconfirm?'<button id="qualificationReconfirm" type="button" class="primary">重新确认结算价</button>':"")));
  $("qualificationClose").onclick=close;
  const run=async action=>{try{if(!navigator.locks?.request)throw Error("当前环境不可安全写入");const note=$("qualificationNote").value.trim();if(!note||note.length>500)throw Error("请填写处理说明");
  await navigator.locks.request(ecologyExpansionLock,()=>{const p=ecologyBase(),rows=readQualificationRows(),fresh=rows.find(x=>x.id===id);if(!p||!fresh||fresh.providerId!==p.id||fresh.status!==r.status)throw Error("资格状态已变化");
