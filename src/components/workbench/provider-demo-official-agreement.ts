@@ -1,5 +1,5 @@
 /** Explicit compatibility lane for the existing official demo warehouse.
- * No new stock source or external settlement is enabled by this adapter.
+ * Customer charges remain unchanged; delegated service fees use the pinned refund policy.
  * Browser configuration is not production authorization.
  */
 import {quoteApprovedPurchase,type PurchaseAgreement,type ApprovedPurchaseSnapshot} from "@/lib/workbench/provider-purchase-agreement";
@@ -29,7 +29,7 @@ export function validateOfficialCompatibility(a:PurchaseAgreement,s:ProviderPurc
  a.supplierCents!==s.price.supplierUnitCents||a.customerCents*s.price.quantity!==s.price.customerCents)throw Error("履约配置与当前成交来源不一致");
  for(const k of fulfillmentServiceKeys){
   const rate=a.rates[k],expected=k==="dispatch"?0:s.delivery[k==="labeling"?"labelingCents":k==="inspection"?"inspectionCents":"packingCents"];
-  if(!rate||rate.basis!=="unit"||rate.sale!==expected||rate.settlement!==0)throw Error("当前仅支持与原配送报价一致、无新增外部服务应付的兼容配置");
+  if(!rate||rate.basis!=="unit"||rate.sale!==expected||!Number.isSafeInteger(rate.settlement)||rate.settlement<0||rate.settlement>rate.sale||a.mode==="platform"&&rate.settlement!==0)throw Error("履约售价须与原配送报价一致，结算价不得超过售价，硕米自行履约无外部应付");
  }
  const result=quoteApprovedPurchase(a,{providerAccountId:s.price.providerId,supplierId:a.supplierId,productId:s.productId,skuId:s.skuId,quantity:s.price.quantity,expectedAgreementId:a.id,expectedVersion:a.version,availableQuantity:available,freightCents:s.delivery.freightCents*s.price.quantity});
  if(result.totalCents!==s.totalCents||result.price.supplierCents!==s.price.supplierCents||result.price.customerCents!==s.price.customerCents)throw Error("新旧采购成交金额不一致");

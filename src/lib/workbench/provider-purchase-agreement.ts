@@ -26,7 +26,7 @@ export function quoteApprovedPurchase(a:PurchaseAgreement,r:PurchaseRequest){
  const rates=Object.fromEntries(fulfillmentServiceKeys.map(k=>{const v=a.rates[k];if(!v)throw Error("缺少服务费规则");return [k,{basis:v.basis,saleUnitCents:v.sale,settlementUnitCents:v.settlement}]})) as FulfillmentAgreement["rates"];
  const fulfillment=quoteFulfillment(price,{id:a.id,version:String(a.version),warehouseId:a.warehouseId,providerId:a.providerAccountId,mode:a.mode,executorId:a.executorId,rates});
  const totals=fulfillmentOrderTotals(price,fulfillment),freightCents=amount(r.freightCents);
- return Object.freeze({schema:1 as const,agreementId:a.id,agreementVersion:a.version,supplierId:a.supplierId,productId:a.productId,skuId:a.skuId,warehouseId:a.warehouseId,warehouseKind:a.warehouseKind,executorId:a.executorId,mode:a.mode,price,fulfillment,freightCents,totalCents:amount(totals.customerCentsBeforeFreight+freightCents),allocation:Object.freeze(totals)});
+ return Object.freeze({schema:1 as const,agreementId:a.id,agreementVersion:a.version,supplierId:a.supplierId,productId:a.productId,skuId:a.skuId,warehouseId:a.warehouseId,warehouseKind:a.warehouseKind,executorId:a.executorId,mode:a.mode,price,fulfillment,freightCents,totalCents:amount(totals.customerCentsBeforeFreight+freightCents),allocation:Object.freeze(totals),...(fulfillment.serviceSettlementCents>0?{executorRefundPolicy:"proportional-cumulative-v1" as const}:{})});
 }
 export type ApprovedPurchaseSnapshot=ReturnType<typeof quoteApprovedPurchase>;
 /** Identity matching only, not a standalone permission boundary. A caller must

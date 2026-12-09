@@ -40,13 +40,15 @@ describe("existing self warehouse execution routing",()=>{
   expect(purchaseExecutor(o)).toBe("platform");expect(purchaseExecutor({providerPurchase:p})).toBe("supplier");
   expect(purchaseExecutor({providerPurchase:{...p,officialAgreement:{...a,executorId:"other"}}})).toBeUndefined();
  });
- it("rejects unconnected warehouse and external service costs",()=>{
+ it("rejects unconnected warehouse and excess external service costs",()=>{
   const {p,v}=self("platform");
   storage.set(draftKey,JSON.stringify({schema:1,versions:[v],links:[{id:v.linkId,supplierId:"DEMO-SUP-A",warehouseId:"OTHER",mode:"platform",executorId:"platform"}]}));
   expect(()=>officialCheckoutAgreement(p,10)).toThrow();
   const a=self("delegated");
-  save({...a.v,rates:{...a.v.rates,labeling:{basis:"unit",sale:a.v.rates.labeling.sale,settlement:1}}});
+  save({...a.v,rates:{...a.v.rates,labeling:{basis:"unit",sale:a.v.rates.labeling.sale,settlement:a.v.rates.labeling.sale+1}}});
   expect(()=>officialCheckoutAgreement(a.p,10)).toThrow();
+  save({...a.v,rates:{...a.v.rates,labeling:{basis:"unit",sale:a.v.rates.labeling.sale,settlement:1}}});
+  const priced=officialCheckoutAgreement(a.p,10)!;expect(priced.totalCents).toBe(a.p.totalCents);expect(priced.fulfillment.serviceSettlementCents).toBe(2);expect(priced.executorRefundPolicy).toBe("proportional-cumulative-v1");
  });
 });
 

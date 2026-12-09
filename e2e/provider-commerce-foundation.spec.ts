@@ -1593,6 +1593,8 @@ test("supplier external dispatch batches SKUs with shared order and address and 
  expect(geometry.width).toBeLessThan(geometry.formWidth/2);
  await submit.click();
  await expect(d.getByRole("heading",{name:"调货代发记录",exact:true})).toBeVisible();
+ // The history heading is visible before submission; wait for the actual successful form transition.
+ await expect(form).toHaveCount(0);
  const records=await page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:demo-sku-operations-v1:SM-ENT-000001:admin")||"[]").map((r:{skuId:string;kind:string;quantity:number;externalOrder:string;status:string})=>({skuId:r.skuId,kind:r.kind,quantity:r.quantity,externalOrder:r.externalOrder,status:r.status})));
  expect(records).toEqual([{skuId:"SMYX-001-BK-M",kind:"dispatch",quantity:2,externalOrder:"EXT-BATCH-01",status:"待审核"},{skuId:"SMYX-001-WH-L",kind:"dispatch",quantity:3,externalOrder:"EXT-BATCH-01",status:"待审核"}]);
  await d.getByRole("button",{name:"新建调货代发申请"}).click();

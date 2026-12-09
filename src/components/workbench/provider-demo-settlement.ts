@@ -2,6 +2,8 @@
 import {useEffect,useState} from "react";
 import {appendDispatchFees,appendRefundAdjustments,bookedFor,closeSettlement,emptySettlementBook,pendingSettlement,type SettlementBook,type SettlementSource} from "@/lib/workbench/provider-settlement";
 import {appendExecutorAdjustments,closeExecutorSettlement,emptyExecutorBook,executorPositions,validateExecutorBook,type ExecutorBook,type ExecutorPosition,type ExecutorSource} from "@/lib/workbench/provider-executor-settlement";
+import {applyExecutorPayout,emptyExecutorPayout,validateExecutorPayout,type ExecutorPayoutState,type ExecutorPayoutCommand} from "@/lib/workbench/provider-executor-payout";
+import {allocateExecutorRefunds} from "@/lib/workbench/provider-executor-refund";
 import {fulfillmentServiceKeys} from "@/lib/workbench/provider-fulfillment-pricing";
 import {verifyPinnedOfficialAgreement} from "./provider-demo-official-agreement";
 import {orderAmounts,type ProviderKind} from "@/lib/workbench/provider-commerce";
@@ -21,14 +23,14 @@ type Command={id:string;kind:ProviderKind;type:"terms";days:number;note:string}|
 type Position={orderId:string;eligibleAt:string|null;availableCents:number;bookedCents:number;heldCents?:number;netCents?:number;originalCents?:number;reason?:string};
 export type DemoSettlementReceipt={statementId:string;reference:string;amountCents:number;at:string};
 export type DemoWithdrawal={id:string;statementId:string;amountCents:number;accountId:string;accountLabel:string;method?:"wallet"|"account";at:string;status:"pending"|"rejected"|"paid";resolvedAt?:string;reason?:string};
-type ExecutorLedger={books:ExecutorBook[];positions:ExecutorPosition[];command?:{id:string;recipientId:string;cutoff:string};error?:string};
+type ExecutorLedger={books:ExecutorBook[];positions:ExecutorPosition[];payout?:ExecutorPayoutState;payoutCommand?:ExecutorPayoutCommand;payoutError?:string;command?:{id:string;recipientId:string;cutoff:string};error?:string};
 type Ledger={schema:1;executorLedger?:ExecutorLedger;withdrawals?:Partial<Record<ProviderKind,DemoWithdrawal[]>>;terms:Partial<Record<ProviderKind,Terms>>;books:Record<ProviderKind,SettlementBook>;positions:Record<ProviderKind,Position[]>;receipts?:Partial<Record<ProviderKind,DemoSettlementReceipt[]>>;command?:Command;error?:string};
 const blank=():Ledger=>({schema:1,terms:{},books:{preferred:emptySettlementBook("SM-ENT-000001","preferred","CNY"),ecology:emptySettlementBook("SM-ENT-000001","ecology","CNY")},positions:{preferred:[],ecology:[]}});
 function read():Ledger{
  const raw=localStorage.getItem(settlementKey);if(!raw){if(kinds.some(k=>demoWalletCredits("SM-ENT-000001",k).length))throw Error("结算来源缺失");return blank()}
  const v=JSON.parse(raw) as Ledger;
  if(v.schema!==1||!v.terms||!v.positions||!v.books||kinds.some(k=>!v.books[k]||v.books[k].providerId!=="SM-ENT-000001"||v.books[k].currency!=="CNY"||v.books[k].kind!==k||!Array.isArray(v.books[k].lines)||!Array.isArray(v.books[k].statements)))throw Error("结算账本异常，禁止覆盖");
- if(v.executorLedger){const e=v.executorLedger;if(!Array.isArray(e.books)||!Array.isArray(e.positions)||new Set(e.books.map(b=>b?.recipientId)).size!==e.books.length||e.books.some(b=>b?.organizationId!=="SM-ENT-000001"))throw Error("履约方结算账本异常");e.books.forEach(validateExecutorBook)}
+ if(v.executorLedger){const e=v.executorLedger;if(!Array.isArray(e.books)||!Array.isArray(e.positions)||new Set(e.books.map(b=>b?.recipientId)).size!==e.books.length||e.books.some(b=>b?.organizationId!=="SM-ENT-000001"))throw Error("履约方结算账本异常");e.books.forEach(validateExecutorBook);if(e.payout)validateExecutorPayout(e.payout,e.books)}
  for(const kind of kinds){
   const receipts=v.receipts?.[kind]??[],book=v.books[kind];
   if(!Array.isArray(receipts)||new Set(receipts.map(r=>r.statementId)).size!==receipts.length||receipts.some(r=>!r||r.reference!=="PAYOUT-DEMO-"+r.statementId||!Number.isFinite(Date.parse(r.at))||!book.statements.some(s=>s.id===r.statementId&&s.payableCents>0&&s.payableCents===r.amountCents)))throw Error("结算到账凭证异常");
@@ -93,40 +95,31 @@ function sources(scope:Scope,kind:ProviderKind,terms?:Terms):SettlementSource[]{
  });
 }
 /** Only source-verified paid purchases with pinned agreements are eligible.
- * Existing compatibility lane permits zero external fees; do not infer an
- * executor refund share from a customer delivery refund.
+ * Explicit pinned proportional policy allocates confirmed service refunds.
  */
 function executorSources(scope:Scope,terms?:Terms):ExecutorSource[]{
  const cases=readAftercare(scope);
  return readProviderPurchases(scope.organizationId,scope.memberId).flatMap(r=>{
   const s=r.providerPurchase!,p=s.officialAgreement;
   if(!p||p.mode!=="delegated")return [];
-  // The checkout contract remains the authority. Until positive external fees
-  // are explicitly enabled, an unexpected nonzero payable is rejected here.
+  // The immutable checkout contract remains the authority.
   verifyPinnedOfficialAgreement(s,s.price.quantity);
   const ref={kind:"preferred" as const,id:r.purchaseId!,storeId:r.storeId,originalId:r.id};
-  const order=readAftercareOrder(scope,ref);
-  if(!order)return [];
+  const order=readAftercareOrder(scope,ref,{includeClosedForAccounting:true});
+  if(!order)throw Error("履约结算原订单或已确认退款无法核验");
   if(order.price.customerCents!==p.price.customerCents||order.price.supplierCents!==p.price.supplierCents)throw Error("履约结算商品快照不一致");
   const related=cases.filter(c=>sameSource(c.source,ref));
   const evidence:ExecutorSource["evidence"]=fulfillmentServiceKeys.flatMap(key=>{
    const progress=key==="dispatch"?undefined:r.purchaseServiceProgress?.[key];
-   const at=progress?.at??r.shippedAt;
+   const at=progress?.status==="completed"?progress.at:r.shippedAt??r.purchasePayment?.paidAt;
    if(!at)return [];
-   return [{key,state:progress?.status??"completed",at,executorId:p.executorId,warehouseId:p.warehouseId}];
+   return [{key,state:r.shippedAt?"completed":progress?.status??"unknown",at,executorId:p.executorId,warehouseId:p.warehouseId}];
   });
-  const refunds:ExecutorSource["refunds"]=order.refunds.map(refund=>{
+  const refunds=allocateExecutorRefunds(p,order.refunds.map(refund=>{
    const c=related.find(c=>c.id===refund.id&&c.status==="completed");
    if(!c?.refundAt||!c.paymentReference)throw Error("履约结算退款凭证缺失");
-   const services=Object.fromEntries(fulfillmentServiceKeys.flatMap(key=>{
-    if(key==="dispatch")return [];
-    const n=refund.deliveryRefunds?.[key]??0;
-    if(!n)return [];
-    if(p.fulfillment.lines.some(l=>l.key===key&&l.settlementCents>0))throw Error("履约方退款责任尚未核准");
-    return [[key,{customerCents:n,executorCents:0}]];
-   }));
-   return {id:refund.id,confirmedAt:c.refundAt,goodsCustomerCents:refund.customerCents,goodsSupplierCents:refund.supplierCents,services,freightCents:refund.deliveryRefunds?.freight??0};
-  });
+   return {refund,confirmedAt:c.refundAt};
+  }));
   const completedAt=r.purchaseCompletedAt??null,ms=completedAt?Date.parse(completedAt):NaN;
   const eligibleAt=terms&&Number.isFinite(ms)?new Date(ms+terms.days*86400000).toISOString():null;
   return [{orderId:r.id,storeId:r.storeId,purchaseId:r.purchaseId!,snapshot:p,paid:true,completed:order.fulfillment==="completed",shippedAt:r.shippedAt??null,completedAt,eligibleAt,openDispute:related.some(c=>!["completed","rejected"].includes(c.status)),evidence,refunds}];
@@ -146,7 +139,12 @@ function reconcileExecutorLedger(scope:Scope,prior:ExecutorLedger|undefined,term
   if(cmd?.recipientId===recipientId){if(!terms)throw Error("未确认演示售后保障期");book=closeExecutorSettlement(book,sources,{id:cmd.id,cutoff:cmd.cutoff,now})}
   positions.push(...executorPositions(book,sources,now));books.push(book);
  }
- return {books,positions};
+ let payout=prior?.payout,payoutError=prior?.payoutError;
+ if(prior?.payoutCommand){
+  try{payout=applyExecutorPayout(payout??emptyExecutorPayout(),books,src,prior.payoutCommand,now);payoutError=undefined}
+  catch(e){payoutError=e instanceof Error?e.message:"履约提现指令核验失败"}
+ }
+ return {books,positions,payout,payoutError};
 }
 /** An explicit local-demo instruction; never credits the supplier wallet or
  * authorizes a real executor payout. Client reconciler rechecks source evidence.
@@ -154,7 +152,7 @@ function reconcileExecutorLedger(scope:Scope,prior:ExecutorLedger|undefined,term
 export async function requestDemoExecutorSettlement(scope:Scope,recipientId:string,cutoff:string){
  if(!allowed(scope)||!navigator.locks?.request||typeof recipientId!=="string"||!recipientId.trim()||!Number.isFinite(Date.parse(cutoff))||Date.parse(cutoff)>Date.now())throw Error("履约结算指令无效");
  return navigator.locks.request(aftercareKey+":write",()=>{
-  const v=read(),e=v.executorLedger;if(!e||e.command||!e.books.some(b=>b.recipientId===recipientId)||!v.terms.preferred)throw Error("履约方账本或售后协议待核实");
+  const v=read(),e=v.executorLedger;if(!e||e.command||e.payoutCommand||!e.books.some(b=>b.recipientId===recipientId)||!v.terms.preferred)throw Error("履约方账本或售后协议待核实");
   const id="EX-DEMO-"+crypto.randomUUID();
   localStorage.setItem(settlementKey,JSON.stringify({...v,executorLedger:{...e,command:{id,recipientId,cutoff},error:undefined}}));
   window.dispatchEvent(new Event(event));return id;
@@ -254,7 +252,7 @@ async function reconcile(scope:Scope){
    }catch(e){v.books[kind]=old.books[kind];v.positions[kind]=old.positions[kind];v.receipts={...v.receipts,[kind]:old.receipts?.[kind]};v.withdrawals={...v.withdrawals,[kind]:old.withdrawals?.[kind]};v.error="来源核验失败："+(e instanceof Error?e.message:"未知错误");}
   }
   try{v.executorLedger=reconcileExecutorLedger(scope,old.executorLedger,v.terms.preferred,now)}
-  catch(e){v.executorLedger={books:old.executorLedger?.books??[],positions:old.executorLedger?.positions??[],error:e instanceof Error?e.message:"履约方结算来源待核实"}}
+  catch(e){v.executorLedger={books:old.executorLedger?.books??[],positions:old.executorLedger?.positions??[],payout:old.executorLedger?.payout,payoutError:old.executorLedger?.payoutError,error:e instanceof Error?e.message:"履约方结算来源待核实"}}
   v.command=undefined;
   if(localStorage.getItem(settlementKey)!==JSON.stringify(v)){localStorage.setItem(settlementKey,JSON.stringify(v));window.dispatchEvent(new Event(event))}
  });

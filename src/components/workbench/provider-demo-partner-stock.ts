@@ -48,9 +48,8 @@ export function readPartnerStockProjection(org:string,member:string,exclude?:{st
    const related=cases.filter(c=>sameSource(c.source,source));
    let refundedGoodsFully=false;
    if(paid){
-    // Closed orders are not returned by the existing aftercare reader. Keep their
-    // stock reserved until a confirmed refund can be reconstructed.
-    const commerce=readAftercareOrder(owner,source);
+    // Accounting-only reconstruction of confirmed refunds, including closed purchases.
+    const commerce=readAftercareOrder(owner,source,{includeClosedForAccounting:true});
     if(commerce)refundedGoodsFully=orderAmounts(commerce).customerCents===0;
     else if(related.some(c=>c.status==="completed"))throw Error("已关闭合作仓退款来源无法核验");
    }

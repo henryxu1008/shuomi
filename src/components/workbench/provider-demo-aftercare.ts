@@ -36,7 +36,8 @@ export function readAftercare(scope:Scope):DemoCase[]{
  if(!Array.isArray(rows)||rows.some(r=>!r||typeof r.id!=="string"||!r.source||!Object.prototype.hasOwnProperty.call(aftercareLabel,r.status)))throw Error("售后记录格式异常，禁止覆盖");
  return rows as DemoCase[];
 }
-export function readAftercareOrder(scope:Scope,source:SourceRef):CommerceOrder|null{
+/** Closed purchases remain immutable; accounting readers may reconstruct confirmed history, never reopen aftercare. */
+export function readAftercareOrder(scope:Scope,source:SourceRef,options?:{includeClosedForAccounting?:boolean}):CommerceOrder|null{
  if(typeof window==="undefined"||!permitted(scope))return null;
  try{
   const org=scope.organizationId;
@@ -46,7 +47,7 @@ export function readAftercareOrder(scope:Scope,source:SourceRef):CommerceOrder|n
    const matches=rows.map(r=>linkHistoricalApparelDemo(r,org,store.ownerMemberId,store.region.replace(/站$/,""))).filter(r=>r.id===source.originalId&&r.storeId===source.storeId&&r.purchaseId===source.id&&r.fulfillmentSource==="硕米优选"&&isPaidProviderPurchase(r,org,scope.memberId));
    if(matches.length!==1)return null;
    const r=matches[0];
-   if(purchaseStatusOf(r)==="已关闭")return null;
+   if(purchaseStatusOf(r)==="已关闭"&&!options?.includeClosedForAccounting)return null;
    const p=r.providerPurchase!,q=p.price.quantity,deliveryFees={inspection:p.delivery.inspectionCents*q,packing:p.delivery.packingCents*q,labeling:p.delivery.labelingCents*q,freight:p.delivery.freightCents*q};
    if(deliveryTotal(deliveryFees)!==p.deliveryCents)return null;
    return withConfirmedCases({id:source.id,price:p.price,deliveryFees,deliveryRefundLimit:purchaseDeliveryRefundLimit(r,deliveryFees),deliveryServiceState:purchaseDeliveryServiceState(r),paid:true,fulfillment:purchaseStatusOf(r)==="已完成"?"completed":"pending",eligibleAt:null,openDispute:false,refunds:[]},scope,source);
