@@ -225,24 +225,27 @@ test("switching themes preserves menus and light-page selected card interaction"
   await nav.getByRole("link", { name: "经营建议", exact: true }).click();
   await expect(page).toHaveURL(new RegExp("#/workbench/overview/advice$"));
   await expect(page.locator(".light .showcase-shell")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "建议队列" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "经营建议列表" })).toBeVisible();
   const advice = page.locator('[class*="adviceWorkspace"]');
   await expect(advice).toBeVisible();
-  const queue = advice.locator('aside button');
-  if (await queue.count()) {
-    await queue.first().click();
-    await expect(queue.first()).toHaveAttribute("aria-pressed","true");
-    const evidence=advice.getByRole("region",{name:"经营建议依据"});
-    await expect(evidence).toBeVisible();
+  const cards=advice.locator("[data-advice-id]");
+  if(await cards.count()){
+    const card=cards.first();
+    await expect(card.getByLabel("关键指标")).toBeVisible();
+    await expect(card.getByText("改善建议",{exact:true})).toBeVisible();
+    await expect(advice.locator("aside")).toHaveCount(0);
+    await expect(advice.getByRole("textbox",{name:"经营建议追问"})).toHaveCount(0);
+    const store=await card.locator("[data-advice-store]").innerText();
+    await card.getByRole("button",{name:"查看关联依据",exact:true}).click();
+    const evidence=page.getByRole("dialog",{name:"经营建议依据"});
     await expect(evidence.getByRole("heading",{name:"当前经营情况",exact:true})).toBeVisible();
     await expect(evidence.getByRole("heading",{name:"经营建议",exact:true})).toBeVisible();
-    await expect(advice.getByRole("textbox",{name:"经营建议追问"})).toHaveCount(0);
-    const store=await queue.first().locator("small").innerText();
-    await advice.getByRole("button",{name:"去硕米Chat分析",exact:true}).click();
+    await evidence.getByRole("button",{name:"关闭经营建议依据"}).click();
+    await card.getByRole("button",{name:"去硕米Chat分析",exact:true}).click();
     await expect(page).toHaveURL(/\/workbench\/ai\/chat\/new\?preview=1&cockpitAdvice=/);
     const thread=page.getByLabel("聊天记录",{exact:true});
     await expect(thread).toContainText("来源：运营驾驶舱");
-    await expect(thread).toContainText(store.split(" · ")[0]);
+    await expect(thread).toContainText(store);
     await expect(thread).toContainText("规则分析（模拟）");
     await expect(thread).toContainText("经营目标");
     await page.reload();
@@ -335,24 +338,27 @@ test("standard headers keep actions clickable and adapt to narrow screens", asyn
   await expect(page.locator('[class*="page"] > header[class*="header"]')).toBeVisible();
   await page.getByRole("button", { name: "切换浅色主题" }).click();
   await expect(page.locator(".light .showcase-shell")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "建议队列" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "经营建议列表" })).toBeVisible();
   const advice = page.locator('[class*="adviceWorkspace"]');
   await expect(advice).toBeVisible();
-  const queue = advice.locator('aside button');
-  if (await queue.count()) {
-    await queue.first().click();
-    await expect(queue.first()).toHaveAttribute("aria-pressed","true");
-    const evidence=advice.getByRole("region",{name:"经营建议依据"});
-    await expect(evidence).toBeVisible();
+  const cards=advice.locator("[data-advice-id]");
+  if(await cards.count()){
+    const card=cards.first();
+    await expect(card.getByLabel("关键指标")).toBeVisible();
+    await expect(card.getByText("改善建议",{exact:true})).toBeVisible();
+    await expect(advice.locator("aside")).toHaveCount(0);
+    await expect(advice.getByRole("textbox",{name:"经营建议追问"})).toHaveCount(0);
+    const store=await card.locator("[data-advice-store]").innerText();
+    await card.getByRole("button",{name:"查看关联依据",exact:true}).click();
+    const evidence=page.getByRole("dialog",{name:"经营建议依据"});
     await expect(evidence.getByRole("heading",{name:"当前经营情况",exact:true})).toBeVisible();
     await expect(evidence.getByRole("heading",{name:"经营建议",exact:true})).toBeVisible();
-    await expect(advice.getByRole("textbox",{name:"经营建议追问"})).toHaveCount(0);
-    const store=await queue.first().locator("small").innerText();
-    await advice.getByRole("button",{name:"去硕米Chat分析",exact:true}).click();
+    await evidence.getByRole("button",{name:"关闭经营建议依据"}).click();
+    await card.getByRole("button",{name:"去硕米Chat分析",exact:true}).click();
     await expect(page).toHaveURL(/\/workbench\/ai\/chat\/new\?preview=1&cockpitAdvice=/);
     const thread=page.getByLabel("聊天记录",{exact:true});
     await expect(thread).toContainText("来源：运营驾驶舱");
-    await expect(thread).toContainText(store.split(" · ")[0]);
+    await expect(thread).toContainText(store);
     await expect(thread).toContainText("规则分析（模拟）");
     await expect(thread).toContainText("经营目标");
     await page.reload();
@@ -791,4 +797,22 @@ test("cockpit simulated traffic and GMV follow the shared date and store scope",
  await expect(metrics.locator('[data-metric="gmv"]')).toHaveText("¥0.00");
  await root.getByRole("button",{name:"重置",exact:true}).click();
  await expect(metrics.locator('[data-metric="impressions"]')).toHaveText(all.toLocaleString("zh-CN"));
+});
+
+test("compact advice cards balance four desktop zones without tall empty panels",async({page})=>{
+ for(const width of [1440,2560]){
+  await page.setViewportSize({width,height:900});
+  await page.goto("/shuomi/#/workbench/overview/advice");
+  const list=page.getByRole("region",{name:"经营建议列表"});
+  await expect(list).toBeVisible();
+  await expect(list.locator("aside")).toHaveCount(0);
+  const cards=list.locator("[data-advice-id]");
+  for(const card of await cards.all()){
+   const layout=await card.evaluate(el=>({height:el.getBoundingClientRect().height,cols:getComputedStyle(el).gridTemplateColumns.split(/\s+/).map(parseFloat),parts:Array.from(el.children).map(x=>({width:x.getBoundingClientRect().width,scroll:x.scrollWidth,client:x.clientWidth}))}));
+   expect(layout.cols).toHaveLength(4);
+   expect(layout.height).toBeLessThanOrEqual(160);
+   expect(layout.parts).toHaveLength(4);
+   for(const part of layout.parts){expect(part.width).toBeGreaterThan(100);expect(part.scroll).toBeLessThanOrEqual(part.client+2)}
+  }
+ }
 });
