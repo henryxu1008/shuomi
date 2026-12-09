@@ -16,7 +16,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   ecology:
-    runs-on: ubuntu-latest
+    # Pin the supported Playwright apt environment; ubuntu-latest may move to 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 17
     steps:
       - uses: actions/checkout@v6
@@ -42,7 +43,9 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-chromium-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Chromium system libraries
-        run: pnpm exec playwright install-deps chromium
+        run: |
+          sudo apt-get update -o Acquire::Retries=3
+          pnpm exec playwright install-deps chromium
       - name: Install Chromium browser if not cached
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install chromium
