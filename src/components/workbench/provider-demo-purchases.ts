@@ -3,6 +3,8 @@ import {readDemoStoreBindings} from "./store-binding-demo";
 import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf,supplierMayFulfill,purchaseWarehouse,type PurchaseServiceProgress} from "./showcase-procurement-model";
 import {deliveryFeeKeys,type DeliveryFeeKey} from "@/lib/workbench/provider-commerce";
 import {apparelInventory,demoInventoryLock} from "./provider-demo-inventory";
+import {apparelWarehouse} from "./provider-demo-warehouse";
+import {selectedCatalogFixtures} from "./showcase-selected-catalog-fixtures";
 import type {Order} from "./stores/showcase-order-demo";
 import {aftercareKey,readAftercare,sameSource,caseOpen,readAftercareOrder,refundableCents} from "./provider-demo-aftercare";
 const key=(org:string,storeId:string)=>"shuomi:demo-orders:"+org+":"+storeId;
@@ -86,6 +88,19 @@ export async function syncDemoPlatformOutbound(org:string,member:string){
    const s=r.providerPurchase!,source={kind:"preferred" as const,id:r.purchaseId!,storeId:r.storeId,originalId:r.id};
    const order=readAftercareOrder(scope,source),blocked=!order||refundableCents(order)===0||readAftercare(scope).some(c=>sameSource(c.source,source)&&caseOpen(c))||!!r.platformOrderClosed;
    return {purchaseId:r.purchaseId!,storeId:r.storeId,orderId:r.id,productId:s.productId,skuId:s.skuId,warehouse:purchaseWarehouse(r)!.name,quantity:s.price.quantity,status:purchaseStatusOf(r),blocked,tracking:r.trackingNumber,carrier:r.carrier};
+  });
+  // A read-only inventory projection, from the existing SKU ledger, not a second stock book.
+  await navigator.locks.request(demoInventoryLock,()=>{
+   const inventoryRows=selectedCatalogFixtures.filter(p=>apparelWarehouse(p.id)).flatMap(p=>p.skus.map(sku=>{
+    const warehouse=apparelWarehouse(p.id)!;
+    const position=apparelInventory(org,member,p.id,sku.id);
+    return {productId:p.id,productName:p.name,supplierId:p.supplierId,supplierName:p.supplierName,skuId:sku.id,skuLabel:sku.label,warehouseId:warehouse.id,position};
+   }));
+   const inventoryKey="shuomi:admin-inventory-projection-v1:"+org+":"+member;
+   const payload=JSON.stringify(inventoryRows);
+   let previous:unknown;try{previous=JSON.parse(localStorage.getItem(inventoryKey)||"null")}catch{}
+   if(!previous||typeof previous!=="object"||!("payload" in previous)||previous.payload!==payload)
+    localStorage.setItem(inventoryKey,JSON.stringify({schema:1,organizationId:org,memberId:member,payload,updatedAt:new Date().toISOString()}));
   });
   const next:OutboundBook={...book,rows};const raw=JSON.stringify(next);if(localStorage.getItem(outboundKey)!==raw)localStorage.setItem(outboundKey,raw);
  });
