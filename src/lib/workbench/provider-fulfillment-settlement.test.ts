@@ -144,3 +144,20 @@ describe("local demo warehouse scope",()=>{
   expect(canDemoWarehouseOperate(null,scope)).toBe(false);
  });
 });
+
+describe("role-inherited warehouse business assignment",()=>{
+ const permissions=["warehouse.orders.read","warehouse.ship","warehouse.tracking"];
+ const a={id:"A",role:"R",enabled:true},assignment={accountId:"A",warehouseId:"W",executorId:"X"};
+ const scope={accountId:"A",warehouseId:"W",executorId:"X",permissions};
+ const config={schema:2,roles:[{id:"R",permissions}],accounts:[a],warehouseAssignments:[assignment]};
+ it("inherits current role permissions and only explicit business assignments",()=>{
+  expect(canDemoWarehouseOperate(config,scope)).toBe(true);
+  expect(canDemoWarehouseOperate({...config,warehouseAssignments:[]},scope)).toBe(false);
+  expect(canDemoWarehouseOperate({...config,warehouseAssignments:[assignment,assignment]},scope)).toBe(false);
+  expect(canDemoWarehouseOperate(config,{...scope,warehouseId:"OTHER"})).toBe(false);
+  expect(canDemoWarehouseOperate(config,{...scope,executorId:"OTHER"})).toBe(false);
+  expect(canDemoWarehouseOperate({...config,roles:[{id:"R",permissions:["warehouse.orders.read"]}],accounts:[{...a,permissions}]},scope)).toBe(false);
+  expect(canDemoWarehouseOperate({...config,accounts:[{...a,enabled:false}]},scope)).toBe(false);
+  expect(canDemoWarehouseOperate({...config,schema:3},scope)).toBe(false);
+ });
+});

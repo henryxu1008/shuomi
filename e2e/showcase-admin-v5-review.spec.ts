@@ -137,3 +137,52 @@ test("V5 simultaneous tabs cannot create duplicate catalog requests or overwrite
   expect(await getDecision()).toEqual(winner);
  }finally{await Promise.all([other,admin1,admin2].map(p=>p.close()))}
 });
+
+test("subaccounts inherit roles; warehouse assignment is maintained from warehouse management",async({page})=>{
+ const key="shuomi:admin-subaccount-config-demo-v1";
+ await page.goto("/shuomi/admin/#system/admins");
+ await page.locator("#subAdd").click();
+ const dialog=page.locator("#dialog");
+ await expect(dialog.getByRole("heading",{name:"创建子账号"})).toBeVisible();
+ await expect(dialog.locator("#subTree")).toHaveCount(0);
+ await expect(dialog.locator("#subScope")).toHaveCount(0);
+ await expect(dialog.locator("#subExecutor")).toHaveCount(0);
+ await dialog.locator("#subName").fill("验收仓库人员");
+ await dialog.locator("#subLogin").fill("warehouse-test");
+ await dialog.locator("#subRole").selectOption("warehouse");
+ await dialog.locator("#subSave").click();
+ await expect(dialog).not.toBeVisible();
+ const first=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!),key);
+ expect(first.schema).toBe(2);
+ expect(first.accounts[0]).not.toHaveProperty("permissions");
+ expect(first.accounts[0]).not.toHaveProperty("warehouses");
+ expect(first.warehouseAssignments).toEqual([]);
+ await page.goto("/shuomi/admin/#supply/warehouseRegistry");
+ const warehouse=page.getByRole("row").filter({hasText:"DEMO-SHUOMI-WH-YIWU"});
+ await warehouse.getByRole("button",{name:"分配人员",exact:true}).click();
+ await dialog.getByRole("checkbox",{name:"验收仓库人员"}).check();
+ await dialog.locator("#whStaffSave").click();
+ await expect(warehouse).toContainText("验收仓库人员");
+ const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!),key);
+ expect(saved.warehouseAssignments).toEqual([{accountId:first.accounts[0].id,warehouseId:"DEMO-SHUOMI-WH-YIWU"}]);
+ await page.goto("/shuomi/admin/#system/admins");
+ const account=page.getByRole("row").filter({hasText:"warehouse-test"});
+ await account.getByRole("button",{name:"编辑",exact:true}).click();
+ await dialog.locator("#subName").fill("验收仓库人员更新");
+ await dialog.locator("#subSave").click();
+ await expect(account).toContainText("验收仓库人员更新");
+ expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!).warehouseAssignments,key)).toEqual(saved.warehouseAssignments);
+});
+test("legacy account override migrates without privilege expansion or losing warehouse assignment",async({page})=>{
+ const key="shuomi:admin-subaccount-config-demo-v1";
+ await page.addInitScript(k=>{if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify({roles:[{id:"warehouse",name:"仓库操作员",permissions:["warehouse.orders.read","warehouse.ship","warehouse.tracking"]}],accounts:[{id:"old",name:"旧账号",login:"old-user",role:"warehouse",enabled:true,permissions:["warehouse.orders.read"],warehouses:["DEMO-SHUOMI-WH-YIWU"]}]}))},key);
+ await page.goto("/shuomi/admin/#system/admins");
+ await page.getByRole("row").filter({hasText:"old-user"}).getByRole("button",{name:"编辑",exact:true}).click();
+ await page.locator("#subSave").click();
+ await expect(page.locator("#dialog")).not.toBeVisible();
+ const v=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!),key);
+ expect(v.schema).toBe(2);
+ expect(v.roles.find((r:{id:string})=>r.id===v.accounts[0].role).permissions).toEqual(["warehouse.orders.read"]);
+ expect(v.warehouseAssignments).toEqual([{accountId:"old",warehouseId:"DEMO-SHUOMI-WH-YIWU"}]);
+ expect(v.accounts[0]).not.toHaveProperty("permissions");
+});
