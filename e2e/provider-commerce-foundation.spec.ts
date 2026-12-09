@@ -1795,3 +1795,28 @@ test("supplier payout configuration has readable inputs and primary actions in b
   await d.getByRole("button",{name:"关闭",exact:true}).click();
  }
 });
+
+test("ecology order six status cards remain equal-width on a single row at desktop and narrow widths",async({page})=>{
+ const base="/shuomi/#/workbench";
+ await page.setViewportSize({width:1920,height:1080});
+ await page.goto(base+"/store-orders");
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("shuomi:demo-orders:SM-ENT-000001:SIM-ADMIN-01")||"[]").some((r:{id:string})=>r.id==="SIM-APPAREL-ORDER-01-002"))).toBe(true);
+ await page.goto(base+"/my-supply/ecology");
+ const root=page.locator("[data-my-supply]");
+ await root.getByRole("button",{name:"订单管理",exact:true}).click();
+ const strip=root.getByLabel("当前板块状态",{exact:true});
+ const cards=strip.locator("article");
+ await expect(cards).toHaveCount(6);
+ await expect(cards.locator("b")).toHaveText(["待接单","服务中","待硕米审核","待客户验收","已完成","已关闭"]);
+ for(const width of [1920,1440,1024,390]){
+  await page.setViewportSize({width,height:1080});
+  await expect.poll(()=>strip.evaluate(el=>{
+   const bounds=Array.from(el.querySelectorAll("article"),x=>x.getBoundingClientRect());
+   return bounds.length===6&&bounds.every(b=>Math.abs(b.top-bounds[0].top)<1&&Math.abs(b.width-bounds[0].width)<1)&&bounds.every((b,i)=>i===0||b.left>bounds[i-1].left);
+  })).toBe(true);
+ }
+ await page.setViewportSize({width:1920,height:1080});
+ const card=strip.getByRole("button",{name:/待接单/});
+ await card.click();await expect(card).toHaveAttribute("aria-pressed","true");
+ await card.click();await expect(card).toHaveAttribute("aria-pressed","false");
+});
