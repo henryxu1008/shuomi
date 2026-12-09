@@ -140,7 +140,14 @@ test("V5 simultaneous tabs cannot create duplicate catalog requests or overwrite
 
 test("subaccounts inherit roles; warehouse assignment is maintained from warehouse management",async({page})=>{
  const key="shuomi:admin-subaccount-config-demo-v1";
- await page.goto("/shuomi/admin/#system/admins");
+ await page.goto("/shuomi/admin/#supply/warehouseRegistry");
+ await page.getByRole("row").filter({hasText:"DEMO-SHUOMI-WH-YIWU"}).getByRole("button",{name:"分配人员",exact:true}).click();
+ await expect(page.locator("#dialog")).toContainText("暂无可分配人员");
+ await expect(page.locator("#whStaffSave")).toHaveCount(0);
+ await page.locator("#whStaffGoAccounts").click();
+ await expect(page).toHaveURL(/#system\/admins$/);
+ await expect(page.locator("#dialog")).not.toBeVisible();
+ await expect(page.locator("#subAdd")).toBeVisible();
  await page.locator("#subAdd").click();
  const dialog=page.locator("#dialog");
  await expect(dialog.getByRole("heading",{name:"创建子账号"})).toBeVisible();
@@ -173,6 +180,36 @@ test("subaccounts inherit roles; warehouse assignment is maintained from warehou
  await expect(account).toContainText("验收仓库人员更新");
  expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!).warehouseAssignments,key)).toEqual(saved.warehouseAssignments);
 });
+test("demo staff generation preserves existing configuration and is idempotent",async({page})=>{
+ const key="shuomi:admin-subaccount-config-demo-v1";
+ await page.goto("/shuomi/admin/#system/admins");
+ await page.locator("#subAdd").click();
+ await page.locator("#subName").fill("保留原有人员");
+ await page.locator("#subLogin").fill("existing-user");
+ await page.locator("#subRole").selectOption("warehouse");
+ await page.locator("#subSave").click();
+ await expect(page.locator("#dialog")).not.toBeVisible();
+ const before=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!),key);
+ for(let i=0;i<2;i++){
+  await page.locator("#subSeed").click();
+  await page.locator("#seedSubConfirm").click();
+  await expect(page.locator("#dialog")).not.toBeVisible();
+ }
+ const after=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!),key);
+ expect(after.roles).toEqual(before.roles);
+ expect(after.accounts).toHaveLength(8);
+ expect(after.accounts[0]).toEqual(before.accounts[0]);
+ expect(after.warehouseAssignments).toHaveLength(4);
+ expect(after.accounts.find((a:{id:string})=>a.id==="demo-staff-v1:disabled").enabled).toBe(false);
+ expect(after.warehouseAssignments.some((a:{accountId:string})=>a.accountId==="demo-staff-v1:unassigned")).toBe(false);
+ await page.goto("/shuomi/admin/#supply/warehouseRegistry");
+ const warehouse=page.getByRole("row").filter({hasText:"DEMO-SHUOMI-WH-YIWU"});
+ await expect(warehouse).toContainText("演示·义乌操作员");
+ await expect(warehouse).not.toContainText("演示·自有仓操作员");
+ await warehouse.getByRole("button",{name:"分配人员",exact:true}).click();
+ await expect(page.locator("#dialog").getByRole("checkbox",{name:"演示·义乌操作员",exact:true})).toBeChecked();
+ await expect(page.locator("#dialog").getByRole("checkbox",{name:"演示·自有仓操作员",exact:true})).not.toBeChecked();
+});
 test("legacy account override migrates without privilege expansion or losing warehouse assignment",async({page})=>{
  const key="shuomi:admin-subaccount-config-demo-v1";
  await page.addInitScript(k=>{if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify({roles:[{id:"warehouse",name:"仓库操作员",permissions:["warehouse.orders.read","warehouse.ship","warehouse.tracking"]}],accounts:[{id:"old",name:"旧账号",login:"old-user",role:"warehouse",enabled:true,permissions:["warehouse.orders.read"],warehouses:["DEMO-SHUOMI-WH-YIWU"]}]}))},key);
@@ -194,11 +231,15 @@ test("role deletion is guarded and linked accounts can be inspected",async({page
  const role=page.getByRole("row").filter({hasText:"仓库操作员"});
  await expect(page.getByRole("columnheader",{name:"功能权限",exact:true})).toHaveCount(0);
  await expect(role.getByRole("button",{name:"删除",exact:true})).toBeDisabled();
- await role.getByRole("button",{name:/查看 仓库操作员 关联账号/}).click();
+ await expect(page.getByRole("columnheader",{name:"使用人数",exact:true})).toBeVisible();
+ await expect(role.getByRole("button",{name:"查看 仓库操作员 使用人员",exact:true})).toHaveText("1 人");
+ await role.getByRole("button",{name:"查看 仓库操作员 使用人员",exact:true}).click();
  await expect(page.locator("#dialog")).toContainText("验收人员");
  await expect(page.locator("#dialog")).toContainText("已停用");
  await page.locator("#roleAccountsClose").click();
  const unused=page.getByRole("row").filter({hasText:"待删除角色"});
+ await expect(unused.getByText("0 人",{exact:true})).toBeVisible();
+ await expect(unused.locator("[data-role-accounts]")).toHaveCount(0);
  await unused.getByRole("button",{name:"删除",exact:true}).click();
  await page.locator("#roleDeleteCancel").click();
  await expect(unused).toHaveCount(1);
