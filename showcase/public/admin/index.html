@@ -933,10 +933,21 @@ function partnerInboundPosition(rows){
  for(const r of rows){const k=JSON.stringify([r.warehouseId,r.supplierId,r.productId,r.skuId]),old=m.get(k)||{warehouseId:r.warehouseId,supplierId:r.supplierId,productId:r.productId,skuId:r.skuId,accepted:0,pending:0};old.accepted+=r.status==="已验收"?r.accepted:0;old.pending+=r.status==="待验收"?r.quantity:0;if(!Number.isSafeInteger(old.accepted)||!Number.isSafeInteger(old.pending))throw Error("合作仓库存数量异常");m.set(k,old)}
  return [...m.values()];
 }
+const partnerStockProjectionKey="shuomi:admin-partner-stock-projection-v1:SM-ENT-000001:admin";
+function readPartnerStockPositions(receipts){
+ const raw=localStorage.getItem(partnerStockProjectionKey);if(!raw)return null;
+ try{const p=JSON.parse(raw);if(p?.schema!==1||p.organizationId!=="SM-ENT-000001"||p.memberId!=="admin"||p.error||p.source!==JSON.stringify(receipts)||!Array.isArray(p.rows))return null;
+ const fields=["opening","accepted","returned","outbound","adjustments","onHand","reserved","available","incoming"];
+ if(new Set(p.rows.map(r=>JSON.stringify([r?.warehouseId,r?.supplierId,r?.productId,r?.skuId]))).size!==p.rows.length||p.rows.some(r=>!r||r.purchasable!==false||!r.position?.valid||fields.some(k=>!Number.isSafeInteger(r.position[k])||r.position[k]<0)||r.position.opening!==0||r.position.adjustments!==0||r.position.onHand!==r.position.accepted+r.position.returned-r.position.outbound||r.position.available!==r.position.onHand-r.position.reserved))return null;
+ return p.rows;
+ }catch{return null}
+}
 function partnerReceiptTable(warehouseId,search=""){
- const rows=readPartnerInbound().filter(r=>(!warehouseId||r.warehouseId===warehouseId)&&[r.supplierId,r.productId,r.skuId,r.reference].join(" ").toLowerCase().includes(search.toLowerCase()));
- const positions=partnerInboundPosition(rows);
- return '<div class="heading"><h3>第三方合作仓 · 独立入库凭证</h3><button id="partnerInboundNew" class="primary">登记外部入库</button></div><p class="muted">仅登记外部新增实物的演示凭证，不是原仓调拨。验收后可核对合作仓数量，但在采购库存路由、发货及独立结算接入前不得销售或占用。</p><div class="tablewrap"><table><thead><tr><th>仓库 / 供应商</th><th>SKU</th><th>累计合格验收</th><th>待验收申报量</th><th>采购可用</th></tr></thead><tbody>'+positions.map(p=>'<tr><td>'+esc(warehouseName(p.warehouseId))+'<br><small>'+esc(p.supplierId)+'</small></td><td>'+esc(p.skuId)+'</td><td>'+p.accepted+'</td><td>'+p.pending+'</td><td>不可用 · 待接入</td></tr>').join("")+'</tbody></table></div><div class="heading"><h3>入库记录</h3></div><div class="tablewrap"><table><thead><tr><th>入库凭证编号</th><th>SKU / 仓库</th><th>申报数量</th><th>实收 / 合格</th><th>状态</th><th>操作</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.reference)+'<br><small>'+esc(r.id)+'</small></td><td>'+esc(r.skuId)+'<br><small>'+esc(warehouseName(r.warehouseId))+'</small></td><td>'+r.quantity+'</td><td>'+esc(r.received===undefined?"—":r.received+" / "+r.accepted)+'</td><td>'+esc(r.status)+'</td><td><button data-partner-receipt="'+esc(r.id)+'">'+(r.status==="待验收"?"去验收":"查看")+'</button></td></tr>').join("")+'</tbody></table></div>'+(rows.length?"":'<p class="empty">暂无合作仓入库凭证</p>');
+ const all=readPartnerInbound(),rows=all.filter(r=>(!warehouseId||r.warehouseId===warehouseId)&&[r.supplierId,r.productId,r.skuId,r.reference].join(" ").toLowerCase().includes(search.toLowerCase()));
+ const key=r=>JSON.stringify([r.warehouseId,r.supplierId,r.productId,r.skuId]),visible=new Set(rows.map(key));
+ const positions=partnerInboundPosition(all).filter(p=>visible.has(key(p))),projection=readPartnerStockPositions(all);
+ const value=(p,k)=>{const x=projection?.find(r=>key(r)===key(p));return x?esc(x.position[k]):"待核实"};
+ return '<div class="heading"><h3>第三方合作仓 · 独立入库凭证</h3><button id="partnerInboundNew" class="primary">登记外部入库</button></div><p class="muted">仅登记外部新增实物的演示凭证，不是原仓调拨。验收后由原客户端核验库存快照；若来源变化或无法核实，库存显示待核实。可分配数量仅为库存核算结果，在采购及结算接入前不得销售或占用。</p><div class="tablewrap"><table><thead><tr><th>仓库 / 供应商</th><th>SKU</th><th>累计合格验收</th><th>待验收申报量</th><th>实物库存</th><th>占用</th><th>可分配数量</th><th>采购可用</th></tr></thead><tbody>'+positions.map(p=>'<tr><td>'+esc(warehouseName(p.warehouseId))+'<br><small>'+esc(p.supplierId)+'</small></td><td>'+esc(p.skuId)+'</td><td>'+p.accepted+'</td><td>'+p.pending+'</td><td>'+value(p,"onHand")+'</td><td>'+value(p,"reserved")+'</td><td>'+value(p,"available")+'</td><td>不可用 · 待接入</td></tr>').join("")+'</tbody></table></div><div class="heading"><h3>入库记录</h3></div><div class="tablewrap"><table><thead><tr><th>入库凭证编号</th><th>SKU / 仓库</th><th>申报数量</th><th>实收 / 合格</th><th>状态</th><th>操作</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.reference)+'<br><small>'+esc(r.id)+'</small></td><td>'+esc(r.skuId)+'<br><small>'+esc(warehouseName(r.warehouseId))+'</small></td><td>'+r.quantity+'</td><td>'+esc(r.received===undefined?"—":r.received+" / "+r.accepted)+'</td><td>'+esc(r.status)+'</td><td><button data-partner-receipt="'+esc(r.id)+'">'+(r.status==="待验收"?"去验收":"查看")+'</button></td></tr>').join("")+'</tbody></table></div>'+(rows.length?"":'<p class="empty">暂无合作仓入库凭证</p>');
 }
 function bindPartnerReceipts(warehouseId){
  if($("partnerInboundNew"))$("partnerInboundNew").onclick=()=>newPartnerInbound(warehouseId);
@@ -990,7 +1001,7 @@ function drawWarehouseInventory(){
  $("inventoryRefresh").onclick=drawWarehouseInventory;$("inventoryWarehouse").onchange=()=>{inventoryWarehouseFilter=$("inventoryWarehouse").value;drawWarehouseInventory()};$("inventoryFind").onclick=()=>{query=$("inventorySearch").value.trim();drawWarehouseInventory()};$("inventoryClear").onclick=()=>{inventoryWarehouseFilter="";query="";drawWarehouseInventory()};
  document.querySelectorAll("[data-stock-view]").forEach(b=>b.onclick=()=>{const r=rows[Number(b.dataset.stockView)];if(!r)return;modal("SKU 库存来源",'<h3>'+esc(r.productName)+' · '+esc(r.skuId)+'</h3><dl>'+[["期初","opening"],["合格入库","accepted"],["售后可售退回","returned"],["库存调整","adjustments"],["累计出库","outbound"],["实物库存","onHand"],["占用","reserved"],["可用","available"]].map(([n,k])=>'<dt>'+n+'</dt><dd>'+val(r.position,k)+'</dd>').join("")+'</dl><p class="muted">来源：客户端库存账本快照。</p>','<button type="button" id="stockClose">关闭</button>');$("stockClose").onclick=close});
 }
-window.addEventListener("storage",e=>{if(! $("dialog").open&&(e.key===warehouseRegistryKey||e.key===warehouseInventoryKey||e.key===partnerInboundKey)&&["warehouseRegistry","warehouseInventory"].includes(active))render()});
+window.addEventListener("storage",e=>{if(! $("dialog").open&&(e.key===warehouseRegistryKey||e.key===warehouseInventoryKey||e.key===partnerInboundKey||e.key===partnerStockProjectionKey)&&["warehouseRegistry","warehouseInventory"].includes(active))render()});
 const supplyAgreementKey="shuomi:admin-supply-agreements-demo-v1";
 const supplyServiceNames={labeling:"贴标",inspection:"质检",packing:"打包",dispatch:"代发"};
 function supplierDirectory(){

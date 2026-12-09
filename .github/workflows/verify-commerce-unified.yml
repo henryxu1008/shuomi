@@ -33,7 +33,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - name: Verify procurement and fulfillment domain contracts
-        run: pnpm exec vitest run src/lib/workbench/provider-fulfillment-pricing.test.ts src/lib/workbench/provider-purchase-agreement.test.ts src/lib/workbench/provider-fulfillment-settlement.test.ts src/components/workbench/showcase-procurement-checkout.test.ts src/components/workbench/provider-demo-official-agreement.test.ts
+        run: pnpm exec vitest run src/lib/workbench/provider-fulfillment-pricing.test.ts src/lib/workbench/provider-purchase-agreement.test.ts src/lib/workbench/provider-fulfillment-settlement.test.ts src/components/workbench/showcase-procurement-checkout.test.ts src/components/workbench/provider-demo-official-agreement.test.ts src/lib/workbench/provider-partner-stock.test.ts
       - run: pnpm run build:pages
       - name: Restore cached Chromium
         id: playwright-cache

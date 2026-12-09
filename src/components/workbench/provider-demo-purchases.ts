@@ -2,6 +2,7 @@
 import {readDemoStoreBindings} from "./store-binding-demo";
 import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf,supplierMayFulfill,platformMayFulfill,purchaseExecutor,purchaseWarehouse,type PurchaseServiceProgress} from "./showcase-procurement-model";
 import {deliveryFeeKeys,type DeliveryFeeKey} from "@/lib/workbench/provider-commerce";
+import {syncPartnerStockProjection} from "./provider-demo-partner-stock";
 import {apparelInventory,demoInventoryLock} from "./provider-demo-inventory";
 import {verifyPinnedOfficialAgreement} from "./provider-demo-official-agreement";
 import {activeApparelVersion,apparelSkuQuote} from "./provider-demo-apparel-versions";
@@ -107,6 +108,7 @@ export async function syncDemoPlatformOutbound(org:string,member:string){
   });
   // A read-only inventory projection, from the existing SKU ledger, not a second stock book.
   await navigator.locks.request(demoInventoryLock,()=>{
+   try{syncPartnerStockProjection(org,member)}catch{/* optional partner projection cannot interrupt existing warehouse operations */}
    const inventoryRows=selectedCatalogFixtures.filter(p=>apparelWarehouse(p.id)).flatMap(p=>p.skus.map(sku=>{
     const warehouse=apparelWarehouse(p.id)!;
     const position=apparelInventory(org,member,p.id,sku.id);
