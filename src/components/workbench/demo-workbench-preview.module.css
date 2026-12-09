@@ -5262,3 +5262,6 @@
  margin:0;display:inline;font-size:inherit;font-weight:400;line-height:inherit;
 }
 .libraryHubPreview[data-library-hub="knowledge"] .knowledgeIntroSupporting::before{content:" "}
+
+/* Compact source-backed advice; conversation is exclusively in Shuomi Chat. */
+.adviceEvidence{display:grid;gap:10px;min-width:0}.adviceEvidence h3,.adviceEvidence p{margin:0}.adviceEvidence ul,.adviceEvidence ol{margin:0;padding-inline-start:22px;display:grid;gap:8px}.adviceEvidence>p{font-size:13px;line-height:1.6}.adviceDetail>header>button{flex:none;align-self:flex-start}
