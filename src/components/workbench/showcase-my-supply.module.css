@@ -81,3 +81,9 @@
 :global([data-my-supply]) .supplyPanel>.tabs{align-items:center;align-content:flex-start;align-self:start;min-width:0}
 :global([data-my-supply]) .supplyPanel>.tabs>button{box-sizing:border-box;flex:0 0 auto;height:38px;min-height:38px;max-height:38px;padding:0 14px;line-height:20px;font-size:14px;font-weight:550;transform:none;scale:none;translate:none;transition:background-color .15s,border-color .15s,color .15s}
 :global([data-my-supply]) .supplyPanel>.tabs>button:is(:hover,:active,[aria-pressed=true]){transform:none;scale:none;translate:none}
+
+/* Keep all six ecology order states on one row without affecting other tabs. */
+.metrics[data-ecology-orders=true]{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.metrics[data-ecology-orders=true]>article .metric{padding:12px;gap:8px}
+.metrics[data-ecology-orders=true]>article .metric>strong{min-width:44px;padding:9px 10px;font-size:26px}
+@media(max-width:1400px){.metrics[data-ecology-orders=true]{grid-template-columns:repeat(6,minmax(160px,1fr));overflow-x:auto;padding-bottom:4px}.metrics[data-ecology-orders=true]>article .metric b{font-size:14px}.metrics[data-ecology-orders=true]>article .metric small{font-size:11px}}
