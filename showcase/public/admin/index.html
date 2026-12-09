@@ -52,6 +52,27 @@ body.nav-collapsed .brand{flex-direction:row;justify-content:flex-start;padding:
 .main>.heading{margin-bottom:18px}.panel>.heading{margin-bottom:12px}.panel>.heading h2{margin:0 0 4px}.panel{padding:20px}.panel .filters{gap:8px}.tablewrap{border:1px solid var(--border);border-radius:8px}table{min-width:720px}td,th{padding:12px 14px}td:first-child{min-width:145px}td:nth-child(2){max-width:220px}tbody tr:hover{background:var(--nav-hover)}th{font-size:12px;white-space:nowrap}.actions{flex-wrap:wrap}.metric .mark svg{width:22px;height:22px}
 dialog{width:min(760px,94vw)}.dialogbody{gap:16px}.detail-summary{display:flex;align-items:center;justify-content:space-between;gap:12px}.detail-summary h2{font-size:19px;margin:0}.detail-section{border:1px solid var(--border);border-radius:8px;padding:16px}.detail-section h3{font-size:13px;margin:0 0 12px;color:var(--muted);font-weight:600}.detail-section p{overflow-wrap:anywhere}.detail-section dl{grid-template-columns:minmax(100px,1fr) 2fr}.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.dialogbody input{width:100%}.dialogbody input[readonly]{opacity:.8}.detail-section p+h3{margin-top:12px}
 @media(max-width:800px){.field-grid{grid-template-columns:1fr}.panel{padding:14px}.main>.heading{margin-bottom:12px}.nav-footer-actions{flex:none}.topright .demo{white-space:nowrap}.tablewrap{max-width:100%}.metrics{gap:10px}}
+ 
+#dialog:has(.sub-permission-layout){width:min(1200px,94vw);max-height:85vh}
+#dialog:has(.sub-permission-layout) #dialogForm{display:flex;flex-direction:column;max-height:84vh}
+#dialog:has(.sub-permission-layout) .dialogbody{min-height:0;overflow:auto}
+.sub-permission-layout{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2fr);gap:24px;min-height:0}
+.sub-account-fields{display:grid;align-content:start;gap:14px}
+.sub-permission-pane{min-width:0;display:grid;gap:10px;align-content:start}
+.sub-tree{max-height:48vh;overflow:auto;border:1px solid var(--border);border-radius:8px}
+.sub-tree details{border-bottom:1px solid var(--border)}
+.sub-tree details:last-child{border-bottom:0}
+.sub-tree summary{cursor:pointer;display:flex;align-items:center;gap:9px;padding:10px 12px;background:var(--card)}
+.sub-tree summary::before{content:"›";font-size:18px;line-height:1}
+.sub-tree details[open]>summary::before{transform:rotate(90deg)}
+.sub-tree summary span:last-child{margin-left:auto;color:var(--muted);font-size:12px}
+.sub-tree .sub-children{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px 16px}
+.dialogbody .sub-check{display:flex;align-items:center;gap:8px;margin:0;min-width:0}
+#dialog .sub-check input[type=checkbox],#dialog .sub-tree input[type=checkbox]{width:16px!important;height:16px;min-width:16px;flex:0 0 16px;margin:0;accent-color:var(--accent)}
+.sub-tree-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sub-tree-tools input{flex:1;min-width:120px}
+.sub-scope{border:1px solid var(--border);border-radius:8px;padding:12px;display:grid;gap:8px}
+@media(max-width:700px){.sub-permission-layout{grid-template-columns:1fr}.sub-tree{max-height:40vh}.sub-tree .sub-children{grid-template-columns:1fr}}
 </style></head><body><div class="shell"><aside class="sidebar"><div class="brand"><div class="logo" aria-hidden="true"><img src="../console/sumi-logo.png" alt=""></div><div class="brand-copy"><b>硕米平台管理中心</b><small>SHUOMI ADMIN CONSOLE</small></div><button id="navCollapse" class="nav-control" type="button" aria-label="收起菜单" title="收起菜单"></button></div><nav id="nav" aria-label="管理后台导航"></nav><div class="nav-footer"><div class="nav-avatar" id="adminAvatar"></div><div class="nav-person"><strong>演示管理员</strong><small>平台管理 · 演示</small></div><div class="nav-footer-actions"><button id="theme" type="button" aria-label="切换深浅主题" title="切换深浅主题"></button><a id="merchantLink" href="../" target="_blank" rel="noopener" aria-label="返回商家端" title="返回商家端"></a></div></div></aside><button id="navBackdrop" class="nav-backdrop" type="button" aria-label="关闭导航"></button><div><header class="top"><div class="top-left"><button id="navMobile" class="nav-mobile" type="button" aria-label="打开菜单" aria-expanded="false"></button><span id="crumb" class="muted">平台管理 / 平台驾驶舱</span></div><div class="topright"><span class="demo">V5 · 独立演示环境</span></div></header><main class="main" id="main"></main></div></div><dialog id="dialog"><form id="dialogForm"><div class="dialoghead"><h2 id="dialogTitle"></h2><button type="button" id="closeDialog" aria-label="关闭弹窗">×</button></div><div class="dialogbody" id="dialogBody"></div><div class="dialogfoot" id="dialogFoot"></div></form></dialog><div id="toast" role="status" hidden></div>
 <script>
 "use strict";
@@ -754,10 +775,13 @@ window.addEventListener("storage",e=>{if(active==="serviceProcurements"){if((e.k
 
 /* Local configuration prototype only. Never use this data as authentication or authorization. */
 const subaccountKey="shuomi:admin-subaccount-config-demo-v1";
-const subaccountPermissions=[
+const legacySubaccountPermissions=[
  ["warehouse.orders.read","查看本仓订单"],["warehouse.ship","确认发货"],["warehouse.tracking","录入物流单号"],["warehouse.stock.read","查看库存"],["warehouse.inbound","补货入库确认"],["warehouse.quality","商品质检"],["warehouse.returns","退货出库"],["warehouse.dispatch","调货代发"],["warehouse.stock.adjust","库存调整"],["warehouse.export","导出仓库记录"],
  ["operations.read","运营数据查看"],["review.process","业务审核"],["finance.read","财务查询"],["finance.settle","结算处理"],["support.read","订单查询"],["support.aftercare","售后处理"]
 ];
+const subaccountMenuGroups=modules.map(m=>({name:m[1],items:[...(m[0]==="dashboard"?[["menu:dashboard","平台驾驶舱"]]:[]),...m[4].map(t=>["menu:"+t[0],t[1]])]}));
+const subaccountPermissions=[...legacySubaccountPermissions,...subaccountMenuGroups.flatMap(g=>g.items)];
+const warehouseMenuIds=new Set(["menu:replenishment","menu:warehouseReturns","menu:skuOperations","menu:platformOutbound","menu:purchase"]);
 const demoWarehouseScopes=[["DEMO-SHUOMI-WH-YIWU","硕米官方仓库（现有义乌演示仓）"],["DEMO-PARTNER-WH-01","合作仓库01（权限配置示例）"]];
 const subaccountDefaultRoles=[
  {id:"warehouse",name:"仓库操作员",permissions:subaccountPermissions.slice(0,4).map(x=>x[0])},
@@ -773,8 +797,8 @@ function subaccountRead(){
  const d=JSON.parse(raw);
  if(!d||!Array.isArray(d.roles)||!Array.isArray(d.accounts))throw Error("配置记录异常");
  const allowed=new Set(subaccountPermissions.map(p=>p[0])),warehouses=new Set(demoWarehouseScopes.map(w=>w[0]));
- if(d.roles.some(r=>!r||typeof r.id!=="string"||typeof r.name!=="string"||!Array.isArray(r.permissions)||r.permissions.some(p=>!allowed.has(p)))||d.accounts.some(a=>!a||typeof a.id!=="string"||typeof a.name!=="string"||typeof a.login!=="string"||typeof a.enabled!=="boolean"||!d.roles.some(r=>r.id===a.role)||!Array.isArray(a.warehouses)||a.warehouses.some(w=>!warehouses.has(w))))throw Error("配置记录异常");
- return d;
+ if(d.roles.some(r=>!r||typeof r.id!=="string"||typeof r.name!=="string"||!Array.isArray(r.permissions)||r.permissions.some(p=>typeof p!=="string"))||d.accounts.some(a=>!a||typeof a.id!=="string"||typeof a.name!=="string"||typeof a.login!=="string"||typeof a.enabled!=="boolean"||!d.roles.some(r=>r.id===a.role)||(a.permissions!==undefined&&(!Array.isArray(a.permissions)||a.permissions.some(p=>typeof p!=="string")))||!Array.isArray(a.warehouses)||a.warehouses.some(w=>!warehouses.has(w))))throw Error("配置记录异常");
+ d.roles.forEach(r=>{r.permissions=r.permissions.filter(p=>allowed.has(p))});d.accounts.forEach(a=>{if(a.permissions)a.permissions=a.permissions.filter(p=>allowed.has(p))});return d;
 }
 function subaccountChange(mutator){
  if(!navigator.locks?.request){notify("当前环境不支持安全并发保存");return}
@@ -795,16 +819,32 @@ function drawSubaccountSettings(m){
  document.querySelectorAll("[data-edit-role]").forEach(b=>b.onclick=()=>editSubaccountRole(b.dataset.editRole));
  document.querySelectorAll("[data-toggle-sub]").forEach(b=>b.onclick=()=>{const id=b.dataset.toggleSub;const a=d.accounts.find(x=>x.id===id);if(!a)return;modal(a.enabled?"停用子账号":"启用子账号",'<p>确认'+(a.enabled?"停用":"启用")+' '+esc(a.name)+' 的本地演示配置？</p>','<button id="subCancel" type="button">取消</button><button id="subSave" type="button" class="primary">确认</button>');$("subCancel").onclick=close;$("subSave").onclick=()=>subaccountChange(f=>{const fresh=f.accounts.find(x=>x.id===id);if(!fresh||fresh.enabled!==a.enabled)throw Error("状态已变化，请刷新");fresh.enabled=!fresh.enabled;return "演示状态已更新"})});
 }
+function subPermissionTree(values){
+ const selected=new Set(values);
+ const groups=[...subaccountMenuGroups,{name:"具体操作权限（现有演示能力）",items:legacySubaccountPermissions}];
+ return '<div class="sub-permission-pane"><h3 style="margin:0">系统权限 <small id="subCount" class="muted"></small></h3><div class="sub-tree-tools"><input id="subPermSearch" type="search" placeholder="搜索菜单或功能" aria-label="搜索权限"><button type="button" id="subExpand">全部展开</button><button type="button" id="subCollapse">全部折叠</button></div><div class="sub-tree" id="subTree">'+groups.map(g=>'<details><summary><input type="checkbox" data-sub-group aria-label="全选 '+esc(g.name)+'"><b>'+esc(g.name)+'</b><span data-sub-count></span></summary><div class="sub-children">'+g.items.map(p=>'<label class="sub-check"><input type="checkbox" name="subPermission" value="'+esc(p[0])+'" '+(selected.has(p[0])?"checked":"")+'><span>'+esc(p[1])+'</span></label>').join("")+'</div></details>').join("")+'</div></div>';
+}
+function selectedSubPermissions(){return [...$("subTree").querySelectorAll('input[name="subPermission"]:checked')].map(x=>x.value)}
+function bindSubPermissionTree(onChange=()=>{}){
+ const tree=$("subTree"),groups=[...tree.querySelectorAll("details")];
+ const update=()=>{for(const g of groups){const all=[...g.querySelectorAll('input[name="subPermission"]')],n=all.filter(x=>x.checked).length,c=g.querySelector("[data-sub-group]");c.checked=n===all.length&&n>0;c.indeterminate=n>0&&n<all.length;g.querySelector("[data-sub-count]").textContent=n+"/"+all.length}$("subCount").textContent="已选 "+selectedSubPermissions().length+" 项";onChange()};
+ for(const g of groups){const c=g.querySelector("[data-sub-group]");c.onclick=e=>e.stopPropagation();c.onchange=()=>{g.querySelectorAll('input[name="subPermission"]').forEach(x=>x.checked=c.checked);update()};g.querySelectorAll('input[name="subPermission"]').forEach(x=>x.onchange=update)}
+ $("subExpand").onclick=()=>groups.forEach(g=>g.open=true);$("subCollapse").onclick=()=>groups.forEach(g=>g.open=false);
+ $("subPermSearch").oninput=()=>{const q=$("subPermSearch").value.trim().toLowerCase();for(const g of groups){const parent=g.querySelector("b").textContent.toLowerCase().includes(q);let found=false;for(const l of g.querySelectorAll(".sub-check")){const match=parent||l.textContent.toLowerCase().includes(q);l.style.display=match?"":"none";found||=match}g.hidden=!found;g.open=!!q&&found}};
+ update();return values=>{const set=new Set(values);tree.querySelectorAll('input[name="subPermission"]').forEach(x=>x.checked=set.has(x.value));update()};
+}
 function editSubaccount(id){
- const d=subaccountRead(),a=d.accounts.find(x=>x.id===id);
- modal(a?"编辑子账号":"创建子账号",'<label>人员姓名<input id="subName" maxlength="60" value="'+esc(a?.name||"")+'"></label><label>登录账号（演示标识）<input id="subLogin" maxlength="80" value="'+esc(a?.login||"")+'"></label><label>所属角色<select id="subRole">'+d.roles.map(r=>'<option value="'+esc(r.id)+'" '+(r.id===(a?.role||"warehouse")?"selected":"")+'>'+esc(r.name)+'</option>').join("")+'</select></label><div id="subRoleSummary" class="notice"></div><fieldset><legend>指定仓库数据范围</legend>'+demoWarehouseScopes.map(w=>'<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="subWarehouse" value="'+esc(w[0])+'" '+(a?.warehouses.includes(w[0])?"checked":"")+'>'+esc(w[1])+'</label>').join("")+'</fieldset><p class="muted">未选择仓库即无仓库数据权限；合作仓仅为示例。不会创建登录凭据。</p>','<button id="subCancel" type="button">取消</button><button id="subSave" type="button" class="primary">保存配置</button>');
- const summary=()=>{$("subRoleSummary").textContent="角色功能："+(d.roles.find(r=>r.id===$("subRole").value)?.permissions.map(p=>subaccountPermissions.find(x=>x[0]===p)?.[1]).join("、")||"无")};$("subRole").onchange=summary;summary();$("subCancel").onclick=close;
- $("subSave").onclick=()=>{const name=$("subName").value.trim(),login=$("subLogin").value.trim(),role=$("subRole").value,warehouses=[...document.querySelectorAll('input[name="subWarehouse"]:checked')].map(x=>x.value);if(!name||!login||name.length>60||login.length>80){notify("请填写有效姓名及账号");return}subaccountChange(f=>{if(!f.roles.some(r=>r.id===role))throw Error("角色不存在");if(f.accounts.some(x=>x.id!==id&&x.login.toLowerCase()===login.toLowerCase())||login.toLowerCase()==="admin")throw Error("账号已存在或为保留名称");const fresh=f.accounts.find(x=>x.id===id);if(id&&!fresh)throw Error("账号不存在");const next={id:id||crypto.randomUUID(),name,login,role,warehouses,enabled:fresh?.enabled??true};if(fresh)Object.assign(fresh,next);else f.accounts.push(next);return "演示子账号配置已保存"})};
+ const d=subaccountRead(),a=d.accounts.find(x=>x.id===id),role=a?.role||"warehouse";
+ const initial=a?.permissions??d.roles.find(r=>r.id===role)?.permissions??[];
+ modal(a?"编辑子账号":"创建子账号",'<div class="sub-permission-layout"><div class="sub-account-fields"><h3 style="margin:0">基本信息</h3><label>人员姓名<input id="subName" maxlength="60" value="'+esc(a?.name||"")+'"></label><label>登录账号（演示标识）<input id="subLogin" maxlength="80" value="'+esc(a?.login||"")+'"></label><label>初始密码<input type="password" disabled placeholder="正式认证服务接入后设置"></label><small class="muted">演示站不收集或保存真实密码。</small><label>所属角色<select id="subRole">'+d.roles.map(r=>'<option value="'+esc(r.id)+'" '+(r.id===role?"selected":"")+'>'+esc(r.name)+'</option>').join("")+'</select></label><small class="muted">选择角色可引用默认权限，再按账号调整。</small><div class="sub-scope" id="subScope"><b>指定仓库数据范围</b>'+demoWarehouseScopes.map(w=>'<label class="sub-check"><input type="checkbox" name="subWarehouse" value="'+esc(w[0])+'" '+(a?.warehouses.includes(w[0])?"checked":"")+'><span>'+esc(w[1])+'</span></label>').join("")+'<small class="muted">未选择即无仓库权限；仓库为演示数据。</small></div></div>'+subPermissionTree(initial)+'</div>','<button id="subCancel" type="button">取消</button><button id="subSave" type="button" class="primary">保存配置</button>');
+ const apply=bindSubPermissionTree(()=>{$("subScope").hidden=!selectedSubPermissions().some(p=>p.startsWith("warehouse.")||warehouseMenuIds.has(p));$("subScope").style.display=$("subScope").hidden?"none":"grid"});
+ $("subRole").onchange=()=>apply(d.roles.find(r=>r.id===$("subRole").value)?.permissions??[]);$("subCancel").onclick=close;
+ $("subSave").onclick=()=>{const name=$("subName").value.trim(),login=$("subLogin").value.trim(),role=$("subRole").value,permissions=selectedSubPermissions(),warehouses=$("subScope").hidden?[]:[...document.querySelectorAll('input[name="subWarehouse"]:checked')].map(x=>x.value);if(!name||!login){notify("请填写有效姓名及账号");return}subaccountChange(f=>{if(!f.roles.some(r=>r.id===role))throw Error("角色不存在");if(f.accounts.some(x=>x.id!==id&&x.login.toLowerCase()===login.toLowerCase())||login.toLowerCase()==="admin")throw Error("账号已存在或为保留名称");const fresh=f.accounts.find(x=>x.id===id);if(id&&!fresh)throw Error("账号不存在");const next={id:id||crypto.randomUUID(),name,login,role,permissions,warehouses,enabled:fresh?.enabled??true};if(fresh)Object.assign(fresh,next);else f.accounts.push(next);return "演示子账号配置已保存"})};
 }
 function editSubaccountRole(id){
  const d=subaccountRead(),r=d.roles.find(x=>x.id===id);
- modal(r?"编辑角色":"创建角色",'<label>角色名称<input id="subRoleName" maxlength="60" value="'+esc(r?.name||"")+'"></label><fieldset><legend>功能权限</legend><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px">'+subaccountPermissions.map(p=>'<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="subPermission" value="'+esc(p[0])+'" '+(r?.permissions.includes(p[0])?"checked":"")+'>'+esc(p[1])+'</label>').join("")+'</div></fieldset><p class="muted">角色只描述功能；每个子账号另行配置仓库范围。正式接口未接入。</p>','<button id="subCancel" type="button">取消</button><button id="subSave" type="button" class="primary">保存配置</button>');$("subCancel").onclick=close;
- $("subSave").onclick=()=>{const name=$("subRoleName").value.trim(),permissions=[...document.querySelectorAll('input[name="subPermission"]:checked')].map(x=>x.value);if(!name||name.length>60){notify("请输入角色名称");return}subaccountChange(f=>{if(name==="超级管理员"||f.roles.some(x=>x.id!==id&&x.name===name))throw Error("角色名称重复或保留");const fresh=f.roles.find(x=>x.id===id);if(id&&!fresh)throw Error("角色不存在");if(fresh)Object.assign(fresh,{name,permissions});else f.roles.push({id:crypto.randomUUID(),name,permissions});return "演示角色配置已保存"})};
+ modal(r?"编辑角色":"创建角色",'<div class="sub-permission-layout"><div class="sub-account-fields"><label>角色名称<input id="subRoleName" maxlength="60" value="'+esc(r?.name||"")+'"></label><p class="muted">角色定义默认权限，仓库范围由账号单独配置。正式鉴权未接入。</p></div>'+subPermissionTree(r?.permissions??[])+'</div>','<button id="subCancel" type="button">取消</button><button id="subSave" type="button" class="primary">保存配置</button>');bindSubPermissionTree();$("subCancel").onclick=close;
+ $("subSave").onclick=()=>{const name=$("subRoleName").value.trim(),permissions=selectedSubPermissions();if(!name||name.length>60){notify("请输入角色名称");return}subaccountChange(f=>{if(name==="超级管理员"||f.roles.some(x=>x.id!==id&&x.name===name))throw Error("角色名称重复或保留");const fresh=f.roles.find(x=>x.id===id);if(id&&!fresh)throw Error("角色不存在");if(fresh)Object.assign(fresh,{name,permissions});else f.roles.push({id:crypto.randomUUID(),name,permissions});return "演示角色配置已保存"})};
 }
 
 const route=location.hash.slice(1).split("/");go(route[0],route[1]);window.addEventListener("hashchange",()=>{const r=location.hash.slice(1).split("/");go(r[0],r[1])});
