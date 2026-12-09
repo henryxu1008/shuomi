@@ -583,3 +583,15 @@
 .platformPrice{display:flex;align-items:baseline;justify-content:space-between;gap:8px;color:var(--accent);font-size:15px}.platformPrice small{font-size:12px;color:inherit}.platformPrice strong{font-size:23px;font-variant-numeric:tabular-nums;white-space:nowrap}:global(.light) .platformPrice{color:#5143bc}@media(max-width:700px){.serviceGrid{grid-template-columns:1fr}}
 
 .cashier{display:grid;gap:12px;margin:12px 0}.cashier h3{margin:0}.cashier .requestIntro{margin:0}
+
+/* Home-only variants use the exact ecology home typography and theme tokens.
+   Entry counts follow each module's real navigation, not the reference's count. */
+.page[data-module-home]{align-content:start}
+.page[data-module-home="data"] .homeCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+.page[data-module-home="store"] .homeCards,.page[data-module-home="store"] .howtoGrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.page[data-module-home] .cardHead{flex-wrap:wrap;align-items:baseline}
+.page[data-module-home] .cardHead h2{min-width:0;overflow-wrap:anywhere}
+.page[data-module-home] .homeCard{min-width:0}
+@media(max-width:1450px){.page[data-module-home="store"] .homeCards,.page[data-module-home="store"] .howtoGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1050px){.page[data-module-home="store"] .homeCards,.page[data-module-home="store"] .howtoGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.page[data-module-home="data"] .homeCards,.page[data-module-home="store"] .homeCards,.page[data-module-home="store"] .howtoGrid{grid-template-columns:minmax(0,1fr)}}

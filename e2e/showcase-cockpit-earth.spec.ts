@@ -172,7 +172,7 @@ test("Vuexy light theme gives all cockpit subpages white panels and readable con
 const lightModules: Array<[string,string]> = [
   ["/workbench",'[class*="metricsDigest"]'],
   ["/workbench/supply",'[class*="supplyCard"]:not([class*="supplyCards"])'],
-  ["/workbench/data",'[class*="dataCard"]:not([class*="dataCards"])'],
+  ["/workbench/data",'[data-module-home="data"] [aria-label="核心业务入口"] article'],
   ["/workbench/store-center",'[data-store-center-showcase="home"] [aria-label="核心业务入口"] article'],
   ["/workbench/plans",'[class*="planOverview"]'],
   ["/workbench/account",'[class*="accountOverview"]'],
@@ -837,4 +837,33 @@ test("compact advice cards balance four desktop zones without tall empty panels"
    for(const part of layout.parts){expect(part.width).toBeGreaterThan(100);expect(part.scroll).toBeLessThanOrEqual(part.client+2)}
   }
  }
+});
+
+test("data and store home use ecology typography, surfaces and entry buttons in both themes",async({page})=>{
+ await page.setViewportSize({width:2560,height:1440});
+ await page.goto("/shuomi/#/workbench/services");
+ for(const theme of ["dark","light"]){
+  await page.goto("/shuomi/#/workbench/services");
+  const toggle=page.getByRole("button",{name:theme==="dark"?"切换深色主题":"切换浅色主题"});
+  if(await toggle.isVisible())await toggle.click();
+  const readStyle=async(root:import("@playwright/test").Locator)=>root.evaluate(el=>{
+   const read=(selector:string,props:string[])=>{const style=getComputedStyle(el.querySelector(selector)!);return props.map(p=>style.getPropertyValue(p));};
+   return {head:read("header h1",["font-family","font-size","font-weight","color"]),card:read('[class*="homeCards"] article',["background-color","border-color","border-radius","padding","min-height"]),body:read('[class*="homeCards"] article p',["font-family","font-size","line-height","color"]),button:read('[class*="homeCards"] article button',["font-family","font-size","color","background-color","border-radius","min-height"]),step:read('[class*="howtoGrid"] article h3',["font-size","color","font-weight"])};
+  });
+  const expected=await readStyle(page.locator('[data-eco-page="home"]'));
+  for(const [route,kind,count] of [["data","data",2],["store-center","store",5]] as const){
+   await page.goto("/shuomi/#/workbench/"+route);
+   const home=page.locator('[data-module-home="'+kind+'"]');
+   await expect(home).toBeVisible();
+   await expect(home.getByRole("region",{name:"核心业务入口"}).locator("article")).toHaveCount(count);
+   await expect(home.getByRole("heading",{level:1})).toHaveCount(1);
+   expect(await readStyle(home)).toEqual(expected);
+  }
+ }
+ await page.goto("/shuomi/#/workbench/data");
+ await page.getByRole("button",{name:"浏览数据市场",exact:true}).click();
+ await expect(page).toHaveURL(/\/workbench\/data\/market/);
+ await page.goto("/shuomi/#/workbench/data");
+ await page.getByRole("button",{name:"查看我的数据",exact:true}).click();
+ await expect(page).toHaveURL(/\/workbench\/data\/mine/);
 });

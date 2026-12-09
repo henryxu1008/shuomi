@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Building2,Package,Truck,Plus,Search,ShieldCheck,ClipboardList} from "lucide-react";
 import css from "./showcase-store-center.module.css";
+import {ModuleHomeOverview} from "../module-home-overview";
 import {ShowcaseOrderDemo} from "./showcase-order-demo";
 import {ShowcaseStorePicker} from "./showcase-store-picker";
 import {useShowcaseSuite} from "../account/showcase-account-state";
@@ -34,12 +35,7 @@ const steps=[
  ["04","接收并处理订单","查看订单待办和异常，确认采购、发货及处理要求。"],
  ["05","完成发货履约","同步物流与发货状态，跟踪交付进度及异常。"],
 ] as const;
-const collaboration=[
-  {title:"我的店铺",detail:"绑定管理与服务期管理"},
- {title:"刊登管理",detail:"商品资料准备、审核及上传"},
- {title:"店铺商品",detail:"刊登状态、库存及数据同步"},
- {title:"订单管理",detail:"待办、采购、发货及物流跟踪"},
-] as const;
+
 function read(organizationId:string):Store[]{
  try{for(const old of obsoleteKeys){sessionStorage.removeItem(old);sessionStorage.removeItem(old+"-groups");}}catch{}
  return readDemoStoreBindings(organizationId);
@@ -285,6 +281,7 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
   setAllStores(next);setName("");setDialog(false);
   setNotice("模拟获取平台店铺 ID 成功，绑定完成；已扣减 1 期，30 天服务从绑定成功开始。尚未接入真实 SHEIN 接口。");
  }
+ if(pathname==="/workbench/store-center")return <ModuleHomeOverview kind="store" title="店铺中心" description={intro} entries={areas.map(a=>({title:a.name,description:a.description,tag:a.labels[0],action:a.action,path:a.path}))} steps={steps} flowTitle="店铺业务如何流转" flowDescription="从店铺绑定、商品刊登到订单履约，统一管理各业务环节。" notes={[["业务协同","五个业务模块如何协同","我的店铺负责绑定和服务期；刊登管理负责资料准备与上传；店铺商品负责同步及库存；订单管理负责订单与发货；采购管理负责采购记录与履约。"],["使用边界","经营分析与 AI 执行明确分工","店铺中心负责业务管理，运营驾驶舱负责经营指标及预警，AI 工作台负责商品优化与运营任务。"]]} navigate={link}/>;
  return <main className={css.page} data-store-center-showcase={route}>
   <header className={css.header}><div><span className={css.breadcrumb}>店铺中心{route==="home"?"":" / "+heading}{enteredStore?" / "+enteredStore.name:""}</span><h1>{enteredStore?enteredStore.name:heading}</h1><p>{enteredStore?`SHEIN · ${enteredStore.region} · ${enteredStore.type} · ${demoStoreServiceActive(enteredStore)?"服务中":enteredStore.servicePeriods?"已到期":"历史数据待核实"}`:intro}</p></div>{route==="stores"?(enteredStore?<button onClick={()=>setEntered(null)}>返回我的店铺</button>:<div className={css.headerActions}><button type="button" onClick={()=>setGroupsOpen(true)}>管理分组</button><button className={css.primary} onClick={()=>openBinding()}><Plus size={16}/>绑定新店铺</button></div>):route==="orders"?<div className={css.headerActions}><span aria-label="当前订单店铺">当前：{selectedOrderStore?.name||"全部店铺"}</span><button type="button" onClick={openStorePicker}>切换店铺</button></div>:route!=="home"?<button onClick={()=>link("/workbench/stores")}>管理我的店铺</button>:null}</header>
   {storePickerOpen&&(route==="products"||route==="orders")?<ShowcaseStorePicker stores={eligibleProductStores} selectedId={route==="orders"?activeOrderStoreId:selectedProductStore?.id} title={route==="orders"?"切换店铺":"选择店铺"} allowAll={route==="orders"} allDescription="查看当前账号有权限的全部店铺订单" onSelect={id=>{if(route==="orders")setOrderStoreId(id);else{setProductStoreId(id);setProductSyncNotice("")}}} onClose={()=>setStorePickerOpen(false)}/>:null}
@@ -296,39 +293,7 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
   detailTab==="数据同步"?<section className={css.panel}><header><h2>数据同步</h2><span>商品与订单同步结果</span></header><dl className={css.detailList}><div><dt>最近同步</dt><dd>暂无同步数据</dd></div><div><dt>商品同步</dt><dd>未开始</dd></div><div><dt>订单同步</dt><dd>未开始</dd></div></dl><button className={css.primary} onClick={()=>setSyncing(enteredStore.id)}>立即同步</button><button onClick={()=>link("/workbench/store-products")}>查看店铺商品</button><button onClick={()=>link("/workbench/store-orders")}>查看订单履约</button></section>:
   detailTab==="网络环境"?<section className={css.panel}><header><h2>网络环境</h2><span>网络环境配置与连接检测</span></header><dl className={css.detailList}><div><dt>固定IP状态</dt><dd>未配置</dd></div><div><dt>公网 IP</dt><dd>待检测</dd></div><div><dt>连接状态</dt><dd>未检测</dd></div></dl><p className={css.hint}>展示站未接入网络出口检测，不能生成虚构的 IP 信息。</p><button onClick={()=>openBinding(enteredStore.id)}>配置网络环境</button></section>:
   <section className={css.panel}><header><h2>店铺设置</h2><span>调整负责人和分组，点击保存后才更新店铺资料</span></header><form className={css.detailSettings} onSubmit={e=>{e.preventDefault();const selected=ownerMembers.find(m=>m.name===settingsDraft.owner.trim())||ownerMembers.find(m=>m.id==="admin");if(!selected||(settingsDraft.owner.trim()&&selected.name!==settingsDraft.owner.trim())||(!administrator&&selected.id!==memberId)){setNotice("请选择本组织内有权限的负责人。");return;}setAllStores(old=>old.map(x=>x.id===enteredStore.id?{...x,group:settingsDraft.group,owner:settingsDraft.owner.trim(),ownerMemberId:selected.id}:x));setNotice("店铺设置已保存至本地演示会话。")}}><label>店铺分组<select aria-label="店铺所属分组" value={settingsDraft.group} onChange={e=>setSettingsDraft(old=>({...old,group:e.target.value}))}><option>未分组</option>{groups.map(g=><option key={g}>{g}</option>)}</select></label><label>负责人<select aria-label="店铺负责人" value={settingsDraft.owner} onChange={e=>setSettingsDraft(old=>({...old,owner:e.target.value}))}><option value="">管理员（默认）</option>{settingsDraft.owner&&!owners.includes(settingsDraft.owner)?<option value={settingsDraft.owner}>{settingsDraft.owner}（原设置）</option>:null}{owners.map(owner=><option key={owner} value={owner}>{owner}</option>)}</select></label><footer><button type="button" onClick={()=>{setName(enteredStore.name);setEditing(enteredStore.id)}}>修改自定义名称</button><button type="button" onClick={()=>setGroupsOpen(true)}>管理分组</button><button type="button" onClick={()=>openBinding(enteredStore.id)}>编辑店铺资料</button><button type="button" onClick={()=>setConfirmDelete(enteredStore.id)}>解绑店铺</button><button className={css.primary} type="submit">保存设置</button></footer></form></section>}
- </section>:route==="home"?<>
-   <section className={css.homeSection} aria-label="核心业务入口">
-    <header><h2>核心业务入口</h2><p>四个二级菜单各自承担明确职责，点击进入对应的业务页面。</p></header>
-    <div className={css.entries}>{areas.map(a=><article key={a.path}>
-     <span className={css.icon}><a.icon size={22}/></span>
-     <h3>{a.name}</h3><p>{a.description}</p>
-     <div className={css.entryLabels}>{a.labels.map(label=><span key={label}>{label}</span>)}</div>
-     <button className={css.entryButton} onClick={()=>link(a.path)}>{a.action}</button>
-    </article>)}</div>
-   </section>
-   <section className={css.homeSection} aria-label="店铺业务流程">
-    <header><h2>店铺业务如何流转</h2><p>参考 Figma 原型四步业务链路，并补充新增的「刊登管理」操作环节。</p></header>
-    <div className={css.steps}>{steps.map(([n,title,desc])=><article key={n}><b>{n}</b><h3>{title}</h3><p>{desc}</p></article>)}</div>
-   </section>
-   <div className={css.homeNotes}>
-    <section className={css.noteCard}>
-     <span className={css.noteLabel}>业务协同</span>
-     <h2>四个业务模块如何协同</h2>
-     <p>店铺绑定 · 商品刊登 · 商品同步 · 订单履约</p>
-     <div className={css.noteItems}>{collaboration.map(a=><div key={a.title}><strong>{a.title}</strong><span>{a.detail}</span></div>)}</div>
-    </section>
-    <section className={css.noteCard}>
-     <span className={css.noteLabel}>使用边界</span>
-     <h2>经营分析与 AI 执行明确分工</h2>
-     <p>业务管理与智能运营分工明确，各自提供独立入口。</p>
-     <div className={css.noteItems}>
-      <div><strong>店铺中心</strong><span>店铺、刊登、商品与订单</span></div>
-      <div><strong>运营驾驶舱</strong><span>销售趋势及经营预警</span></div>
-      <div><strong>AI 工作台</strong><span>商品优化与运营任务</span></div>
-     </div>
-    </section>
-   </div>
-  </>:route==="stores"?<>
+ </section>:route==="stores"?<>
     <section className={css.storeMetrics} aria-label="店铺运营概览">{([
       ["all","已绑定店铺",stores.filter(validBinding).length,"当前账户"],
       ["normal","正常店铺",activeServiceStores,"连接与服务正常"],
