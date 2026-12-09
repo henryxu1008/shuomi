@@ -1,4 +1,5 @@
 import {describe,it,expect} from "vitest";
+import {emptyExecutorBook,executorPositions,appendExecutorAdjustments,closeExecutorSettlement,validateExecutorBook,type ExecutorSource} from "./provider-executor-settlement";
 import {quoteApprovedPurchase,type PurchaseAgreement} from "./provider-purchase-agreement";
 import {fulfillmentAllocation,type AllocationRefund,type ExecutionEvidence} from "./provider-fulfillment-settlement";
 import {fulfillmentServiceKeys} from "./provider-fulfillment-pricing";
@@ -39,5 +40,41 @@ describe("independent fulfillment settlement",()=>{
   expect(()=>fulfillmentAllocation(order,{...base,refunds:[{...refund,goodsCustomerCents:4000}]})).toThrow();
   expect(()=>fulfillmentAllocation(order,{...base,refunds:[{...refund,confirmedAt:at(5)}]})).toThrow();
   expect(()=>fulfillmentAllocation(order,{...base,refunds:[{...refund,confirmedAt:at(5),services:{},freightCents:100}]})).toThrow();
+ });
+});
+
+describe("recipient-scoped fulfillment settlement book",()=>{
+ const source:ExecutorSource={...base,orderId:"O",storeId:"STORE",purchaseId:"PO",snapshot:order};
+ const close=(book:ReturnType<typeof emptyExecutorBook>,sources:ExecutorSource[],id="B1")=>closeExecutorSettlement(book,sources,{id,cutoff:at(9),now:at(9)});
+ it("books executor fees only, once, without merchandise or freight",()=>{
+  const b=emptyExecutorBook("org","X");
+  const done=close(b,[source]);
+  expect(done.statements[0]).toMatchObject({positiveCents:450,payableCents:450});
+  expect(executorPositions(done,[source],at(9))[0].availableCents).toBe(0);
+  expect(close(done,[source])).toBe(done);
+  expect(()=>close(done,[source],"B2")).toThrow();
+ });
+ it("isolates recipients, refuses missing historical sources, and detects tampered statements",()=>{
+  const b=close(emptyExecutorBook("org","X"),[source]);
+  expect(()=>executorPositions(emptyExecutorBook("org","OTHER"),[source],at(9))).toThrow();
+  expect(()=>executorPositions(b,[],at(9))).toThrow();
+  expect(()=>validateExecutorBook({...b,statements:[{...b.statements[0],payableCents:100}]})).toThrow();
+ });
+ it("carries negative adjustments within the recipient, preserving original statements",()=>{
+  const b=close(emptyExecutorBook("org","X"),[source]);
+  const refunded={...source,refunds:[refund]};
+  const adjusted=appendExecutorAdjustments(b,[refunded],at(9));
+  expect(adjusted.lines.at(-1)?.amountCents).toBe(-50);
+  expect(appendExecutorAdjustments(adjusted,[refunded],at(9)).lines).toHaveLength(2);
+  const next=close(adjusted,[refunded],"B2");
+  expect(next.statements[1]).toMatchObject({payableCents:0,carryOutCents:50});
+  expect(next.statements[0]).toEqual(b.statements[0]);
+  const other={...source,orderId:"O2",purchaseId:"PO2"};
+  expect(close(next,[refunded,other],"B3").statements[2]).toMatchObject({positiveCents:450,carryInCents:50,payableCents:400});
+ });
+ it("holds settlement during an open dispute or before eligibility",()=>{
+  const b=emptyExecutorBook("org","X");
+  expect(executorPositions(b,[{...source,openDispute:true}],at(9))[0].heldCents).toBe(450);
+  expect(()=>closeExecutorSettlement(b,[source],{id:"early",cutoff:at(6),now:at(9)})).toThrow();
  });
 });
