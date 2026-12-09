@@ -51,6 +51,25 @@ export function purchaseStatusOf(o:PurchaseFields):PurchaseStatus{
  return o.purchasePayment?.status==="模拟支付成功"?"待发货":"待支付";
 }
 
+/** Validate the exact checkout snapshot before writing the pending purchase or
+ * charging the existing demo wallet. Never reconstruct a new price at payment.
+ * This intentionally accepts only the currently supported legacy delivery
+ * contract; new fulfillment agreements need the multi-party ledger adapter.
+ */
+export function validateProviderCheckout(s:ProviderPurchaseSnapshot,cost:PurchaseCost,context:{organizationId:string;memberId:string;productId:string;skuId:string;country:string;quantity:number}){
+ const fail=()=>{throw Error("采购成交快照不一致，请重新核对商品、仓库及价格")};
+ const money=(n:number)=>{const x=Math.round(n*100);if(!Number.isFinite(n)||!Number.isSafeInteger(x)||x<0||Math.abs(n*100-x)>0.000001)fail();return x};
+ if(!s||s.schema!==1||s.ownerMemberId!==context.memberId||s.productId!==context.productId||s.skuId!==context.skuId||!s.applicationId||!validWarehouse(s.warehouse)||s.price.kind!=="preferred"||s.price.providerId!==context.organizationId||s.price.currency!=="CNY"||cost.currency!=="CNY"||!Number.isSafeInteger(context.quantity)||context.quantity<1||cost.quantity!==context.quantity||s.price.quantity!==context.quantity||cost.country!==context.country||s.delivery.country!==context.country)fail();
+ const p=quoteProviderOrder({kind:"preferred",providerId:s.price.providerId,itemId:s.price.itemId,currency:s.price.currency,quantity:s.price.quantity,supplierUnitCents:s.price.supplierUnitCents,rules:{item:s.price.rule}});
+ if(p.ruleVersion!==s.price.ruleVersion||p.ruleId!==s.price.ruleId||p.supplierCents!==s.price.supplierCents||p.customerCents!==s.price.customerCents||p.platformDifferenceCents!==s.price.platformDifferenceCents||p.customerCents!==money(cost.supplyPrice)*context.quantity)fail();
+ if(![s.delivery.warehouseCountry,s.delivery.method,s.delivery.transitDays].every(x=>typeof x==="string"&&x.trim()))fail();
+ const pairs=[[s.delivery.inspectionCents,cost.inspection],[s.delivery.packingCents,cost.packing],[s.delivery.labelingCents,cost.labeling],[s.delivery.freightCents,cost.freight]];
+ if(pairs.some(([c,v])=>!Number.isSafeInteger(c)||c<0||c!==money(v)))fail();
+ const delivery=pairs.reduce((n,[c])=>n+c,0)*context.quantity;
+ if(!Number.isSafeInteger(delivery)||!Number.isSafeInteger(p.customerCents+delivery)||s.deliveryCents!==delivery||s.totalCents!==p.customerCents+delivery||s.totalCents!==money(cost.total)||s.totalCents<=0)fail();
+ return s;
+}
+
 /** Existing procurement row is the only source of truth. No inferred supplier
  * from product names, no pre-existing apparel fixture treated as a new provider order. */
 export function isPaidProviderPurchase(o:PurchaseFields&{supplyProductId?:string;supplySkuId?:string},org:string,member:string){

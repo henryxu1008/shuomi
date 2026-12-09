@@ -15,7 +15,7 @@ import {approvedWarehouse,replenishmentChanged} from "./provider-demo-warehouse"
 import {activeApparelVersion,apparelSkuQuote,versionedApparelProduct,apparelVersionChanged} from "./provider-demo-apparel-versions";
 import {skuPurchaseStopped} from "./provider-demo-sku-operations";
 import {apparelInventory,inventoryCatalogProduct,demoInventoryLock,inventoryChanged,demoSupplyPaused} from "./provider-demo-inventory";
-import {quotePurchase,fixedCatalogDemoSnapshot,initialPurchaseServices,type PurchaseFields,type ProviderPurchaseSnapshot} from "./showcase-procurement-model";
+import {quotePurchase,fixedCatalogDemoSnapshot,initialPurchaseServices,validateProviderCheckout,type PurchaseFields,type ProviderPurchaseSnapshot} from "./showcase-procurement-model";
 import {getDemoMembership} from "../../../showcase/demo-identity";
 import css from "./showcase-selected-market.module.css";
 import {CommerceDialogHost} from "./commerce-dialog-host";
@@ -271,6 +271,9 @@ export function ShowcaseSelectedMarket({organizationId,memberId,embedded}:{organ
    if(order.providerPurchase&&order.purchaseStatus==="待支付"&&JSON.stringify(order.providerPurchase)!==JSON.stringify(snapshot))throw Error("演示报价已变化，请重新采购");
    providerPurchase=snapshot;
   }
+  // Inside the existing inventory/order locks, before either QR demo receipt or wallet debit.
+  if(providerPurchase)validateProviderCheckout(providerPurchase,quote,{organizationId,memberId,productId:current.id,skuId:selectedSku.id,country:targetCountry,quantity:purchase.quantity});
+  else if(organizationId==="SM-ENT-000001"&&memberId==="admin")throw Error("采购成交凭证或仓库未确认，暂不可采购");
   const save=(paidAt:string)=>localStorage.setItem(key,JSON.stringify(rows.map(o=>o.id===order.id?{...o,providerPurchase,purchaseId:id,purchaseCreatedAt:order.purchaseStatus==="待支付"?order.purchaseCreatedAt||now:now,purchaseAmountCny:quote.total,purchaseCost:quote,purchaseSupplier:current.supplierName,purchaseStatus:paid?"待发货":"待支付",purchasePayment:paid?{id,method:paymentMethod,paidAt,amountCny:quote.total,status:"模拟支付成功",demo:true}:undefined,purchaseServiceProgress:paid?initialPurchaseServices(paidAt):undefined,stage:paid?1:o.stage}:o)));
   if(paid&&paymentMethod==="钱包余额"){
    if(!providerPurchase||providerPurchase.totalCents!==Math.round(quote.total*100))throw Error("采购成交凭证不完整，不能使用钱包支付");
