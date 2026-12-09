@@ -59,16 +59,36 @@ dialog{width:min(760px,94vw)}.dialogbody{gap:16px}.detail-summary{display:flex;a
 .sub-permission-layout{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2fr);gap:24px;min-height:0}
 .sub-account-fields{display:grid;align-content:start;gap:14px}
 .sub-permission-pane{min-width:0;display:grid;gap:10px;align-content:start}
-.sub-tree{max-height:48vh;overflow:auto;border:1px solid var(--border);border-radius:8px}
-.sub-tree details{border-bottom:1px solid var(--border)}
-.sub-tree details:last-child{border-bottom:0}
-.sub-tree summary{cursor:pointer;display:flex;align-items:center;gap:9px;padding:10px 12px;background:var(--card)}
-.sub-tree summary::before{content:"›";font-size:18px;line-height:1}
-.sub-tree details[open]>summary::before{transform:rotate(90deg)}
-.sub-tree summary span:last-child{margin-left:auto;color:var(--muted);font-size:12px}
-.sub-tree .sub-children{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px 16px}
-.dialogbody .sub-check{display:flex;align-items:center;gap:8px;margin:0;min-width:0}
-#dialog .sub-check input[type=checkbox],#dialog .sub-tree input[type=checkbox]{width:16px!important;height:16px;min-width:16px;flex:0 0 16px;margin:0;accent-color:var(--accent)}
+.sub-tree{max-height:48vh;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:8px;background:var(--bg);scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.sub-tree details{border:1px solid var(--border);border-radius:8px;margin:0 0 8px;background:var(--surface);overflow:hidden}
+.sub-tree details:last-child{margin-bottom:0}
+.sub-tree summary{cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;min-height:46px;background:var(--surface);list-style:none;transition:background .15s}
+.sub-tree summary::-webkit-details-marker{display:none}
+.sub-tree summary::before{content:"";width:7px;height:7px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(-45deg);flex:0 0 7px;margin-right:3px;transition:transform .15s}
+.sub-tree details[open]>summary::before{transform:rotate(45deg)}
+.sub-tree summary:hover,.sub-tree details[open]>summary{background:var(--card)}
+.sub-tree summary b{font-size:14px;font-weight:600;line-height:1.45}
+.sub-tree summary span:last-child{margin-left:auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;border-radius:5px;padding:2px 7px;background:var(--bg);white-space:nowrap}
+.sub-tree details[data-has-selection="true"]>summary span:last-child{background:var(--soft);color:var(--fg)}
+.sub-tree .sub-children{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;padding:10px 12px 12px 30px;border-top:1px solid var(--border)}
+.dialogbody .sub-check{position:relative;display:flex;align-items:center;gap:10px;margin:0;min-width:0;padding:8px 10px;border-radius:6px;border:1px solid transparent;cursor:pointer;min-height:36px;line-height:1.45}
+.sub-check span{overflow-wrap:anywhere;font-size:13px}
+.sub-check:hover{background:var(--card)}
+.sub-check:has(input:checked){background:var(--soft);border-color:var(--accent)}
+.dialogbody .sub-check{border-color:var(--border);background:var(--surface)}
+.dialogbody .sub-check:hover{border-color:var(--accent);background:var(--card)}
+.dialogbody .sub-check:has(input:checked){background:var(--soft);border-color:var(--accent);color:var(--fg);font-weight:600}
+#dialog .sub-check input[type=checkbox]{position:absolute;opacity:0;width:1px!important;height:1px;min-width:0;margin:0;padding:0}
+.dialogbody .sub-check::before{content:"";width:15px;height:15px;flex:0 0 15px;border:1.5px solid var(--muted);border-radius:50%;background:transparent;box-sizing:border-box}
+.dialogbody .sub-check:has(input:checked)::before{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 3px var(--surface)}
+.dialogbody .sub-check:hover::before{border-color:var(--accent)}
+.sub-check:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+@media(forced-colors:active){.dialogbody .sub-check::before{border-color:ButtonText}.dialogbody .sub-check:has(input:checked)::before{border-color:Highlight;background:Highlight;box-shadow:inset 0 0 0 3px Canvas;forced-color-adjust:none}.dialogbody .sub-check:has(input:checked){outline:1px solid Highlight}}
+.sub-tree summary .sub-group-select{position:relative;display:inline-flex;align-items:center;justify-content:center;margin-left:auto;cursor:pointer;border:1px solid var(--border);border-radius:5px;padding:3px 9px;font-size:12px;color:var(--muted);white-space:nowrap}
+#dialog .sub-group-select input{position:absolute;opacity:0;width:1px!important;height:1px;min-width:0;margin:0;padding:0}
+.sub-group-select:has(input:checked),.sub-group-select:has(input:indeterminate){background:var(--soft);border-color:var(--accent);color:var(--fg)}
+.sub-group-select:has(input:focus-visible),.sub-tree summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sub-tree summary span:last-child{margin-left:0}
 .sub-tree-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .sub-tree-tools input{flex:1;min-width:120px}
 .sub-scope{border:1px solid var(--border);border-radius:8px;padding:12px;display:grid;gap:8px}
@@ -392,7 +412,7 @@ function drawServiceProcurements(m){
  });
  document.querySelectorAll("[data-eco-materials]").forEach(b=>b.onclick=()=>{
  const id=b.dataset.ecoMaterials;
- modal("核验办理资料",'<p>仅确认演示资料已核验。不上传、转发真实证件或客户联系方式。</p><label><input type="checkbox" id="ecoMaterialChecked"> 已核验演示办理资料</label><p role="alert" id="ecoMaterialError"></p>','<button id="ecoMaterialClose">取消</button><button class="primary" id="ecoMaterialConfirm">确认中转</button>');
+ modal("核验办理资料",'<p>仅确认演示资料已核验。不上传、转发真实证件或客户联系方式。</p><label class="sub-check"><input type="checkbox" id="ecoMaterialChecked"><span>已核验演示办理资料</span></label><p role="alert" id="ecoMaterialError"></p>','<button id="ecoMaterialClose">取消</button><button class="primary" id="ecoMaterialConfirm">确认中转</button>');
  $("ecoMaterialClose").onclick=close;
  $("ecoMaterialConfirm").onclick=async()=>{try{
  if(!$("ecoMaterialChecked").checked)throw Error("请先确认已核验资料");
@@ -846,13 +866,13 @@ function drawSubaccountSettings(m){
 function subPermissionTree(values){
  const selected=new Set(values);
  const groups=[...subaccountMenuGroups,{name:"具体操作权限（现有演示能力）",items:legacySubaccountPermissions}];
- return '<div class="sub-permission-pane"><h3 style="margin:0">系统权限 <small id="subCount" class="muted"></small></h3><div class="sub-tree-tools"><input id="subPermSearch" type="search" placeholder="搜索菜单或功能" aria-label="搜索权限"><button type="button" id="subExpand">全部展开</button><button type="button" id="subCollapse">全部折叠</button></div><div class="sub-tree" id="subTree">'+groups.map(g=>'<details><summary><input type="checkbox" data-sub-group aria-label="全选 '+esc(g.name)+'"><b>'+esc(g.name)+'</b><span data-sub-count></span></summary><div class="sub-children">'+g.items.map(p=>'<label class="sub-check"><input type="checkbox" name="subPermission" value="'+esc(p[0])+'" '+(selected.has(p[0])?"checked":"")+'><span>'+esc(p[1])+'</span></label>').join("")+'</div></details>').join("")+'</div></div>';
+ return '<div class="sub-permission-pane"><h3 style="margin:0">系统权限 <small id="subCount" class="muted"></small></h3><div class="sub-tree-tools"><input id="subPermSearch" type="search" placeholder="搜索菜单或功能" aria-label="搜索权限"><button type="button" id="subExpand">全部展开</button><button type="button" id="subCollapse">全部折叠</button></div><div class="sub-tree" id="subTree">'+groups.map(g=>'<details><summary><b>'+esc(g.name)+'</b><label class="sub-group-select"><input type="checkbox" data-sub-group aria-label="全选 '+esc(g.name)+'"><span data-sub-select-text>全选</span></label><span data-sub-count></span></summary><div class="sub-children">'+g.items.map(p=>'<label class="sub-check"><input type="checkbox" name="subPermission" value="'+esc(p[0])+'" '+(selected.has(p[0])?"checked":"")+'><span>'+esc(p[1])+'</span></label>').join("")+'</div></details>').join("")+'</div></div>';
 }
 function selectedSubPermissions(){return [...$("subTree").querySelectorAll('input[name="subPermission"]:checked')].map(x=>x.value)}
 function bindSubPermissionTree(onChange=()=>{}){
  const tree=$("subTree"),groups=[...tree.querySelectorAll("details")];
- const update=()=>{for(const g of groups){const all=[...g.querySelectorAll('input[name="subPermission"]')],n=all.filter(x=>x.checked).length,c=g.querySelector("[data-sub-group]");c.checked=n===all.length&&n>0;c.indeterminate=n>0&&n<all.length;g.querySelector("[data-sub-count]").textContent=n+"/"+all.length}$("subCount").textContent="已选 "+selectedSubPermissions().length+" 项";onChange()};
- for(const g of groups){const c=g.querySelector("[data-sub-group]");c.onclick=e=>e.stopPropagation();c.onchange=()=>{g.querySelectorAll('input[name="subPermission"]').forEach(x=>x.checked=c.checked);update()};g.querySelectorAll('input[name="subPermission"]').forEach(x=>x.onchange=update)}
+ const update=()=>{for(const g of groups){const all=[...g.querySelectorAll('input[name="subPermission"]')],n=all.filter(x=>x.checked).length,c=g.querySelector("[data-sub-group]");c.checked=n===all.length&&n>0;c.indeterminate=n>0&&n<all.length;g.querySelector("[data-sub-select-text]").textContent=c.checked?"取消全选":"全选";g.dataset.hasSelection=String(n>0);g.querySelector("[data-sub-count]").textContent=n+" / "+all.length}$("subCount").textContent="已选 "+selectedSubPermissions().length+" 项";onChange()};
+ for(const g of groups){const c=g.querySelector("[data-sub-group]");c.closest("label").onclick=e=>e.stopPropagation();c.onclick=e=>e.stopPropagation();c.onchange=()=>{g.querySelectorAll('input[name="subPermission"]').forEach(x=>x.checked=c.checked);update()};g.querySelectorAll('input[name="subPermission"]').forEach(x=>x.onchange=update)}
  $("subExpand").onclick=()=>groups.forEach(g=>g.open=true);$("subCollapse").onclick=()=>groups.forEach(g=>g.open=false);
  $("subPermSearch").oninput=()=>{const q=$("subPermSearch").value.trim().toLowerCase();for(const g of groups){const parent=g.querySelector("b").textContent.toLowerCase().includes(q);let found=false;for(const l of g.querySelectorAll(".sub-check")){const match=parent||l.textContent.toLowerCase().includes(q);l.style.display=match?"":"none";found||=match}g.hidden=!found;g.open=!!q&&found}};
  update();return values=>{const set=new Set(values);tree.querySelectorAll('input[name="subPermission"]').forEach(x=>x.checked=set.has(x.value));update()};
