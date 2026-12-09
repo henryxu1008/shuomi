@@ -1,8 +1,8 @@
 "use client";
 import {readDemoStoreBindings} from "./store-binding-demo";
-import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf,supplierMayFulfill,platformMayFulfill,purchaseExecutor,purchaseWarehouse,type PurchaseServiceProgress} from "./showcase-procurement-model";
+import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf,supplierMayFulfill,purchaseExecutor,purchaseWarehouse,type PurchaseServiceProgress} from "./showcase-procurement-model";
 import {deliveryFeeKeys,type DeliveryFeeKey} from "@/lib/workbench/provider-commerce";
-import {syncPartnerStockProjection} from "./provider-demo-partner-stock";
+import {partnerPurchaseInventory,syncPartnerStockProjection} from "./provider-demo-partner-stock";
 import {apparelInventory,demoInventoryLock} from "./provider-demo-inventory";
 import {verifyPinnedOfficialAgreement} from "./provider-demo-official-agreement";
 import {activeApparelVersion,apparelSkuQuote} from "./provider-demo-apparel-versions";
@@ -24,7 +24,7 @@ export function readProviderPurchases(org:string,member:string){
 export async function shipProviderPurchase(org:string,member:string,storeId:string,orderId:string,purchaseId:string,carrier:string,tracking:string){
  return shipPurchase(org,member,storeId,orderId,purchaseId,carrier,tracking,"supplier");
 }
-async function shipPurchase(org:string,member:string,storeId:string,orderId:string,purchaseId:string,carrier:string,tracking:string,actor:"supplier"|"platform"){
+async function shipPurchase(org:string,member:string,storeId:string,orderId:string,purchaseId:string,carrier:string,tracking:string,actor:"supplier"|"platform"|"partner",partnerIdentity?:{warehouseId:string;executorId:string}){
  if(!permitted(org,member)||!readDemoStoreBindings(org).some(s=>s.id===storeId))throw Error("无权处理该采购单");
  carrier=carrier.trim();tracking=tracking.trim();
  if(!carrier||!tracking||carrier.length>80||tracking.length>100)throw Error("请填写有效物流商和运单号");
@@ -32,8 +32,10 @@ async function shipPurchase(org:string,member:string,storeId:string,orderId:stri
  await navigator.locks.request(aftercareKey+":write",()=>navigator.locks.request(demoInventoryLock,()=>navigator.locks.request(key(org,storeId)+":write",()=>{
   const rows=readRows(org,storeId),r=rows.find(x=>x.id===orderId&&x.purchaseId===purchaseId);
   if(!r||!paid(r,org,member)||purchaseStatusOf(r)!=="待发货"||r.stage>=3||r.platformOrderClosed)throw Error("采购单未付款或状态已变化");
-  if(actor==="supplier"?!supplierMayFulfill(r):!platformMayFulfill(r))throw Error("当前处理方无权履约该订单");
-  const s=r.providerPurchase!,inventory=apparelInventory(org,member,s.productId,s.skuId);
+  if(purchaseExecutor(r)!==actor)throw Error("当前处理方无权履约该订单");
+  if(actor==="partner"&&(!partnerIdentity||r.providerPurchase?.officialAgreement?.executorId!==partnerIdentity.executorId||purchaseWarehouse(r)?.id!==partnerIdentity.warehouseId))throw Error("第三方仓执行方或仓库不匹配");
+  const s=r.providerPurchase!,inventory=actor==="partner"?partnerPurchaseInventory(org,member,partnerIdentity!.warehouseId,s.productId,s.skuId):apparelInventory(org,member,s.productId,s.skuId);
+  if(actor==="partner"&&(!inventory?.valid||inventory.onHand<s.price.quantity||inventory.reserved<s.price.quantity))throw Error("合作仓库存或原订单占用待核实");
   if(actor==="platform"&&(!inventory||!inventory.valid||inventory.onHand<s.price.quantity))throw Error("硕米仓库库存不足或待核实，无法出库");
   if(actor==="supplier"&&purchaseWarehouse(r)?.id==="DEMO-SUP-A-WH"&&(!inventory||!inventory.valid||inventory.onHand<s.price.quantity))throw Error("认证自有仓库存不足或待核实，无法发货");
   if(s.officialAgreement)verifyPinnedOfficialAgreement(s,inventory?.onHand??0);
@@ -67,8 +69,8 @@ export async function confirmProviderPurchaseServices(org:string,member:string,s
  * to purchase rows. Recheck exact original paid order, warehouse, stock and aftercare
  * before using the common dispatch transaction. No real external carrier call. */
 const outboundKey="shuomi:demo-platform-outbound-v1:SM-ENT-000001:admin";
-type OutboundRow={purchaseId:string;storeId:string;orderId:string;productId:string;skuId:string;warehouse:string;quantity:number;status:string;blocked:boolean;tracking?:string;carrier?:string};
-type OutboundCommand={id:string;purchaseId:string;storeId:string;orderId:string;carrier:string;tracking:string};
+type OutboundRow={executorMode?:"platform"|"partner";executorId?:string;warehouseId?:string;purchaseId:string;storeId:string;orderId:string;productId:string;skuId:string;warehouse:string;quantity:number;status:string;blocked:boolean;tracking?:string;carrier?:string};
+type OutboundCommand={actor?:"platform"|"partner";warehouseId?:string;executorId?:string;id:string;purchaseId:string;storeId:string;orderId:string;carrier:string;tracking:string};
 type OutboundBook={schema:1;rows:OutboundRow[];command?:OutboundCommand;result?:{id:string;ok:boolean;message:string}};
 function readOutboundBook():OutboundBook{
  const raw=localStorage.getItem(outboundKey);if(raw===null)return {schema:1,rows:[]};
@@ -84,7 +86,9 @@ export async function syncDemoPlatformOutbound(org:string,member:string){
    const c=book.command;let message="",ok=false;
    try{
     if(!c||![c.id,c.purchaseId,c.storeId,c.orderId,c.carrier,c.tracking].every(v=>typeof v==="string"&&v.trim())||c.id.length>120)throw Error("出库指令无效");
-    await shipPurchase(org,member,c.storeId,c.orderId,c.purchaseId,c.carrier,c.tracking,"platform");ok=true;message="硕米仓库演示出库成功";
+    if(c.actor!==undefined&&c.actor!=="platform"&&c.actor!=="partner")throw Error("履约指令类型异常");
+    if(c.actor==="partner"&&(!c.warehouseId||!c.executorId))throw Error("合作仓履约指令缺少执行方");
+    await shipPurchase(org,member,c.storeId,c.orderId,c.purchaseId,c.carrier,c.tracking,c.actor??"platform",c.actor==="partner"?{warehouseId:c.warehouseId!,executorId:c.executorId!}:undefined);ok=true;message=c.actor==="partner"?"第三方合作仓演示出库成功":"硕米仓库演示出库成功";
    }catch(e){message=e instanceof Error?e.message:"出库失败"}
    book={...book,command:undefined,result:{id:c.id,ok,message}};
   }
@@ -101,10 +105,10 @@ export async function syncDemoPlatformOutbound(org:string,member:string){
   let previousPurchase:unknown;try{previousPurchase=JSON.parse(localStorage.getItem(purchaseKey)||"null")}catch{}
   if(!previousPurchase||typeof previousPurchase!=="object"||!("payload" in previousPurchase)||previousPurchase.payload!==purchasePayload)
    localStorage.setItem(purchaseKey,JSON.stringify({schema:1,organizationId:org,memberId:member,payload:purchasePayload,updatedAt:new Date().toISOString()}));
-  const rows=purchases.filter(r=>platformMayFulfill(r)).map(r=>{
+  const rows=purchases.filter(r=>["platform","partner"].includes(purchaseExecutor(r)??"")).map(r=>{
    const s=r.providerPurchase!,source={kind:"preferred" as const,id:r.purchaseId!,storeId:r.storeId,originalId:r.id};
    const order=readAftercareOrder(scope,source),blocked=!order||refundableCents(order)===0||readAftercare(scope).some(c=>sameSource(c.source,source)&&caseOpen(c))||!!r.platformOrderClosed;
-   return {purchaseId:r.purchaseId!,storeId:r.storeId,orderId:r.id,productId:s.productId,skuId:s.skuId,warehouse:purchaseWarehouse(r)!.name,quantity:s.price.quantity,status:purchaseStatusOf(r),blocked,tracking:r.trackingNumber,carrier:r.carrier};
+   return {executorMode:purchaseExecutor(r) as "platform"|"partner",executorId:s.officialAgreement?.executorId,warehouseId:purchaseWarehouse(r)!.id,purchaseId:r.purchaseId!,storeId:r.storeId,orderId:r.id,productId:s.productId,skuId:s.skuId,warehouse:purchaseWarehouse(r)!.name,quantity:s.price.quantity,status:purchaseStatusOf(r),blocked,tracking:r.trackingNumber,carrier:r.carrier};
   });
   // A read-only inventory projection, from the existing SKU ledger, not a second stock book.
   await navigator.locks.request(demoInventoryLock,()=>{

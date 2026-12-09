@@ -4,11 +4,12 @@ import {partnerStockPosition,type PartnerReceipt,type PartnerStockScope,type Par
 import {selectedCatalogFixtures} from "./showcase-selected-catalog-fixtures";
 import {readAftercare,readAftercareOrder,sameSource} from "./provider-demo-aftercare";
 import {isPaidProviderPurchase,purchaseStatusOf,type ProviderPurchaseSnapshot} from "./showcase-procurement-model";
+import {verifyPinnedOfficialAgreement} from "./provider-demo-official-agreement";
 import {orderAmounts} from "@/lib/workbench/provider-commerce";
 import {readDemoStoreBindings} from "./store-binding-demo";
 export const partnerInboundKey="shuomi:admin-partner-inbound-demo-v1:SM-ENT-000001:admin";
 export const partnerStockProjectionKey="shuomi:admin-partner-stock-projection-v1:SM-ENT-000001:admin";
-export function readPartnerStockProjection(org:string,member:string){
+export function readPartnerStockProjection(org:string,member:string,exclude?:{storeId:string;orderId:string;purchaseId:string}){
  if(org!=="SM-ENT-000001"||member!=="admin"||typeof window==="undefined")return null;
  const raw:unknown=JSON.parse(localStorage.getItem(partnerInboundKey)||"[]");
  if(!Array.isArray(raw))throw Error("合作仓入库记录异常");
@@ -37,6 +38,7 @@ export function readPartnerStockProjection(org:string,member:string){
     pinned.totalCents!==p.totalCents||pinned.price.customerCents!==p.price.customerCents||pinned.price.supplierCents!==p.price.supplierCents||
     o.fulfillmentSource!=="硕米优选"||o.supplyProductId!==p.productId||o.supplySkuId!==p.skuId||typeof o.purchaseId!=="string"||!o.purchaseId||
     !Number.isSafeInteger(p.price.quantity)||p.price.quantity<1||o.purchaseCost?.quantity!==p.price.quantity||Math.round(o.purchaseAmountCny*100)!==p.totalCents)throw Error("合作仓原采购凭证待核实");
+   verifyPinnedOfficialAgreement(p,p.price.quantity);
    const scope={warehouseId:w.id,supplierId:pinned.supplierId,productId:p.productId,skuId:p.skuId};
    if(!scopes.has(JSON.stringify(scope)))throw Error("合作仓采购缺少入库来源");
    const source={kind:"preferred" as const,id:o.purchaseId,storeId:store.id,originalId:o.id};
@@ -68,7 +70,7 @@ export function readPartnerStockProjection(org:string,member:string){
    }
   }
  }
- return {schema:1,organizationId:org,memberId:member,source:JSON.stringify(receipts),rows:Array.from(scopes.values()).map(s=>({...s,position:partnerStockPosition(s,receipts,orders,returns),purchasable:false}))};
+ return {schema:1,organizationId:org,memberId:member,source:JSON.stringify(receipts),rows:Array.from(scopes.values()).map(s=>({...s,position:partnerStockPosition(s,receipts,orders,returns,exclude),purchasable:false}))};
 }
 export function syncPartnerStockProjection(org:string,member:string){
  if(org!=="SM-ENT-000001"||member!=="admin"||typeof window==="undefined")return;
@@ -77,4 +79,9 @@ export function syncPartnerStockProjection(org:string,member:string){
   if(localStorage.getItem(partnerStockProjectionKey)!==error)localStorage.setItem(partnerStockProjectionKey,error);return;
  }
  const payload=JSON.stringify(data);if(localStorage.getItem(partnerStockProjectionKey)!==payload)localStorage.setItem(partnerStockProjectionKey,payload);
+}
+
+/** Call under existing inventory lock before creating or paying a purchase. */
+export function partnerPurchaseInventory(org:string,member:string,warehouseId:string,productId:string,skuId:string,exclude?:{storeId:string;orderId:string;purchaseId:string}){
+ return readPartnerStockProjection(org,member,exclude)?.rows.find(r=>r.warehouseId===warehouseId&&r.supplierId==="DEMO-SUP-A"&&r.productId===productId&&r.skuId===skuId)?.position??null;
 }

@@ -22,11 +22,11 @@ export function purchaseWarehouse(o:PurchaseFields&{id?:string;storeId?:string})
 /** The approved execution mode is separate from the stock warehouse owner.
  * Legacy orders preserve the original routing. Invalid pinned records fail closed.
  */
-export function purchaseExecutor(o:PurchaseFields&{id?:string;storeId?:string}):"supplier"|"platform"|undefined{
+export function purchaseExecutor(o:PurchaseFields&{id?:string;storeId?:string}):"supplier"|"platform"|"partner"|undefined{
  const s=o.providerPurchase,w=purchaseWarehouse(o);
  if(!w||!s)return undefined;
- if(s.officialAgreement){try{verifyPinnedOfficialAgreement(s,s.price.quantity);return s.officialAgreement.mode==="platform"?"platform":"supplier"}catch{return undefined}}
- return w.kind;
+ if(s.officialAgreement){try{verifyPinnedOfficialAgreement(s,s.price.quantity);return s.officialAgreement.warehouseKind==="partner"?"partner":s.officialAgreement.mode==="platform"?"platform":"supplier"}catch{return undefined}}
+ return w.kind==="partner"?undefined:w.kind;
 }
 export function supplierMayFulfill(o:PurchaseFields&{id?:string;storeId?:string}){return purchaseExecutor(o)==="supplier";}
 export function platformMayFulfill(o:PurchaseFields&{id?:string;storeId?:string}){return purchaseExecutor(o)==="platform";}

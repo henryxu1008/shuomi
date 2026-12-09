@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";
 import {requestAftercare,supplierRespond,submitReturn,confirmReturn,decideAftercare,recordRefundSuccess,remainingReturnQuantity,type AftercareCase,type ReturnAddress} from "@/lib/workbench/provider-aftercare";
 import {orderAmounts,applyConfirmedRefund,deliveryTotal,deliveryFeeKeys,refundableDeliveryFees,totalRefundableCustomerCents,type DeliveryFees,type CommerceOrder} from "@/lib/workbench/provider-commerce";
-import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf,purchaseDeliveryRefundLimit,purchaseDeliveryServiceState,purchaseWarehouse} from "./showcase-procurement-model";
+import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf,purchaseDeliveryRefundLimit,purchaseDeliveryServiceState,purchaseWarehouse,purchaseExecutor} from "./showcase-procurement-model";
 import {readDemoStoreBindings} from "./store-binding-demo";
 import {selectedCatalogFixtures} from "./showcase-selected-catalog-fixtures";
 import {apparelWarehouse} from "./provider-demo-warehouse";
@@ -13,7 +13,7 @@ type Scope={organizationId:string;memberId:string};
 export type SourceRef={kind:"preferred";id:string;storeId:string;originalId:string}|{kind:"ecology";id:string};
 type AdminCommand={id:string;type:"approve";customerCents:number;supplierCents:number;note:string;deliveryRefunds?:DeliveryFees}|{id:string;type:"reject";note:string}|{id:string;type:"refund";actualCents:number}|{id:string;type:"warehouse_receipt";received:boolean;receivedQuantity:number;sellableQuantity:number;note:string};
 type Snapshot={customerCents:number;supplierCents:number;platformDifferenceCents:number;remainingCustomerCents:number;remainingSupplierCents:number;remainingDelivery?:DeliveryFees;remainingTotalCents?:number};
-type ReceiptWarehouse={kind:"platform"|"supplier";id:string;productId:string;skuId:string};
+type ReceiptWarehouse={kind:"platform"|"supplier"|"partner";id:string;productId:string;skuId:string};
 type InventoryReceipt={productId:string;skuId:string;warehouseId:string;received:number;sellable:number;at:string};
 export type DemoCase=AftercareCase&{receiptWarehouse?:ReceiptWarehouse;inventoryReceipt?:InventoryReceipt;evidence?:string;savedReturnAddress?:boolean;source:SourceRef;createdAt:string;snapshot?:Snapshot;pendingAdmin?:AdminCommand;adminError?:string;refundAt?:string};
 export function snapshot(order:CommerceOrder):Snapshot{
@@ -75,7 +75,7 @@ function addressSource(scope:Scope,source:SourceRef){
 }
 export function defaultDemoReturnAddress(scope:Scope,source:SourceRef):ReturnAddress|undefined{
  try{
-  const p=addressSource(scope,source);if(!p)return undefined;
+  const p=addressSource(scope,source);if(!p||p.warehouse?.kind==="partner")return undefined;
   const saved=readAftercare(scope).filter(c=>c.savedReturnAddress&&c.returnAddress&&c.source.kind==="preferred").reverse().find(c=>{const other=addressSource(scope,c.source);return other?.applicationId===p.applicationId&&other.productId===p.productId});
   if(saved?.returnAddress)return saved.returnAddress;
   const product=selectedCatalogFixtures.find(x=>x.id===p.productId&&x.skus.some(s=>s.id===p.skuId)&&p.applicationId==="APPAREL-DEMO-CATALOG:"+x.supplierId);
@@ -90,7 +90,9 @@ export function demoReturnWarehouse(scope:Scope,source:SourceRef):ReceiptWarehou
   const matches=rows.map(r=>linkHistoricalApparelDemo<Order>(r,org,store.ownerMemberId,store.region.replace(/站$/,""))).filter(r=>r.id===source.originalId&&r.storeId===source.storeId&&r.purchaseId===source.id&&isPaidProviderPurchase(r,org,scope.memberId));
   if(matches.length!==1)return undefined;
   const r=matches[0],p=r.providerPurchase!,w=purchaseWarehouse(r),expected=apparelWarehouse(p.productId);
-  if(p.applicationId!=="APPAREL-DEMO-CATALOG:DEMO-SUP-A"||!w||!expected||w.id!==expected.id||w.kind!==expected.kind||purchaseStatusOf(r)!=="已完成")return undefined;
+  if(p.applicationId!=="APPAREL-DEMO-CATALOG:DEMO-SUP-A"||!w||!expected||purchaseStatusOf(r)!=="已完成")return undefined;
+  if(w.kind==="partner"){if(purchaseExecutor(r)!=="partner")return undefined;}
+  else if(w.id!==expected.id||w.kind!==expected.kind)return undefined;
   return {kind:w.kind,id:w.id,productId:p.productId,skuId:p.skuId};
  }catch{return undefined}
 }
@@ -135,7 +137,7 @@ export async function changeDemoAftercare(scope:Scope,source:SourceRef,action:Ac
    if(!c)throw Error("售后记录不存在");
    const warehouse=demoReturnWarehouse(scope,source);
    if(action.type==="receipt"&&warehouse){
-    if(warehouse.kind!=="supplier")throw Error("该退货必须由硕米仓库验收");
+    if(warehouse.kind!=="supplier")throw Error("该退货必须由对应仓库在管理后台验收");
     next=inspectedReturn(c,warehouse,rows,order,action.received,action.received?action.receivedQuantity??-1:0,action.received?action.sellableQuantity??-1:0,action.note);
    }else{
     const updated=action.type==="respond"?supplierRespond(c,action.agree,action.note,action.address):action.type==="tracking"?{...submitReturn(c,action.tracking,action.carrier,action.note),returnedAt:new Date().toISOString()}:confirmReturn(c,action.received,action.note);
@@ -176,7 +178,7 @@ async function reconcileAdminAftercare(scope:Scope){
     if(!c.snapshot||c.snapshot.customerCents!==order.price.customerCents||c.snapshot.supplierCents!==order.price.supplierCents)throw Error("成交快照不一致");
     if(command.type==="warehouse_receipt"){
      const warehouse=demoReturnWarehouse(scope,c.source);
-     if(warehouse?.kind!=="platform")throw Error("退货不属于硕米仓库");
+     if(!warehouse||!["platform","partner"].includes(warehouse.kind))throw Error("退货不属于后台履约验收范围");
      next={...inspectedReturn(c,warehouse,rows,order,command.received,command.receivedQuantity,command.sellableQuantity,command.note),pendingAdmin:undefined,adminError:undefined};
     }else if(command.type==="approve"||command.type==="reject"){
      if(command.type==="approve"&&ecologyProcurementAssigned(scope,c.source)===false&&command.supplierCents!==0)throw Error("未分配采购不得扣减供应商款项");

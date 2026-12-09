@@ -1,6 +1,6 @@
 import {describe,it,expect,beforeEach,vi} from "vitest";
 import {fixedCatalogDemoSnapshot,purchaseExecutor,platformMayFulfill,supplierMayFulfill} from "./showcase-procurement-model";
-import {officialApprovalKey,officialCheckoutAgreement,verifyPinnedOfficialAgreement} from "./provider-demo-official-agreement";
+import {officialApprovalKey,officialCheckoutAgreement,verifyPinnedOfficialAgreement,approvedPartnerRoute} from "./provider-demo-official-agreement";
 const draftKey="shuomi:admin-supply-agreements-demo-v1";
 const s=()=>fixedCatalogDemoSnapshot("SM-ENT-000001","admin","SMYX-DEMO-001","SMYX-001-BK-M","美国",2)!;
 function fixture(){
@@ -47,5 +47,24 @@ describe("existing self warehouse execution routing",()=>{
   const a=self("delegated");
   save({...a.v,rates:{...a.v.rates,labeling:{basis:"unit",sale:a.v.rates.labeling.sale,settlement:1}}});
   expect(()=>officialCheckoutAgreement(a.p,10)).toThrow();
+ });
+});
+
+describe("compatible third-party warehouse approval",()=>{
+ it("pins an approved partner route without granting supplier or platform fulfillment",()=>{
+  const {p,v}=fixture(),linkId="LINK-PARTNER";
+  save({...v,linkId});
+  storage.set(draftKey,JSON.stringify({schema:1,versions:[{...v,linkId}],links:[{id:linkId,supplierId:"DEMO-SUP-A",warehouseId:"W3",mode:"delegated",executorId:"PARTNER-X"}]}));
+  storage.set("shuomi:admin-warehouse-registry-demo-v1",JSON.stringify([{id:"W3",kind:"partner",name:"合作仓",executor:"delegated",owner:"合作方",address:"仓库地址",contact:"联系人"}]));
+  const route=approvedPartnerRoute(p.price.providerId,p.ownerMemberId,p.productId,p.skuId)!;
+  const snapshot={...p,warehouse:route.warehouse};
+  const a=officialCheckoutAgreement(snapshot,10)!;
+  expect(a.warehouseKind).toBe("partner");expect(a.executorId).toBe("PARTNER-X");expect(a.totalCents).toBe(p.totalCents);
+  const order={providerPurchase:{...snapshot,officialAgreement:a}};
+  expect(purchaseExecutor(order)).toBe("partner");expect(platformMayFulfill(order)).toBe(false);expect(supplierMayFulfill(order)).toBe(false);
+  expect(()=>officialCheckoutAgreement(snapshot,1)).toThrow();
+  storage.delete(officialApprovalKey);
+  expect(approvedPartnerRoute(p.price.providerId,p.ownerMemberId,p.productId,p.skuId)).toBeUndefined();
+  expect(purchaseExecutor(order)).toBe("partner");
  });
 });

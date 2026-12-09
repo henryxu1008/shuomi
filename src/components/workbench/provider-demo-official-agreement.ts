@@ -3,6 +3,7 @@
  * Browser configuration is not production authorization.
  */
 import {quoteApprovedPurchase,type PurchaseAgreement,type ApprovedPurchaseSnapshot} from "@/lib/workbench/provider-purchase-agreement";
+import type {WarehouseAssignment} from "./provider-demo-warehouse";
 import type {ProviderPurchaseSnapshot} from "./showcase-procurement-model";
 import {fulfillmentServiceKeys} from "@/lib/workbench/provider-fulfillment-pricing";
 export const officialApprovalKey="shuomi:admin-official-fulfillment-approval-demo-v1";
@@ -21,9 +22,9 @@ export function readOfficialApprovals():OfficialApproval[]{
  return rows;
 }
 export function validateOfficialCompatibility(a:PurchaseAgreement,s:ProviderPurchaseSnapshot,available:number){
- const w=existingWarehouse(a.productId);
- const executorOK=a.mode==="platform"&&a.executorId==="platform"||w?.kind==="supplier"&&a.mode==="delegated"&&a.executorId==="DEMO-SUP-A";
- if(!w||!supportedSku(a.productId,a.skuId)||a.supplierId!=="DEMO-SUP-A"||a.warehouseId!==w.id||a.warehouseKind!==w.kind||!executorOK||
+ const base=existingWarehouse(a.productId),w=a.warehouseKind==="partner"&&s.warehouse?.kind==="partner"?s.warehouse:base;
+ const executorOK=w?.kind==="partner"?a.mode==="delegated"&&!!a.executorId&&a.executorId!=="platform"&&a.executorId!=="DEMO-SUP-A":a.mode==="platform"&&a.executorId==="platform"||w?.kind==="supplier"&&a.mode==="delegated"&&a.executorId==="DEMO-SUP-A";
+ if(!base||!w||!supportedSku(a.productId,a.skuId)||a.supplierId!=="DEMO-SUP-A"||a.warehouseId!==w.id||a.warehouseKind!==w.kind||!executorOK||
  s.warehouse?.id!==a.warehouseId||s.warehouse.kind!==w.kind||s.applicationId!=="APPAREL-DEMO-CATALOG:"+a.supplierId||s.productId!==a.productId||s.skuId!==a.skuId||s.price.providerId!==a.providerAccountId||s.ownerMemberId!=="admin"||
  a.supplierCents!==s.price.supplierUnitCents||a.customerCents*s.price.quantity!==s.price.customerCents)throw Error("履约配置与当前成交来源不一致");
  for(const k of fulfillmentServiceKeys){
@@ -33,6 +34,29 @@ export function validateOfficialCompatibility(a:PurchaseAgreement,s:ProviderPurc
  const result=quoteApprovedPurchase(a,{providerAccountId:s.price.providerId,supplierId:a.supplierId,productId:s.productId,skuId:s.skuId,quantity:s.price.quantity,expectedAgreementId:a.id,expectedVersion:a.version,availableQuantity:available,freightCents:s.delivery.freightCents*s.price.quantity});
  if(result.totalCents!==s.totalCents||result.price.supplierCents!==s.price.supplierCents||result.price.customerCents!==s.price.customerCents)throw Error("新旧采购成交金额不一致");
  return result;
+}
+/** Resolve only a specifically approved partner link for new orders. A pending
+ * order must keep its own warehouse, regardless of the current approval. */
+export function approvedPartnerRoute(org:string,member:string,productId:string,skuId:string):{warehouse:WarehouseAssignment;executorId:string;linkId:string}|undefined{
+ if(org!=="SM-ENT-000001"||member!=="admin"||!supportedSku(productId,skuId))return undefined;
+ const approval=readOfficialApprovals().find(r=>r.productId===productId&&r.skuId===skuId);
+ if(!approval)return undefined;
+ const d=JSON.parse(localStorage.getItem(draftKey)||"null");
+ if(d?.schema!==1||!Array.isArray(d.versions))throw Error("已批准履约版本缺失");
+ const versions=d.versions.filter((v:Record<string,unknown>)=>v.productId===productId&&v.skuId===skuId&&v.version===approval.version);
+ if(versions.length!==1)throw Error("已批准履约版本无法核验");
+ const v=versions[0];
+ if(typeof v.linkId!=="string")throw Error("履约关系缺失");
+ if(v.linkId.startsWith("legacy:"))return undefined;
+ const links=Array.isArray(d.links)?d.links.filter((l:Record<string,unknown>)=>l.id===v.linkId):[];
+ const l=links[0];
+ if(links.length!==1||l.supplierId!==v.supplierId)throw Error("履约关系无法核验");
+ if(l.mode==="platform")return undefined;
+ const registry=JSON.parse(localStorage.getItem("shuomi:admin-warehouse-registry-demo-v1")||"null");
+ const warehouses=Array.isArray(registry)?registry.filter(w=>w?.id===l.warehouseId&&w.kind==="partner"):[];
+ const w=warehouses[0];
+ if(warehouses.length!==1||w.executor!=="delegated"||l.mode!=="delegated"||v.supplierId!=="DEMO-SUP-A"||typeof l.executorId!=="string"||!l.executorId.trim()||["platform","DEMO-SUP-A"].includes(l.executorId)||![w.name,w.owner,w.address,w.contact].every(x=>typeof x==="string"&&x.trim()))throw Error("合作仓履约资格待核实");
+ return {warehouse:{kind:"partner",id:w.id,name:w.name,revision:"DEMO-PARTNER:"+v.linkId},executorId:l.executorId,linkId:v.linkId};
 }
 export function officialCheckoutAgreement(s:ProviderPurchaseSnapshot,available:number):ApprovedPurchaseSnapshot|undefined{
  const w=existingWarehouse(s.productId);
@@ -45,15 +69,17 @@ export function officialCheckoutAgreement(s:ProviderPurchaseSnapshot,available:n
  if(matches.length!==1)throw Error("已批准履约版本无法核验");
  const v=matches[0];
  if(v.supplierId!=="DEMO-SUP-A"||!v.rates)throw Error("履约关系无法核验");
- let mode:"platform"|"delegated",executorId:string;
- if(v.linkId==="legacy:"+w.id){mode=w.kind==="platform"?"platform":"delegated";executorId=mode==="platform"?"platform":"DEMO-SUP-A"}
+ let mode:"platform"|"delegated",executorId:string,warehouseId=w.id,warehouseKind:"platform"|"supplier"|"partner"=w.kind;
+ const partner=approvedPartnerRoute(s.price.providerId,s.ownerMemberId,s.productId,s.skuId);
+ if(partner){mode="delegated";executorId=partner.executorId;warehouseId=partner.warehouse.id;warehouseKind="partner"}
+ else if(v.linkId==="legacy:"+w.id){mode=w.kind==="platform"?"platform":"delegated";executorId=mode==="platform"?"platform":"DEMO-SUP-A"}
  else{
   const links=Array.isArray(d.links)?d.links.filter((l:Record<string,unknown>)=>l.id===v.linkId):[];
   const l=links[0];
-  if(links.length!==1||l.supplierId!==v.supplierId||l.warehouseId!==w.id||w.kind!=="supplier"||l.mode!=="platform"||l.executorId!=="platform")throw Error("仅支持既有自有仓的硕米驻仓配置");
+  if(links.length!==1||l.supplierId!==v.supplierId||l.warehouseId!==w.id||w.kind!=="supplier"||l.mode!=="platform"||l.executorId!=="platform")throw Error("履约关系尚未接入");
   mode="platform";executorId="platform";
  }
- return validateOfficialCompatibility({id:v.linkId+":"+v.skuId,version:v.version,status:"approved",providerAccountId:s.price.providerId,supplierId:v.supplierId,productId:v.productId,skuId:v.skuId,warehouseId:w.id,warehouseKind:w.kind,mode,executorId,supplierCents:v.supplierCents,customerCents:v.customerCents,rates:v.rates},s,available);
+ return validateOfficialCompatibility({id:v.linkId+":"+v.skuId,version:v.version,status:"approved",providerAccountId:s.price.providerId,supplierId:v.supplierId,productId:v.productId,skuId:v.skuId,warehouseId,warehouseKind,mode,executorId,supplierCents:v.supplierCents,customerCents:v.customerCents,rates:v.rates},s,available);
 }
 /** Verify a pinned approved snapshot without consulting mutable approval pointers. */
 export function verifyPinnedOfficialAgreement(s:ProviderPurchaseSnapshot,available:number){

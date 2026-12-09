@@ -1,6 +1,6 @@
 import {skuOperationLock,skuReplenishmentStopped} from "./provider-demo-sku-operations";
 /** Repository demo only. No production warehouse certification, receipt or shipping. */
-export type WarehouseAssignment={kind:"platform"|"supplier";id:string;name:string;revision:string};
+export type WarehouseAssignment={kind:"platform"|"supplier"|"partner";id:string;name:string;revision:string};
 export function apparelWarehouse(productId:string):WarehouseAssignment|undefined{
  if(productId==="SMYX-DEMO-001")return {kind:"platform",id:"DEMO-SHUOMI-WH-YIWU",name:"硕米义乌演示仓",revision:"DEMO-WH-V1"};
  if(productId==="SMYX-DEMO-002")return {kind:"supplier",id:"DEMO-SUP-A-WH",name:"认证自有演示仓",revision:"DEMO-WH-V1"};
@@ -23,9 +23,9 @@ export function approvedWarehouse(org:string,supply:{warehouseMode?:string;wareh
 export function validWarehouse(value:unknown):value is WarehouseAssignment{
  if(!value||typeof value!=="object")return false;
  const w=value as WarehouseAssignment;
- return ["platform","supplier"].includes(w.kind)&&[w.id,w.name,w.revision].every(s=>typeof s==="string"&&s.trim().length>0&&s.length<=200);
+ return ["platform","supplier","partner"].includes(w.kind)&&[w.id,w.name,w.revision].every(s=>typeof s==="string"&&s.trim().length>0&&s.length<=200);
 }
-export function warehouseLabel(w:WarehouseAssignment|undefined){return w?.kind==="platform"?"硕米仓库":w?.kind==="supplier"?"认证自有仓":"待核实";}
+export function warehouseLabel(w:WarehouseAssignment|undefined){return w?.kind==="platform"?"硕米仓库":w?.kind==="supplier"?"认证自有仓":w?.kind==="partner"?"第三方合作仓":"待核实";}
 
 export const replenishmentStates=["待硕米确认","待供应商发货","运输中","待入库验收","已入库","已驳回","验收未通过"] as const;
 export type ReplenishmentStatus=typeof replenishmentStates[number];
