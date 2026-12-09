@@ -5271,7 +5271,7 @@
 .cockpitPreview .compactAdviceHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px}
 .cockpitPreview .compactAdviceHeader h2{font-size:17px;line-height:1.4;margin:0;font-weight:650}
 .cockpitPreview .compactAdviceHeader span{font-size:13px;color:#acabc1}
-.cockpitPreview .compactAdviceCard{--advice-priority:#28c76f;display:grid;grid-template-columns:minmax(0,30fr) minmax(0,25fr) minmax(0,30fr) minmax(138px,15fr);align-items:center;align-content:center;gap:0;min-height:120px;padding:12px 16px;border-radius:8px;background:#2f3349;box-shadow:none;border-color:#44485e}
+.cockpitPreview .compactAdviceCard{--advice-priority:#28c76f;display:grid;grid-template-columns:minmax(0,30fr) minmax(0,27fr) minmax(0,30fr) minmax(144px,13fr);align-items:center;align-content:center;gap:0;min-height:120px;padding:12px 16px;border-radius:8px;background:#2f3349;box-shadow:none;border-color:#44485e}
 .cockpitPreview .compactAdviceCard[data-priority="高"]{--advice-priority:#ff9196}
 .cockpitPreview .compactAdviceCard[data-priority="中"]{--advice-priority:#ffb766}
 .cockpitPreview .compactAdviceCard[data-selected="true"]{border-color:#9286ff}
@@ -5288,20 +5288,16 @@
 .compactAdviceMetrics>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap}
 .compactAdviceMetrics strong{color:var(--advice-priority);font-size:17px;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .compactAdviceSuggestion p{font-size:13px;line-height:1.6;margin:0;overflow-wrap:anywhere}
-.compactAdviceActions{display:grid;gap:6px;padding-left:12px;align-content:center}
-.cockpitPreview .compactAdviceActions button{width:100%;min-height:30px;border:0;border-radius:6px;background:transparent;color:#c8c3ff;font-size:12px;white-space:nowrap;padding:5px 8px;cursor:pointer}
+.compactAdviceActions{display:flex;justify-content:center;align-items:center;padding-left:12px}
+.cockpitPreview .compactAdviceActions button{width:100%;max-width:168px;min-height:36px;border:0;border-radius:6px;font-size:13px;white-space:nowrap;padding:5px 8px;cursor:pointer}
 .cockpitPreview .compactAdviceActions button.primary{min-height:36px;background:#7367f0;color:#fff;font-weight:600;font-size:13px}
-.cockpitPreview .compactAdviceActions button:hover{background:#7367f018}
 .cockpitPreview .compactAdviceActions button.primary:hover{background:#675ada}
 .cockpitPreview .compactAdviceEmpty{min-height:0;padding:20px;gap:8px;box-shadow:none}
-.compactAdviceEvidenceDialog{width:min(720px,100%);max-height:85vh}
-.compactAdviceEvidenceDialog .adviceEvidence{padding:12px 0}
 :global(.light) .cockpitPreview .compactAdviceHeader span,:global(.light) .compactAdviceCard small{color:#6f6b7d}
 :global(.light) .cockpitPreview .compactAdviceCard{--advice-priority:#177b4d;background:#fff;box-shadow:none;border-color:#ddd9e9}
 :global(.light) .cockpitPreview .compactAdviceCard[data-priority="高"]{--advice-priority:#bd343e}
 :global(.light) .cockpitPreview .compactAdviceCard[data-priority="中"]{--advice-priority:#a25b17}
 :global(.light) .cockpitPreview .compactAdviceCard[data-selected="true"]{border-color:#7367f0}
 :global(.light) .compactAdviceMetrics,:global(.light) .compactAdviceSuggestion{border-color:#e7e4ef}
-:global(.light) .cockpitPreview .compactAdviceActions button:not(.primary){color:#6556cc}
-@media(max-width:1180px){.cockpitPreview .compactAdviceCard{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:14px}.compactAdviceIdentity,.compactAdviceSuggestion{padding:0;border:0}.compactAdviceMetrics{padding-right:0}.compactAdviceActions{padding-left:16px;grid-template-columns:1fr 1fr}}
-@media(max-width:650px){.cockpitPreview .compactAdviceCard{grid-template-columns:minmax(0,1fr);gap:10px}.compactAdviceMetrics,.compactAdviceSuggestion,.compactAdviceActions{padding:0;border:0}.compactAdviceMetrics{grid-template-columns:1fr 1fr}.compactAdviceMetrics>div{display:grid;gap:4px}.compactAdviceActions{grid-template-columns:1fr 1fr}}
+@media(max-width:1180px){.cockpitPreview .compactAdviceCard{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:14px}.compactAdviceIdentity,.compactAdviceSuggestion{padding:0;border:0}.compactAdviceMetrics{padding-right:0}.compactAdviceActions{padding-left:16px;justify-content:flex-end}}
+@media(max-width:650px){.cockpitPreview .compactAdviceCard{grid-template-columns:minmax(0,1fr);gap:10px}.compactAdviceMetrics,.compactAdviceSuggestion,.compactAdviceActions{padding:0;border:0}.compactAdviceMetrics{grid-template-columns:1fr 1fr}.compactAdviceMetrics>div{display:grid;gap:4px}.compactAdviceActions{justify-content:flex-end}}

@@ -236,11 +236,8 @@ test("switching themes preserves menus and light-page selected card interaction"
     await expect(advice.locator("aside")).toHaveCount(0);
     await expect(advice.getByRole("textbox",{name:"经营建议追问"})).toHaveCount(0);
     const store=await card.locator("[data-advice-store]").innerText();
-    await card.getByRole("button",{name:"查看关联依据",exact:true}).click();
-    const evidence=page.getByRole("dialog",{name:"经营建议依据"});
-    await expect(evidence.getByRole("heading",{name:"当前经营情况",exact:true})).toBeVisible();
-    await expect(evidence.getByRole("heading",{name:"经营建议",exact:true})).toBeVisible();
-    await evidence.getByRole("button",{name:"关闭经营建议依据"}).click();
+    await expect(card.getByRole("button")).toHaveCount(1);
+    await expect(card.getByRole("button",{name:"查看关联依据",exact:true})).toHaveCount(0);
     await card.getByRole("button",{name:"去硕米Chat分析",exact:true}).click();
     await expect(page).toHaveURL(/\/workbench\/ai\/chat\/new\?preview=1&cockpitAdvice=/);
     const thread=page.getByLabel("聊天记录",{exact:true});
@@ -248,6 +245,7 @@ test("switching themes preserves menus and light-page selected card interaction"
     await expect(thread).toContainText(store);
     await expect(thread).toContainText("规则分析（模拟）");
     await expect(thread).toContainText("经营目标");
+    await expect(thread).toContainText("预警来源");
     await page.reload();
     await expect(thread).toContainText("规则分析（模拟）");
   } else {
@@ -349,11 +347,8 @@ test("standard headers keep actions clickable and adapt to narrow screens", asyn
     await expect(advice.locator("aside")).toHaveCount(0);
     await expect(advice.getByRole("textbox",{name:"经营建议追问"})).toHaveCount(0);
     const store=await card.locator("[data-advice-store]").innerText();
-    await card.getByRole("button",{name:"查看关联依据",exact:true}).click();
-    const evidence=page.getByRole("dialog",{name:"经营建议依据"});
-    await expect(evidence.getByRole("heading",{name:"当前经营情况",exact:true})).toBeVisible();
-    await expect(evidence.getByRole("heading",{name:"经营建议",exact:true})).toBeVisible();
-    await evidence.getByRole("button",{name:"关闭经营建议依据"}).click();
+    await expect(card.getByRole("button")).toHaveCount(1);
+    await expect(card.getByRole("button",{name:"查看关联依据",exact:true})).toHaveCount(0);
     await card.getByRole("button",{name:"去硕米Chat分析",exact:true}).click();
     await expect(page).toHaveURL(/\/workbench\/ai\/chat\/new\?preview=1&cockpitAdvice=/);
     const thread=page.getByLabel("聊天记录",{exact:true});
@@ -361,6 +356,7 @@ test("standard headers keep actions clickable and adapt to narrow screens", asyn
     await expect(thread).toContainText(store);
     await expect(thread).toContainText("规则分析（模拟）");
     await expect(thread).toContainText("经营目标");
+    await expect(thread).toContainText("预警来源");
     await page.reload();
     await expect(thread).toContainText("规则分析（模拟）");
   } else {
@@ -812,6 +808,10 @@ test("compact advice cards balance four desktop zones without tall empty panels"
    expect(layout.cols).toHaveLength(4);
    expect(layout.height).toBeLessThanOrEqual(160);
    expect(layout.parts).toHaveLength(4);
+   await expect(card.getByRole("button")).toHaveCount(1);
+   const alignment=await card.evaluate(el=>{const b=el.querySelector("button")!.getBoundingClientRect(),r=el.getBoundingClientRect();return {delta:Math.abs((b.top+b.bottom-r.top-r.bottom)/2),width:b.width};});
+   expect(alignment.delta).toBeLessThanOrEqual(3);
+   expect(alignment.width).toBeLessThanOrEqual(168);
    for(const part of layout.parts){expect(part.width).toBeGreaterThan(100);expect(part.scroll).toBeLessThanOrEqual(part.client+2)}
   }
  }
