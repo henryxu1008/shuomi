@@ -173,7 +173,7 @@ test("all 26 current online routes have bounded content, titles and no horizonta
  const visited=[];
  for(const route of target){
   await page.goto(base+route);
-  const main=page.locator('[data-commerce-unified], [data-store-center-showcase], [data-account-suite], [data-account-profile-page]').first();
+  const main=page.locator('[data-module-home], [data-commerce-unified], [data-store-center-showcase], [data-account-suite], [data-account-profile-page]').first();
   await expect(main,route).toBeVisible();
   await expect(main.getByRole("heading",{level:1}).first(),route).toBeVisible();
   const box=await main.boundingBox();
@@ -190,7 +190,7 @@ test("ultrawide preview keeps bounded centered content, readable headers and wor
  await page.setViewportSize({width:2560,height:1440});
  for(const route of ["/data","/store-center","/plans","/account"]){
   await page.goto(base+route);
-  const area=page.locator('[data-commerce-unified], [data-store-center-showcase], [data-account-suite]').first();
+  const area=page.locator('[data-module-home], [data-commerce-unified], [data-store-center-showcase], [data-account-suite]').first();
   await expect(area).toBeVisible();
   const bounds=await area.boundingBox();
   expect(bounds).not.toBeNull();

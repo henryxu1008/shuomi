@@ -850,14 +850,24 @@ test("data and store home use ecology typography, surfaces and entry buttons in 
    const read=(selector:string,props:string[])=>{const style=getComputedStyle(el.querySelector(selector)!);return props.map(p=>style.getPropertyValue(p));};
    return {head:read("header h1",["font-family","font-size","font-weight","color"]),card:read('[class*="homeCards"] article',["background-color","border-color","border-radius","padding","min-height"]),body:read('[class*="homeCards"] article p',["font-family","font-size","line-height","color"]),button:read('[class*="homeCards"] article button',["font-family","font-size","color","background-color","border-radius","min-height"]),step:read('[class*="howtoGrid"] article h3',["font-size","color","font-weight"])};
   });
-  const expected=await readStyle(page.locator('[data-eco-page="home"]'));
+  const reference=page.locator('[data-eco-page="home"]');
+  await expect(page.locator("html")).toHaveClass(new RegExp(theme));
+  const expectedPaint=theme==="dark"?"rgb(47, 51, 73)":"rgb(255, 255, 255)";
+  const expectedBorder=theme==="dark"?"rgb(82, 87, 110)":"rgb(220, 229, 238)";
+  const referenceCard=reference.locator('[class*="homeCards"] article').first();
+  // Card surfaces transition for 180ms on theme switch. Compare settled styles,
+  // and assert the actual expected colors instead of accepting a transient frame.
+  await expect(referenceCard).toHaveCSS("background-color",expectedPaint);
+  await expect(referenceCard).toHaveCSS("border-top-color",expectedBorder);
+  const expected=await readStyle(reference);
   for(const [route,kind,count] of [["data","data",2],["store-center","store",5]] as const){
    await page.goto("/shuomi/#/workbench/"+route);
    const home=page.locator('[data-module-home="'+kind+'"]');
    await expect(home).toBeVisible();
    await expect(home.getByRole("region",{name:"核心业务入口"}).locator("article")).toHaveCount(count);
    await expect(home.getByRole("heading",{level:1})).toHaveCount(1);
-   expect(await readStyle(home)).toEqual(expected);
+   await expect(home.locator('[class*="homeCards"] article').first()).toHaveCSS("background-color",expectedPaint);
+   await expect.poll(()=>readStyle(home),route+" "+theme+" theme style parity").toEqual(expected);
   }
  }
  await page.goto("/shuomi/#/workbench/data");

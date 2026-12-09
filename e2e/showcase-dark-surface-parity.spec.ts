@@ -85,23 +85,21 @@ test("Tool Market landing background matches Vuexy dark cards and raised actions
 });
 
 
-/* Data landing is rendered by demo-workbench-preview, not the independent
-   Next.js data-services overview. Guard the actual card and button surfaces. */
+/* Data landing now shares the ecology homepage renderer and theme.
+   Keep the original concrete dark paint assertions against the new real DOM. */
 test("Data Services landing uses consistent dark Vuexy card and button paints",async({page})=>{
  await page.goto("/shuomi/#/workbench/data");
  await ensureDark(page);
- const root=page.locator('[data-commerce-unified="data"]');
+ const root=page.locator('[data-module-home="data"]');
  await expect(root).toBeVisible();
+ await expect(root.getByRole("region",{name:"核心业务入口"}).locator("article")).toHaveCount(2);
  const paint=(selector:string)=>root.locator(selector).first().evaluate(el=>getComputedStyle(el).backgroundColor);
- for(const selector of ['[class*="dataCards"] article','[class*="dataSteps"]','[class*="dataDetails"] article']){
-  const actual=await paint(selector);
-  console.log(`[data landing] ${selector}: ${actual}`);
+ for(const selector of ['[class*="homeCards"] article','[class*="howto"]:not([class*="howtoGrid"])','[class*="homeNotes"] article']){
   await expect.poll(()=>paint(selector),selector).toBe("rgb(47, 51, 73)");
  }
- await expect.poll(()=>paint('[class*="dataSteps"] article')).toBe("rgb(57, 61, 85)");
- await expect.poll(()=>paint('[class*="dataCards"] article button')).toBe("rgb(57, 61, 85)");
+ await expect.poll(()=>paint('[class*="howtoGrid"] article')).toBe("rgb(57, 61, 85)");
+ await expect.poll(()=>paint('[class*="homeCards"] article button')).toBe("rgb(57, 61, 85)");
 });
-
 
 /* These are the three real showcase routes shown in the data-service screenshots.
    Verify painted surfaces, not the mere presence of source CSS tokens. */
