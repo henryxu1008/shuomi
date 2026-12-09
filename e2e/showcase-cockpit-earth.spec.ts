@@ -825,12 +825,20 @@ test("compact advice cards balance four desktop zones without tall empty panels"
   await expect(list).toBeVisible();
   await expect(list.locator("aside")).toHaveCount(0);
   const cards=list.locator("[data-advice-id]");
+  await expect(cards.first()).toBeVisible();
   for(const card of await cards.all()){
    const layout=await card.evaluate(el=>({height:el.getBoundingClientRect().height,cols:getComputedStyle(el).gridTemplateColumns.split(/\s+/).map(parseFloat),parts:Array.from(el.children).map(x=>({width:x.getBoundingClientRect().width,scroll:x.scrollWidth,client:x.clientWidth}))}));
    expect(layout.cols).toHaveLength(4);
    expect(layout.height).toBeLessThanOrEqual(160);
    expect(layout.parts).toHaveLength(4);
+   await expect(card.getByRole("heading",{level:3})).toHaveCSS("font-size","18px");
+   await expect(card.locator("[data-advice-store]")).toHaveCSS("font-size","15px");
+   await expect(card.locator('[class*="advicePriority"]')).toHaveCSS("font-size","14px");
+   await expect(card.getByLabel("关键指标").locator("small").first()).toHaveCSS("font-size","14px");
+   await expect(card.getByLabel("关键指标").locator("strong").first()).toHaveCSS("font-size","20px");
+   await expect(card.locator('[class*="compactAdviceSuggestion"] p')).toHaveCSS("font-size","15px");
    await expect(card.getByRole("button")).toHaveCount(1);
+   await expect(card.getByRole("button",{name:"去硕米Chat分析"})).toHaveCSS("font-size","14px");
    const alignment=await card.evaluate(el=>{const b=el.querySelector("button")!.getBoundingClientRect(),r=el.getBoundingClientRect();return {delta:Math.abs((b.top+b.bottom-r.top-r.bottom)/2),width:b.width};});
    expect(alignment.delta).toBeLessThanOrEqual(3);
    expect(alignment.width).toBeLessThanOrEqual(168);
