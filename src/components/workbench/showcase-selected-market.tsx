@@ -11,6 +11,7 @@ import {QrCode} from "lucide-react";
 import {useDemoPurchases,reconcileDemoPurchases,commitDemoProcurementWalletPayment,hasDemoProcurementDebit} from "./showcase-purchases";
 import {readDemoStoreBindings} from "./store-binding-demo";
 import {quoteProviderOrder} from "@/lib/workbench/provider-commerce";
+import {officialCheckoutAgreement,verifyPinnedOfficialAgreement} from "./provider-demo-official-agreement";
 import {approvedWarehouse,replenishmentChanged} from "./provider-demo-warehouse";
 import {activeApparelVersion,apparelSkuQuote,versionedApparelProduct,apparelVersionChanged} from "./provider-demo-apparel-versions";
 import {skuPurchaseStopped} from "./provider-demo-sku-operations";
@@ -268,7 +269,14 @@ export function ShowcaseSelectedMarket({organizationId,memberId,embedded}:{organ
     snapshot={...base,price,deliveryCents,totalCents:price.customerCents+deliveryCents};
    }
    if(!snapshot||snapshot.totalCents!==Math.round(quote.total*100))throw Error("演示供货报价不完整");
-   if(order.providerPurchase&&order.purchaseStatus==="待支付"&&JSON.stringify(order.providerPurchase)!==JSON.stringify(snapshot))throw Error("演示报价已变化，请重新采购");
+   if(order.purchaseStatus==="待支付"){
+    const original=order.providerPurchase;
+    if(original?.officialAgreement){snapshot={...snapshot,officialAgreement:original.officialAgreement};verifyPinnedOfficialAgreement(snapshot,inventory?.available??0)}
+    if(original&&JSON.stringify(original)!==JSON.stringify(snapshot))throw Error("演示报价已变化，请重新采购");
+   }else{
+    const agreement=officialCheckoutAgreement(snapshot,inventory?.available??0);
+    if(agreement)snapshot={...snapshot,officialAgreement:agreement};
+   }
    providerPurchase=snapshot;
   }
   // Inside the existing inventory/order locks, before either QR demo receipt or wallet debit.
