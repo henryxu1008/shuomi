@@ -186,3 +186,48 @@ test("legacy account override migrates without privilege expansion or losing war
  expect(v.warehouseAssignments).toEqual([{accountId:"old",warehouseId:"DEMO-SHUOMI-WH-YIWU"}]);
  expect(v.accounts[0]).not.toHaveProperty("permissions");
 });
+
+test("role deletion is guarded and linked accounts can be inspected",async({page})=>{
+ const key="shuomi:admin-subaccount-config-demo-v1";
+ await page.addInitScript(k=>{if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify({schema:2,roles:[{id:"warehouse",name:"仓库操作员",permissions:["warehouse.stock.read"]},{id:"unused",name:"待删除角色",permissions:[]}],accounts:[{id:"A",name:"验收人员",login:"scope-user",role:"warehouse",enabled:false}],warehouseAssignments:[]}))},key);
+ await page.goto("/shuomi/admin/#system/roles");
+ const role=page.getByRole("row").filter({hasText:"仓库操作员"});
+ await expect(page.getByRole("columnheader",{name:"功能权限",exact:true})).toHaveCount(0);
+ await expect(role.getByRole("button",{name:"删除",exact:true})).toBeDisabled();
+ await role.getByRole("button",{name:/查看 仓库操作员 关联账号/}).click();
+ await expect(page.locator("#dialog")).toContainText("验收人员");
+ await expect(page.locator("#dialog")).toContainText("已停用");
+ await page.locator("#roleAccountsClose").click();
+ const unused=page.getByRole("row").filter({hasText:"待删除角色"});
+ await unused.getByRole("button",{name:"删除",exact:true}).click();
+ await page.locator("#roleDeleteCancel").click();
+ await expect(unused).toHaveCount(1);
+ await unused.getByRole("button",{name:"删除",exact:true}).click();
+ await page.locator("#roleDeleteConfirm").click();
+ await expect(unused).toHaveCount(0);
+ expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!).roles.map((r:{id:string})=>r.id),key)).toEqual(["warehouse"]);
+});
+test("warehouse scope preview excludes other warehouses and revoked or disabled roles",async({page})=>{
+ const key="shuomi:admin-subaccount-config-demo-v1";
+ await page.addInitScript(k=>{
+  if(localStorage.getItem(k))return;
+  localStorage.setItem(k,JSON.stringify({schema:2,roles:[{id:"R",name:"仓库操作员",permissions:["warehouse.stock.read","warehouse.orders.read"]}],accounts:[{id:"A",name:"甲仓人员",login:"scope-a",role:"R",enabled:true},{id:"B",name:"未分配人员",login:"scope-b",role:"R",enabled:true}],warehouseAssignments:[{accountId:"A",warehouseId:"DEMO-SHUOMI-WH-YIWU"}]}));
+  const make=(warehouseId:string,skuId:string,productName:string)=>({warehouseId,skuId,productId:"P",productName,supplierId:"S",supplierName:"供应商",skuLabel:skuId,position:{valid:true,opening:10,accepted:0,returned:0,outbound:0,adjustments:0,onHand:10,reserved:1,available:9,incoming:0}});
+  localStorage.setItem("shuomi:admin-inventory-projection-v1:SM-ENT-000001:admin",JSON.stringify({schema:1,organizationId:"SM-ENT-000001",memberId:"admin",updatedAt:new Date().toISOString(),payload:JSON.stringify([make("DEMO-SHUOMI-WH-YIWU","SCOPE-A","本仓商品"),make("DEMO-SUP-A-WH","SCOPE-B","他仓商品")])}));
+ },key);
+ await page.goto("/shuomi/admin/#system/admins");
+ const dialog=page.locator("#dialog");
+ const row=page.getByRole("row").filter({hasText:"scope-a"});
+ await row.getByRole("button",{name:"查看工作范围"}).click();
+ await expect(dialog).toContainText("本仓商品");
+ await expect(dialog).not.toContainText("他仓商品");
+ await expect(dialog.locator("#scopeWarehouse option")).toHaveCount(2);
+ await dialog.locator("#scopeClose").click();
+ await page.getByRole("row").filter({hasText:"scope-b"}).getByRole("button",{name:"查看工作范围"}).click();
+ await expect(dialog).toContainText("当前账号未获授权仓库数据");
+ await dialog.locator("#scopeClose").click();
+ await page.evaluate(k=>{const d=JSON.parse(localStorage.getItem(k)!);d.roles[0].permissions=[];localStorage.setItem(k,JSON.stringify(d))},key);
+ await row.getByRole("button",{name:"查看工作范围"}).click();
+ await expect(dialog).not.toContainText("本仓商品");
+ await expect(dialog).toContainText("当前账号未获授权仓库数据");
+});

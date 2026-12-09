@@ -1820,3 +1820,31 @@ test("ecology order six status cards remain equal-width on a single row at deskt
  await card.click();await expect(card).toHaveAttribute("aria-pressed","true");
  await card.click();await expect(card).toHaveAttribute("aria-pressed","false");
 });
+
+test("assigned warehouse operator submits original platform dispatch; revoked scope cannot submit",async({page,context})=>{
+ const base="/shuomi/#/workbench",configKey="shuomi:admin-subaccount-config-demo-v1",outboundKey="shuomi:demo-platform-outbound-v1:SM-ENT-000001:admin";
+ await page.goto(base+"/store-orders");await page.goto(base+"/my-supply/preferred");
+ await expect.poll(()=>page.evaluate(k=>{const v=JSON.parse(localStorage.getItem(k)||"null");return (v?.rows||[]).filter((x:{executorMode:string;warehouseId:string;status:string;blocked:boolean})=>x.executorMode==="platform"&&x.warehouseId==="DEMO-SHUOMI-WH-YIWU"&&x.status==="待发货"&&!x.blocked).length},outboundKey)).toBeGreaterThan(0);
+ const purchaseId=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!).rows.find((x:{executorMode:string;warehouseId:string;status:string;blocked:boolean})=>x.executorMode==="platform"&&x.warehouseId==="DEMO-SHUOMI-WH-YIWU"&&x.status==="待发货"&&!x.blocked).purchaseId as string,outboundKey);
+ const admin=await context.newPage();
+ try{
+  await admin.goto("/shuomi/admin/#system/admins");
+  await admin.evaluate(k=>localStorage.setItem(k,JSON.stringify({schema:2,roles:[{id:"R",name:"仓库操作员",permissions:["warehouse.orders.read","warehouse.ship","warehouse.tracking"]}],accounts:[{id:"A",name:"仓库验收人员",login:"ship-test",role:"R",enabled:true}],warehouseAssignments:[{accountId:"A",warehouseId:"DEMO-SHUOMI-WH-YIWU"}]})),configKey);
+  await admin.reload();
+  const user=admin.getByRole("row").filter({hasText:"ship-test"}),d=admin.locator("#dialog");
+  await user.getByRole("button",{name:"查看工作范围"}).click();
+  await d.locator("tr").filter({hasText:purchaseId}).getByRole("button",{name:"模拟发货",exact:true}).click();
+  await d.locator("#scopeCarrier").fill("演示仓物流");await d.locator("#scopeTracking").fill("SCOPE-OUT-001");
+  await admin.evaluate(k=>{const v=JSON.parse(localStorage.getItem(k)!);v.roles[0].permissions=["warehouse.orders.read"];localStorage.setItem(k,JSON.stringify(v))},configKey);
+  await d.locator("#scopeShip").click();
+  await expect(admin.locator("#toast")).toContainText("人员权限、履约仓库或订单状态已变化");
+  await expect(d.locator("#scopeShip")).toBeVisible();
+  expect(await admin.evaluate(k=>JSON.parse(localStorage.getItem(k)!).command??null,outboundKey)).toBeNull();
+  await admin.evaluate(k=>{const v=JSON.parse(localStorage.getItem(k)!);v.roles[0].permissions=["warehouse.orders.read","warehouse.ship","warehouse.tracking"];localStorage.setItem(k,JSON.stringify(v))},configKey);
+  await d.locator("#scopeShip").click();
+  await expect(d.getByRole("heading",{name:/工作范围/})).toBeVisible();
+  await expect.poll(()=>admin.evaluate(({k,id})=>JSON.parse(localStorage.getItem(k)!).rows.find((x:{purchaseId:string})=>x.purchaseId===id)?.status,{k:outboundKey,id:purchaseId})).toBe("运输中");
+  const actual=await admin.evaluate(({k,id})=>JSON.parse(localStorage.getItem(k)!).rows.find((x:{purchaseId:string})=>x.purchaseId===id),{k:outboundKey,id:purchaseId});
+  expect(actual.tracking).toBe("SCOPE-OUT-001");
+ }finally{await admin.close()}
+});

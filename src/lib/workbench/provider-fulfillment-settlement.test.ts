@@ -161,3 +161,15 @@ describe("role-inherited warehouse business assignment",()=>{
   expect(canDemoWarehouseOperate({...config,schema:3},scope)).toBe(false);
  });
 });
+
+describe("platform warehouse operator scope",()=>{
+ const permissions=["warehouse.orders.read","warehouse.ship","warehouse.tracking"],account={id:"A",role:"R",enabled:true};
+ const scope={accountId:"A",warehouseId:"W",requirePlatformAssignment:true,permissions};
+ const config={schema:2,roles:[{id:"R",permissions}],accounts:[account],warehouseAssignments:[{accountId:"A",warehouseId:"W"}]};
+ it("rejects delegated identities and cross-warehouse or revoked dispatch",()=>{
+  expect(canDemoWarehouseOperate(config,scope)).toBe(true);
+  expect(canDemoWarehouseOperate({...config,warehouseAssignments:[{accountId:"A",warehouseId:"W",executorId:"X"}]},scope)).toBe(false);
+  expect(canDemoWarehouseOperate(config,{...scope,warehouseId:"OTHER"})).toBe(false);
+  expect(canDemoWarehouseOperate({...config,roles:[{id:"R",permissions:["warehouse.orders.read"]}]},scope)).toBe(false);
+ });
+});

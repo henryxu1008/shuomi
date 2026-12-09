@@ -53,6 +53,8 @@ body.nav-collapsed .brand{flex-direction:row;justify-content:flex-start;padding:
 dialog{width:min(760px,94vw)}.dialogbody{gap:16px}.detail-summary{display:flex;align-items:center;justify-content:space-between;gap:12px}.detail-summary h2{font-size:19px;margin:0}.detail-section{border:1px solid var(--border);border-radius:8px;padding:16px}.detail-section h3{font-size:13px;margin:0 0 12px;color:var(--muted);font-weight:600}.detail-section p{overflow-wrap:anywhere}.detail-section dl{grid-template-columns:minmax(100px,1fr) 2fr}.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.dialogbody input{width:100%}.dialogbody input[readonly]{opacity:.8}.detail-section p+h3{margin-top:12px}
 @media(max-width:800px){.field-grid{grid-template-columns:1fr}.panel{padding:14px}.main>.heading{margin-bottom:12px}.nav-footer-actions{flex:none}.topright .demo{white-space:nowrap}.tablewrap{max-width:100%}.metrics{gap:10px}}
  
+.role-delete:not(:disabled){color:#ff6b70}.role-delete:disabled{opacity:.45;cursor:not-allowed}
+#dialog:has(.warehouse-scope-preview){width:min(1080px,94vw)}
 #dialog:has(.sub-account-compact){width:min(480px,92vw)}
 #dialog:has(.sub-permission-layout){width:min(1200px,94vw);max-height:85vh}
 #dialog:has(.sub-permission-layout) #dialogForm{display:flex;flex-direction:column;max-height:84vh}
@@ -899,17 +901,148 @@ function rolePermissions(d,a){return d.roles.find(r=>r.id===a.role)?.permissions
 function warehouseRoleEligible(d,a){return rolePermissions(d,a).some(p=>p.startsWith("warehouse.")||warehouseMenuIds.has(p))}
 function subaccountRoleName(d,id){return d.roles.find(r=>r.id===id)?.name||"未配置"}
 function subaccountWarehouseNames(ids){return ids.map(id=>demoWarehouseScopes().find(w=>w[0]===id)?.[1]||"未知仓库").join("、")||"未授权仓库"}
+/** Read-only local demo view. It does not create a login session or authorize
+ * production APIs. Never infer an unknown warehouse from a customer or SKU. */
+function warehousePreviewScope(d,id){
+ const a=d.accounts.find(x=>x.id===id);
+ if(!a||!a.enabled)return {account:a,permissions:[],assignments:[]};
+ return {account:a,permissions:rolePermissions(d,a),assignments:d.warehouseAssignments.filter(x=>x.accountId===id)};
+}
+function warehousePreviewAllowed(scope,warehouseId,permission,executorId,executorRequired=false){
+ if(!warehouseId||!scope.permissions.includes(permission))return false;
+ const a=scope.assignments.find(x=>x.warehouseId===warehouseId);
+ return !!a&&(!executorRequired||(!a.executorId&&!!executorId&&executorId==="platform")||!!a.executorId&&a.executorId===executorId);
+}
+function warehousePreviewData(d,id){
+ const scope=warehousePreviewScope(d,id),has=p=>scope.permissions.includes(p),warehouses=readWarehouseRegistry().filter(w=>scope.assignments.some(x=>x.warehouseId===w.id));
+ const output={scope,warehouses:scope.permissions.some(p=>p.startsWith("warehouse."))?warehouses:[],tables:[],dispatchRows:[]};
+ const add=(title,columns,load)=>{try{output.tables.push({title,columns,rows:load()})}catch{output.tables.push({title,columns,rows:[],error:"原始记录待核实"})}};
+ const allowed=(r,p)=>warehousePreviewAllowed(scope,r.warehouseId,p);
+ if(has("warehouse.stock.read"))add("库存管理",["仓库","商品 / SKU","实物库存","占用","可用"],()=>{
+  const original=(readWarehouseInventory()?.rows||[]).filter(r=>allowed(r,"warehouse.stock.read")).map(r=>[r.warehouseId,r.productName+" / "+r.skuId,r.position?.valid?r.position.onHand:"待核实",r.position?.valid?r.position.reserved:"待核实",r.position?.valid?r.position.available:"待核实"]);
+  const receipts=readPartnerInbound(),partner=readPartnerStockPositions(receipts)||[];
+  // Partner stock is aggregated by supplier/SKU rather than by executor.
+  // Do not disclose an aggregate if its receipts or configured links span multiple executors.
+  const links=readSupplyAgreements().links;
+  const partnerAllowed=r=>{
+   if(!allowed(r,"warehouse.stock.read"))return false;
+   const a=scope.assignments.find(x=>x.warehouseId===r.warehouseId);
+   if(!a?.executorId)return true;
+   const matching=receipts.filter(x=>x.warehouseId===r.warehouseId&&x.supplierId===r.supplierId&&x.productId===r.productId&&x.skuId===r.skuId);
+   return matching.length>0&&matching.every(x=>x.executorId===a.executorId)&&!links.some(x=>x.warehouseId===r.warehouseId&&x.supplierId===r.supplierId&&x.executorId!==a.executorId);
+  };
+  return [...original,...partner.filter(partnerAllowed).map(r=>[r.warehouseId,r.skuId,r.position.onHand,r.position.reserved,r.position.available])];
+ });
+ if(has("warehouse.orders.read"))add("采购与履约订单",["仓库","采购单","SKU","数量","状态","物流"],()=>{
+  const outbound=readPlatformOutbound().rows;
+  return (readUnifiedPurchases()?.rows||[]).filter(r=>{
+   if(!allowed(r,"warehouse.orders.read"))return false;
+   const a=scope.assignments.find(x=>x.warehouseId===r.warehouseId);
+   // Delegated partner staff only see orders with a matching pinned executor.
+   if(r.warehouseKind==="partner"){
+    const o=outbound.find(x=>x.purchaseId===r.purchaseId&&x.storeId===r.storeId&&x.orderId===r.orderId&&x.warehouseId===r.warehouseId);
+    return !!o&&!!a?.executorId&&o.executorId===a.executorId;
+   }
+   return !a?.executorId;
+  }).map(r=>[r.warehouseId,r.purchaseId,r.skuId,r.quantity,r.status,[r.carrier,r.tracking].filter(Boolean).join(" · ")||"—"]);
+ });
+ if(has("warehouse.inbound")||has("warehouse.quality"))add("补货与入库",["仓库","入库单","SKU / 数量","状态"],()=>{
+  const permission=has("warehouse.inbound")?"warehouse.inbound":"warehouse.quality";
+  return [...readReplenishment().filter(r=>warehousePreviewAllowed(scope,r.warehouse.id,permission)).map(r=>[r.warehouse.id,r.id,r.lines.map(l=>l.sku+" × "+l.quantity).join("、"),r.status]),...readPartnerInbound().filter(r=>warehousePreviewAllowed(scope,r.warehouseId,permission,r.executorId,true)).map(r=>[r.warehouseId,r.reference,r.skuId+" × "+r.quantity,r.status])];
+ });
+ if(has("warehouse.orders.read")&&has("warehouse.ship")&&has("warehouse.tracking")){
+  try{output.dispatchRows=readPlatformOutbound().rows.filter(r=>scopeOutboundAllowed(scope,r)&&r.status==="待发货"&&!r.blocked)}catch{}
+ }
+ if(has("warehouse.returns"))add("订单退货验收",["仓库","售后单号","采购单","状态"],()=>{
+  const orders=readUnifiedPurchases()?.rows||[],outbound=readPlatformOutbound().rows;
+  return readAdminAftercare().filter(c=>{
+   if(c.source?.kind!=="preferred"||c.kind!=="return_refund"||!c.receiptWarehouse?.id)return false;
+   const w=c.receiptWarehouse.id;
+   if(!warehousePreviewAllowed(scope,w,"warehouse.returns"))return false;
+   const rows=orders.filter(o=>o.purchaseId===c.source.id&&o.storeId===c.source.storeId&&o.orderId===c.source.originalId&&o.warehouseId===w);
+   if(rows.length!==1)return false;
+   const a=scope.assignments.find(x=>x.warehouseId===w);
+   if(rows[0].warehouseKind==="partner"){
+    const match=outbound.filter(o=>o.purchaseId===c.source.id&&o.storeId===c.source.storeId&&o.orderId===c.source.originalId&&o.warehouseId===w);
+    return match.length===1&&!!a?.executorId&&match[0].executorId===a.executorId;
+   }
+   return !a?.executorId||a.executorId==="platform";
+  }).map(c=>[c.receiptWarehouse.id,c.id,c.source.id,aftercareStates[c.status]||"待核实"]);
+ });
+ if(has("warehouse.returns"))add("库存退货",["仓库","退货单","SKU","数量","状态"],()=>readWarehouseReturnRows().filter(()=>warehousePreviewAllowed(scope,"DEMO-SHUOMI-WH-YIWU","warehouse.returns")).map(r=>["DEMO-SHUOMI-WH-YIWU",r.id,r.skuId,r.quantity,r.status]));
+ if(has("warehouse.dispatch"))add("停售与调货代发",["仓库","业务单号","SKU","数量","状态"],()=>skuOpRows().filter(()=>warehousePreviewAllowed(scope,"DEMO-SHUOMI-WH-YIWU","warehouse.dispatch")).map(r=>["DEMO-SHUOMI-WH-YIWU",r.id,r.skuId,r.quantity,r.status]));
+ return output;
+}
+function scopeOutboundAllowed(scope,r){
+ if(!r.warehouseId||!["platform","partner"].includes(r.executorMode)||!["warehouse.orders.read","warehouse.ship","warehouse.tracking"].every(p=>scope.permissions.includes(p)))return false;
+ const a=scope.assignments.find(x=>x.warehouseId===r.warehouseId);
+ return !!a&&(r.executorMode==="partner"?!!a.executorId&&a.executorId===r.executorId:!a.executorId||a.executorId==="platform");
+}
+function showScopeOutbound(accountId,ref){
+ const read=()=>{
+  const scope=warehousePreviewScope(subaccountRead(),accountId),book=readPlatformOutbound();
+  const matches=book.rows.filter(r=>r.purchaseId===ref.purchaseId&&r.storeId===ref.storeId&&r.orderId===ref.orderId&&r.warehouseId===ref.warehouseId&&r.executorMode===ref.executorMode&&r.executorId===ref.executorId);
+  if(matches.length!==1||!scopeOutboundAllowed(scope,matches[0])||matches[0].status!=="待发货"||matches[0].blocked)throw Error("人员权限、履约仓库或订单状态已变化");
+  return {book,row:matches[0]};
+ };
+ let r;try{r=read().row}catch(e){notify(e.message);return}
+ modal("模拟仓库发货",'<div class="warehouse-scope-preview"><p class="muted">管理员模拟指定人员处理原采购单，非真实登录或真实发货。提交后由原客户端重新校验角色、仓库、库存和售后。</p><dl><dt>采购单</dt><dd>'+esc(r.purchaseId)+'</dd><dt>仓库</dt><dd>'+esc(warehouseName(r.warehouseId))+'</dd><dt>SKU / 数量</dt><dd>'+esc(r.skuId)+' / '+esc(String(r.quantity))+'</dd></dl><label>物流商<input id="scopeCarrier" maxlength="80"></label><label>运单号<input id="scopeTracking" maxlength="100"></label></div>','<button type="button" id="scopeBack">返回</button><button type="button" id="scopeShip" class="primary">确认模拟发货</button>');
+ $("scopeBack").onclick=()=>{close();showWarehouseScopePreview(accountId)};
+ $("scopeShip").onclick=async()=>{try{
+  const carrier=$("scopeCarrier").value.trim(),tracking=$("scopeTracking").value.trim();
+  if(!carrier||carrier.length>80||!tracking||tracking.length>100||!navigator.locks?.request)throw Error("请填写有效物流信息");
+  await navigator.locks.request(outboundKey+":write",()=>{
+   const {book,row}=read();if(book.command)throw Error("已有待处理发货指令，请刷新");
+   localStorage.setItem(outboundKey,JSON.stringify({...book,command:{id:"OUT-DEMO-"+crypto.randomUUID(),purchaseId:row.purchaseId,storeId:row.storeId,orderId:row.orderId,carrier,tracking,actor:row.executorMode,warehouseId:row.warehouseId,executorId:row.executorMode==="platform"?"platform":row.executorId,operatorId:accountId},result:undefined}));
+  });close();showWarehouseScopePreview(accountId);notify("模拟发货指令已提交，等待原客户端核验");
+ }catch(e){notify(e.message)}};
+}
+function showWarehouseScopePreview(id){
+ const d=subaccountRead(),view=warehousePreviewData(d,id),a=view.scope.account;if(!a)return;
+ const renderDispatch=warehouseId=>{
+  const rows=view.dispatchRows.filter(r=>!warehouseId||r.warehouseId===warehouseId);
+  if(!rows.length)return "";
+  return '<div class="detail-section"><h3>待发货任务</h3><div class="tablewrap"><table><thead><tr><th>仓库</th><th>采购单</th><th>SKU</th><th>数量</th><th>操作</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(warehouseName(r.warehouseId))+'</td><td>'+esc(r.purchaseId)+'</td><td>'+esc(r.skuId)+'</td><td>'+esc(String(r.quantity))+'</td><td><button type="button" data-scope-ship="'+view.dispatchRows.indexOf(r)+'">模拟发货</button></td></tr>').join("")+'</tbody></table></div></div>';
+ };
+ const bindDispatch=()=>document.querySelectorAll("[data-scope-ship]").forEach(b=>b.onclick=()=>{const r=view.dispatchRows[Number(b.dataset.scopeShip)];if(r){close();showScopeOutbound(id,r)}});
+ const renderRows=(t,warehouseId)=>{const rows=t.rows.filter(r=>!warehouseId||r[0]===warehouseId);return '<div class="detail-section"><h3>'+esc(t.title)+'</h3><div class="tablewrap"><table><thead><tr>'+t.columns.map(c=>'<th>'+esc(c)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((v,i)=>'<td>'+esc(String(i===0?warehouseName(v):v))+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>'+(t.error?'<p role="alert">'+esc(t.error)+'</p>':rows.length?"":'<p class="muted">暂无授权范围内的记录</p>')+'</div>'};
+ modal("工作范围 · "+a.name,'<div class="warehouse-scope-preview"><p class="muted">管理员演示工作范围，不是子账号真实登录。仅显示角色与仓库分配交集；授权发货可提交模拟指令，其他记录只读。不显示采购金额或其他仓库数据。</p><p>所属角色：'+esc(subaccountRoleName(d,a.role))+' · '+esc(a.enabled?"正常":"已停用")+'</p>'+(view.warehouses.length?'<label>已分配仓库<select id="scopeWarehouse"><option value="">全部已分配仓库</option>'+view.warehouses.map(w=>'<option value="'+esc(w.id)+'">'+esc(w.name)+'</option>').join("")+'</select></label><div id="scopeRows">'+renderDispatch("")+view.tables.map(t=>renderRows(t,"")).join("")+'</div>':'<p class="empty">当前账号未获授权仓库数据或已停用</p>')+'</div>','<button type="button" id="scopeClose">关闭</button>');
+ $("scopeClose").onclick=close;bindDispatch();if($("scopeWarehouse"))$("scopeWarehouse").onchange=()=>{
+  // Reopen from current storage if the administrator changed the account or role.
+  const latest=subaccountRead();if(JSON.stringify(latest)!==JSON.stringify(d)){close();showWarehouseScopePreview(id);return}
+  $("scopeRows").innerHTML=renderDispatch($("scopeWarehouse").value)+view.tables.map(t=>renderRows(t,$("scopeWarehouse").value)).join("");bindDispatch()
+ };
+}
+window.addEventListener("storage",e=>{
+ if(e.key===subaccountKey&&$("dialog").open&&$("dialogBody").querySelector(".warehouse-scope-preview")){close();notify("人员权限已变化，请重新打开工作范围")}
+});
+function protectedRole(r){return r.name==="超级管理员"||["admin","super-admin","super_admin","superadmin","root"].includes(r.id.toLowerCase())}
+function roleAccounts(id){
+ const d=subaccountRead(),r=d.roles.find(x=>x.id===id);if(!r)return;
+ const users=d.accounts.filter(a=>a.role===id);
+ modal("关联账号 · "+r.name,users.length?'<div class="tablewrap"><table><thead><tr><th>人员姓名</th><th>登录账号</th><th>状态</th><th>操作</th></tr></thead><tbody>'+users.map(a=>'<tr><td>'+esc(a.name)+'</td><td>'+esc(a.login)+'</td><td>'+esc(a.enabled?"正常":"已停用")+'</td><td><button type="button" data-role-account="'+esc(a.id)+'">调整角色</button></td></tr>').join("")+'</tbody></table></div>':'<p class="empty">暂无关联账号</p>','<button type="button" id="roleAccountsClose">关闭</button>');
+ $("roleAccountsClose").onclick=close;document.querySelectorAll("[data-role-account]").forEach(b=>b.onclick=()=>{close();editSubaccount(b.dataset.roleAccount)});
+}
+function deleteSubaccountRole(id){
+ const d=subaccountRead(),r=d.roles.find(x=>x.id===id);if(!r)return;
+ if(protectedRole(r)||d.accounts.some(a=>a.role===id)){notify("该角色受保护或仍有关联账号，请先调整人员角色");return}
+ modal("删除角色",'<p>确认删除「'+esc(r.name)+'」？该角色当前没有关联账号，删除后不可恢复。</p>','<button type="button" id="roleDeleteCancel">取消</button><button type="button" id="roleDeleteConfirm" class="danger">确认删除</button>');
+ $("roleDeleteCancel").onclick=close;$("roleDeleteConfirm").onclick=()=>subaccountChange(f=>{const fresh=f.roles.find(x=>x.id===id);if(!fresh||protectedRole(fresh)||JSON.stringify(fresh)!==JSON.stringify(r)||f.accounts.some(a=>a.role===id))throw Error("角色或关联账号已变化，不能删除");f.roles=f.roles.filter(x=>x.id!==id);return "角色已删除"});
+}
 function drawSubaccountSettings(m){
  let d;try{d=subaccountRead()}catch(e){$("main").innerHTML='<div class="panel" role="alert">权限配置记录异常，已停止配置操作。</div>';return}
  const isAccounts=active==="admins";
  const shown=d.accounts.filter(a=>[a.name,a.login,subaccountRoleName(d,a.role),subaccountWarehouseNames(assignedWarehouses(d,a.id))].join(" ").toLowerCase().includes(query.toLowerCase()));
- const rows=isAccounts?'<tr><td>平台主账号</td><td>演示管理员</td><td>超级管理员</td><td>演示主账号</td><td>不可编辑</td><td>—</td></tr>'+shown.map(a=>'<tr><td>'+esc(a.name)+'</td><td>'+esc(a.login)+'</td><td>'+esc(subaccountRoleName(d,a.role))+'</td><td>'+esc(subaccountWarehouseNames(assignedWarehouses(d,a.id)))+'</td><td><span class="pill '+(a.enabled?"ok":"warn")+'">'+(a.enabled?"正常":"已停用")+'</span></td><td><button data-edit-sub="'+esc(a.id)+'">编辑</button> <button data-toggle-sub="'+esc(a.id)+'">'+(a.enabled?"停用":"启用")+'</button></td></tr>').join(""):d.roles.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+r.permissions.length+' 项</td><td>'+esc(r.permissions.map(p=>subaccountPermissions.find(x=>x[0]===p)?.[1]).join("、"))+'</td><td>'+d.accounts.filter(a=>a.role===r.id).length+'</td><td><button data-edit-role="'+esc(r.id)+'">编辑</button></td></tr>').join("");
- $("main").innerHTML='<div class="heading"><div><h1>系统管理</h1><p class="muted">人员与角色</p></div><span class="pill">演示配置</span></div><div class="panel"><div class="tabs" role="tablist">'+adminPageTabs(m).map(t=>'<button role="tab" aria-selected="'+(t[0]===active)+'" class="tab '+(t[0]===active?"active":"")+'" data-tab="'+esc(t[0])+'">'+esc(t[1])+'</button>').join("")+'</div><div class="heading"><div><h2>'+(isAccounts?"子账号管理":"角色与权限")+'</h2><p class="muted">子账号统一继承角色权限；业务人员分配在对应业务模块维护。仅演示配置，不创建真实登录账号。</p></div><button class="primary" id="subAdd">＋ '+(isAccounts?"创建子账号":"创建角色")+'</button></div>'+(isAccounts?'<div class="filters"><input type="search" id="subSearch" aria-label="搜索子账号" placeholder="搜索姓名、账号或仓库" value="'+esc(query)+'"><button id="subFind">确定</button><button id="subReset">重置</button></div>':'')+'<div class="tablewrap"><table><thead><tr>'+(isAccounts?["姓名","登录账号","角色","已分配仓库","状态","操作"]:["角色名称","功能数量","功能权限","关联账号","操作"]).map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody></table></div><div class="foot"><span>'+(isAccounts?"子账号 "+shown.length+" 个":"共 "+d.roles.length+" 个角色")+'</span><span>仅演示，不涉及真实授权</span></div></div>';
+ const rows=isAccounts?'<tr><td>平台主账号</td><td>演示管理员</td><td>超级管理员</td><td>演示主账号</td><td>不可编辑</td><td>—</td></tr>'+shown.map(a=>'<tr><td>'+esc(a.name)+'</td><td>'+esc(a.login)+'</td><td>'+esc(subaccountRoleName(d,a.role))+'</td><td>'+esc(subaccountWarehouseNames(assignedWarehouses(d,a.id)))+'</td><td><span class="pill '+(a.enabled?"ok":"warn")+'">'+(a.enabled?"正常":"已停用")+'</span></td><td><button data-edit-sub="'+esc(a.id)+'">编辑</button> <button data-toggle-sub="'+esc(a.id)+'">'+(a.enabled?"停用":"启用")+'</button>'+(warehouseRoleEligible(d,a)||assignedWarehouses(d,a.id).length?' <button data-scope-preview="'+esc(a.id)+'">查看工作范围</button>':"")+'</td></tr>').join(""):d.roles.map(r=>{const count=d.accounts.filter(a=>a.role===r.id).length,locked=protectedRole(r);return '<tr><td>'+esc(r.name)+'</td><td>'+r.permissions.length+' 项</td><td><button type="button" data-role-accounts="'+esc(r.id)+'" aria-label="查看 '+esc(r.name)+' 关联账号">'+count+'</button></td><td>'+(locked?'<span class="muted">系统保护</span>':'<button data-edit-role="'+esc(r.id)+'">编辑</button> <button class="role-delete" data-delete-role="'+esc(r.id)+'" '+(count?'disabled title="请先调整关联账号角色"':'')+'>删除</button>')+'</td></tr>'}).join("");
+ $("main").innerHTML='<div class="heading"><div><h1>系统管理</h1><p class="muted">人员与角色</p></div><span class="pill">演示配置</span></div><div class="panel"><div class="tabs" role="tablist">'+adminPageTabs(m).map(t=>'<button role="tab" aria-selected="'+(t[0]===active)+'" class="tab '+(t[0]===active?"active":"")+'" data-tab="'+esc(t[0])+'">'+esc(t[1])+'</button>').join("")+'</div><div class="heading"><div><h2>'+(isAccounts?"子账号管理":"角色与权限")+'</h2><p class="muted">子账号统一继承角色权限；业务人员分配在对应业务模块维护。仅演示配置，不创建真实登录账号。</p></div><button class="primary" id="subAdd">＋ '+(isAccounts?"创建子账号":"创建角色")+'</button></div>'+(isAccounts?'<div class="filters"><input type="search" id="subSearch" aria-label="搜索子账号" placeholder="搜索姓名、账号或仓库" value="'+esc(query)+'"><button id="subFind">确定</button><button id="subReset">重置</button></div>':'')+'<div class="tablewrap"><table><thead><tr>'+(isAccounts?["姓名","登录账号","角色","已分配仓库","状态","操作"]:["角色名称","权限数量","关联账号","操作"]).map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody></table></div><div class="foot"><span>'+(isAccounts?"子账号 "+shown.length+" 个":"共 "+d.roles.length+" 个角色")+'</span><span>仅演示，不涉及真实授权</span></div></div>';
  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>goSection(b.dataset.tab));
  $("subAdd").onclick=()=>isAccounts?editSubaccount():editSubaccountRole();
  if(isAccounts){$("subFind").onclick=()=>{query=$("subSearch").value.trim();drawSubaccountSettings(m)};$("subReset").onclick=()=>{query="";drawSubaccountSettings(m)}}
  document.querySelectorAll("[data-edit-sub]").forEach(b=>b.onclick=()=>editSubaccount(b.dataset.editSub));
+ document.querySelectorAll("[data-scope-preview]").forEach(b=>b.onclick=()=>showWarehouseScopePreview(b.dataset.scopePreview));
  document.querySelectorAll("[data-edit-role]").forEach(b=>b.onclick=()=>editSubaccountRole(b.dataset.editRole));
+ document.querySelectorAll("[data-role-accounts]").forEach(b=>b.onclick=()=>roleAccounts(b.dataset.roleAccounts));
+ document.querySelectorAll("[data-delete-role]").forEach(b=>b.onclick=()=>deleteSubaccountRole(b.dataset.deleteRole));
  document.querySelectorAll("[data-toggle-sub]").forEach(b=>b.onclick=()=>{const id=b.dataset.toggleSub;const a=d.accounts.find(x=>x.id===id);if(!a)return;modal(a.enabled?"停用子账号":"启用子账号",'<p>确认'+(a.enabled?"停用":"启用")+' '+esc(a.name)+' 的本地演示配置？</p>','<button id="subCancel" type="button">取消</button><button id="subSave" type="button" class="primary">确认</button>');$("subCancel").onclick=close;$("subSave").onclick=()=>subaccountChange(f=>{const fresh=f.accounts.find(x=>x.id===id);if(!fresh||fresh.enabled!==a.enabled)throw Error("状态已变化，请刷新");fresh.enabled=!fresh.enabled;return "演示状态已更新"})});
 }
 function subPermissionTree(values){
@@ -929,14 +1062,15 @@ function bindSubPermissionTree(onChange=()=>{}){
 function editSubaccount(id){
  const d=subaccountRead(),a=d.accounts.find(x=>x.id===id),role=a?.role||"";
  if(id&&!a)return;
- modal(a?"编辑子账号":"创建子账号",'<div class="sub-account-fields sub-account-compact"><label>人员姓名<input id="subName" maxlength="60" value="'+esc(a?.name||"")+'"></label><label>登录账号（演示标识）<input id="subLogin" maxlength="80" value="'+esc(a?.login||"")+'"></label><label>初始密码<input type="password" disabled placeholder="正式认证服务接入后设置"></label><label>所属角色<select id="subRole"><option value="" '+(!role?"selected":"")+' disabled>请选择角色</option>'+d.roles.map(r=>'<option value="'+esc(r.id)+'" '+(r.id===role?"selected":"")+'>'+esc(r.name)+'</option>').join("")+'</select></label><p class="muted">自动继承所属角色的权限。仓库等业务人员分配在对应业务模块管理。演示站不保存真实密码。</p></div>','<button id="subCancel" type="button">取消</button><button id="subSave" type="button" class="primary">'+(a?"保存修改":"创建子账号")+'</button>');
+ modal(a?"编辑子账号":"创建子账号",'<div class="sub-account-fields sub-account-compact"><label>人员姓名<input id="subName" maxlength="60" value="'+esc(a?.name||"")+'"></label><label>登录账号（演示标识）<input id="subLogin" maxlength="80" value="'+esc(a?.login||"")+'"></label><label>初始密码<input type="password" disabled placeholder="正式认证服务接入后设置"></label><label>所属角色<select id="subRole"><option value="" '+(!role?"selected":"")+' disabled>请选择角色</option>'+d.roles.filter(r=>!protectedRole(r)||r.id===role).map(r=>'<option value="'+esc(r.id)+'" '+(r.id===role?"selected":"")+'>'+esc(r.name)+'</option>').join("")+'</select></label><p class="muted">自动继承所属角色的权限。仓库等业务人员分配在对应业务模块管理。演示站不保存真实密码。</p></div>','<button id="subCancel" type="button">取消</button><button id="subSave" type="button" class="primary">'+(a?"保存修改":"创建子账号")+'</button>');
  $("subCancel").onclick=close;
- $("subSave").onclick=()=>{const name=$("subName").value.trim(),login=$("subLogin").value.trim(),role=$("subRole").value;if(!name||!login||!role){notify("请填写人员姓名、登录账号并选择角色");return}subaccountChange(f=>{if(!f.roles.some(r=>r.id===role))throw Error("角色不存在");if(f.accounts.some(x=>x.id!==id&&x.login.toLowerCase()===login.toLowerCase())||login.toLowerCase()==="admin")throw Error("账号已存在或为保留名称");const fresh=f.accounts.find(x=>x.id===id);if(id&&!fresh)throw Error("账号不存在");if(fresh&&JSON.stringify(fresh)!==JSON.stringify(a))throw Error("账号已变化，请刷新");const next={id:id||crypto.randomUUID(),name,login,role,enabled:fresh?.enabled??true};if(fresh)Object.assign(fresh,next);else f.accounts.push(next);return "演示子账号配置已保存"})};
+ $("subSave").onclick=()=>{const name=$("subName").value.trim(),login=$("subLogin").value.trim(),role=$("subRole").value;if(!name||!login||!role){notify("请填写人员姓名、登录账号并选择角色");return}subaccountChange(f=>{const selectedRole=f.roles.find(r=>r.id===role);if(!selectedRole||protectedRole(selectedRole)&&a?.role!==role)throw Error("角色不存在或为受保护角色");if(f.accounts.some(x=>x.id!==id&&x.login.toLowerCase()===login.toLowerCase())||login.toLowerCase()==="admin")throw Error("账号已存在或为保留名称");const fresh=f.accounts.find(x=>x.id===id);if(id&&!fresh)throw Error("账号不存在");if(fresh&&JSON.stringify(fresh)!==JSON.stringify(a))throw Error("账号已变化，请刷新");const next={id:id||crypto.randomUUID(),name,login,role,enabled:fresh?.enabled??true};if(fresh)Object.assign(fresh,next);else f.accounts.push(next);return "演示子账号配置已保存"})};
 }
 function editSubaccountRole(id){
  const d=subaccountRead(),r=d.roles.find(x=>x.id===id);
+ if(id&&(!r||protectedRole(r)))return;
  modal(r?"编辑角色":"创建角色",'<div class="sub-permission-layout"><div class="sub-account-fields"><label>角色名称<input id="subRoleName" maxlength="60" value="'+esc(r?.name||"")+'"></label><p class="muted">角色统一定义菜单和操作权限，关联子账号自动继承最新权限；业务范围由对应业务模块分配。正式鉴权未接入。</p></div>'+subPermissionTree(r?.permissions??[])+'</div>','<button id="subCancel" type="button">取消</button><button id="subSave" type="button" class="primary">保存配置</button>');bindSubPermissionTree();$("subCancel").onclick=close;
- $("subSave").onclick=()=>{const name=$("subRoleName").value.trim(),permissions=selectedSubPermissions();if(!name||name.length>60){notify("请输入角色名称");return}subaccountChange(f=>{if(name==="超级管理员"||f.roles.some(x=>x.id!==id&&x.name===name))throw Error("角色名称重复或保留");const fresh=f.roles.find(x=>x.id===id);if(id&&!fresh)throw Error("角色不存在");if(fresh)Object.assign(fresh,{name,permissions});else f.roles.push({id:crypto.randomUUID(),name,permissions});return "演示角色配置已保存"})};
+ $("subSave").onclick=()=>{const name=$("subRoleName").value.trim(),permissions=selectedSubPermissions();if(!name||name.length>60){notify("请输入角色名称");return}subaccountChange(f=>{if(name==="超级管理员"||f.roles.some(x=>x.id!==id&&x.name===name))throw Error("角色名称重复或保留");const fresh=f.roles.find(x=>x.id===id);if(id&&(!fresh||protectedRole(fresh)||JSON.stringify(fresh)!==JSON.stringify(r)))throw Error("角色已变化或受保护");if(fresh)Object.assign(fresh,{name,permissions});else f.roles.push({id:crypto.randomUUID(),name,permissions});return "演示角色配置已保存"})};
 }
 
 const warehouseRegistryKey="shuomi:admin-warehouse-registry-demo-v1";
