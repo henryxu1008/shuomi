@@ -5301,3 +5301,37 @@
 :global(.light) .compactAdviceMetrics,:global(.light) .compactAdviceSuggestion{border-color:#e7e4ef}
 @media(max-width:1180px){.cockpitPreview .compactAdviceCard{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:14px}.compactAdviceIdentity,.compactAdviceSuggestion{padding:0;border:0}.compactAdviceMetrics{padding-right:0}.compactAdviceActions{padding-left:16px;justify-content:flex-end}}
 @media(max-width:650px){.cockpitPreview .compactAdviceCard{grid-template-columns:minmax(0,1fr);gap:10px}.compactAdviceMetrics,.compactAdviceSuggestion,.compactAdviceActions{padding:0;border:0}.compactAdviceMetrics{grid-template-columns:1fr 1fr}.compactAdviceMetrics>div{display:grid;gap:4px}.compactAdviceActions{justify-content:flex-end}}
+
+/* Goal rows do not expand with store count; full linked store list stays in a read-only dialog. */
+.goalsPreview .goalTable{overflow-x:auto}
+.goalsPreview .goalColumns,.goalsPreview .goalRow{box-sizing:border-box;min-width:940px;grid-template-columns:minmax(0,1.45fr) minmax(72px,.75fr) minmax(0,1.5fr) minmax(64px,.65fr) minmax(0,.8fr) minmax(104px,.9fr) minmax(166px,1.1fr)}
+.goalsPreview .goalRow{height:72px;min-height:72px;max-height:72px;align-items:center;overflow:hidden;padding-block:8px}
+.goalsPreview .goalRow>*{min-width:0}
+.goalsPreview .goalRow>span:first-child strong,.goalsPreview .goalStoreInfo>span>strong,.goalsPreview .goalStoreInfo>span>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;display:block}
+.goalsPreview .goalStoreInfo{gap:0}
+.goalsPreview .goalStoreInfo>span{gap:4px}
+.goalsPreview .goalRow .goalStoreCount{border:0;background:transparent;display:grid;justify-items:center;align-content:center;gap:4px;padding:0 4px;min-height:44px;min-width:0;width:100%;cursor:pointer}
+.goalsPreview .goalRow .goalStoreCount strong{color:#b4a7ff;font-size:15px;line-height:1.4}
+.goalsPreview .goalRow .goalStoreCount small{font-size:12px;color:#acabc1;line-height:1.4}
+.goalsPreview .goalRow .goalStoreCount:hover{background:transparent}
+.goalsPreview .goalRow .goalStoreCount:hover strong{text-decoration:underline}
+.goalsPreview .goalRow .goalStoreCount:focus-visible{outline:2px solid #7367f0;outline-offset:-2px}
+.goalsPreview .goalRow .goalValueText{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.4}
+.goalsPreview .goalRowActions{flex-wrap:nowrap;gap:6px}
+.goalsPreview .goalStoreDialog{width:min(760px,100%);max-height:85vh;display:grid;gap:16px;background:#2f3349;color:#cfcde4;border-color:#44485e}
+.goalsPreview .goalStoreDialog>header p{overflow-wrap:anywhere}
+.goalsPreview .goalStoreDialog>input{box-sizing:border-box;width:100%;height:40px;border:1px solid #555970;border-radius:6px;background:#393d55;color:inherit;padding:0 12px;font:inherit}
+.goalsPreview .goalStoreDialog>input:focus-visible{outline:2px solid #7367f0;outline-offset:1px}
+.goalStoreDialogTable{min-width:0;overflow-x:auto}
+.goalStoreDialogTable table{width:100%;border-collapse:collapse;min-width:440px;table-layout:fixed}
+.goalStoreDialogTable th,.goalStoreDialogTable td{text-align:left;padding:10px;border-bottom:1px solid #44485e;font-size:13px;overflow-wrap:anywhere}
+.goalStoreDialogTable th{background:#393d55;color:#acabc1;font-weight:600}
+.goalStoreDialogTable th:first-child{width:42%}
+.goalsPreview .goalStoreDialog>footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.goalsPreview .goalStoreDialog .primary{background:#7367f0;border-color:#7367f0;color:white}
+:global(.light) .goalsPreview .goalRow .goalStoreCount strong{color:#6254c8}
+:global(.light) .goalsPreview .goalRow .goalStoreCount small{color:#6f6b7d}
+:global(.light) .goalsPreview .goalStoreDialog{background:#fff;color:#444050;border-color:#ddd9e9}
+:global(.light) .goalsPreview .goalStoreDialog>input{background:#f8f7fa;border-color:#ddd9e9}
+:global(.light) .goalStoreDialogTable th{background:#f8f7fa;color:#6f6b7d}
+:global(.light) .goalStoreDialogTable th,:global(.light) .goalStoreDialogTable td{border-color:#e7e4ef}

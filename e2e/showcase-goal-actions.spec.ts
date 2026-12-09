@@ -128,3 +128,49 @@ test("goal cards preserve the original number blocks and compact themed deletion
   await dialog.getByRole("button",{name:"取消",exact:true}).click();await expect(dialog).toHaveCount(0);
  }
 });
+
+test("multiple linked goal stores use a fixed-height row and a scoped searchable dialog",async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto(root+"/overview/goals");
+ await page.getByRole("button",{name:"新建目标"}).click();
+ const create=page.getByRole("dialog",{name:"新建目标"});
+ await create.getByRole("textbox",{name:"目标名称"}).fill("多店铺紧凑目标");
+ await pickStores(page,["管理员演示店铺01","管理员演示店铺02","管理员演示店铺03"]);
+ await create.getByRole("spinbutton",{name:"目标值"}).fill("100");
+ await create.getByRole("button",{name:"添加到演示列表"}).click();
+ const rows=page.locator('[class*="goalTable"] > div[class*="goalRow"]');
+ const multi=rows.filter({hasText:"多店铺紧凑目标"});
+ const single=rows.filter({hasText:"管理员演示店铺01"}).first();
+ await expect(multi.getByRole("button",{name:"查看多店铺紧凑目标关联的3家店铺"})).toBeVisible();
+ await expect(multi).not.toContainText("管理员演示店铺02");
+ for(const width of [1440,2560]){
+  await page.setViewportSize({width,height:900});
+  expect((await multi.boundingBox())!.height).toBe(72);
+  expect((await single.boundingBox())!.height).toBe(72);
+ }
+ for(const theme of ["dark","light"]){
+  const toggle=page.getByRole("button",{name:theme==="dark"?"切换深色主题":"切换浅色主题"});
+  if(await toggle.isVisible())await toggle.click();
+  await multi.getByRole("button",{name:"查看多店铺紧凑目标关联的3家店铺"}).click();
+  const dialog=page.getByRole("dialog",{name:"关联店铺",exact:true});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("tbody tr")).toHaveCount(3);
+  await expect(dialog).toHaveCSS("background-color",theme==="dark"?"rgb(47, 51, 73)":"rgb(255, 255, 255)");
+  await dialog.getByRole("searchbox",{name:"搜索关联店铺"}).fill("加拿大站");
+  await expect(dialog.locator("tbody tr")).toHaveCount(1);
+  await expect(dialog.locator("tbody tr")).toContainText("管理员演示店铺02");
+  await dialog.getByRole("searchbox",{name:"搜索关联店铺"}).fill("不存在的店铺");
+  await expect(dialog.getByRole("status")).toContainText("暂无匹配");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+ }
+ await multi.getByRole("button",{name:"编辑",exact:true}).click();
+ const edit=page.getByRole("dialog",{name:"编辑目标"});
+ await expect(edit).toBeVisible();
+ await edit.getByRole("button",{name:"选择适用店铺"}).click();
+ const picker=page.getByRole("dialog",{name:"选择目标店铺"});
+ for(const name of ["管理员演示店铺01","管理员演示店铺02","管理员演示店铺03"]){
+  await picker.getByRole("textbox",{name:"搜索目标店铺"}).fill(name);
+  await expect(picker.getByRole("checkbox",{name:new RegExp(name)})).toBeChecked();
+ }
+});
