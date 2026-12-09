@@ -1,6 +1,6 @@
 "use client";
 import {readDemoStoreBindings} from "./store-binding-demo";
-import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf,supplierMayFulfill,purchaseWarehouse,type PurchaseServiceProgress} from "./showcase-procurement-model";
+import {isPaidProviderPurchase,linkHistoricalApparelDemo,purchaseStatusOf,supplierMayFulfill,platformMayFulfill,purchaseExecutor,purchaseWarehouse,type PurchaseServiceProgress} from "./showcase-procurement-model";
 import {deliveryFeeKeys,type DeliveryFeeKey} from "@/lib/workbench/provider-commerce";
 import {apparelInventory,demoInventoryLock} from "./provider-demo-inventory";
 import {verifyPinnedOfficialAgreement} from "./provider-demo-official-agreement";
@@ -31,7 +31,7 @@ async function shipPurchase(org:string,member:string,storeId:string,orderId:stri
  await navigator.locks.request(aftercareKey+":write",()=>navigator.locks.request(demoInventoryLock,()=>navigator.locks.request(key(org,storeId)+":write",()=>{
   const rows=readRows(org,storeId),r=rows.find(x=>x.id===orderId&&x.purchaseId===purchaseId);
   if(!r||!paid(r,org,member)||purchaseStatusOf(r)!=="待发货"||r.stage>=3||r.platformOrderClosed)throw Error("采购单未付款或状态已变化");
-  if(actor==="supplier"?!supplierMayFulfill(r):purchaseWarehouse(r)?.kind!=="platform")throw Error("当前处理方无权履约该订单");
+  if(actor==="supplier"?!supplierMayFulfill(r):!platformMayFulfill(r))throw Error("当前处理方无权履约该订单");
   const s=r.providerPurchase!,inventory=apparelInventory(org,member,s.productId,s.skuId);
   if(actor==="platform"&&(!inventory||!inventory.valid||inventory.onHand<s.price.quantity))throw Error("硕米仓库库存不足或待核实，无法出库");
   if(actor==="supplier"&&purchaseWarehouse(r)?.id==="DEMO-SUP-A-WH"&&(!inventory||!inventory.valid||inventory.onHand<s.price.quantity))throw Error("认证自有仓库存不足或待核实，无法发货");
@@ -93,14 +93,14 @@ export async function syncDemoPlatformOutbound(org:string,member:string){
    const s=r.providerPurchase!,w=purchaseWarehouse(r),source={kind:"preferred" as const,id:r.purchaseId!,storeId:r.storeId,originalId:r.id};
    const order=readAftercareOrder(scope,source);
    const blocked=!order||refundableCents(order)===0||readAftercare(scope).some(c=>sameSource(c.source,source)&&caseOpen(c))||!!r.platformOrderClosed;
-   return {purchaseId:r.purchaseId!,orderId:r.id,storeId:r.storeId,productId:s.productId,skuId:s.skuId,providerId:s.price.providerId,applicationId:s.applicationId,warehouseId:w?.id??null,warehouseName:w?.name??null,warehouseKind:w?.kind??null,warehouseRevision:w?.revision??null,quantity:s.price.quantity,status:purchaseStatusOf(r),blocked,paidAt:r.purchasePayment!.paidAt,customerGoodsCents:s.price.customerCents,supplierGoodsCents:s.price.supplierCents,deliveryCents:s.deliveryCents,totalCents:s.totalCents,ruleVersion:s.price.ruleVersion,officialAgreementVersion:s.officialAgreement?.agreementVersion??null,carrier:r.carrier??"",tracking:r.trackingNumber??""};
+   return {purchaseId:r.purchaseId!,orderId:r.id,storeId:r.storeId,productId:s.productId,skuId:s.skuId,providerId:s.price.providerId,applicationId:s.applicationId,warehouseId:w?.id??null,warehouseName:w?.name??null,warehouseKind:w?.kind??null,warehouseRevision:w?.revision??null,executorMode:purchaseExecutor(r)??null,quantity:s.price.quantity,status:purchaseStatusOf(r),blocked,paidAt:r.purchasePayment!.paidAt,customerGoodsCents:s.price.customerCents,supplierGoodsCents:s.price.supplierCents,deliveryCents:s.deliveryCents,totalCents:s.totalCents,ruleVersion:s.price.ruleVersion,officialAgreementVersion:s.officialAgreement?.agreementVersion??null,carrier:r.carrier??"",tracking:r.trackingNumber??""};
   });
   const purchaseKey="shuomi:admin-purchase-projection-v1:"+org+":"+member;
   const purchasePayload=JSON.stringify(purchaseRows);
   let previousPurchase:unknown;try{previousPurchase=JSON.parse(localStorage.getItem(purchaseKey)||"null")}catch{}
   if(!previousPurchase||typeof previousPurchase!=="object"||!("payload" in previousPurchase)||previousPurchase.payload!==purchasePayload)
    localStorage.setItem(purchaseKey,JSON.stringify({schema:1,organizationId:org,memberId:member,payload:purchasePayload,updatedAt:new Date().toISOString()}));
-  const rows=purchases.filter(r=>purchaseWarehouse(r)?.kind==="platform").map(r=>{
+  const rows=purchases.filter(r=>platformMayFulfill(r)).map(r=>{
    const s=r.providerPurchase!,source={kind:"preferred" as const,id:r.purchaseId!,storeId:r.storeId,originalId:r.id};
    const order=readAftercareOrder(scope,source),blocked=!order||refundableCents(order)===0||readAftercare(scope).some(c=>sameSource(c.source,source)&&caseOpen(c))||!!r.platformOrderClosed;
    return {purchaseId:r.purchaseId!,storeId:r.storeId,orderId:r.id,productId:s.productId,skuId:s.skuId,warehouse:purchaseWarehouse(r)!.name,quantity:s.price.quantity,status:purchaseStatusOf(r),blocked,tracking:r.trackingNumber,carrier:r.carrier};

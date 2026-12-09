@@ -15,7 +15,7 @@ import {readProviderPurchases,shipProviderPurchase,confirmProviderPurchaseServic
 import {apparelWarehouse,warehouseLabel,readDemoReplenishments,requestDemoReplenishment,replenishmentChanged,replenishmentActive,dispatchDemoReplenishment,demoInboundAccepted} from "./provider-demo-warehouse";
 import {readApparelVersions,versionedApparelProduct,submitApparelVersion,submitApparelSkuPrices,apparelVersionChanged} from "./provider-demo-apparel-versions";
 import {apparelInventory,inventoryCatalogProduct,inventoryChanged,readSelfWarehouseAdjustments,updateSelfWarehouseStock,demoSupplyPaused,readDemoSupplyEvents,changeDemoSupplyState,readWarehouseReturns,requestWarehouseReturns,requestSkuDispatches,requestSkuStops,skuSaleState} from "./provider-demo-inventory";
-import {purchaseStatusOf,purchaseServiceLabels,purchaseWarehouse,supplierMayFulfill} from "./showcase-procurement-model";
+import {purchaseStatusOf,purchaseServiceLabels,purchaseWarehouse,supplierMayFulfill,platformMayFulfill} from "./showcase-procurement-model";
 import {orderAmounts,totalRefundableCustomerCents,deliveryFeeKeys,deliveryTotal} from "@/lib/workbench/provider-commerce";
 import styles from "./showcase-ecology-services.module.css";
 import css from "./showcase-my-supply.module.css";
@@ -147,7 +147,7 @@ export function ShowcaseMySupply({organizationId,memberId,navigate,pathname=mySu
  const displayPurchaseStatus=(r:typeof purchases[number])=>{const o=readAftercareOrder({organizationId,memberId},{kind:"preferred",id:r.purchaseId!,storeId:r.storeId,originalId:r.id});return o&&totalRefundableCustomerCents(o)===0?"已关闭":purchaseBlocked(r)?"售后暂停":purchaseStatusOf(r)};
  const pending=orders.filter(r=>r.status==="待确认"||r.status==="服务中").length;
  const needsShip=(r:typeof purchases[number])=>supplierMayFulfill(r)&&purchaseStatusOf(r)==="待发货"&&!purchaseBlocked(r);
- const needsPlatformShip=(r:typeof purchases[number])=>purchaseWarehouse(r)?.kind==="platform"&&purchaseStatusOf(r)==="待发货"&&!purchaseBlocked(r);
+ const needsPlatformShip=(r:typeof purchases[number])=>platformMayFulfill(r)&&purchaseStatusOf(r)==="待发货"&&!purchaseBlocked(r);
  const count=role==="preferred"?purchases.filter(needsShip).length:pending;
  const resetFilters=()=>{setQualificationCategory("");setStatusFilter("");setOrderSource("全部来源");setSearch("");setWarehouseFilter("");setSupplyKind("");setAftercareType("");setSettlementType("");setDateStart("");setDateEnd("")};
  const changeTab=(next:typeof tab)=>{setTab(next);setSettlementView("positions");resetFilters();setError("")};

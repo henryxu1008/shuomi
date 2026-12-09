@@ -1,4 +1,5 @@
 import {quoteProviderOrder,deliveryFeeKeys,type DeliveryFeeKey,type DeliveryFees,type PriceSnapshot} from "@/lib/workbench/provider-commerce";
+import {verifyPinnedOfficialAgreement} from "./provider-demo-official-agreement";
 import type {ApprovedPurchaseSnapshot} from "@/lib/workbench/provider-purchase-agreement";
 import type {DemoDeliveryTerms} from "./provider-demo-pricing";
 import {selectedCatalogFixtures,type SelectedCatalogProduct} from "./showcase-selected-catalog-fixtures";
@@ -18,7 +19,17 @@ export function purchaseWarehouse(o:PurchaseFields&{id?:string;storeId?:string})
  if(/^SIM-APPAREL-ORDER-(01|03)-\d{3}$/.test(o.id||"")&&o.purchaseId==="SIM-PURCHASE-"+o.id)return apparelWarehouse(s.productId);
  return undefined;
 }
-export function supplierMayFulfill(o:PurchaseFields&{id?:string;storeId?:string}){return purchaseWarehouse(o)?.kind==="supplier";}
+/** The approved execution mode is separate from the stock warehouse owner.
+ * Legacy orders preserve the original routing. Invalid pinned records fail closed.
+ */
+export function purchaseExecutor(o:PurchaseFields&{id?:string;storeId?:string}):"supplier"|"platform"|undefined{
+ const s=o.providerPurchase,w=purchaseWarehouse(o);
+ if(!w||!s)return undefined;
+ if(s.officialAgreement){try{verifyPinnedOfficialAgreement(s,s.price.quantity);return s.officialAgreement.mode==="platform"?"platform":"supplier"}catch{return undefined}}
+ return w.kind;
+}
+export function supplierMayFulfill(o:PurchaseFields&{id?:string;storeId?:string}){return purchaseExecutor(o)==="supplier";}
+export function platformMayFulfill(o:PurchaseFields&{id?:string;storeId?:string}){return purchaseExecutor(o)==="platform";}
 export type PurchaseServiceProgress=Partial<Record<DeliveryFeeKey,{status:"pending"|"completed";at:string}>>;
 export const purchaseServiceLabels:Record<DeliveryFeeKey,string>={inspection:"质检",packing:"打包",labeling:"贴标",freight:"国际运费"};
 export function initialPurchaseServices(at:string):PurchaseServiceProgress{return Object.fromEntries(deliveryFeeKeys.map(k=>[k,{status:"pending",at}]))}
