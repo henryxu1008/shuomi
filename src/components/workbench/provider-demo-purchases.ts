@@ -84,7 +84,20 @@ export async function syncDemoPlatformOutbound(org:string,member:string){
    }catch(e){message=e instanceof Error?e.message:"出库失败"}
    book={...book,command:undefined,result:{id:c.id,ok,message}};
   }
-  const rows=readProviderPurchases(org,member).filter(r=>purchaseWarehouse(r)?.kind==="platform").map(r=>{
+  const purchases=readProviderPurchases(org,member);
+  // Project existing paid purchase evidence, not a new order or settlement ledger.
+  const purchaseRows=purchases.map(r=>{
+   const s=r.providerPurchase!,w=purchaseWarehouse(r),source={kind:"preferred" as const,id:r.purchaseId!,storeId:r.storeId,originalId:r.id};
+   const order=readAftercareOrder(scope,source);
+   const blocked=!order||refundableCents(order)===0||readAftercare(scope).some(c=>sameSource(c.source,source)&&caseOpen(c))||!!r.platformOrderClosed;
+   return {purchaseId:r.purchaseId!,orderId:r.id,storeId:r.storeId,productId:s.productId,skuId:s.skuId,providerId:s.price.providerId,applicationId:s.applicationId,warehouseId:w?.id??null,warehouseName:w?.name??null,warehouseKind:w?.kind??null,warehouseRevision:w?.revision??null,quantity:s.price.quantity,status:purchaseStatusOf(r),blocked,paidAt:r.purchasePayment!.paidAt,customerGoodsCents:s.price.customerCents,supplierGoodsCents:s.price.supplierCents,deliveryCents:s.deliveryCents,totalCents:s.totalCents,ruleVersion:s.price.ruleVersion,carrier:r.carrier??"",tracking:r.trackingNumber??""};
+  });
+  const purchaseKey="shuomi:admin-purchase-projection-v1:"+org+":"+member;
+  const purchasePayload=JSON.stringify(purchaseRows);
+  let previousPurchase:unknown;try{previousPurchase=JSON.parse(localStorage.getItem(purchaseKey)||"null")}catch{}
+  if(!previousPurchase||typeof previousPurchase!=="object"||!("payload" in previousPurchase)||previousPurchase.payload!==purchasePayload)
+   localStorage.setItem(purchaseKey,JSON.stringify({schema:1,organizationId:org,memberId:member,payload:purchasePayload,updatedAt:new Date().toISOString()}));
+  const rows=purchases.filter(r=>purchaseWarehouse(r)?.kind==="platform").map(r=>{
    const s=r.providerPurchase!,source={kind:"preferred" as const,id:r.purchaseId!,storeId:r.storeId,originalId:r.id};
    const order=readAftercareOrder(scope,source),blocked=!order||refundableCents(order)===0||readAftercare(scope).some(c=>sameSource(c.source,source)&&caseOpen(c))||!!r.platformOrderClosed;
    return {purchaseId:r.purchaseId!,storeId:r.storeId,orderId:r.id,productId:s.productId,skuId:s.skuId,warehouse:purchaseWarehouse(r)!.name,quantity:s.price.quantity,status:purchaseStatusOf(r),blocked,tracking:r.trackingNumber,carrier:r.carrier};
