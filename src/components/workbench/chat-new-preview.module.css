@@ -1518,3 +1518,32 @@
 /* Keep editable long titles typographically identical to saved reader headings. */
 .outcomeDialog textarea.artifactReaderTitleInput{font-family:inherit;font-size:23px;font-weight:730;letter-spacing:-.015em;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
 @media(max-width:650px){.outcomeDialog textarea.artifactReaderTitleInput{font-size:20px}}
+
+/* Scoped operational-advice message: concise facts, analysis and discussion. */
+.workspace .thread>.cockpitAdviceTurn{width:min(100%,820px);max-width:100%}
+.cockpitAdviceMessage{display:grid;gap:14px;min-width:0;color:var(--cn-heading)}
+.cockpitAdviceMessage header{display:grid;gap:4px}
+.cockpitAdviceMessage h3{font-size:19px;line-height:1.4;margin:0}
+.cockpitAdviceMessage h4{font-size:15px;line-height:1.4;margin:0 0 10px;padding-left:9px;border-left:3px solid #7367f0}
+.cockpitAdviceMessage p{margin:0;line-height:1.6;overflow-wrap:anywhere;font-size:14px}
+.cockpitAdviceMessage header p,.cockpitAdviceMessage small{font-size:12px;color:var(--cn-muted);line-height:1.5}
+.cockpitAdviceMessage section+section{border-top:1px solid var(--cn-border);padding-top:12px}
+.cockpitAdviceMetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cockpitAdviceMetrics>div{display:grid;align-content:start;gap:4px;min-width:0;padding-right:12px}
+.cockpitAdviceMetrics>div:not(:last-child){border-right:1px solid var(--cn-border)}
+.cockpitAdviceMetrics strong{font-size:19px;font-weight:650;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:var(--cn-heading)}
+.cockpitAdviceMetrics strong[data-risk="true"]{color:#ffb766}
+.cockpitAdviceAnalysis{display:grid;gap:10px}
+.cockpitAdviceMessage strong{font-weight:650}
+.cockpitAdviceAnalysis strong,.cockpitAdviceMessage li strong{display:block;font-size:14px;margin-bottom:3px}
+.cockpitAdviceMessage ol{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.cockpitAdviceMessage li{display:flex;align-items:flex-start;gap:10px}
+.cockpitAdviceMessage li>div{min-width:0;flex:1}
+.cockpitAdviceNumber{flex:none;display:grid;place-items:center;width:27px;height:27px;border-radius:6px;background:var(--cn-hover);color:var(--cn-link);font-size:12px;font-weight:650}
+.cockpitAdviceMessage footer{border-top:1px solid var(--cn-border);padding-top:10px;color:var(--cn-muted);font-size:12px;line-height:1.5}
+.cockpitAdviceQuestions{display:grid;gap:6px}
+.cockpitAdviceQuestions>div{display:flex;flex-wrap:wrap;gap:8px}
+.cockpitAdviceQuestions button{padding:6px 10px;border:1px solid var(--cn-border-strong);border-radius:6px;color:var(--cn-link);background:var(--cn-surface);font:inherit;font-size:13px;line-height:1.45;cursor:pointer}
+.cockpitAdviceQuestions button:hover{background:var(--cn-hover);border-color:#7367f0}
+:global(.light) .cockpitAdviceMetrics strong[data-risk="true"]{color:#a25b17}
+@media(max-width:650px){.cockpitAdviceMetrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cockpitAdviceMetrics>div:not(:last-child){border-right:0}.cockpitAdviceMetrics strong{font-size:16px}.cockpitAdviceMessage{gap:12px}}
