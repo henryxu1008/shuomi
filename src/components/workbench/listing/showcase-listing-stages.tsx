@@ -493,7 +493,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
   if(agent&&(!chosenAgent||!chosenTemplate)){setNotice("请先选择当前企业已启用的智能体及执行模板。");return}
   if(uploadMode==="定时上传"){setNotice("定时上传尚未连接正式调度服务，已保留时间配置，但未创建自动执行任务。");return}
   if(selectedOptimizedSet&&selectedOptimizedSet.platform!==chosenStore.platform){setNotice("提示：优化版本源自 "+selectedOptimizedSet.platform+"，目标店铺为 "+chosenStore.platform+"。本演示未接入跨平台字段映射，不能把旧版内容直接提交为新平台数据。");return}
-  if(!selectedOptimizedSet&&source==="采集批次"&&selectedCollectedBatch?.id==="SIM-AMAZON-US-5-20261124"&&agent&&chosenAgent?.name==="商品优化智能体"&&chosenTemplate?.name==="测试模板"){
+  if(uploadMode==="直接上传到平台"&&!selectedOptimizedSet&&source==="采集批次"&&selectedCollectedBatch?.id==="SIM-AMAZON-US-5-20261124"&&agent&&chosenAgent?.id==="product.content.agent"&&chosenTemplate?.name==="测试模板"){
    try{
     const report=simulateAmazonFiveListingWorkflow({
      organizationId,memberId,batchId:selectedCollectedBatch.id,batchName:selectedCollectedBatch.name,
