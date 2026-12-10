@@ -24,6 +24,15 @@ test("task and project creation produce visible local drafts",async({page})=>{
  const createdTask=page.getByRole("dialog",{name:"任务详情",exact:true});
  await expect(createdTask).toBeVisible();
  await expect(createdTask).toContainText("演示自定义任务");
+ const backToChat=createdTask.getByRole("button",{name:"返回原会话消息",exact:true});
+ await expect(backToChat).toBeVisible();
+ await backToChat.click();
+ await expect(page).toHaveURL(/chat\/new\?.*conversationId=.*messageId=/);
+ const origin=new URLSearchParams(new URL(page.url()).hash.split("?")[1]);
+ expect(origin.get("conversationId")).toBeTruthy();
+ expect(origin.get("messageId")).toMatch(/^\d+$/);
+ await expect(page.locator("#preview-chat-message-"+origin.get("messageId"))).toContainText("演示自定义任务");
+ await expect(page.getByRole("link",{name:"查看刚创建的任务",exact:true})).toHaveAttribute("href",href!);
  await page.goto(base+"/ai/tasks/evaluating");
  const taskRow=page.locator("[data-task-state]").filter({hasText:"演示自定义任务"});
  await expect(taskRow.getByText("演示自定义任务",{exact:true})).toBeVisible();

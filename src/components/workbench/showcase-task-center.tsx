@@ -210,7 +210,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
  }
  function taskOriginButton(t:ShowcaseTask){
   if(!showcaseChatSourcePath(t.chatSource,organizationId,memberId))return null;
-  return <button type="button" onClick={()=>{const source=showcaseChatSourcePath(t.chatSource,organizationId,memberId);if(source){setDialog(null);navigate(source);}}}>返回原会话消息</button>;
+  return <button type="button" onClick={()=>{const source=showcaseChatSourcePath(t.chatSource,organizationId,memberId);if(source){setDialog(null);navigate(source.slice(1));}}}>返回原会话消息</button>;
  }
  function renderLocalOutcome(t:ShowcaseTask){
   const blocked=projectActionBlocked(t)||(blockedByEarlierStep(t)?"请先完成上一个项目任务。":"")||
