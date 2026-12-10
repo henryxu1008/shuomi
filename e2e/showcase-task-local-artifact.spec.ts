@@ -64,3 +64,52 @@ test("chosen product, human title adoption, and exact SKU image handoff on the o
  })]);
  expect(platformWrites).toEqual([]);
 });
+
+test("verified local title and image tasks advance remaining checks without overwriting their artifacts",async({page})=>{
+ await page.goto("/shuomi/#/workbench/ai/tasks");
+ await expect(page.locator("[data-task-center-preview]")).toBeVisible();
+ await page.evaluate(({taskKey,batchKey})=>{
+  const createdAt="2026-12-10T17:00:00Z";
+  const common={scope:"无关联",state:"pending",createdAt,time:"等待处理"};
+  const makeSteps=(id:string,titles:string[])=>titles.map((title,index)=>({id:id+":step:"+(index+1),title,state:index===0?"pending":"scheduled"}));
+  const titleSteps=["选择并核对原商品资料","整理本地英文标题建议（未调用技能）","核对已人工采用的标题与原版本"];
+  const imageSteps=["选择并核对原商品图片","整理本地 SKU 图片策划（未生成图片）","核对原图及 SKU 对应关系"];
+  const titleId="local-three-title",imageId="local-three-image",blockedId="local-three-blocked";
+  sessionStorage.setItem(taskKey,JSON.stringify([
+   {...common,id:titleId,name:"三步标题任务",demoScenario:"amazon-title",executionSteps:makeSteps(titleId,titleSteps)},
+   {...common,id:imageId,name:"三步图片任务",demoScenario:"amazon-gallery",executionSteps:makeSteps(imageId,imageSteps)},
+   {...common,id:blockedId,name:"自定义平台步骤",demoScenario:"amazon-gallery",executionSteps:makeSteps(blockedId,[...imageSteps.slice(0,2),"真实平台提交"])},
+  ]));
+  sessionStorage.setItem(batchKey,JSON.stringify([{id:"three-step-batch",organizationId:"SM-ENT-000001",ownerMemberId:"admin",source:"Amazon",method:"fixture",name:"三步回归批次",createdAt,status:"已采集 · 待上传",demo:true,products:[{id:"three-product",name:"Bottle, blue",originalTitle:"Old bottle",sku:"THREE-SKU",source:"Amazon",status:"演示数据",price:"$12",supplyVersion:"v3",images:["https://example.test/bottle.png"],variantCount:1}]}]));
+ },{taskKey,batchKey});
+ const persisted=async(id:string)=>page.evaluate(({taskKey,id})=>JSON.parse(sessionStorage.getItem(taskKey)??"[]").find((item:{id:string})=>item.id===id),{taskKey,id});
+ const open=async(id:string)=>{await page.goto(taskRoute+id);await page.reload();await expect(page.getByRole("dialog",{name:"任务详情"})).toBeVisible();};
+ for(const id of ["local-three-title","local-three-image"]){
+  await open(id);
+  const panel=page.getByRole("region",{name:"本地商品成果"});
+  await panel.getByRole("checkbox",{name:/Bottle, blue/}).check();
+  await panel.getByRole("button",{name:"核对并生成本地成果"}).click();
+  if(id==="local-three-title"){
+   await expect(panel.getByRole("button",{name:"核对下一项本地步骤"})).toHaveCount(0);
+   await panel.getByRole("button",{name:"采用本地标题建议 · THREE-SKU",exact:true}).click();
+  }
+  await expect.poll(async()=>(await persisted(id)).state).toBe("revision");
+  const original=(await persisted(id)).localArtifact;
+  await page.reload();
+  const next=panel.getByRole("button",{name:"核对下一项本地步骤"});
+  for(let completed=2;completed<=3;completed++){
+   await next.click();
+   await expect.poll(async()=>(await persisted(id)).executionSteps.filter((step:{state:string})=>step.state==="completed").length).toBe(completed);
+   expect((await persisted(id)).localArtifact).toEqual(original);
+  }
+  await expect.poll(async()=>(await persisted(id)).state).toBe("completed");
+  await expect(next).toHaveCount(0);
+ }
+ await open("local-three-blocked");
+ const panel=page.getByRole("region",{name:"本地商品成果"});
+ await panel.getByRole("checkbox",{name:/Bottle, blue/}).check();
+ await panel.getByRole("button",{name:"核对并生成本地成果"}).click();
+ await expect.poll(async()=>(await persisted("local-three-blocked")).state).toBe("revision");
+ await expect(panel.getByRole("button",{name:"核对下一项本地步骤"})).toHaveCount(0);
+ expect((await persisted("local-three-blocked")).executionSteps.some((step:{state:string})=>step.state==="completed")).toBe(false);
+});
