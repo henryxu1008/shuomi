@@ -121,6 +121,8 @@ export default defineConfig({
     outDir: `${here}/dist-pages`,
     emptyOutDir: true,
     rollupOptions: {
+      // Standalone admin imports these exports at runtime from static HTML.
+      preserveEntrySignatures: "strict",
       input: {main:here+"/showcase/index.html","admin-read-model":here+"/showcase/admin-read-model.ts"},
       output: {entryFileNames:chunk=>chunk.name==="admin-read-model"?"assets/admin-read-model.js":"assets/[name]-[hash].js"}
     },
