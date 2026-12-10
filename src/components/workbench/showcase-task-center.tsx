@@ -16,7 +16,7 @@ import {syncProjectCompletionFromTasks} from "./showcase-project-data";
 import {resolveProjectOperation} from "./project-operation-router";
 import {TaskExecutionSteps} from "./task-execution-step-view";
 import {activeTaskStep,taskExecutionSteps,resolveTaskStepOperation,type ExecutionStepRecord} from "./task-execution-steps";
-import {orderedProjectTasks,isFiniteExecutionTask,firstIncompleteTaskIndex,projectSequentialProgress,projectStepInput} from "./project-step-order";
+import {orderedProjectTasks,isFiniteExecutionTask,firstIncompleteTaskIndex,projectSequentialProgress,projectStepInput,type ProjectBusinessEvidence} from "./project-step-order";
 import {readPersonalPreviewSkills} from "./showcase-skill-library";
 import {readKnowledgeState} from "./showcase-knowledge-groups";
 import {readPreviewReports} from "./showcase-report-center";
@@ -36,11 +36,11 @@ import {evaluationRevision,evaluationVersion,confirmEvaluation,preserveEvaluatio
 import {projectEvaluationIssues,isProjectEvaluating} from "./project-evaluation-gate";
 import {showcaseChatSourcePath,type PreviewChatSource} from "./showcase-chat-history";
 import {TaskLocalOutcomePanel} from "./task-local-outcome-panel";
-import {adoptLocalTitle,buildLocalTaskArtifact,localOutcomeKind,localProductKey,localTaskArtifactSummary,verifiedLocalTaskArtifact,type LocalTaskArtifact,type LocalProductRef,type LocalOutcomeKind,type LocalProductOutcome} from "./task-local-outcome";
+import {adoptLocalTitle,buildLocalTaskArtifact,localOutcomeKind,localProductKey,localProductOptions,localTaskArtifactSummary,verifiedLocalTaskArtifact,type LocalTaskArtifact,type LocalProductRef,type LocalOutcomeKind,type LocalProductOutcome} from "./task-local-outcome";
 
 export type ProjectResourceSnapshot={kind:"knowledge"|"skill"|"report";id:string;name:string;version:number;description:string;definition?:import("./resource-definition-schema").ResourceDefinition};
 type Mode="all"|"evaluating"|"pending"|"running"|"completed"|"errors"|"paused"|"stopped"|"scheduled"|"archived";
-export type ShowcaseTask={chatSource?:PreviewChatSource;selectedProducts?:LocalProductRef[];localArtifact?:LocalTaskArtifact;projectOutput?:LocalOutcomeKind|"business-source";previousOutputTaskId?:string;evaluationAwaitingConfirmation?:boolean;evaluationConfirmedAt?:string;evaluationHistory?:EvaluationJournalEntry[];evaluationNeeds?:EvaluationNeed[];evaluationRequired?:boolean;evaluationCheckedAt?:string;id:string;name:string;description:string;scope:string;storeIds?:string[];createdAt?:string;startedAt?:string;state:"pending"|"running"|"completed"|"errors"|"scheduled"|"revision";sequence?:number;time:string;progress?:number;frequency?:string;paused?:boolean;history?:{time:string;event:string}[];conversation?:{role:"user"|"assistant";text:string}[];result?:string;planId?:string;projectId?:string;resourceIds?:string[];resourceRefs?:{id:string;kind:string}[];resourceSnapshots?:ProjectResourceSnapshot[];historicalResourceSnapshots?:ProjectResourceSnapshot[];demoScenario?:"amazon-title"|"amazon-gallery"|"cups-price"|"print-trends"|"cups-project"|"amazon-project"|"source-backed-selection";businessPath?:string;businessLabel?:string;sourceKind?:"listing"|"order"|"goal"|"analysis"|"inventory"|"store"|"podPrint";sourceId?:string;sourceStoreId?:string;sourceMilestone?:import("./project-business-source").BusinessMilestone;executionCheck?:ExecutionPreflight;executionSteps?:import("./task-execution-steps").ExecutionStepRecord[];archivedAt?:number};
+export type ShowcaseTask={chatSource?:PreviewChatSource;selectedProducts?:LocalProductRef[];localArtifact?:LocalTaskArtifact;projectOutput?:LocalOutcomeKind|"business-source";previousOutputTaskId?:string;projectRole?:"planned"|"reference"|"remediation";sourceEvidence?:ProjectBusinessEvidence;expectedOutcome?:string;evaluationAwaitingConfirmation?:boolean;evaluationConfirmedAt?:string;evaluationHistory?:EvaluationJournalEntry[];evaluationNeeds?:EvaluationNeed[];evaluationRequired?:boolean;evaluationCheckedAt?:string;id:string;name:string;description:string;scope:string;storeIds?:string[];createdAt?:string;startedAt?:string;state:"pending"|"running"|"completed"|"errors"|"scheduled"|"revision";sequence?:number;time:string;progress?:number;frequency?:string;paused?:boolean;history?:{time:string;event:string}[];conversation?:{role:"user"|"assistant";text:string}[];result?:string;planId?:string;projectId?:string;resourceIds?:string[];resourceRefs?:{id:string;kind:string}[];resourceSnapshots?:ProjectResourceSnapshot[];historicalResourceSnapshots?:ProjectResourceSnapshot[];demoScenario?:"amazon-title"|"amazon-gallery"|"cups-price"|"print-trends"|"cups-project"|"amazon-project"|"source-backed-selection";businessPath?:string;businessLabel?:string;sourceKind?:"listing"|"order"|"goal"|"analysis"|"inventory"|"store"|"podPrint";sourceId?:string;sourceStoreId?:string;sourceMilestone?:import("./project-business-source").BusinessMilestone;executionCheck?:ExecutionPreflight;executionSteps?:import("./task-execution-steps").ExecutionStepRecord[];archivedAt?:number};
 const base:ShowcaseTask[]=demoProjectTasks.map(task=>({...task,paused:task.state==="scheduled"?true:task.paused,createdAt:new Date(Date.now()-86400000).toISOString(),startedAt:["running","completed","errors"].includes(task.state)?new Date(Date.now()-86400000+3600000).toISOString():undefined}));
 const modes:Mode[]=["evaluating","pending","running","completed","errors","paused","stopped","scheduled","archived"];
 const labels:Record<Mode,string>={all:"任务中心",evaluating:"待启动",pending:"待确认",running:"进行中",completed:"已完成",errors:"异常任务",paused:"已暂停",stopped:"已停止",scheduled:"定时任务",archived:"已归档"};
@@ -180,16 +180,18 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
  const visible=tasks.filter(t=>(!projectIdFilter||t.projectId===projectIdFilter)&&(mode==="archived"?Boolean(t.archivedAt):!t.archivedAt)&&(mode==="all"||mode==="archived"||(mode==="paused"||mode==="stopped"?lifecycle(t)===mode:!lifecycle(t)&&(mode==="evaluating"?beforeStart(t):mode==="scheduled"?t.state==="scheduled":!beforeStart(t)&&!blockedByEarlierStep(t)&&(mode==="pending"?!projectActionBlocked(t)&&(t.evaluationAwaitingConfirmation||t.state==="pending"||t.state==="revision"):t.state===mode))))&&(mode!=="all"||filter==="全部"||displayState(t)===filter)&&(mode!=="scheduled"||scheduleFilter==="全部"||(scheduleFilter==="已暂停"?t.paused:!t.paused))&&[t.name,t.description,t.scope,relatedProjectName(t)].join(" ").toLowerCase().includes(query.toLowerCase()));
  function saveConversation(t:ShowcaseTask,thread:{role:"user"|"assistant";text:string}[]){setTasks(old=>old.map(x=>x.id===t.id?{...x,conversation:thread}:x))}
   const readBatches=()=>readDemoCollectionBatches(organizationId,memberId);
- const inheritedProductRefs=(t:ShowcaseTask,rows:ShowcaseTask[])=>{
+ const inheritedLocalArtifact=(t:ShowcaseTask,rows:ShowcaseTask[])=>{
   if(!t.previousOutputTaskId)return;
   const evidence=projectStepInput(t,rows);
-  return evidence&&"items" in evidence?evidence.items.map(({batchId,productId})=>({batchId,productId})):undefined;
+  return evidence&&"items" in evidence?evidence:undefined;
  };
+ const artifactProducts=(evidence?:LocalTaskArtifact)=>evidence?.items.map(({batchId,productId})=>({batchId,productId}));
  const preflight=(t:ShowcaseTask)=>inspectExecutionRequest(t,readChatResourceCatalog(organizationId,memberId),readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),{executorAvailable:Boolean(localOutcomeKind(t))});
  function chooseLocalInput(t:ShowcaseTask,ref:LocalProductRef,checked:boolean){
   const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
   const current=rows.find(item=>item.id===t.id);
   if(!current||current.archivedAt||current.state==="completed"||current.previousOutputTaskId||projectActionBlocked(current)||current.projectId&&projectSequentialProgress(rows.filter(row=>row.projectId===current.projectId)).blockedIds.has(current.id)||current.localArtifact?.items.some(item=>item.status==="ready"))return;
+  if(checked&&!localProductOptions(current,readBatches()).some(item=>localProductKey(item)===localProductKey(ref)))return;
   const selected=new Map(current.selectedProducts?.map(item=>[localProductKey(item),item]));
   if(checked)selected.set(localProductKey(ref),{batchId:ref.batchId,productId:ref.productId});else selected.delete(localProductKey(ref));
   setTasks(old=>old.map(row=>row.id===current.id?{...row,selectedProducts:[...selected.values()],localArtifact:undefined,result:undefined}:row));
@@ -199,8 +201,9 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
   const current=rows.find(row=>row.id===t.id);
   if(!current||current.archivedAt||current.state==="completed"||projectActionBlocked(current)||current.projectId&&projectSequentialProgress(rows.filter(row=>row.projectId===current.projectId)).blockedIds.has(current.id)||current.evaluationAwaitingConfirmation||evaluating(current))return;
   const check=preflight(current);
-  const artifact=check.allowed?adoptLocalTitle(current,expected,readBatches(),new Date().toISOString()):undefined;
+  const artifact=check.allowed?adoptLocalTitle(current,expected,readBatches(),new Date().toISOString(),inheritedLocalArtifact(current,rows)):undefined;
   if(!artifact){setNotice("原商品或执行条件已变化，请核对后重新准备原建议。");return;}
+  if(artifact===current.localArtifact)return;
   const result=applyLocalArtifact({...current,executionCheck:check},artifact);
   setTasks(old=>old.map(row=>row.id===current.id?result:row));
   setNotice(result.state==="completed"?"本地标题已采用，成果留在原任务。":"本地标题采用记录已保存，其余项目仍待处理。");
@@ -208,7 +211,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
  function renderLocalOutcome(t:ShowcaseTask){
   const blocked=projectActionBlocked(t)||(blockedByEarlierStep(t)?"请先完成上一个项目任务。":"")||
    (evaluating(t)||t.evaluationAwaitingConfirmation?"请先处理执行条件。":"");
-  return <TaskLocalOutcomePanel task={t} batches={readBatches()} inheritedProducts={inheritedProductRefs(t,tasks)} blocked={blocked}
+  return <TaskLocalOutcomePanel task={t} batches={readBatches()} inheritedProducts={artifactProducts(inheritedLocalArtifact(t,tasks))} blocked={blocked}
    onSelect={(ref,checked)=>chooseLocalInput(t,ref,checked)} onExecute={()=>requestExecution(t)}
    onAdopt={item=>adoptLocalResult(t,item)}/>;
  }
@@ -227,10 +230,12 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
    setDialog("detail");setNotice("请前往对应业务模块处理，任务状态将随业务记录更新。");return;
   }
   if(!check.allowed){setTasks(old=>old.map(row=>row.id===current.id?{...row,executionCheck:check}:row));setDialog("detail");setNotice("请核对店铺及关联资源后再执行");return;}
-  const selectedProducts=current.previousOutputTaskId?inheritedProductRefs(current,rows):current.selectedProducts;
-  const artifact=buildLocalTaskArtifact({...current,selectedProducts},readBatches());
+  const inherited=inheritedLocalArtifact(current,rows);
+  const selectedProducts=current.previousOutputTaskId?artifactProducts(inherited):current.selectedProducts;
+  const artifact=buildLocalTaskArtifact({...current,selectedProducts},readBatches(),inherited);
   if(!artifact){setNotice(current.previousOutputTaskId?"前序商品成果暂不可用，不能跳步。":"请在原任务中明确选择本次商品。");setDialog("detail");return;}
   if(verifiedLocalTaskArtifact(current)){setNotice("原成果已保存；其他执行步骤仍须由对应业务提供证据。");return;}
+  if(JSON.stringify(artifact)===JSON.stringify(current.localArtifact)){setNotice("原资料没有变化；之前的结果仍在。");return;}
   const startedAt=current.startedAt??new Date().toISOString();
   const result=applyLocalArtifact({...current,selectedProducts,startedAt,executionCheck:check,conversation:messages},artifact);
   setTasks(old=>old.map(row=>row.id===current.id?result:row));

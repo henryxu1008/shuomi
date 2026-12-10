@@ -53,6 +53,34 @@ describe("local task outcome", () => {
     expect(verifiedLocalTaskArtifact({...task,localArtifact:repaired})).toEqual(repaired);
   });
 
+  it("carries the exact adopted title and edition into the downstream SKU image output", () => {
+    const selected = ref("second","selected");
+    const data = [batch("second",[product("selected",{supplyVersion:"v2",images:["https://example.test/hero.png"],variantCount:2,variantDetails:[
+      {sku:"X-S",label:"Small",color:"Black",size:"S",image:"https://example.test/s.png"},
+      {sku:"X-M",label:"Medium",color:"Black",size:"M",image:"https://example.test/m.png"},
+    ]})])];
+    const content = {id:"title",demoScenario:"amazon-title",selectedProducts:[selected]};
+    const candidate = buildLocalTaskArtifact(content,data)!;
+    const adopted = adoptLocalTitle({...content,localArtifact:candidate},candidate.items[0],data,"now")!;
+    const downstream = {id:"images",previousOutputTaskId:"title",demoScenario:"amazon-gallery",selectedProducts:[selected]};
+    expect(buildLocalTaskArtifact(downstream,data)).toBeUndefined();
+    const changed = [batch("second",[{...data[0].products[0],supplyVersion:"v3"}])];
+    expect(buildLocalTaskArtifact(downstream,changed,adopted)?.items[0]).toMatchObject({status:"blocked"});
+    const planned = buildLocalTaskArtifact(downstream,data,adopted)!;
+    expect(planned.items[0]).toMatchObject({status:"ready",imagePlan:{skuImages:[
+      {sku:"X-S",url:"https://example.test/s.png"}, {sku:"X-M",url:"https://example.test/m.png"},
+    ]},input:{taskId:"title",sourceVersion:"v2",adoptedTitle:{taskId:"title",productId:"selected",value:"selected - base"}}});
+    expect(verifiedLocalTaskArtifact({...downstream,localArtifact:planned})).toEqual(planned);
+  });
+
+  it("does not label a variant arrangement complete if a SKU has no exact image", () => {
+    const selection = {id:"imgs",demoScenario:"amazon-gallery",selectedProducts:[ref("picked","a")]};
+    const x = batch("picked",[product("a",{images:["https://example.test/hero.png"],variantCount:2,variantDetails:[
+      {sku:"X-S",label:"Small",color:"Black",size:"S",image:"https://example.test/s.png"},
+      {sku:"X-M",label:"Medium",color:"Black",size:"M",image:""},
+    ]})]);
+    expect(buildLocalTaskArtifact(selection,[x])?.items[0]).toMatchObject({status:"blocked"});
+  });
   it("retains explicit adoption while retrying an unfinished companion product", () => {
     const task = {id:"t",demoScenario:"amazon-title",selectedProducts:[ref("second","selected"),ref("third","missing")]};
     const draft = buildLocalTaskArtifact(task,fixtures)!;

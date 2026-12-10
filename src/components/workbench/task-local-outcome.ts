@@ -2,14 +2,15 @@ import type { DemoCollectedProduct, DemoCollectionBatch } from "./showcase-colle
 
 export type LocalProductRef = { batchId: string; productId: string };
 export type LocalOutcomeKind = "title-drafts" | "image-plan" | "product-facts";
+export type LocalTitleApproval = LocalProductRef & { taskId: string; sourceVersion: string; value: string; acceptedAt: string };
 export type LocalProductOutcome = LocalProductRef & (
   | { status: "blocked"; reason: string }
   | { status: "ready"; sourceVersion: string; name: string; sku: string; price: string;
-      titleDraft?: { original: string; suggested: string }; titleApproval?: LocalProductRef & { taskId: string; sourceVersion: string; value: string; acceptedAt: string }; imagePlan?: { references: string[]; skus: string[] };
+      titleDraft?: { original: string; suggested: string }; titleApproval?: LocalTitleApproval; input?: { taskId: string; sourceVersion: string; adoptedTitle?: LocalTitleApproval }; imagePlan?: { references: string[]; skus: string[]; skuImages: { sku: string; url: string }[] };
       moq?: number; destinations?: string[] }
 );
 export type LocalTaskArtifact = { taskId: string; kind: LocalOutcomeKind; demo: true; items: LocalProductOutcome[] };
-type LocalTask = { id: string; demoScenario?: string; projectOutput?: LocalOutcomeKind | "business-source"; selectedProducts?: LocalProductRef[]; localArtifact?: LocalTaskArtifact; resourceRefs?: {id:string;kind:string}[] };
+type LocalTask = { id: string; demoScenario?: string; projectOutput?: LocalOutcomeKind | "business-source"; selectedProducts?: LocalProductRef[]; localArtifact?: LocalTaskArtifact; previousOutputTaskId?: string; resourceRefs?: {id:string;kind:string}[] };
 
 export function localOutcomeKind(task: LocalTask): LocalOutcomeKind | undefined {
   if (task.projectOutput === "business-source") return;
@@ -37,23 +38,32 @@ function outcome(ref: LocalProductRef, kind: LocalOutcomeKind, batch: DemoCollec
   const facts = { ...ref, status: "ready" as const, sourceVersion, name: product.name, sku: product.sku, price: product.price };
   if (kind === "title-drafts") {
     const suggested = product.name.trim().split(",").map(part => part.trim()).filter(Boolean).join(" - ").replace(/\s{2,}/g, " ");
-    if (!suggested) return blocked("缺少可整理的原标题。");
-    return { ...facts, titleDraft: { original: product.originalTitle || product.name, suggested } };
+    const original = product.originalTitle || product.name;
+    if (!suggested || suggested === original.trim()) return blocked("原资料未提供可区分的本地标题建议，未把原标题当作新成果。");
+    return { ...facts, titleDraft: { original, suggested } };
   }
   if (kind === "image-plan") {
-    const references = [...new Set((product.images ?? []).filter(url => /^https:\/\//i.test(url)))];
-    const skus = [...new Set((product.variantDetails ?? []).map(variant => variant.sku).filter(sku => sku?.trim()))];
+    const usable = (url: string | undefined): url is string => Boolean(url && /^https:\/\//i.test(url));
+    const refs = (product.images ?? []).filter(usable);
+    const variants = product.variantDetails ?? [];
+    const skuImages = variants.length ? variants.flatMap(variant => {
+      const url = [variant.image,...(variant.images ?? [])].find(usable);
+      return variant.sku?.trim() && url ? [{sku:variant.sku,url}] : [];
+    }) : refs.length && (product.variantCount ?? 1) <= 1 ? [{sku:product.sku,url:refs[0]}] : [];
+    const skus = [...new Set(skuImages.map(item => item.sku))];
+    const references = [...new Set([...refs,...skuImages.map(item => item.url)])];
     if (!references.length) return blocked("原商品未记录参考图；未用其他商品图片替代。");
-    if ((product.variantCount ?? 0) > 1 && !skus.length) return blocked("原商品缺少准确的变体 SKU。");
-    return { ...facts, imagePlan: { references, skus: skus.length ? skus : [product.sku] } };
+    if (!skus.length || skus.length !== skuImages.length || skuImages.length < (product.variantCount ?? variants.length))
+      return blocked("原商品缺少准确的变体 SKU 与图片对应关系。");
+    return { ...facts, imagePlan: { references, skus, skuImages } };
   }
   if (!product.price?.trim() || product.price.includes("待")) return blocked("原商品报价缺失或仍待核实。");
   return { ...facts, moq: product.moq, destinations: product.shipToCountries };
 }
 
-export function buildLocalTaskArtifact(task: LocalTask, batches: readonly DemoCollectionBatch[]): LocalTaskArtifact | undefined {
+export function buildLocalTaskArtifact(task: LocalTask, batches: readonly DemoCollectionBatch[], input?: LocalTaskArtifact): LocalTaskArtifact | undefined {
   const kind = localOutcomeKind(task);
-  if (!kind || !task.selectedProducts?.length) return;
+  if (!kind || !task.selectedProducts?.length || task.previousOutputTaskId && input?.taskId !== task.previousOutputTaskId) return;
   const refs = [...new Map(task.selectedProducts.map(ref => [localProductKey(ref), ref])).values()];
   const previous = task.localArtifact?.taskId === task.id && task.localArtifact.kind === kind && task.localArtifact.demo === true
     ? task.localArtifact.items : [];
@@ -66,7 +76,14 @@ export function buildLocalTaskArtifact(task: LocalTask, batches: readonly DemoCo
     const matches = batches.filter(batch => batch.id === ref.batchId && (!onlyAmazon || batch.source === "Amazon") && (!allowed.size || allowed.has(batch.id)));
     const productMatches = matches.length === 1 ? matches[0].products.filter(product => product.id === ref.productId) : [];
     if (productMatches.length !== 1) return { ...ref, status: "blocked" as const, reason: "指定批次中的原商品不可读取，未使用其他商品替代。" };
-    return outcome(ref, kind, matches[0], productMatches[0]);
+    const next = outcome(ref, kind, matches[0], productMatches[0]);
+    if (next.status === "blocked" || !task.previousOutputTaskId) return next;
+    const sources = input?.items.filter(row => localProductKey(row) === localProductKey(next)) ?? [];
+    const source = sources.length === 1 ? sources[0] : undefined;
+    if (!source || source.status !== "ready" || source.sourceVersion !== next.sourceVersion)
+      return { ...ref, status: "blocked" as const, reason: "所属商品与前序成果的版本不同；需要重新核对原资料，未切换商品或覆盖旧成果。" };
+    const adoptedTitle = localTitleApproved(input!.taskId,source) ? source.titleApproval : source.input?.adoptedTitle;
+    return { ...next, input: { taskId: input!.taskId, sourceVersion: source.sourceVersion, adoptedTitle } };
   });
   return { taskId: task.id, kind, demo: true, items };
 }
@@ -78,7 +95,7 @@ export function localTitleApproved(taskId: string, item: LocalProductOutcome): b
     approval.sourceVersion === item.sourceVersion && approval.value === item.titleDraft.suggested && Boolean(approval.acceptedAt);
 }
 
-export function adoptLocalTitle(task: LocalTask, expected: LocalProductOutcome, batches: readonly DemoCollectionBatch[], at: string): LocalTaskArtifact | undefined {
+export function adoptLocalTitle(task: LocalTask, expected: LocalProductOutcome, batches: readonly DemoCollectionBatch[], at: string, input?: LocalTaskArtifact): LocalTaskArtifact | undefined {
   const artifact = task.localArtifact;
   if (!artifact || artifact.kind !== "title-drafts" || artifact.demo !== true || artifact.taskId !== task.id ||
       expected.status !== "ready" || !expected.titleDraft || !task.selectedProducts?.some(ref => localProductKey(ref) === localProductKey(expected))) return;
@@ -88,7 +105,7 @@ export function adoptLocalTitle(task: LocalTask, expected: LocalProductOutcome, 
       row.sourceVersion !== expected.sourceVersion || row.titleDraft.suggested !== expected.titleDraft.suggested ||
       row.titleDraft.original !== expected.titleDraft.original) return;
   if (localTitleApproved(task.id,row)) return artifact;
-  const [source] = buildLocalTaskArtifact({ ...task, selectedProducts: [expected], localArtifact: undefined }, batches)?.items ?? [];
+  const [source] = buildLocalTaskArtifact({ ...task, selectedProducts: [expected], localArtifact: undefined }, batches, input)?.items ?? [];
   if (!source || source.status !== "ready" || !source.titleDraft || source.sourceVersion !== row.sourceVersion ||
       source.titleDraft.original !== row.titleDraft.original || source.titleDraft.suggested !== row.titleDraft.suggested) return;
   return { ...artifact, items: artifact.items.map(item => item === row ? { ...row,
@@ -104,7 +121,7 @@ export function verifiedLocalTaskArtifact(task: { id: string; localArtifact?: Lo
   if (itemKeys.size !== artifact.items.length || !selectedKeys.size || itemKeys.size !== selectedKeys.size || [...selectedKeys].some(key => !itemKeys.has(key))) return;
   if (!artifact.items.every(item => item.status === "ready" && item.batchId && item.productId && item.sourceVersion && item.sku && item.name &&
       (artifact.kind === "title-drafts" ? Boolean(item.titleDraft?.original && item.titleDraft.suggested && localTitleApproved(task.id,item)) :
-        artifact.kind === "image-plan" ? Boolean(item.imagePlan?.references.length && item.imagePlan.skus.length) :
+        artifact.kind === "image-plan" ? Boolean(item.imagePlan?.references.length && item.imagePlan.skus.length && item.imagePlan.skuImages?.length === item.imagePlan.skus.length) :
         artifact.kind === "product-facts" && Boolean(item.price)))) return;
   return artifact;
 }
@@ -115,7 +132,7 @@ export function localTaskArtifactSummary(artifact: LocalTaskArtifact) {
     ? item.batchId + " / " + item.productId + "｜待处理：" + item.reason
     : item.name + "｜SKU " + item.sku + "｜" + item.batchId + " / " + item.productId + "｜版本 " + item.sourceVersion +
         (item.titleDraft ? "｜原：" + item.titleDraft.original + "｜草稿：" + item.titleDraft.suggested + (localTitleApproved(artifact.taskId,item) ? "｜原型已人工采用（不改商品目录）" : "｜尚待人工采用")
-          : item.imagePlan ? "｜引用图片 " + item.imagePlan.references.length + " 张｜适用 SKU：" + item.imagePlan.skus.join("、")
+          : item.imagePlan ? "｜引用图片 " + item.imagePlan.references.length + " 张｜适用 SKU：" + item.imagePlan.skus.join("、") + (item.input?.adoptedTitle ? "｜沿用已采用标题：" + item.input.adoptedTitle.value : "")
             : "｜报价 " + item.price + "｜起订量 " + (item.moq ?? "待核实") + "｜配送 " + (item.destinations?.join("、") || "待核实"))),
     "未调用模型或平台，也未获得实际刊登回执。"].join("\n");
 }
