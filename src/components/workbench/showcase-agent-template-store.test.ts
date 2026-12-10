@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {beforeEach,describe,expect,it,vi} from "vitest";
+import {readShowcaseAgentModelPreference,saveShowcaseAgentModelPreference} from "./showcase-agent-demo-state";
 import {agentPreviewTemplatesChanged,readAgentPreviewTemplates,writeAgentPreviewTemplates,agentPreviewTemplateKey,serializeAgentTemplateForSharing,SHUOMI_ADAPTATION_TEMPLATE_ID,SHUOMI_ADAPTATION_TEMPLATE_NAME} from "./showcase-agent-template-store";
 
 describe("saved agent templates in the own-product listing selector",()=>{
@@ -62,4 +63,33 @@ it("exports the exact saved template including full image settings without organ
  expect(serialized).not.toContain("org-A");
  expect(serialized).not.toContain("member-1");
  expect(result.config.useConfig.imageTasks[0].prompt).toBe("主体居中");
+});
+
+describe("personal demo agent model preferences",()=>{
+ beforeEach(()=>sessionStorage.clear());
+ it("isolates organization, member and agent and preserves the selected scope",()=>{
+  expect(saveShowcaseAgentModelPreference("org-A","member-1","商品优化智能体","custom")).toBe(true);
+  expect(readShowcaseAgentModelPreference("org-A","member-1","product.content.agent")).toBe("custom");
+  expect(readShowcaseAgentModelPreference("org-B","member-1","商品优化智能体")).toBe("official");
+  expect(readShowcaseAgentModelPreference("org-A","member-2","商品优化智能体")).toBe("official");
+  expect(readShowcaseAgentModelPreference("org-A","member-1","POD刊登智能体")).toBe("official");
+  expect(saveShowcaseAgentModelPreference("org-B","member-1","商品优化智能体","official")).toBe(true);
+  expect(readShowcaseAgentModelPreference("org-A","member-1","商品优化智能体")).toBe("custom");
+  expect(saveShowcaseAgentModelPreference("org-A","member-1","商品优化智能体","official")).toBe(true);
+  expect(readShowcaseAgentModelPreference("org-A","member-1","商品优化智能体")).toBe("official");
+ });
+ it("does not assign ownerless legacy data to any identity",()=>{
+  const legacy=JSON.stringify({"商品优化智能体":"custom"});
+  sessionStorage.setItem("shuomi-demo-agent-models",legacy);
+  expect(readShowcaseAgentModelPreference("SM-ENT-000001","admin","商品优化智能体")).toBe("official");
+  expect(readShowcaseAgentModelPreference("org-B","member-1","商品优化智能体")).toBe("official");
+  expect(sessionStorage.getItem("shuomi-demo-agent-models")).toBe(legacy);
+ });
+ it("reports storage write failure without claiming a saved preference",()=>{
+  const spy=vi.spyOn(Storage.prototype,"setItem").mockImplementation(()=>{throw new Error("storage unavailable")});
+  try{
+   expect(saveShowcaseAgentModelPreference("org-A","member-1","商品优化智能体","custom")).toBe(false);
+   expect(readShowcaseAgentModelPreference("org-A","member-1","商品优化智能体")).toBe("official");
+  }finally{spy.mockRestore()}
+ });
 });
