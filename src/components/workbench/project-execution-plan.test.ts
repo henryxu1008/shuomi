@@ -91,6 +91,19 @@ describe("AI project plan confirmation",()=>{
   expect(result.snapshots).toEqual([]);
   expect(result.missing).toEqual(["未知版本 · V99"]);
  });
+ it.each(["paused","stopped"] as const)("does not start a %s project from another entry point",(lifecycle)=>{
+  store.projects[0].lifecycle=lifecycle;
+  const original={...store.projects[0]};
+  expect(confirmPlannedProject("org","admin","p1").ok).toBe(false);
+  expect(store.tasks).toEqual([]);
+  expect(store.projects[0]).toEqual(original);
+ });
+ it("does not restart a completed historical project that lacks a started flag",()=>{
+  store.projects[0].status="已完成";
+  expect(confirmPlannedProject("org","admin","p1").ok).toBe(false);
+  expect(store.tasks).toEqual([]);
+  expect(store.projects[0].status).toBe("已完成");
+ });
  it("requires an AI plan with explicit steps and refuses archived projects",()=>{
   store.projects[0].stages=[];
   expect(confirmPlannedProject("org","admin","p1").ok).toBe(false);
