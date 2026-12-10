@@ -526,7 +526,8 @@ test("organization overview avoids duplicated member tables and reuses scoped fi
    {id:"topup:TEST-TOPUP",section:"topup",name:"充值 TEST-TOPUP",fields:["模拟钱包","¥100.00","模拟已到账"],status:"模拟已到账",at,description:"演示"},
    {id:"consumption:TEST-SPENT",section:"consumption",name:"购买 TEST-SPENT",fields:["店铺服务","一次购买","¥168.00"],status:"模拟扣款",at,description:"演示"},
    {id:"enterpriseResources:ai",section:"enterpriseResources",name:"AI积分",fields:["企业资源 · 积分","总量 100 / 分配 20","可分配 79"],status:"当前额度",at,description:"已消耗 1 积分"},
-   {id:"metering:TEST-AI",section:"metering",name:"AI积分 TEST-AI",fields:["AI积分","积分","-1"],status:"已计量",at,description:"演示"}
+   {id:"metering:TEST-AI",section:"metering",name:"AI积分 TEST-AI",fields:["AI积分","积分","-1"],status:"已计量",at,description:"演示"},
+   {id:"resourceChanges:TEST-ALLOC",section:"resourceChanges",name:"资源变动 TEST-ALLOC",fields:["AI积分","分配","-20 积分"],status:"已记录",at,description:"",actorId:"admin",targetName:"模拟同事01"}
   ]));
   localStorage.setItem("shuomi:admin-operations-demo-v1:SM-ENT-000001",wrap([{id:"shops:TEST-STORE",section:"shops",name:"店铺 TEST-STORE",fields:["SHEIN","已绑定","服务有效"],status:"服务有效",description:"演示"}]));
  });
@@ -563,6 +564,12 @@ test("organization overview avoids duplicated member tables and reuses scoped fi
  await expect(dialog.locator(".customer-resource-table tbody tr")).toHaveCount(1);
  await expect(dialog.locator(".customer-resource-table tbody tr").first().locator("td").nth(3)).toHaveText("1 积分");
  await expect(dialog).toContainText("TEST-AI");
+ await expect(dialog.getByRole("columnheader",{name:"变动类型",exact:true})).toBeVisible();
+ await expect(dialog.getByRole("row").filter({hasText:"TEST-ALLOC"})).toContainText("模拟同事01");
+ await dialog.locator("#resourceExtra").selectOption("分配");
+ await dialog.locator("#resourceFind").click();
+ await expect(dialog.locator(".customer-movement-table tbody tr")).toHaveCount(1);
+ await expect(dialog.locator(".customer-movement-table tbody tr")).toContainText("TEST-ALLOC");
  await dialog.getByRole("tab",{name:"组织概况",exact:true}).click();
  await dialog.locator("[data-overview-action=members]").click();
  await expect(dialog.getByRole("tab",{name:"组织成员",exact:true})).toHaveAttribute("aria-selected","true");
