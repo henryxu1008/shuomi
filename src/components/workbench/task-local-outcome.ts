@@ -137,3 +137,40 @@ export function localTaskArtifactSummary(artifact: LocalTaskArtifact) {
             : "｜报价 " + item.price + "｜起订量 " + (item.moq ?? "待核实") + "｜配送 " + (item.destinations?.join("、") || "待核实"))),
     "未调用模型或平台，也未获得实际刊登回执。"].join("\n");
 }
+
+// These are the three supported local checks, not a general-purpose executor.
+// Recognize only the exact historical generated plan for compatibility; edited
+// or independently sourced steps require their own evidence.
+const localPlans = {
+  "amazon-title": {
+    current: ["选择并核对原商品资料","整理本地英文标题建议（未调用技能）","核对已人工采用的标题与原版本"],
+    legacy: ["选择已有采集批次和5款商品","引用标题技能生成英文优化草案","核对原标题与优化标题并提交审核"],
+  },
+  "amazon-gallery": {
+    current: ["选择并核对原商品图片","整理本地 SKU 图片策划（未生成图片）","核对原图及 SKU 对应关系"],
+    legacy: ["选择已有商品及原始图片","引用轮播图技能规划主图和附图","检查图片方案并提交确认"],
+  },
+} as const;
+
+export function defaultLocalProductSteps(scenario: string | undefined): string[] | undefined {
+  const plan = scenario === "amazon-title" || scenario === "amazon-gallery" ? localPlans[scenario] : undefined;
+  return plan ? [...plan.current] : undefined;
+}
+
+type LocalStep = {title:string;state:string;sourceRequired?:boolean;sourceKind?:string;sourceId?:string;sourceStoreId?:string};
+export function canApplyLocalArtifactToStep(task: LocalTask & {sourceKind?:string;sourceId?:string;businessPath?:string;executionSteps?:readonly LocalStep[]}): boolean {
+  if (task.sourceKind || task.sourceId || task.businessPath || !localOutcomeKind(task)) return false;
+  const steps = task.executionSteps ?? [];
+  if (!steps.length) return true;
+  const active = steps.find(step => step.state !== "completed");
+  if (!active || active.sourceRequired || active.sourceKind || active.sourceId || active.sourceStoreId) return false;
+  if (steps.length === 1) return true;
+  const plan = task.demoScenario === "amazon-title" || task.demoScenario === "amazon-gallery" ? localPlans[task.demoScenario] : undefined;
+  if (!plan || steps.some(step => step.sourceRequired || step.sourceKind || step.sourceId || step.sourceStoreId)) return false;
+  return [plan.current,plan.legacy].some(titles => titles.length === steps.length && titles.every((title,index) => steps[index].title === title));
+}
+
+export function canAdvanceSavedLocalArtifact(task: Parameters<typeof canApplyLocalArtifactToStep>[0]): boolean {
+  return Boolean(task.executionSteps?.some(step => step.state !== "completed") &&
+    task.localArtifact?.kind === localOutcomeKind(task) && verifiedLocalTaskArtifact(task) && canApplyLocalArtifactToStep(task));
+}
