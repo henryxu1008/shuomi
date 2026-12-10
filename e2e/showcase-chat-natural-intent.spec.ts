@@ -65,6 +65,8 @@ test("project draft exposes a user-correctable store requirement without claimin
 });
 
 test("explicit local product handoff saves the exact typed stages, then launches a scoped plan",async({page})=>{
+ const platformWrites:string[]=[];
+ page.on("request",request=>{if(!["GET","HEAD","OPTIONS"].includes(request.method()))platformWrites.push(request.url());});
  const goal="把合成样品资料、标题和图片策划交接起来";
  await page.goto(chat);
  await page.getByLabel("描述你的业务目标").fill(goal);
@@ -111,4 +113,65 @@ test("explicit local product handoff saves the exact typed stages, then launches
  expect(tasks.map(({projectOutput,previousOutputTaskId,state}:{projectOutput:string;previousOutputTaskId:string;state:string})=>[projectOutput,previousOutputTaskId??null,state])).toEqual([
    ["product-facts",null,"pending"],["title-drafts",started.stages[0].taskId,"pending"],["image-plan",started.stages[1].taskId,"pending"],
  ]);
+
+ // Seed only isolated product inputs. Every project/task ID and result is made by the UI above/below.
+ await page.evaluate(()=>{
+   const createdAt="2026-12-10T17:00:00Z";
+   const product=(id:string,sku:string,name:string)=>({id,sku,name,source:"Amazon",status:"演示数据",price:"$10",
+    originalTitle:"Old "+id,supplyVersion:"e2e-v2",images:["https://example.test/"+id+"-hero.png"],variantCount:2,variantDetails:[
+     {sku:sku+"-S",label:"S",color:"Black",size:"S",image:"https://example.test/"+id+"-s.png"},
+     {sku:sku+"-M",label:"M",color:"Black",size:"M",image:"https://example.test/"+id+"-m.png"},
+    ]});
+   const make=(id:string,p:ReturnType<typeof product>)=>({id,organizationId:"SM-ENT-000001",ownerMemberId:"admin",
+    source:"Amazon",method:"fixture",name:id,createdAt,products:[p],status:"已采集 · 待上传",demo:true});
+   sessionStorage.setItem("shuomi:demo-collection-batches-v1:SM-ENT-000001",JSON.stringify([
+    make("artifact-e2e-first",product("not-chosen","SKU-NOT-CHOSEN","Wrong, first item")),
+    make("artifact-e2e-second",product("chosen","SKU-CHOSEN","Chosen, exact item")),
+   ]));
+ });
+ const [factsId,titleId,imageId] = started.stages.map(({taskId}:{taskId:string})=>taskId);
+ const openTask=async(id:string)=>{
+   await page.goto("/shuomi/#/workbench/ai/tasks?preview=1&taskId="+encodeURIComponent(id));
+   await page.reload();
+   await expect(page.getByRole("dialog",{name:"任务详情"})).toBeVisible();
+ };
+ const storedTask=async(id:string)=>page.evaluate(taskId=>JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")??"[]")
+   .find((item:{id:string})=>item.id===taskId),id);
+ const outcome=page.getByRole("region",{name:"本地商品成果"});
+ const run=outcome.getByRole("button",{name:"核对并生成本地成果",exact:true});
+ await openTask(imageId);
+ await expect(run).toHaveCount(0);
+ await openTask(factsId);
+ await expect(run).toBeDisabled();
+ await outcome.getByRole("checkbox",{name:/Chosen, exact item/}).check();
+ await run.click();
+ await expect.poll(async()=>(await storedTask(factsId)).state).toBe("completed");
+ await expect(outcome.locator("pre")).not.toContainText("SKU-NOT-CHOSEN");
+
+ await openTask(titleId);
+ await expect(outcome.getByText("继续处理前序成果中的 1 款原商品。")).toBeVisible();
+ await run.click();
+ await expect(outcome.getByText(/尚待人工采用/)).toBeVisible();
+ await expect.poll(async()=>(await storedTask(titleId)).state).toBe("pending");
+ await page.reload();
+ await outcome.getByRole("button",{name:"采用本地标题建议 · SKU-CHOSEN",exact:true}).click();
+ await expect.poll(async()=>(await storedTask(titleId)).state).toBe("completed");
+
+ await openTask(imageId);
+ await expect(outcome.getByText("继续处理前序成果中的 1 款原商品。")).toBeVisible();
+ await expect(outcome.getByRole("group",{name:"选择本次商品"})).toHaveCount(0);
+ await run.click();
+ await expect(outcome.locator("pre")).toContainText("沿用已采用标题：Chosen - exact item");
+ await expect.poll(async()=>(await storedTask(imageId)).state).toBe("completed");
+ const facts=(await storedTask(factsId)).localArtifact.items[0];
+ const title=(await storedTask(titleId)).localArtifact.items[0];
+ const image=(await storedTask(imageId)).localArtifact.items[0];
+ for(const item of [facts,title,image])expect(item).toEqual(expect.objectContaining({batchId:"artifact-e2e-second",productId:"chosen",sourceVersion:"e2e-v2"}));
+ expect(title.input).toEqual(expect.objectContaining({taskId:factsId,sourceVersion:"e2e-v2"}));
+ expect(image.input).toEqual(expect.objectContaining({taskId:titleId,sourceVersion:"e2e-v2",adoptedTitle:expect.objectContaining({value:"Chosen - exact item"})}));
+ expect(await snapshot()).toEqual(expect.objectContaining({status:"已完成",progress:100}));
+ await page.goto("/shuomi/"+href); await page.reload();
+ await expect(page.getByRole("dialog",{name:"项目详情"})).toContainText("3/3 项完成");
+ await expect(page.getByLabel("待核实的预期成果")).toHaveCount(0);
+ expect(platformWrites).toEqual([]);
 });
