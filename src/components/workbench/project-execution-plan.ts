@@ -77,6 +77,7 @@ export function freezeLinkedResourceSnapshots(org:string,member:string,links:Non
 export function confirmPlannedProject(org:string,member:string,id:string):{ok:boolean;message:string}{
  const project=readPreviewProjects(org,member).find(p=>p.id===id);
  if(!project||project.status==="已归档")return {ok:false,message:"项目不存在或已经归档"};
+ if(project.status==="已完成"||project.lifecycle==="stopped"||project.lifecycle==="paused")return {ok:false,message:"项目已完成、停止或暂停，不能直接确认启动；请先按项目生命周期处理。"};
  if(project.started)return {ok:false,message:"执行计划已经确认，不能在执行中反复修改"};
  if(project.evaluationRequired||project.evaluationCheckedAt||project.evaluationAwaitingConfirmation){const issues=projectEvaluationIssues(project,[],readChatResourceCatalog(org,member),readDemoStoreBindings(org).filter(store=>member==="admin"||store.ownerMemberId===member),readBusinessSourceRecords(org,member));if(isProjectEvaluating(project,issues))return {ok:false,message:"项目仍在评估中，请在项目详情完成重新评估后再确认执行。"};}
  const stages=project.stages??[];
