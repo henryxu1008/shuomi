@@ -10,7 +10,7 @@ import {meterUsage,formatMeterBytes,readMeter,meterKey,METER_EVENT,GIB,type Mete
  * No raw store data, payloads, contacts, credentials or free-text AI content. */
 export const ADMIN_COMMERCIAL_KEY="shuomi:admin-commercial-demo-v1:SM-ENT-000001";
 export type CommercialSection="grants"|"metering"|"storage"|"topup"|"consumption"|"billing"|"renewal"|"enterpriseResources"|"pricing"|"entitlements"|"cost"|"withdrawal"|"refund"|"settlement"|"payment";
-type Row={id:string;section:CommercialSection;name:string;fields:[string,string,string];status:string;at:string;description:string};
+type Row={id:string;section:CommercialSection;name:string;fields:[string,string,string];status:string;at:string;description:string;balanceAfter?:number;actorId?:string;expiresAt?:string;usedBytes?:number};
 const money=(n:number)=>"¥"+n.toFixed(2);
 const count=(n:number)=>n.toLocaleString("zh-CN");
 const knownTypes=new Set(["店铺服务","token 积分","数据资源","企业存储","账户充值","生态服务","商品采购"]);
@@ -39,7 +39,10 @@ export function buildAdminCommercialProjection(purchases:readonly DemoPurchase[]
   add("entitlements",tariff.id,tariff.name,[tariff.object,tariff.price,tariff.validity],"现行规则","",tariff.validity+"；仅演示。");
  }
  const seed=plansDemoWalletCredit;payment(seed.id,seed.occurredAt,"账户充值",seed.amountCny,seed.amountCny,true);
- for(const p of plansDemoPurchases)payment(p.id,p.at,p.type,p.amountCny,p.quantity,false);
+ let historicBalance=seed.amountCny;
+ const attachBalance=(id:string,balance:number)=>{for(const r of rows)if(["topup","consumption","billing"].includes(r.section)&&r.id===r.section+":"+id)r.balanceAfter=balance};
+ attachBalance(seed.id,historicBalance);
+ for(const p of plansDemoPurchases){payment(p.id,p.at,p.type,p.amountCny,p.quantity,false);historicBalance=Math.round((historicBalance-p.amountCny)*100)/100;attachBalance(p.id,historicBalance);}
  for(const p of purchases){
   if(p.status==="模拟收益转入"&&p.type==="收益转入钱包"&&safeId(p.id)&&validTime(p.at))add("billing",p.id,"收益转入 "+p.id,["收益转入钱包",money(p.amountCny),"已转入钱包"],"模拟成功",p.at,"非外部充值，来源凭证："+p.creditSource?.sourceId);
   else if(p.status==="模拟充值成功"&&p.type==="账户充值")payment(p.id,p.at,p.type,p.amountCny,p.quantity,true);
@@ -47,6 +50,7 @@ export function buildAdminCommercialProjection(purchases:readonly DemoPurchase[]
    const q=p.type==="token 积分"?Math.round(p.quantity*plansDemoRates.aiPointsPerCny):p.type==="数据资源"?Math.round(p.quantity/plansDemoRates.dataCnyPerRow):p.quantity;
    payment(p.id,p.at,p.type,p.amountCny,q,false);
   }
+  if(Number.isFinite(p.balanceAfter))attachBalance(p.id,p.balanceAfter);
  }
  for(const e of meter.events){
   if(!safeId(e.id)||!validTime(e.at)||!Number.isSafeInteger(e.delta))continue;
@@ -54,6 +58,7 @@ export function buildAdminCommercialProjection(purchases:readonly DemoPurchase[]
   const unit=e.kind==="ai"?"积分":e.kind==="data"?"条":"字节";
   const delta=(e.delta>0?"+":"")+count(e.delta);
   add("metering",e.id,kind+" "+e.id,[kind,unit,delta],"已计量",e.at,"来源：客户端已有计量事件，不产生额外扣费。");
+  const row=rows.find(r=>r.id==="metering:"+e.id);if(row&&safeId(e.member))row.actorId=e.member;
  }
  const usage=meterUsage(meter);
  if(Number.isFinite(capacityGiB)&&capacityGiB>=0){
@@ -62,7 +67,8 @@ export function buildAdminCommercialProjection(purchases:readonly DemoPurchase[]
  }
  for(const period of demoStoragePeriods(purchases)){
   if(!safeId(period.id)||!Number.isFinite(period.expiresAt))continue;
-  add("storage",period.id,"扩容 "+period.id,["SM-ENT-000001","GiB",count(period.quantity)],period.active?"有效":"已到期",new Date(period.expiresAt).toISOString(),"扩容到期："+new Date(period.expiresAt).toISOString()+"；到期仅收回容量，保留原文件及历史记录。");
+  add("storage",period.id,"扩容 "+period.id,["SM-ENT-000001","GiB",count(period.quantity)],period.active?"有效":"已到期",new Date(period.startedAt).toISOString(),"扩容到期："+new Date(period.expiresAt).toISOString()+"；到期仅收回容量，保留原文件及历史记录。");
+  const row=rows.find(r=>r.id==="storage:"+period.id);if(row)row.expiresAt=new Date(period.expiresAt).toISOString();
  }
  if(usage.storageBytes>capacityGiB*GIB)add("storage","over-limit","存储超额",["SM-ENT-000001","字节",count(usage.storageBytes-capacityGiB*GIB)],"需处理","","保留文件；不得新增占用，需扩容或主动释放。");
  const gross=demoResourceTotals(purchases,"SM-ENT-000001");
@@ -77,13 +83,14 @@ export function buildAdminCommercialProjection(purchases:readonly DemoPurchase[]
   for(const [id,label,total,allocated,used,unit] of resources){
    const fmt=(v:number)=>unit==="GiB"?v.toFixed(3):count(v);
    add("enterpriseResources",id,label,["企业资源 · "+unit,"总量 "+fmt(total)+" / 分配 "+fmt(allocated),"可分配 "+fmt(Math.max(0,total-allocated-used))],"当前额度","", "指定演示会话汇总：已消耗 "+fmt(used)+" "+unit+"；不是实时生产授权。");
+   const row=rows.find(r=>r.id==="enterpriseResources:"+id);if(row&&id==="storage")row.usedBytes=usage.storageBytes;
   }
  }
  for(const store of stores){
   if(!safeId(store.id))continue;
   for(const event of store.serviceEvents??[]){
    if(!safeId(event.id)||!validTime(event.at)||!["开通","续费"].includes(event.kind))continue;
-   add("renewal",event.id,"店铺 "+store.id+" · "+event.kind,["SHEIN","30 天 / 期","已扣减 1 期"],"已记录",event.at,"消耗已购期数，不产生第二笔钱包扣款。");
+   add("renewal",event.id,"店铺 "+store.id+" · "+event.kind,["SHEIN",event.kind,"已扣减 1 期"],"已记录",event.at,"消耗已购期数，不产生第二笔钱包扣款。");
   }
  }
  add("renewal","summary","店铺服务期数汇总",["SHEIN","已购 "+count(gross.renewalPeriods)+" 期","池内已扣减 "+count(countPoolConsumedStorePeriods(stores))+" 期"],"当前会话","", "当前演示会话有效店铺 "+count(stores.filter(s=>demoStoreServiceActive(s)).length)+" 家；不同标签页的店铺记录可能不同。");
@@ -128,19 +135,22 @@ export function useAdminCustomerSummary(org:string,authorized:boolean){
   const key=ADMIN_CUSTOMER_SUMMARY_PREFIX+org;
   const refresh=()=>{
    try{
-    let wallet:number|null=null,spent:number|null=null,walletStatus:"verified"|"mismatch"|"unavailable"="unavailable";
+    let wallet:number|null=null,spent:number|null=null,topups:number|null=null,credits:number|null=null,issues:string[]=[],expectedBalance:number|null=null,recordedBalance:number|null=null,walletStatus:"verified"|"mismatch"|"unavailable"="unavailable";
     let transactions: {id:string;at:string;type:string;amount:number;kind:"topup"|"consumption"}[]|null=null;
     try{
      const raw=localStorage.getItem(demoPurchaseKey(org)),parsed=raw===null?[]:JSON.parse(raw);
      const purchases=readDemoPurchases(org);
      if(!Array.isArray(parsed)||parsed.length>200||parsed.length!==purchases.length)throw Error("invalid ledger");
      const checked=reconcileDemoPurchases(purchases,org);
+     issues=checked.issues.slice(0,20);expectedBalance=Number.isFinite(checked.expectedBalance)?checked.expectedBalance:null;recordedBalance=Number.isFinite(checked.recordedBalance)?checked.recordedBalance:null;
      const gross=(org==="SM-ENT-000001"?plansDemoFacts.walletSpentCny:0)+purchases.filter(p=>p.status==="模拟购买成功"&&p.type!=="账户充值").reduce((sum,p)=>sum+Math.round(p.amountCny*100)/100,0);
      if(checked.ok&&Number.isFinite(checked.recordedBalance)&&checked.recordedBalance>=0){wallet=checked.recordedBalance;walletStatus="verified"}
      else walletStatus="mismatch";
      // A balance discrepancy does not by itself invalidate individual purchase amounts.
      if((checked.ok||checked.issues.every(x=>x.startsWith("余额不一致：")))&&Number.isFinite(gross)&&gross>=0){
       spent=Math.round(gross*100)/100;
+      topups=Math.round(((org==="SM-ENT-000001"?plansDemoFacts.walletTopUpsCny:0)+purchases.filter(p=>p.type==="账户充值"&&p.status==="模拟充值成功").reduce((n,p)=>n+p.amountCny,0))*100)/100;
+      credits=Math.round(purchases.filter(p=>p.type==="收益转入钱包"&&p.status==="模拟收益转入").reduce((n,p)=>n+p.amountCny,0)*100)/100;
       if(org!=="SM-ENT-000001"&&purchases.every(p=>safeId(p.id)&&validTime(p.at)&&knownTypes.has(p.type)&&Number.isFinite(p.amountCny)&&p.amountCny>0&&["模拟充值成功","模拟购买成功"].includes(p.status)))transactions=purchases.map(p=>({id:p.id,at:p.at,type:p.type,amount:Math.round(p.amountCny*100)/100,kind:p.status==="模拟充值成功"?"topup":"consumption"}));
      }
     }catch{/* invalid ledger is never replaced by a fake zero balance */}
@@ -152,7 +162,7 @@ export function useAdminCustomerSummary(org:string,authorized:boolean){
      const now=Date.now();
      shops=stores.filter(s=>!s.archived&&safeId(s.id)).map(s=>adminStoreDisplay(s,now));
     }catch{/* unknown is not zero */}
-    const payload=JSON.stringify({schema:1,organizationId:org,wallet,spent,walletStatus,shops,...(org!=="SM-ENT-000001"?{transactions}: {})});
+    const payload=JSON.stringify({schema:1,organizationId:org,wallet,spent,walletStatus,shops,topups,credits,issues,expectedBalance,recordedBalance,...(org!=="SM-ENT-000001"?{transactions}: {})});
     const previous=JSON.parse(localStorage.getItem(key)||"null");
     if(previous?.payload!==payload)localStorage.setItem(key,JSON.stringify({updatedAt:new Date().toISOString(),payload}));
    }catch{/* projection never interrupts the client */}
