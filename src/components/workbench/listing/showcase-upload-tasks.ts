@@ -76,8 +76,17 @@ export function readShowcaseUploadTasks(organizationId:string,memberId:string):S
  if(typeof window==="undefined")return [];
  try{
   const k=key(organizationId,memberId);
-  const session=sessionStorage.getItem(k),durable=localStorage.getItem(k);
-  let raw:unknown=JSON.parse(session||durable||"[]");
+  const session=sessionStorage.getItem(k);
+  // A denied or exhausted durable store must not hide usable session records.
+  let durable:string|null=null;
+  try{durable=localStorage.getItem(k)}catch{/* Session-only browser. */}
+  const parse=(value:string|null):unknown[]|null=>{
+   if(value===null)return null;
+   try{const decoded:unknown=JSON.parse(value);return Array.isArray(decoded)?decoded:null}catch{return null}
+  };
+  const sessionRecords=parse(session),durableRecords=parse(durable);
+  // A corrupt session snapshot can be recovered from the last valid durable copy.
+  let raw:unknown=sessionRecords??durableRecords??[];
   const existing=Array.isArray(raw)?raw:[];
   const seed:ShowcaseUploadTask[]=apparelDemoEntries(organizationId,memberId).filter(e=>!existing.some(t=>t?.id===e.taskId)).map(e=>({
    id:e.taskId,organizationId,memberId,source:"采集批次",batchId:apparelDemoBatchId,batchName:apparelDemoBatchName,sourceVersionId:"original",sourceVersionLabel:"原始版本",productIds:["SIM-COLLECT-"+e.product.id],productCount:1,missingCount:0,
@@ -85,7 +94,10 @@ export function readShowcaseUploadTasks(organizationId:string,memberId:string):S
    demoSubmission:{reviewedAt:apparelDemoTime,submittedAt:apparelDemoTime,platform:"SHEIN",site:e.store.region,storeId:e.store.id,storeName:e.store.name,result:"模拟提交成功",externalReceiptId:null,listingStatus:"已上架",publishedAt:apparelDemoTime,simulatedPlatformProductId:e.platformProductId,simulatedReceiptId:e.receiptId}
   }));
   if(seed.length){raw=[...seed,...existing];persistShowcaseUploadTaskRecords(organizationId,memberId,raw as ShowcaseUploadTask[]);}
-  if(!session&&durable)sessionStorage.setItem(k,durable);
+  else if(sessionRecords===null&&durableRecords!==null){
+   // Do not overwrite a newly seeded ledger with its pre-seed durable snapshot.
+   try{sessionStorage.setItem(k,JSON.stringify(durableRecords))}catch{/* Read remains available. */}
+  }
   return Array.isArray(raw)?raw.filter((value):value is ShowcaseUploadTask=>Boolean(value&&typeof value==="object"&&"id"in value&&"organizationId"in value&&value.organizationId===organizationId&&"memberId"in value&&value.memberId===memberId&&"productIds"in value&&Array.isArray(value.productIds)&&"status"in value)).map(task=>{
    const data=task.demoProduct;
    // Upgrade previous multi-variant sessions without resetting the original status or review fields.
