@@ -671,7 +671,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const projectLinks=resolveSelectedLinks(matchingNames);
   const projectPlan=buildProjectPlan(planningText);
   const summaryPlanName=modeIndex===2?(projectName.trim()||projectPlan.goal||planningText):modeIndex===1?(scheduledName.trim()||planningText.split(/[，。；\\n]/)[0]):(taskTitle.trim()||planningText.split(/[，。；\\n]/)[0]);
-  const editableProjectSteps=projectSteps??projectPlan.stages;
+  const editableProjectSteps:readonly PreviewChatProjectStep[]=projectSteps??projectPlan.stages;
   const projectCheckFingerprint=JSON.stringify({goal:planningText,name:projectName,stages:editableProjectSteps,resources:selectedResources,stores:selectedStores,storeScope:projectStoreScope});
   const checkProjectPlan=()=>{
     const issues:string[]=[];
