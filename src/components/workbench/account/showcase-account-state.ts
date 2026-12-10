@@ -193,19 +193,19 @@ function validReferralPortfolio(v:unknown):v is ReferralPortfolio{
  &&Array.isArray((v as ReferralPortfolio).withdrawals)&&typeof (v as ReferralPortfolio).payoutAccount==="string"
  &&typeof (v as ReferralPortfolio).referralCode==="string";
 }
-export function readMemberReferralPortfolio(memberId:string,organizationId:string=tenant.id):ReferralPortfolio{
+export function readMemberReferralPortfolio(memberId:string,organizationId:string=tenant.id,readOnly=false):ReferralPortfolio{
  const initial=initialMemberReferralPortfolio(memberId,organizationId);
  try{
   const key=referralStorageKey(organizationId,memberId);
   const raw=localStorage.getItem(key);
-  if(raw){const saved=JSON.parse(raw);return validReferralPortfolio(saved)?saved:initial;}
+  if(raw){const saved=JSON.parse(raw);if(validReferralPortfolio(saved))return saved;if(readOnly)throw Error("推广成员账本无效");return initial;}
   // Import legacy member-only data once into the PRIMARY organization, never into another organization.
   if(organizationId===tenant.id){const old=localStorage.getItem(LEGACY_REFERRAL_PREFIX+memberId);
    if(old){const saved=JSON.parse(old);if(validReferralPortfolio(saved)){
-    localStorage.setItem(key,JSON.stringify(saved));return saved;
+    if(!readOnly)localStorage.setItem(key,JSON.stringify(saved));return saved;
    }} }
   return initial;
- }catch{return initial}
+ }catch(e){if(readOnly)throw e;return initial}
 }
 export function writeMemberReferralPortfolio(memberId:string,portfolio:ReferralPortfolio,organizationId:string=tenant.id):boolean{
  if(!validReferralPortfolio(portfolio))return false;
@@ -261,7 +261,7 @@ function seedAdminWithdrawals(state:SuiteState):SuiteState{
 }
 export const initialSuite:SuiteState=seedAdminWithdrawals(initialSuiteBase);
 const valid=(value:unknown):value is SuiteState=>!!value&&typeof value==="object"&&Array.isArray((value as SuiteState).members)&&Array.isArray((value as SuiteState).audit)&&Array.isArray((value as SuiteState).roles)&&Array.isArray((value as SuiteState).referrals)&&Array.isArray((value as SuiteState).withdrawals);
-function readSuiteBase():SuiteState{resetLegacyAccountDemoOnce();try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(valid(v)){
+function readSuiteBase(readOnly=false):SuiteState{if(!readOnly)resetLegacyAccountDemoOnce();try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(valid(v)){
   const obsolete=new Set<string>(retiredSampleRoles);
   const roles=["管理员",subaccountRole,...(Array.isArray(v.roles)?v.roles:[]).filter((role:string)=>role!=="管理员"&&role!==subaccountRole&&!obsolete.has(role))];
   const allowedRoles=new Set(roles);
@@ -281,11 +281,12 @@ function readSuiteBase():SuiteState{resetLegacyAccountDemoOnce();try{const v=JSO
   const referralIds=new Set(originalReferrals.map(item=>item.id));
   const referrals=[...originalReferrals,...demoReferralEarnings.filter(item=>!referralIds.has(item.id))];
   return seedAdminWithdrawals({...structuredClone(initialSuiteBase),...v,roles,rolePermissions,members,referredCustomers,trackedVisits,referrals,allocations:{...(v.allocations||{})},storeAllocations:{...(v.storeAllocations||{})},pointAllocations:{...(v.pointAllocations||{})},dataAllocations:{...(v.dataAllocations||{})}});
- }}catch{}return structuredClone(initialSuite)}
+ }}catch(e){if(readOnly)throw e}return structuredClone(initialSuite)}
 /** The wallet credit is the single monetary commit. Reconstruct the exact
  * debit from the same durable receipt, including after reload or failed UI writes. */
-export function readSuite():SuiteState{
- let state=readSuiteBase();
+export function readSuite(readOnly=false):SuiteState{
+ if(readOnly){const raw=localStorage.getItem(KEY);if(raw!==null&&!valid(JSON.parse(raw)))throw Error("成员及推广原始账本无效")}
+ let state=readSuiteBase(readOnly);
  for(const credit of [...demoWalletCredits(tenant.id,"referral")].reverse()){
   const id=credit.id;if(state.withdrawals.some(w=>w.id===id))continue;
   let remaining=Math.round(credit.amountCny*100);

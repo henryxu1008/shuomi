@@ -501,6 +501,23 @@ test("organization referral tab uses member-scoped source records and read-only 
   await expect(dialog.locator(".customer-referral-table")).toHaveCount(0);
  }finally{await admin.close()}
 });
+test("primary referral can read the original local demo source without a client tab",async({page})=>{
+ await page.goto("/shuomi/admin/#customers/companies");
+ await page.evaluate(()=>localStorage.removeItem("shuomi:admin-referral-summary-v1:SM-ENT-000001"));
+ const exported=await page.evaluate(async()=>{const path="/shuomi/assets/admin-read-model.js";const m=await import(path);return [typeof m.readPrimaryReferralProjection,typeof m.inspectWallet]});
+ expect(exported).toEqual(["function","function"]);
+ await page.locator("[data-customer-org=SM-ENT-000001]").click();
+ const dialog=page.locator("#dialog");
+ await dialog.getByRole("tab",{name:"推广与收益",exact:true}).click();
+ await expect(dialog.getByRole("columnheader",{name:"推广人",exact:true})).toBeVisible();
+ await expect(dialog.locator(".customer-referral-table tbody tr")).toHaveCount(10);
+ await dialog.getByRole("button",{name:"收益明细",exact:true}).click();
+ await expect(dialog.getByRole("columnheader",{name:"佣金比例",exact:true})).toBeVisible();
+ await dialog.locator("#referralExtra").selectOption("SIM-COLLEAGUE-01");
+ await dialog.locator("#referralFind").click();
+ await expect(dialog.locator(".customer-referral-table tbody tr")).toHaveCount(6);
+ await expect(dialog.locator(".customer-referral-table tbody")).not.toContainText("林晨");
+});
 test("organization overview avoids duplicated member tables and reuses scoped finance, resource and shop details",async({page})=>{
  await page.goto("/shuomi/admin/#customers/companies");
  await page.evaluate(()=>{
@@ -511,7 +528,8 @@ test("organization overview avoids duplicated member tables and reuses scoped fi
    {id:"topup:TEST-TOPUP",section:"topup",name:"充值 TEST-TOPUP",fields:["模拟钱包","¥100.00","模拟已到账"],status:"模拟已到账",at,description:"演示"},
    {id:"consumption:TEST-SPENT",section:"consumption",name:"购买 TEST-SPENT",fields:["店铺服务","一次购买","¥168.00"],status:"模拟扣款",at,description:"演示"},
    {id:"enterpriseResources:ai",section:"enterpriseResources",name:"AI积分",fields:["企业资源 · 积分","总量 100 / 分配 20","可分配 79"],status:"当前额度",at,description:"已消耗 1 积分"},
-   {id:"metering:TEST-AI",section:"metering",name:"AI积分 TEST-AI",fields:["AI积分","积分","-1"],status:"已计量",at,description:"演示"}
+   {id:"metering:TEST-AI",section:"metering",name:"AI积分 TEST-AI",fields:["AI积分","积分","-1"],status:"已计量",at,description:"演示"},
+   {id:"resourceChanges:TEST-ALLOC",section:"resourceChanges",name:"资源变动 TEST-ALLOC",fields:["AI积分","分配","-20 积分"],status:"已记录",at,description:"",actorId:"admin",targetName:"模拟同事01"}
   ]));
   localStorage.setItem("shuomi:admin-operations-demo-v1:SM-ENT-000001",wrap([{id:"shops:TEST-STORE",section:"shops",name:"店铺 TEST-STORE",fields:["SHEIN","已绑定","服务有效"],status:"服务有效",description:"演示"}]));
  });
@@ -528,9 +546,9 @@ test("organization overview avoids duplicated member tables and reuses scoped fi
  await dialog.locator("[data-overview-action=wallet]").click();
  await expect(dialog.getByRole("tab",{name:"钱包与账单",exact:true})).toHaveAttribute("aria-selected","true");
  await expect(dialog.getByRole("columnheader",{name:"交易金额",exact:true})).toBeVisible();
- await expect(dialog.getByRole("columnheader",{name:"交易时间",exact:true})).toBeVisible();
- await expect(dialog.getByRole("row").filter({hasText:"TEST-TOPUP"}).locator("td").nth(2)).toHaveText("¥100.00");
- await expect(dialog.getByRole("row").filter({hasText:"TEST-SPENT"}).locator("td").nth(2)).toHaveText("¥168.00");
+ await expect(dialog.getByRole("columnheader",{name:"交易时间（北京时间）",exact:true})).toBeVisible();
+ await expect(dialog.getByRole("row").filter({hasText:"TEST-TOPUP"}).locator("td").nth(3)).toHaveText("+¥100.00");
+ await expect(dialog.getByRole("row").filter({hasText:"TEST-SPENT"}).locator("td").nth(3)).toHaveText("-¥168.00");
  await expect(dialog).toContainText("TEST-TOPUP");
  await expect(dialog).toContainText("TEST-SPENT");
  await dialog.getByRole("button",{name:"充值记录",exact:true}).click();
@@ -548,6 +566,12 @@ test("organization overview avoids duplicated member tables and reuses scoped fi
  await expect(dialog.locator(".customer-resource-table tbody tr")).toHaveCount(1);
  await expect(dialog.locator(".customer-resource-table tbody tr").first().locator("td").nth(3)).toHaveText("1 积分");
  await expect(dialog).toContainText("TEST-AI");
+ await expect(dialog.getByRole("columnheader",{name:"变动类型",exact:true})).toBeVisible();
+ await expect(dialog.getByRole("row").filter({hasText:"TEST-ALLOC"})).toContainText("模拟同事01");
+ await dialog.locator("#resourceExtra").selectOption("分配");
+ await dialog.locator("#resourceFind").click();
+ await expect(dialog.locator(".customer-movement-table tbody tr")).toHaveCount(1);
+ await expect(dialog.locator(".customer-movement-table tbody tr")).toContainText("TEST-ALLOC");
  await dialog.getByRole("tab",{name:"组织概况",exact:true}).click();
  await dialog.locator("[data-overview-action=members]").click();
  await expect(dialog.getByRole("tab",{name:"组织成员",exact:true})).toHaveAttribute("aria-selected","true");

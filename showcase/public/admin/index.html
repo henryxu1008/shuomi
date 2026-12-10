@@ -139,6 +139,18 @@ body.light{--nav-hover:#7367f00b;--nav-text:#5d5b73;--nav-accent:#6253d8;--nav-l
 #dialogFoot .customer-shop-pagination .customer-pages{gap:8px;flex-shrink:0}
 #dialogFoot .customer-shop-pagination button{padding:6px 12px;white-space:nowrap;line-height:1.5}
 .customer-shop-page-number{font-variant-numeric:tabular-nums;white-space:nowrap}
+.customer-detail-search{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+#dialog .customer-detail-search input,#dialog .customer-detail-search select,#dialog .customer-detail-search button{width:auto;min-width:0;margin:0;height:36px}
+#dialog .customer-detail-search input[type=search]{flex:0 1 260px;max-width:100%}
+#dialog .customer-detail-search input[type=date]{width:142px}
+.customer-detail-ledger table{table-layout:auto!important;min-width:850px!important}
+.customer-detail-ledger td,.customer-detail-ledger th{width:auto!important;max-width:none!important;white-space:normal;overflow-wrap:anywhere;padding:9px 10px}
+.customer-detail-ledger td.customer-event-date{white-space:nowrap;font-variant-numeric:tabular-nums;font-size:12px}
+.customer-detail-ledger th{font-size:12px}
+.customer-credit{color:var(--green)}.customer-debit{color:var(--red)}
+.customer-ledger-warning{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--yellow);font-size:13px}
+.customer-ledger-warning span{flex:1;min-width:180px}
+
 @media(max-width:540px){#dialog:has(.customer-shop-pagination) .dialogfoot{flex-wrap:wrap;gap:8px;padding-inline:12px}#dialogFoot .customer-shop-pagination{flex-basis:100%;margin-right:0;gap:6px;font-size:11px}#dialogFoot .customer-shop-pagination .customer-pages{gap:4px}#dialogFoot .customer-shop-pagination button{font-size:11px;padding:5px 6px}}
 
 
@@ -304,7 +316,7 @@ function syncReviewBridge(){seedDemoOrgReview();const incoming=[];try{for(let i=
 // Older V3 seed records were labeled published without a released snapshot. Retain their content, but require explicit first publication.
 for(const r of state.records){if(sections.find(t=>t[0]===r.section)?.[2]==="publish"&&r.status==="已发布"&&!releaseEntry(r))r.status="草稿";}
 
-const commercialKey="shuomi:admin-commercial-demo-v1:SM-ENT-000001",commercialSections=new Set(["grants","metering","storage","topup","consumption","billing","renewal","enterpriseResources","pricing","entitlements","cost","withdrawal","refund","settlement","payment"]);
+const commercialKey="shuomi:admin-commercial-demo-v1:SM-ENT-000001",commercialSections=new Set(["grants","metering","storage","topup","consumption","billing","renewal","enterpriseResources","pricing","entitlements","cost","withdrawal","refund","settlement","payment","resourceChanges"]);
 let commercialUpdated="";
 function syncCommercialProjection(){
  state.records=state.records.filter(r=>!r.commercialProjection&&!commercialSections.has(r.section));commercialUpdated="";
@@ -315,7 +327,7 @@ function syncCommercialProjection(){
   const seen=new Set(),rows=[];
   for(const r of data.rows){
    if(!r||!commercialSections.has(r.section)||typeof r.id!=="string"||r.id.length>200||seen.has(r.id)||typeof r.name!=="string"||typeof r.status!=="string"||!Array.isArray(r.fields)||r.fields.length!==3||r.fields.some(x=>typeof x!=="string")||typeof r.at!=="string"||typeof r.description!=="string")continue;
-   seen.add(r.id);rows.push({id:"commercial:"+r.id,section:r.section,name:r.name.slice(0,200),fields:r.fields.map(x=>x.slice(0,200)),status:r.status.slice(0,40),description:r.description.slice(0,400),version:1,updated:r.at||envelope.updatedAt,eventAt:r.at,commercialProjection:true});
+   seen.add(r.id);rows.push({id:"commercial:"+r.id,section:r.section,name:r.name.slice(0,200),fields:r.fields.map(x=>x.slice(0,200)),status:r.status.slice(0,40),description:r.description.slice(0,400),version:1,updated:r.at||envelope.updatedAt,eventAt:r.at,commercialProjection:true,balanceAfter:typeof r.balanceAfter==="number"&&Number.isFinite(r.balanceAfter)?r.balanceAfter:null,actorId:typeof r.actorId==="string"&&/^[A-Za-z0-9:_-]{1,160}$/.test(r.actorId)?r.actorId:"",expiresAt:typeof r.expiresAt==="string"&&Number.isFinite(Date.parse(r.expiresAt))?r.expiresAt:"",usedBytes:Number.isSafeInteger(r.usedBytes)&&r.usedBytes>=0?r.usedBytes:null,targetName:typeof r.targetName==="string"?r.targetName.slice(0,160):""});
   }
   commercialUpdated=envelope.updatedAt;state.records=[...rows,...state.records];
  }catch{/* invalid or missing source is shown as unavailable, not fake zero */}
@@ -490,7 +502,7 @@ function drawCustomerDirectory(){
  const amount=n=>typeof n==="number"&&Number.isFinite(n)?"¥"+n.toFixed(2):"—";
  const walletIssue=state.records.find(r=>r.section==="cost"&&r.id==="commercial:cost:wallet-reconcile"&&r.commercialProjection&&r.status==="对账异常");
  const orgWallet=o=>summary(o)?summary(o).walletStatus==="mismatch"?"待核对":amount(summary(o).wallet):primary(o)&&commercialUpdated?walletIssue?"待核对":money(wallet):"—";
- const orgSpent=o=>summary(o)?amount(summary(o).spent):primary(o)&&commercialUpdated&&wallet?money(spent):"—";
+ const orgSpent=o=>summary(o)?amount(summary(o).spent):primary(o)&&commercialUpdated&&!walletIssue?money(spent):"—";
  const shopRows=o=>{
   const s=summary(o);
   const operationShops=primary(o)&&operationsUpdated?shops.map(r=>r.storeSummary||{id:r.id.slice("operations:shops:".length),platform:r.fields[0],status:r.status}):null;
@@ -559,47 +571,77 @@ function drawCustomerDirectory(){
   if(!r)return null;
   const total=/^总量 ([0-9,.]+) \/ 分配 ([0-9,.]+)$/.exec(r.fields[1]),available=/^可分配 ([0-9,.]+)$/.exec(r.fields[2]),unit=/^企业资源 · (期|积分|条|GiB)$/.exec(r.fields[0]);
   const used=/(?:^|[：:；;\s])已消耗 ([0-9,.]+) (期|积分|条|GiB)(?:[；;。\s]|$)/.exec(r.description||"");
-  return total&&available&&unit?{total:total[1]+" "+unit[1],allocated:total[2]+" "+unit[1],used:used&&used[2]===unit[1]?used[1]+" "+unit[1]:"—",available:available[1]+" "+unit[1]}:null;
+  return total&&available&&unit?{total:total[1]+" "+unit[1],allocated:total[2]+" "+unit[1],used:unit[1]==="GiB"&&r.usedBytes!==null&&r.usedBytes!==undefined?formatCustomerBytes(r.usedBytes):used&&used[2]===unit[1]?used[1]+" "+unit[1]:"—",available:available[1]+" "+unit[1]}:null;
  };
+ const formatCustomerBytes=n=>n>=1024**3?(n/1024**3).toFixed(3)+" GiB":n>=1024**2?(n/1024**2).toFixed(2)+" MiB":n>=1024?(n/1024).toFixed(2)+" KiB":n+" B";
+ const recordTime=v=>{
+  if(!v)return null;const t=typeof v==="number"?v:Date.parse(v.includes("T")?v:v.replace(" ","T")+":00+08:00");
+  return Number.isFinite(t)&&Math.abs(t)<=8640000000000000?t:null;
+ };
+ const beijing=v=>{const t=recordTime(v);return t===null?"—":new Date(t+8*3600000).toISOString().replace("T"," ").slice(0,16)};
+ const dateMatches=(v,from,to)=>{if(!from&&!to)return true;const day=beijing(v).slice(0,10);return day!=="—"&&(!from||day>=from)&&(!to||day<=to)};
  const orgTabs=[["overview","组织概况"],["members","组织成员"],["shops","绑定店铺"],["finance","钱包与账单"],["resources","资源与权益"],["referral","推广与收益"]];
- const newOrgView=()=>({shopFilter:"all",shopSearch:"",shopPage:1,financeFilter:"all",financePage:1,resourceFilter:"all",resourcePage:1,referralFilter:"customers",referralPage:1});
+ const newOrgView=()=>({shopFilter:"all",shopSearch:"",shopPage:1,financeFilter:"all",financePage:1,resourceFilter:"all",resourcePage:1,referralFilter:"customers",referralPage:1,financeSearch:"",financeFrom:"",financeTo:"",resourceSearch:"",resourceFrom:"",resourceTo:"",resourceKind:"all",referralSearch:"",referralFrom:"",referralTo:"",referralMember:"all"});
+ const pagerMarkup=(key,page,pages,total)=>'<div class="customer-shop-pagination" id="customerInlinePagination" aria-label="记录分页"><span>共 '+total+' 条 · 每页 10 条</span><div class="customer-pages"><button type="button" data-inline-page="'+key+'" data-delta="-1" '+(page===1?"disabled":"")+'>上一页</button><span class="customer-shop-page-number">'+page+' / '+pages+'</span><button type="button" data-inline-page="'+key+'" data-delta="1" '+(page===pages?"disabled":"")+'>下一页</button></div></div>';
  const inlineRecords=(rows,view,pageKey,empty)=>{
-  if(!rows.length){view[pageKey]=1;return '<p class="empty">'+esc(empty)+'</p>'}
   const pages=Math.max(1,Math.ceil(rows.length/10));view[pageKey]=Math.max(1,Math.min(view[pageKey],pages));
-  const finance=pageKey==="financePage",eventDate=r=>r.eventAt&&Number.isFinite(Date.parse(r.eventAt))?new Date(r.eventAt).toISOString().replace("T"," ").slice(0,16)+" UTC":"—";
+  const finance=pageKey==="financePage";
   const body=rows.slice((view[pageKey]-1)*10,view[pageKey]*10).map(r=>{
-   const name='<span class="customer-name">'+esc(r.name)+'</span>'+(r.description?'<small class="customer-id">'+esc(r.description)+'</small>':"");
-   if(finance){const type=r.section==="topup"?"充值":r.section==="consumption"?r.fields[0]:"收益转入",amount=r.section==="consumption"?r.fields[2]:r.fields[1];return '<tr><td>'+name+'</td><td>'+esc(type)+'</td><td>'+esc(amount)+'</td><td>'+esc(r.status)+'</td><td>'+esc(eventDate(r))+'</td></tr>'}
-   const info=r.fields.filter(x=>x!==customerPrimaryId).join(" · ");
-   return '<tr><td>'+name+'</td><td>'+esc(info)+'</td><td>'+esc(r.status)+'</td><td>'+esc(eventDate(r))+'</td></tr>';
+   const id=r.id.replace(/^(commercial:|customer:[^:]+:)/,"").replace(/^(topup|consumption|billing|metering|renewal|storage|grants|resourceChanges):/,""),actor=d.users.find(u=>u.id===r.actorId)?.name||"—";
+   if(finance){
+    const type=r.section==="topup"?"钱包充值":r.section==="consumption"?(r.fields[0]==="token 积分"?"AI积分":r.fields[0]==="数据资源"?"数据额度":r.fields[0]):"收益转入";
+    const out=r.section==="consumption",v=out?r.fields[2]:r.fields[1];
+    return '<tr><td>'+esc(id)+'</td><td>'+esc(type)+'</td><td>'+ (out?"支出":"收入")+'</td><td class="'+(out?"customer-debit":"customer-credit")+'">'+esc((out?"-":"+")+v)+'</td><td>'+esc(amount(r.balanceAfter))+'</td><td>'+esc(r.status)+'</td><td class="customer-event-date">'+esc(beijing(r.eventAt))+'</td></tr>';
+   }
+   const x=resourceRecord(r);
+   return '<tr><td>'+esc(id)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.kind)+'</td><td>'+esc(x.delta)+'</td><td>'+esc(actor)+'</td><td>'+esc(r.targetName||"—")+'</td><td>'+esc(r.status)+'</td><td class="customer-event-date">'+esc(beijing(r.eventAt))+'</td><td class="customer-event-date">'+esc(beijing(r.expiresAt))+'</td></tr>';
   }).join("");
-  return '<div class="customer-overview-records '+(finance?"customer-billing-table":"")+'"><table><thead><tr>'+ (finance?["账单记录","交易类型","交易金额","状态","交易时间"]:["记录及说明","业务信息","状态","发生时间"]).map(x=>'<th scope="col">'+x+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table></div><div class="foot customer-footer"><span>共 '+rows.length+' 条 · 每页 10 条</span>'+(pages>1?'<div class="customer-pages"><button type="button" data-inline-page="'+pageKey+'" data-delta="-1" aria-label="上一页" '+(view[pageKey]===1?"disabled":"")+'>‹</button><span>'+view[pageKey]+' / '+pages+'</span><button type="button" data-inline-page="'+pageKey+'" data-delta="1" aria-label="下一页" '+(view[pageKey]===pages?"disabled":"")+'>›</button></div>':"")+'</div>';
+  const headers=finance?["交易编号","交易类型","收支方向","交易金额","交易后余额","交易状态","交易时间（北京时间）"]:["记录编号","资源类型","变动类型","变动数量","操作人员","涉及成员","状态","发生时间（北京时间）","到期时间"];
+  return '<div class="customer-overview-records customer-detail-ledger '+(finance?"customer-billing-table":"customer-movement-table")+'"><table><thead><tr>'+headers.map(x=>'<th scope="col">'+x+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table></div>'+(body?"":'<p class="empty">'+esc(empty)+'</p>')+pagerMarkup(pageKey,view[pageKey],pages,rows.length);
  };
+ const resourceRecord=r=>{
+  if(r.section==="resourceChanges")return {type:r.fields[0],kind:r.fields[1],delta:r.fields[2]};
+  if(r.section==="metering"){
+   const delta=r.fields[2],kind=r.fields[0],storage=kind==="存储";
+   const bytes=Number(delta.replace(/,/g,""));
+   return {type:storage?"存储空间":kind==="数据交付"?"数据额度":kind,kind:storage?(bytes<0?"释放":"占用"):"使用",delta:storage&&Number.isFinite(bytes)?(bytes<0?"-":"+")+formatCustomerBytes(Math.abs(bytes)):delta+" "+r.fields[1]};
+  }
+  if(r.section==="renewal")return {type:"店铺续费期数",kind:["开通","续费"].includes(r.fields[1])?r.fields[1]:"使用",delta:"-1 期"};
+  if(r.section==="storage")return {type:"存储空间",kind:"扩容",delta:"+"+r.fields[2]+" GiB"};
+  const type=r.fields[0]==="token 积分"?"AI积分":r.fields[0]==="数据资源"?"数据额度":r.fields[0]==="店铺服务"?"店铺续费期数":r.fields[0]==="企业存储"?"存储空间":r.fields[0];
+  return {type,kind:"购买",delta:"+"+r.fields[1]};
+ };
+ const detailSearch=(key,view,options=[],selected="")=>'<div class="customer-detail-search" data-detail-search="'+key+'">'+(options.length?'<select id="'+key+'Extra" aria-label="'+(key==="resource"?"变动类型":"推广人员")+'">'+options.map(([value,label])=>'<option value="'+esc(value)+'" '+(selected===value?"selected":"")+'>'+esc(label)+'</option>').join("")+'</select>':"")+'<input type="search" id="'+key+'Search" placeholder="'+(key==="finance"?"搜索交易编号":key==="resource"?"搜索记录编号、操作人员":"搜索推广记录")+'" aria-label="搜索记录" value="'+esc(view[key+"Search"])+'"><input type="date" id="'+key+'From" aria-label="开始日期" value="'+esc(view[key+"From"])+'"><span class="muted">至</span><input type="date" id="'+key+'To" aria-label="结束日期" value="'+esc(view[key+"To"])+'"><button type="button" id="'+key+'Find">确定</button></div>';
  const inlineFilters=(kind,options,selected)=>'<div class="customer-inline-filters" role="group" aria-label="'+(kind==="finance"?"账单类型":kind==="referral"?"推广记录类型":"资源类型")+'">'+options.map(([key,label])=>'<button type="button" data-inline-filter="'+kind+'" data-filter-value="'+key+'" aria-pressed="'+(selected===key)+'" class="'+(selected===key?"selected":"")+'">'+label+'</button>').join("")+'</div>';
  function referralPanel(o,view){
   let members=null;
   try{
    const env=JSON.parse(localStorage.getItem("shuomi:admin-referral-summary-v1:"+o.id)||"null");
-   if(!env||typeof env.payload!=="string"||env.payload.length>2000000||!Number.isFinite(Date.parse(env.updatedAt)))throw Error("missing");
-   const p=JSON.parse(env.payload),allowed=new Set(memberRows(o.id).filter(m=>m.status!=="邀请中").map(m=>m.userId));
+   if(!view.referralSource&&(!env||typeof env.payload!=="string"||env.payload.length>2000000||!Number.isFinite(Date.parse(env.updatedAt))))throw Error("missing");
+   const p=view.referralSource||JSON.parse(env.payload),allowed=new Set(memberRows(o.id).filter(m=>m.status!=="邀请中").map(m=>m.userId));
    const idOk=v=>typeof v==="string"&&/^[A-Za-z0-9:_-]{1,180}$/.test(v),timeOk=v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<=8640000000000000,amountOk=v=>Number.isSafeInteger(v)&&v>=0,labelOk=v=>typeof v==="string"&&v.length<=160;
    const validRows=(rows,check)=>Array.isArray(rows)&&rows.length<=500&&rows.every(x=>x&&idOk(x.id)&&timeOk(x.at)&&check(x))&&new Set(rows.map(x=>x.id)).size===rows.length;
    if(p.schema!==1||p.organizationId!==o.id||!Array.isArray(p.members)||p.members.length!==allowed.size||new Set(p.members.map(m=>m?.memberId)).size!==p.members.length||!p.members.every(m=>m&&allowed.has(m.memberId)&&validRows(m.customers,x=>labelOk(x.name)&&amountOk(x.paid)&&amountOk(x.commission))&&validRows(m.earnings,x=>labelOk(x.referred)&&(x.orderId===""||idOk(x.orderId))&&amountOk(x.amount)&&["已结算","已提现"].includes(x.status))&&validRows(m.withdrawals,x=>amountOk(x.amount)&&["企业钱包","收款账户"].includes(x.method)&&["模拟审核通过","已转入钱包","提现中","已驳回"].includes(x.status))))throw Error("invalid");
    members=p.members;
   }catch{}
-  if(!members)return '<p class="muted">暂无完整的本组织推广快照，请由本组织管理员打开客户端同步。不会读取其他组织的推广收益。</p>';
+  if(!members){
+   view.referralNeedsSource=true;
+   const metrics=["推广客户","累计收益","可提现收益","累计提现"].map(label=>'<div class="customer-overview-card"><span class="muted">'+label+'</span><strong>—</strong></div>').join("");
+   return '<div class="customer-overview-grid">'+metrics+'</div><p class="muted" role="status">'+esc(view.referralError|| (o.id===customerPrimaryId?"正在核对本组织原始推广记录。":"暂无完整的本组织推广快照，不读取其他组织收益。"))+'</p>'+inlineFilters("referral",[["customers","推广客户"],["earnings","收益明细"],["withdrawals","提现记录"]],view.referralFilter);
+  }
+  view.referralNeedsSource=false;
   const customerRows=members.flatMap(m=>m.customers.map(x=>({...x,memberId:m.memberId}))),earningRows=members.flatMap(m=>m.earnings.map(x=>({...x,memberId:m.memberId}))),withdrawalRows=members.flatMap(m=>m.withdrawals.map(x=>({...x,memberId:m.memberId})));
   const total=earningRows.reduce((n,x)=>n+x.amount,0),available=members.reduce((n,m)=>n+Math.max(0,m.earnings.filter(x=>x.status==="已结算").reduce((s,x)=>s+x.amount,0)-m.withdrawals.filter(x=>x.status==="提现中").reduce((s,x)=>s+x.amount,0)),0),withdrawn=withdrawalRows.filter(x=>["模拟审核通过","已转入钱包"].includes(x.status)).reduce((n,x)=>n+x.amount,0);
-  const fmt=n=>Number.isSafeInteger(n)?amount(n/100):"待核对",date=x=>new Date(x.at).toISOString().replace("T"," ").slice(0,16)+" UTC",promoter=x=>d.users.find(u=>u.id===x.memberId)?.name||x.memberId;
+  const fmt=n=>Number.isSafeInteger(n)?amount(n/100):"—",date=x=>beijing(x.at),promoter=x=>d.users.find(u=>u.id===x.memberId)?.name||x.memberId;
   const metrics=[["推广客户",customerRows.length+" 人次"],["累计收益",fmt(total)],["可提现收益",fmt(available)],["累计提现",fmt(withdrawn)]].map(([label,v])=>'<div class="customer-overview-card"><span class="muted">'+label+'</span><strong>'+esc(v)+'</strong></div>').join("");
-  const kind=view.referralFilter,rows=(kind==="earnings"?earningRows:kind==="withdrawals"?withdrawalRows:customerRows).slice().sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id));
+  const kind=view.referralFilter,rows=(kind==="earnings"?earningRows:kind==="withdrawals"?withdrawalRows:customerRows).filter(x=>(view.referralMember==="all"||view.referralMember===x.memberId)&&[x.id,x.name||"",x.referred||"",x.orderId||"",promoter(x)].join(" ").toLowerCase().includes(view.referralSearch.toLowerCase())&&dateMatches(x.at,view.referralFrom,view.referralTo)).sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id));
   const pages=Math.max(1,Math.ceil(rows.length/10));view.referralPage=Math.max(1,Math.min(view.referralPage,pages));
-  const headers=kind==="earnings"?["推广人","收益编号","推广客户","关联订单","收益金额","收益状态","产生时间"]:kind==="withdrawals"?["推广人","提现编号","提现方式","提现金额","提现状态","申请时间"]:["推广人","客户名称","客户编号","注册时间","有效消费","产生收益"];
+  const headers=kind==="earnings"?["推广人","收益编号","推广客户","关联订单","订单金额","佣金比例","收益金额","收益状态","产生时间（北京时间）"]:kind==="withdrawals"?["推广人","提现编号","提现方式","提现金额","提现状态","申请时间（北京时间）"]:["推广人","客户名称","客户编号","注册时间（北京时间）","有效消费","产生收益"];
   const body=rows.slice((view.referralPage-1)*10,view.referralPage*10).map(x=>{
-   const values=kind==="earnings"?[promoter(x),x.id,x.referred,x.orderId||"—",fmt(x.amount),x.status,date(x)]:kind==="withdrawals"?[promoter(x),x.id,x.method,fmt(x.amount),x.status,date(x)]:[promoter(x),x.name,x.id,date(x),fmt(x.paid),fmt(x.commission)];
+   const values=kind==="earnings"?[promoter(x),x.id,x.referred,x.orderId||"—",fmt(x.paid),typeof x.rate==="number"&&Number.isFinite(x.rate)?(x.rate*100).toFixed(2).replace(/\.00$/,"")+"%":"—",fmt(x.amount),x.status,date(x)]:kind==="withdrawals"?[promoter(x),x.id,x.method,fmt(x.amount),x.status,date(x)]:[promoter(x),x.name,x.id,date(x),fmt(x.paid),fmt(x.commission)];
    return '<tr>'+values.map((v,i)=>'<td data-label="'+headers[i]+'">'+esc(v)+'</td>').join("")+'</tr>';
   }).join("");
-  return '<div class="customer-overview-grid">'+metrics+'</div><p class="muted">按成员汇总的推广收益，不计入组织钱包余额；累计提现含已转入钱包。推广客户按成员推广记录计数。</p>'+inlineFilters("referral",[["customers","推广客户"],["earnings","收益明细"],["withdrawals","提现记录"]],kind)+(body?'<div class="customer-relation-table customer-referral-table"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table></div>':'<p class="empty">暂无本组织对应记录</p>')+'<div class="customer-shop-pagination" id="customerReferralPagination" aria-label="推广记录分页"><span>共 '+rows.length+' 条 · 每页 10 条</span><div class="customer-pages"><button type="button" data-inline-page="referralPage" data-delta="-1" '+(view.referralPage===1?"disabled":"")+'>上一页</button><span class="customer-shop-page-number">'+view.referralPage+' / '+pages+'</span><button type="button" data-inline-page="referralPage" data-delta="1" '+(view.referralPage===pages?"disabled":"")+'>下一页</button></div></div>';
+  return '<div class="customer-overview-grid">'+metrics+'</div><p class="muted">按成员汇总的推广收益，不计入组织钱包余额；累计提现含已转入钱包。推广客户按成员推广记录计数。</p>'+inlineFilters("referral",[["customers","推广客户"],["earnings","收益明细"],["withdrawals","提现记录"]],kind)+detailSearch("referral",view,[["all","全部推广人"],...members.map(m=>[m.memberId,d.users.find(u=>u.id===m.memberId)?.name||m.memberId])],view.referralMember)+(body?'<div class="customer-relation-table customer-referral-table"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table></div>':'<p class="empty">暂无本组织对应记录</p>')+'<div class="customer-shop-pagination" id="customerReferralPagination" aria-label="推广记录分页"><span>共 '+rows.length+' 条 · 每页 10 条</span><div class="customer-pages"><button type="button" data-inline-page="referralPage" data-delta="-1" '+(view.referralPage===1?"disabled":"")+'>上一页</button><span class="customer-shop-page-number">'+view.referralPage+' / '+pages+'</span><button type="button" data-inline-page="referralPage" data-delta="1" '+(view.referralPage===pages?"disabled":"")+'>下一页</button></div></div>';
  }
  const valueClass=v=>v==="待核对"?" customer-overview-warning":"";
  const trimGiB=v=>v?.replace(/(\d+)\.0+ GiB$/,"$1 GiB").replace(/(\d+\.\d*?[1-9])0+ GiB$/,"$1 GiB")||"—";
@@ -618,12 +660,23 @@ function drawCustomerDirectory(){
   else if(tab==="shops")panel=storePanel(o,view);
   else if(tab==="referral")panel=referralPanel(o,view);
   else if(tab==="finance"){
-   const financeRows=records.filter(r=>r.section==="topup"||r.section==="consumption"||r.section==="billing"&&r.fields[0]==="收益转入钱包").filter(r=>view.financeFilter==="all"||view.financeFilter==="topup"&&r.section==="topup"||view.financeFilter==="spent"&&r.section==="consumption"||view.financeFilter==="credit"&&r.section==="billing").sort((a,b)=>String(b.updated).localeCompare(String(a.updated)));
-   panel='<div class="customer-overview-grid customer-finance-summary">'+card("wallet","钱包余额",orgWallet(o),false)+card("spent","累计消费",orgSpent(o),false)+'</div><p class="muted">账本状态：'+esc(orgWallet(o)==="待核对"?"对账异常，需核对原账本":orgWallet(o)==="—"?"暂无有效快照":"已对账（演示）")+'</p><h3>账单明细</h3>'+inlineFilters("finance",[["all","全部记录"],["topup","充值记录"],["spent","消费记录"],["credit","收益转入"]],view.financeFilter)+inlineRecords(financeRows,view,"financePage","暂无本组织对应的明细记录，不读取其他组织账本。");
+   const allFinance=records.filter(r=>r.section==="topup"||r.section==="consumption"||r.section==="billing"&&r.fields[0]==="收益转入钱包");
+   const financeRows=allFinance.filter(r=>(view.financeFilter==="all"||view.financeFilter==="topup"&&r.section==="topup"||view.financeFilter==="spent"&&r.section==="consumption"||view.financeFilter==="credit"&&r.section==="billing")&&r.id.toLowerCase().includes(view.financeSearch.toLowerCase())&&dateMatches(r.eventAt,view.financeFrom,view.financeTo)).sort((a,b)=>(recordTime(b.eventAt)??0)-(recordTime(a.eventAt)??0));
+   const snap=summary(o),sumType=key=>allFinance.filter(r=>r.section===key).reduce((sum,r)=>sum+Number((r.fields[1]||"").replace("¥","")),0);
+   const safeSnapshot=key=>snap&&typeof snap[key]==="number"&&Number.isFinite(snap[key])&&snap[key]>=0?amount(snap[key]):!snap&&allFinance.length&&!walletIssue?amount(sumType(key==="topups"?"topup":"billing")):"—";
+   const issue=orgWallet(o)==="待核对",diagnostic=view.walletDiagnostic;
+   const notice=issue?'<div class="customer-ledger-warning" role="status"><strong>账本待核对</strong><span>'+esc(diagnostic?diagnostic:typeof snap?.expectedBalance==="number"&&typeof snap?.recordedBalance==="number"?"应有余额 "+amount(snap.expectedBalance)+" · 账面余额 "+amount(snap.recordedBalance)+(Array.isArray(snap.issues)&&snap.issues.length?" · "+snap.issues.slice(0,3).join("；"):""):walletIssue?.description||"需核对原账本，暂不确认余额")+'</span><button type="button" id="customerWalletInspect">核对原账本</button></div>':"";
+   panel='<div class="customer-overview-grid">'+card("wallet","钱包余额",orgWallet(o),false)+card("topups","累计充值",safeSnapshot("topups"),false)+card("spent","累计消费",orgSpent(o),false)+card("credits","收益转入",safeSnapshot("credits"),false)+'</div>'+notice+'<h3>账单明细</h3>'+inlineFilters("finance",[["all","全部记录"],["topup","充值记录"],["spent","消费记录"],["credit","收益转入"]],view.financeFilter)+detailSearch("finance",view)+inlineRecords(financeRows,view,"financePage","暂无符合条件的账单记录。");
   }else{
    const tableRows=resources.filter(r=>r.value).map(({label,value:v,row})=>'<tr><td>'+esc(label)+'</td><td>'+esc(trimGiB(v?.total))+'</td><td>'+esc(trimGiB(v?.allocated))+'</td><td>'+esc(trimGiB(v?.used))+'</td><td>'+esc(trimGiB(v?.available))+'</td></tr>').join("");
-   const useRows=records.filter(r=>(view.resourceFilter==="all"||view.resourceFilter==="store")&&r.section==="renewal"&&r.id!=="commercial:renewal:summary"||(view.resourceFilter==="all"||view.resourceFilter==="ai")&&r.section==="metering"&&r.fields[0]==="AI积分"||(view.resourceFilter==="all"||view.resourceFilter==="data")&&r.section==="metering"&&r.fields[0]==="数据交付"||(view.resourceFilter==="all"||view.resourceFilter==="storage")&&(r.section==="storage"&&!["commercial:storage:capacity","commercial:storage:used"].includes(r.id)||r.section==="metering"&&r.fields[0]==="存储"));
-   panel=(tableRows?'<div class="customer-overview-records customer-resource-table"><table><thead><tr><th>资源类型</th><th>资源总量</th><th>已分配</th><th>已使用</th><th>可分配额度</th></tr></thead><tbody>'+tableRows+'</tbody></table></div>':'<p class="muted">'+resourceNotice+'</p>')+'<h3>资源使用记录</h3>'+inlineFilters("resource",[["all","全部"],...resourceSpecs],view.resourceFilter)+inlineRecords(useRows,view,"resourcePage","暂无本组织对应的使用记录。");
+   const useRows=records.filter(r=>{
+    if(r.section==="renewal"&&r.id!=="commercial:renewal:summary")return true;
+    if(r.section==="metering"||r.section==="resourceChanges")return true;
+    if(r.section==="storage")return !!r.expiresAt||/^扩容 /.test(r.name);
+    return r.section==="grants"&&r.fields[0]!=="企业存储";
+   }).filter(r=>{const x=resourceRecord(r),typeKey={"店铺续费期数":"store","AI积分":"ai","数据额度":"data","存储空间":"storage"}[x.type];return (view.resourceFilter==="all"||view.resourceFilter===typeKey)&&(view.resourceKind==="all"||view.resourceKind===x.kind)&&[r.id,r.targetName||"",d.users.find(u=>u.id===r.actorId)?.name||""].join(" ").toLowerCase().includes(view.resourceSearch.toLowerCase())&&dateMatches(r.eventAt,view.resourceFrom,view.resourceTo)}).sort((a,b)=>(recordTime(b.eventAt)??0)-(recordTime(a.eventAt)??0));
+   panel=(tableRows?'<div class="customer-overview-records customer-resource-table"><table><thead><tr><th>资源类型</th><th>资源总量</th><th title="成员尚未使用的已分配资源；存储为已预留额度">已分配（剩余）</th><th>已使用</th><th>可分配额度</th></tr></thead><tbody>'+tableRows+'</tbody></table></div>':'<p class="muted">'+resourceNotice+'</p>')+'<h3>资源变动记录</h3>'+inlineFilters("resource",[["all","全部"],...resourceSpecs],view.resourceFilter)+detailSearch("resource",view,[["all","全部变动"],...["购买","分配","收回","使用","开通","续费","扩容","占用","释放"].map(x=>[x,x])],view.resourceKind)+inlineRecords(useRows,view,"resourcePage","暂无本组织对应的变动记录。");
+
   }
   const body='<section class="customer-org-overview customer-org-tabbed"><div class="customer-overview-header"><div><h3>'+esc(o.name)+'</h3><p class="customer-relation-subtitle">'+esc(subtitle)+'</p></div></div><div class="customer-overview-meta"><span><small>管理员</small><strong>'+esc(manager(o))+'</strong></span></div><div class="tabs customer-org-tabs" role="tablist" aria-label="组织详情分类">'+orgTabs.map(([key,label])=>'<button type="button" role="tab" id="org-tab-'+key+'" aria-controls="customerOrgPanel" aria-selected="'+(tab===key)+'" tabindex="'+(tab===key?0:-1)+'" class="tab '+(tab===key?"active":"")+'" data-org-tab="'+key+'">'+label+'</button>').join("")+'</div><section class="customer-org-panel" id="customerOrgPanel" role="tabpanel" aria-labelledby="org-tab-'+tab+'">'+panel+'</section></section>';
   const restore=()=>showOrg(id,back,tab,view),switchTo=t=>showOrg(id,back,t,view);
@@ -633,7 +686,12 @@ function drawCustomerDirectory(){
   $("dialogBody").querySelectorAll("[data-overview-resource]").forEach(b=>b.onclick=()=>{view.resourceFilter=b.dataset.overviewResource;view.resourcePage=1;switchTo("resources")});
   $("dialogBody").querySelectorAll("[data-inline-filter]").forEach(b=>b.onclick=()=>{const key=b.dataset.inlineFilter;view[key+"Filter"]=b.dataset.filterValue;view[key+"Page"]=1;restore()});
   $("dialogBody").querySelectorAll("[data-inline-page]").forEach(b=>b.onclick=()=>{view[b.dataset.inlinePage]+=Number(b.dataset.delta);restore()});
+  const inlinePager=$("customerInlinePagination");if(inlinePager)$("dialogFoot").prepend(inlinePager);
+  $("dialogFoot").querySelectorAll("[data-inline-page]").forEach(b=>b.onclick=()=>{view[b.dataset.inlinePage]+=Number(b.dataset.delta);restore()});
+  for(const key of ["finance","resource","referral"]){const find=$(key+"Find");if(!find)continue;find.onclick=()=>{const from=$(key+"From").value,to=$(key+"To").value;if(from&&to&&from>to){notify("开始日期不能晚于结束日期");return}view[key+"From"]=from;view[key+"To"]=to;view[key+"Search"]=$(key+"Search").value.trim();if($(key+"Extra"))view[key==="resource"?"resourceKind":"referralMember"]=$(key+"Extra").value;view[key+"Page"]=1;restore()};$(key+"Search").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();find.click()}}}
+  if($("customerWalletInspect"))$("customerWalletInspect").onclick=async()=>{const button=$("customerWalletInspect");button.disabled=true;try{const source=await import("../assets/admin-read-model.js"),result=source.inspectWallet(id);if(!button.isConnected)return;view.walletDiagnostic=result?"原账本应有余额 "+amount(result.expectedBalance)+" · 账面余额 "+amount(result.recordedBalance)+" · "+(result.ok?"当前原账本一致，旧快照待更新":result.issues.slice(0,5).join("；")):"暂无本组织原账本";restore()}catch(e){if(button.isConnected){view.walletDiagnostic=e.message||"原账本读取失败";restore()}}};
   if(tab==="referral"&&$("customerReferralPagination"))$("dialogFoot").prepend($("customerReferralPagination"));
+  if(tab==="referral"&&view.referralNeedsSource&&id===customerPrimaryId&&!view.referralAttempted){view.referralAttempted=true;const currentPanel=$("customerOrgPanel");import("../assets/admin-read-model.js").then(source=>{if(!currentPanel.isConnected)return;view.referralSource=source.readPrimaryReferralProjection();view.referralError="原始推广记录与当前成员范围不一致，需核对。";restore()}).catch(e=>{if(currentPanel.isConnected){view.referralError="推广记录读取异常："+(e.message||"来源不可用");restore()}})}
   if(tab==="shops"&&$("customerShopFind")){
    const pager=$("customerShopPagination");if(pager)$("dialogFoot").prepend(pager);
    $("dialogBody").querySelectorAll("[data-shop-filter]").forEach(b=>b.onclick=()=>{view.shopFilter=b.dataset.shopFilter;view.shopPage=1;restore()});
