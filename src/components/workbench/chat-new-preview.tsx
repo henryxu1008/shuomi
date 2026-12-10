@@ -7,6 +7,7 @@ import {ChatReferencePicker} from "./chat-reference-picker";
 import {cleanResourceHeading,resourceSectionRole} from "./resource-reader-format";
 import {readChatResourceCatalog,loadChatDeliveredDatasets,chatResourceToken,findChatResource,chatResourceName,normalizeChatResources,chatResourceLinks} from "./chat-resource-catalog";
 import {buildProjectPlan} from "./showcase-project-plan";
+import {isLocalProductHandoffPlan,localProductHandoffName,localProductHandoffSteps,stageOutputFields,type PreviewChatProjectStep} from "./showcase-chat-product-handoff";
 import {confirmPlannedProject,suggestStageResourceIds,freezeLinkedResourceSnapshots} from "./project-execution-plan";
 import {editableProjectTasks,lockedProjectTask,validateProjectRevision,confirmStartedProjectRevision} from "./project-plan-revision";
 import {ShowcaseChatNavigation} from "./showcase-chat-navigation";
@@ -313,6 +314,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const planningText=planningGoal||draft;
   const [planningSourceMessageId,setPlanningSourceMessageId]=useState<number|undefined>(resumed?.planningSourceMessageId);
   const [naturalIntentPlan,setNaturalIntentPlan]=useState(Boolean(resumed?.naturalIntentPlan));
+  const [productHandoffPlan,setProductHandoffPlan]=useState(Boolean(resumed?.productHandoffPlan||projectEntry.project?.template===localProductHandoffName));
   const [projectStoreScope,setProjectStoreScope]=useState<"none"|"required"|undefined>(resumed?.projectStoreScope??(projectEntry.project as {storeScope?:"none"|"required"}|undefined)?.storeScope);
   const [taskTitle,setTaskTitle]=useState(resumed?.taskTitle??"");
   const [scheduledName,setScheduledName]=useState("");
@@ -324,7 +326,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [projectNameEditing,setProjectNameEditing]=useState(false);
   const [projectPlanCheck,setProjectPlanCheck]=useState<{fingerprint:string;issues:string[];suggestion:string|null}|null>(null);
  const lockedOriginalTasks=projectEntry.mode==="plan"&&projectEntry.project?.started?editableProjectTasks(readShowcaseTaskCenterTasks(organizationId,memberId),projectEntry.project.id):[];
-  const [projectSteps,setProjectSteps]=useState<{title:string;detail:string;period:string}[]|null>(()=>["plan","copy","rerun"].includes(projectEntry.mode??"")&&projectEntry.project?(projectEntry.project.started?readShowcaseTaskCenterTasks(organizationId,memberId).filter(task=>task.projectId===projectEntry.project!.id&&task.state!=="scheduled").map(task=>({title:task.name,detail:task.description,period:"按顺序"})):(projectEntry.project.stages??[]).map(stage=>({title:stage.title,detail:stage.detail,period:"按顺序"}))):resumed?.projectSteps??null);
+  const [projectSteps,setProjectSteps]=useState<PreviewChatProjectStep[]|null>(()=>["plan","copy","rerun"].includes(projectEntry.mode??"")&&projectEntry.project?(projectEntry.project.started?readShowcaseTaskCenterTasks(organizationId,memberId).filter(task=>task.projectId===projectEntry.project!.id&&task.state!=="scheduled").map(task=>({title:task.name,detail:task.description,period:"按顺序",...stageOutputFields({output:(task as {projectOutput?:unknown}).projectOutput,expectedOutcome:(task as {expectedOutcome?:unknown}).expectedOutcome})})):(projectEntry.project.stages??[]).map(stage=>({title:stage.title,detail:stage.detail,period:"按顺序",...stageOutputFields(stage)}))):resumed?.projectSteps??null);
   const [taskProjectChoice,setTaskProjectChoice]=useState(projectEntry.project?.id||"");
   const [taskStepOverrides,setTaskStepOverrides]=useState<Record<number,string[]>>({});
   const [taskEditingResourceStep,setTaskEditingResourceStep]=useState<number|null>(null);
@@ -391,11 +393,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const jobMessages=messages.filter(message=>message.jobId&&message.jobStatus!=="ready"&&message.jobStatus!=="failed"&&message.jobStatus!=="blocked");
   useEffect(()=>{try{
     if(chatSourceEntry&&!chatSourceEntry.snapshot&&!messages.length)return;
-    const snapshot={id:conversationId,resourceEdit,messages:messages.slice(-100),chatActive,projectId:linkedProjectId||undefined,stores:selectedStores,resources:selectedResources,modeIndex,draft,planningGoal,planningSourceMessageId,naturalIntentPlan,projectStoreScope,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday};
+    const snapshot={id:conversationId,resourceEdit,messages:messages.slice(-100),chatActive,projectId:linkedProjectId||undefined,stores:selectedStores,resources:selectedResources,modeIndex,draft,planningGoal,planningSourceMessageId,naturalIntentPlan,projectStoreScope,productHandoffPlan,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday};
     localStorage.setItem(storageKey,JSON.stringify(snapshot));
     const first=messages.find(m=>m.role==="user");
     if(first)recordChatHistory(organizationId,memberId,conversationId,snapshot,first.text.split("\n")[0].slice(0,60),messages.filter(m=>m.role==="user").at(-1)?.text.slice(0,160)||first.text.slice(0,160));
-  }catch{/* Browser storage may be disabled. */}},[chatSourceEntry,storageKey,conversationId,resourceEdit,messages,chatActive,linkedProjectId,selectedStores,selectedResources,organizationId,memberId,modeIndex,draft,planningGoal,planningSourceMessageId,naturalIntentPlan,projectStoreScope,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday]);
+  }catch{/* Browser storage may be disabled. */}},[chatSourceEntry,storageKey,conversationId,resourceEdit,messages,chatActive,linkedProjectId,selectedStores,selectedResources,organizationId,memberId,modeIndex,draft,planningGoal,planningSourceMessageId,naturalIntentPlan,projectStoreScope,productHandoffPlan,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday]);
   // Initialize the first demo only through the explicit Chat action, never on route entry.
   // This preserves task/report/knowledge entry modes and the cleared workspace.
   // A configured service owns the work, and is polled by job id. Closing the dialog
@@ -471,7 +473,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
 
   const choosePrompt = (prompt: string) => {
     if(resourceEdit){onAction("请在输入区描述对已引用资源的修改要求。");document.getElementById("chat-new-prompt")?.focus();return;}
-    setDraft(prompt);setProjectSteps(null);setTaskTitle("");setTaskSteps([]);setConfirmation(false);setProjectResourceExcluded([]);setShowExistingProject(false);
+    setDraft(prompt);setProductHandoffPlan(false);setProjectSteps(null);setTaskTitle("");setTaskSteps([]);setConfirmation(false);setProjectResourceExcluded([]);setShowExistingProject(false);
     if(modeIndex===1){
       const clock=prompt.match(/\b([01]\d|2[0-3]):[0-5]\d\b/)?.[0];if(clock)setScheduleTime(clock);
       if(prompt.includes("每天"))setScheduleFrequency("daily");
@@ -734,7 +736,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");
     if(original)void requestOutcome(index,original.text);
   };
-  const startNewConversation = () => { if(chatSourceEntry){const [path]=window.location.hash.split("?");window.history.replaceState(null,"",window.location.pathname+window.location.search+path);}setResourceEdit(null);setResourceEditSaved(false);onAction(""); setChatActive(false); setConversationId(crypto.randomUUID());setMessages([]);setGuideFor(null);setExpandedDraftId(null);setConfirmDetailsOpen(false); setDraft(""); setConfirmation(false); setModeIndex(0);setNaturalIntentPlan(false);setPlanningGoal("");setPlanningSourceMessageId(undefined);setProjectStoreScope(undefined); setSelectedResources([]); setSelectedStores([]); setFiles([]); setLinkedProjectId("");setExistingProjectId("");setProjectName("");setProjectSteps(null);setTaskTitle("");setScheduledName("");setScheduleReview(null);setSummaryNameEditing(false);setTaskSteps([]);setProjectResourceExcluded([]);setShowExistingProject(false);setPrepareProjectResources(false);setProjectResourceDraft(null);setProjectResourceDraftNotice(""); };
+  const startNewConversation = () => { if(chatSourceEntry){const [path]=window.location.hash.split("?");window.history.replaceState(null,"",window.location.pathname+window.location.search+path);}setResourceEdit(null);setResourceEditSaved(false);onAction(""); setChatActive(false); setConversationId(crypto.randomUUID());setMessages([]);setGuideFor(null);setExpandedDraftId(null);setConfirmDetailsOpen(false); setDraft(""); setConfirmation(false); setModeIndex(0);setNaturalIntentPlan(false);setPlanningGoal("");setPlanningSourceMessageId(undefined);setProjectStoreScope(undefined);setProductHandoffPlan(false); setSelectedResources([]); setSelectedStores([]); setFiles([]); setLinkedProjectId("");setExistingProjectId("");setProjectName("");setProjectSteps(null);setTaskTitle("");setScheduledName("");setScheduleReview(null);setSummaryNameEditing(false);setTaskSteps([]);setProjectResourceExcluded([]);setShowExistingProject(false);setPrepareProjectResources(false);setProjectResourceDraft(null);setProjectResourceDraftNotice(""); };
   const openOutcomePreview=(message:PreviewMessage)=>{
     setExpandedDraftId(message.id);
     setKnowledgeDraftError("");
@@ -879,7 +881,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const changeNaturalPlan=(mode:0|2|6,source:PreviewMessage)=>{
     if(mode===0){setConfirmation(false);setNaturalIntentPlan(false);setModeIndex(0);setPlanningGoal("");setPlanningSourceMessageId(undefined);return;}
     if(confirmation&&mode===modeIndex&&planningSourceMessageId===source.id)return;
-    setProjectName("");setProjectStoreScope(mode===2&&modes[2].examples[0][2]===source.text?"none":undefined);
+    setProjectName("");setProductHandoffPlan(false);setProjectStoreScope(mode===2&&modes[2].examples[0][2]===source.text?"none":undefined);
     setTaskTitle("");setTaskSteps([]);setTaskStepOverrides({});setProjectSteps(null);
     showConversationalPlan(mode,source.text,source.id,true);
   };
@@ -907,7 +909,10 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const path=item.createdPlanId?"/workbench/ai/tasks/scheduled":"/workbench/ai/tasks";
     return <div className={styles.projectPlanFooter}><a href={"#"+path+"?preview=1&taskId="+encodeURIComponent(task.id)}>{item.createdPlanId?"查看原定时计划":task.state==="completed"&&hasLocalArtifact?"查看原任务成果":"查看刚创建的任务"}</a></div>;
   };
-  const projectScopeControl=()=>projectEntry.mode!=="rerun"&&!lockedOriginalTasks.length&&<div className={styles.intentActions}><label>是否依赖店铺<select aria-label="项目店铺依赖" value={projectStoreScope??""} onChange={e=>{const scope=e.target.value;setProjectStoreScope(scope==="none"||scope==="required"?scope:undefined);setProjectPlanCheck(null);}}><option value="">待核对</option><option value="none">不需要店铺（例如调研、选品）</option><option value="required">需要授权店铺（例如刊登、经营、履约）</option></select></label>{projectStoreScope==="required"&&!validSelectedStores.length&&<p role="status">后续执行前需关联有权限的店铺；目前可保存草案。</p>}</div>;
+  const projectScopeControl=()=>productHandoffPlan?<p role="status">此本地交接不需要店铺，不调用模型或平台。</p>:projectEntry.mode!=="rerun"&&!lockedOriginalTasks.length&&<div className={styles.intentActions}><label>是否依赖店铺<select aria-label="项目店铺依赖" value={projectStoreScope??""} onChange={e=>{const scope=e.target.value;setProjectStoreScope(scope==="none"||scope==="required"?scope:undefined);setProjectPlanCheck(null);}}><option value="">待核对</option><option value="none">不需要店铺（例如调研、选品）</option><option value="required">需要授权店铺（例如刊登、经营、履约）</option></select></label>{projectStoreScope==="required"&&!validSelectedStores.length&&<p role="status">后续执行前需关联有权限的店铺；目前可保存草案。</p>}</div>;
+  const newProductHandoffControl=()=>!existingProjectId&&!linkedProjectId&&!projectEntry.mode&&!lockedOriginalTasks.length&&<div className={styles.intentActions}>
+    {productHandoffPlan?<><strong>{localProductHandoffName}</strong><p>顺序固定：核对商品资料 → 采用标题 → 整理图片策划。可以调整名称和执行说明；不会发布商品。</p><button type="button" onClick={()=>{setProductHandoffPlan(false);setProjectStoreScope(undefined);setProjectSteps(null);setProjectPlanCheck(null);}}>改用普通项目计划</button></>:<button type="button" onClick={()=>{setProductHandoffPlan(true);setProjectStoreScope("none");setSelectedStores([]);setProjectSteps(localProductHandoffSteps());setProjectPlanCheck(null);}}>商品资料交接（本地演示）</button>}
+  </div>;
   const confirmAction = () => {
     const request = planningText.trim();
     const storeLabel = selectedStores.length ? selectedStores.join("、") : "通用业务";
@@ -950,6 +955,10 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       }catch{onAction("定时任务保存失败，请检查浏览器存储权限");return;}
     }
     if(modeIndex===2){
+      if(productHandoffPlan&&!lockedOriginalTasks.length&&projectEntry.mode!=="rerun"&&(!isLocalProductHandoffPlan(editableProjectSteps)||validSelectedStores.length)){
+        onAction("本地交接需保留三项成果的原顺序且不关联店铺；请恢复步骤或改用普通项目计划。");
+        return;
+      }
       if(existingProjectId){
         const existing=readPreviewProjects(organizationId,memberId).find(project=>project.id===existingProjectId&&project.status!=="已归档");
         if(!existing){onAction("所选项目不存在或已归档，请重新选择");return;}
@@ -963,10 +972,10 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           }
           const candidateLinks=resolveSelectedLinks(matchingNames);
           const links=candidateLinks.length?candidateLinks:existing.links??[];
-          const stages=editableProjectSteps.map(stage=>({title:stage.title,state:"待开始" as const,detail:stage.period+" · "+stage.detail,resourceIds:suggestStageResourceIds({title:stage.title,detail:stage.detail},links)}));
+          const stages=editableProjectSteps.map(stage=>({title:stage.title,state:"待开始" as const,...stageOutputFields(stage),detail:stage.period+" · "+stage.detail,resourceIds:suggestStageResourceIds({title:stage.title,detail:stage.detail},links)}));
           if(!stages.length||stages.some(stage=>!stage.title.trim()||!stage.detail.trim())){onAction("未生成可执行的任务安排，请补充项目目标");return;}
-          savePreviewProject({...existing,...{storeScope:projectStoreScope},evaluationNeeds:projectEvaluationNeeds(projectSuggestedNames,links),stages,links,resources:links.map(link=>link.label),milestone:stages[0].title,
-           status:"待确认",evaluationRequired:true,started:false,duration:projectPlan.duration,expectedOutcomes:projectPlan.outcomes,updated:Date.now()},organizationId,memberId);
+          savePreviewProject({...existing,...{storeScope:productHandoffPlan?"none" as const:projectStoreScope},evaluationNeeds:projectEvaluationNeeds(productHandoffPlan?[]:projectSuggestedNames,links),stages,links,resources:links.map(link=>link.label),milestone:stages[0].title,
+           status:"待确认",evaluationRequired:true,started:false,duration:projectPlan.duration,expectedOutcomes:productHandoffPlan?editableProjectSteps.flatMap(step=>step.expectedOutcome?[step.expectedOutcome]:[]):projectPlan.outcomes,updated:Date.now()},organizationId,memberId);
           setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",createdProjectId:existing.id,text:"已更新项目启动前的AI规划（演示）：共"+stages.length+"个顺序任务，已核对所选资源。请进入项目查看完整步骤，确认后再启动；本操作未执行原业务任务。"}]);
           setLinkedProjectId(existing.id);setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");onAction("项目启动前的AI任务计划已更新");return;
         }
@@ -988,9 +997,9 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           const next=prepareProjectReuse(source,originalTasks,previous,mode,crypto.randomUUID(),Date.now());
           const links=resolveSelectedLinks(matchingNames);
           const chosenLinks=mode==="rerun"?(source.links??[]).filter(link=>link.status==="演示可引用"):links.length?links:(source.links??[]).filter(link=>link.status==="演示可引用");
-          const stages=mode==="rerun"?next.stages??[]:editableProjectSteps.map(step=>({title:step.title.trim(),detail:step.period+" · "+step.detail.trim(),state:"待开始" as const,resourceIds:suggestStageResourceIds({title:step.title,detail:step.detail},chosenLinks)}));
+          const stages=mode==="rerun"?next.stages??[]:editableProjectSteps.map(step=>({title:step.title.trim(),detail:step.period+" · "+step.detail.trim(),state:"待开始" as const,...stageOutputFields(step),resourceIds:suggestStageResourceIds({title:step.title,detail:step.detail},chosenLinks)}));
           const name=mode==="rerun"?next.name:projectName.trim()||next.name;
-          savePreviewProject({...next,...{chatSource,storeScope:projectStoreScope},evaluationRequired:true,evaluationHistory:[],evaluationCheckedAt:undefined,evaluationNeeds:projectEvaluationNeeds(projectSuggestedNames,chosenLinks),name,goal:mode==="rerun"?source.goal:request,scope:mode==="rerun"?source.scope:validSelectedStores.join("、")||source.scope,links:chosenLinks,resources:chosenLinks.map(link=>link.label),stages,milestone:stages[0].title,started:false,updated:Date.now()},organizationId,memberId);
+          savePreviewProject({...next,...{chatSource,storeScope:productHandoffPlan?"none" as const:projectStoreScope},evaluationRequired:true,evaluationHistory:[],evaluationCheckedAt:undefined,evaluationNeeds:projectEvaluationNeeds(projectSuggestedNames,chosenLinks),name,goal:mode==="rerun"?source.goal:request,scope:mode==="rerun"?source.scope:validSelectedStores.join("、")||source.scope,links:chosenLinks,resources:chosenLinks.map(link=>link.label),stages,milestone:stages[0].title,started:false,updated:Date.now()},organizationId,memberId);
           // Both reuse modes create a new record that must be evaluated before launch.
           setLinkedProjectId(next.id);
           setExistingProjectId(next.id);
@@ -1001,7 +1010,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       if(linkedProjectId){onAction("当前会话已经关联项目，请继续描述工作或新建会话。");setConfirmation(false);return;}
       if(!editableProjectSteps.length||editableProjectSteps.some(stage=>!stage.title.trim()||!stage.detail.trim())){onAction("请保留至少一项有效任务并填写任务名称");return;}
       const resolvedProjectName=projectName.trim()||request.replace(/^(?:帮我|请|创建|新建|建立|一个|做一个|加入)+/g,"").trim().slice(0,32)||"新建业务演示项目";
-      try{const links=resolveSelectedLinks(matchingNames);const p=createPreviewProject({name:resolvedProjectName,goal:request,scope:validSelectedStores.join("、"),template:projectEntry.template?.name,templateSnapshot:projectEntry.template,resources:links.map(link=>link.label)},organizationId,memberId);const stages=editableProjectSteps.map(stage=>({title:stage.title,state:"待开始" as const,detail:stage.period+" · "+stage.detail}));savePreviewProject({...p,...{chatSource,storeScope:projectStoreScope},evaluationRequired:true,evaluationNeeds:projectEvaluationNeeds(projectSuggestedNames,links),links,stages,milestone:stages[0]?.title||"待规划",status:"待确认",started:false,duration:projectPlan.duration,expectedOutcomes:projectPlan.outcomes},organizationId,memberId);setLinkedProjectId(p.id);setSelectedResources(old=>[...new Set([...old,p.name,...links.map(link=>link.label)])]);appendSavedPlanReply({createdProjectId:p.id,text:"已创建本地演示项目："+p.name+"。已进入评估中，项目尚未启动。"});setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");return;}catch{onAction("本地项目保存失败，请检查浏览器存储权限");return;}
+      try{const links=resolveSelectedLinks(matchingNames);const p=createPreviewProject({name:resolvedProjectName,goal:request,scope:validSelectedStores.join("、"),template:productHandoffPlan?localProductHandoffName:projectEntry.template?.name,templateSnapshot:productHandoffPlan?undefined:projectEntry.template,resources:links.map(link=>link.label)},organizationId,memberId);const stages=editableProjectSteps.map(stage=>({title:stage.title,state:"待开始" as const,...stageOutputFields(stage),detail:stage.period+" · "+stage.detail}));savePreviewProject({...p,...{chatSource,storeScope:productHandoffPlan?"none" as const:projectStoreScope},evaluationRequired:true,evaluationNeeds:projectEvaluationNeeds(productHandoffPlan?[]:projectSuggestedNames,links),links,stages,milestone:stages[0]?.title||"待规划",status:"待确认",started:false,duration:projectPlan.duration,expectedOutcomes:productHandoffPlan?editableProjectSteps.flatMap(step=>step.expectedOutcome?[step.expectedOutcome]:[]):projectPlan.outcomes},organizationId,memberId);setLinkedProjectId(p.id);setSelectedResources(old=>[...new Set([...old,p.name,...links.map(link=>link.label)])]);appendSavedPlanReply({createdProjectId:p.id,text:"已创建本地演示项目："+p.name+"。已进入评估中，项目尚未启动。"});setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");return;}catch{onAction("本地项目保存失败，请检查浏览器存储权限");return;}
     }
     const replyByMode = [
       "",
@@ -1033,7 +1042,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           </div>
           <p className={styles.conversationPlanGoal}><span className={styles.conversationPlanGoalText}>{planningText}</span></p>
           {naturalPlanCorrection()}
-          {modeIndex===2?projectScopeControl():null}
+          {modeIndex===2?<>{newProductHandoffControl()}{projectScopeControl()}</>:null}
           <ol>{(modeIndex===1?schedulePlannedSteps:modeIndex===2?editableProjectSteps.map(x=>x.title):taskDraftSteps).slice(0,3).map((step,i)=><li key={i}><b>{String(i+1).padStart(2,"0")}</b><span>{step}</span></li>)}</ol>
           {(modeIndex===1?schedulePlannedSteps.length:modeIndex===2?editableProjectSteps.length:taskDraftSteps.length)>3&&<small>另外还有 {(modeIndex===1?schedulePlannedSteps.length:modeIndex===2?editableProjectSteps.length:taskDraftSteps.length)-3} 个步骤，可在完整规划中查看</small>}
           {modeIndex===6&&<p className={styles.conversationPlanNeeds}>{matchedTaskNeeds.some(row=>!row.matched&&!row.storeReady)?matchedTaskNeeds.filter(row=>!row.matched&&!row.storeReady).length+" 项资源待补充":"执行准备已匹配"}</p>}
@@ -1061,7 +1070,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
             </div>
             {projectNameEditing&&<input className={styles.projectGoalCompactInput} aria-label="项目名称" value={projectName} onChange={event=>{setProjectName(event.target.value);setProjectPlanCheck(null)}} placeholder={planningText.split(/[，。；\n]/)[0].slice(0,32)||"输入项目名称"}/>}
             <p>{projectPlan.goal}</p>
-            {naturalPlanCorrection()}{projectScopeControl()}
+            {naturalPlanCorrection()}{newProductHandoffControl()}{projectScopeControl()}
             <div className={styles.projectGoalCompactActions}>
               <span>{projectPlan.duration}</span>
               {projectEntry.mode!=="rerun"&&<button type="button" onClick={checkProjectPlan}>AI 检查优化</button>}

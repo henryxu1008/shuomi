@@ -63,3 +63,52 @@ test("project draft exposes a user-correctable store requirement without claimin
  await page.reload();
  await expect(projectLink).toHaveAttribute("href",href!);
 });
+
+test("explicit local product handoff saves the exact typed stages, then launches a scoped plan",async({page})=>{
+ const goal="把合成样品资料、标题和图片策划交接起来";
+ await page.goto(chat);
+ await page.getByLabel("描述你的业务目标").fill(goal);
+ await page.getByRole("button",{name:"发送消息",exact:true}).click();
+ await page.getByRole("button",{name:"规划多任务项目"}).click();
+ await page.getByRole("button",{name:"商品资料交接（本地演示）",exact:true}).click();
+ await expect(page.getByText("此本地交接不需要店铺，不调用模型或平台。")).toBeVisible();
+ await page.getByRole("button",{name:"查看／调整计划",exact:true}).click();
+ const taskEdit = page.getByRole("listitem").filter({hasText:"核对商品资料"}).getByRole("button",{name:"修改",exact:true});
+ await taskEdit.click();
+ await page.getByRole("textbox",{name:"任务1名称"}).fill("核对自有演示商品资料");
+ await page.getByRole("button",{name:"返回摘要",exact:true}).click();
+ await page.getByRole("button",{name:"确认创建项目",exact:true}).click();
+ const project = page.getByRole("link",{name:"查看项目",exact:true});
+ await expect(project).toBeVisible();
+ const href = (await project.getAttribute("href"))!;
+ const projectId = new URLSearchParams(href.split("?")[1]).get("projectId")!;
+ const snapshot = () => page.evaluate(id=>{
+   const rows=JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")!);
+   return rows.find((row:{id:string})=>row.id===id);
+ },projectId);
+ const saved = await snapshot();
+ expect(saved.started).toBe(false);
+ expect(saved.storeScope).toBe("none");
+ expect(saved.expectedOutcomes).toEqual(["已核对的商品资料","已采用的商品标题","商品轮播图策划"]);
+ expect(saved.stages.map(({output,expectedOutcome,storeScope}:{output:string;expectedOutcome:string;storeScope:string})=>[output,expectedOutcome,storeScope])).toEqual([
+   ["product-facts",saved.expectedOutcomes[0],"none"],["title-drafts",saved.expectedOutcomes[1],"none"],["image-plan",saved.expectedOutcomes[2],"none"],
+ ]);
+ expect(saved.stages[0].title).toBe("核对自有演示商品资料");
+ await page.reload();
+ await expect(project).toHaveAttribute("href",href);
+ expect(await snapshot()).toEqual(saved);
+
+ await project.click();
+ await page.getByRole("button",{name:"重新评估",exact:true}).click();
+ await page.getByRole("button",{name:"确认执行方案",exact:true}).click();
+ const started = await snapshot();
+ expect(started.started).toBe(true);
+ expect(started.stages.map(({taskId}:{taskId:string})=>taskId)).toEqual([1,2,3].map(i=>"project-step:"+projectId+":"+i));
+ const tasks=await page.evaluate(id=>{
+   const rows=JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")!);
+   return rows.filter((row:{projectId?:string})=>row.projectId===id);
+ },projectId);
+ expect(tasks.map(({projectOutput,previousOutputTaskId,state}:{projectOutput:string;previousOutputTaskId:string;state:string})=>[projectOutput,previousOutputTaskId??null,state])).toEqual([
+   ["product-facts",null,"pending"],["title-drafts",started.stages[0].taskId,"pending"],["image-plan",started.stages[1].taskId,"pending"],
+ ]);
+});
