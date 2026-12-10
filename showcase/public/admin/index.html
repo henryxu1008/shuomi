@@ -63,16 +63,28 @@ body.light{--nav-hover:#7367f00b;--nav-text:#5d5b73;--nav-accent:#6253d8;--nav-l
 .customer-relation-table table{width:100%;min-width:0;table-layout:fixed}
 .customer-relation-table th,.customer-relation-table td{white-space:normal;overflow-wrap:anywhere;padding:10px 12px}
 .customer-relation-table th{font-size:12px;font-weight:500}
-.customer-relation-person{display:flex;align-items:center;gap:9px;min-width:0}
-.customer-relation-avatar{display:grid;place-items:center;flex:0 0 32px;height:32px;border-radius:50%;background:var(--soft);color:#aea5ff;font-weight:600}
-.customer-relation-avatar.admin{background:#7367f026}
-.customer-relation-identity{min-width:0;display:grid;gap:3px}
-.customer-relation-identity small{font-size:11px;color:var(--muted);font-weight:400;overflow-wrap:anywhere}
+.customer-relation-table td{font-size:13px;padding:10px 12px}
+.customer-relation-table .customer-relation-link{font-size:13px;line-height:1.4}
+@media(max-width:680px){
+ .customer-relation-table table,.customer-relation-table tbody{display:block;width:100%}
+ .customer-relation-table colgroup{display:none}
+ .customer-relation-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .customer-relation-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:8px;border-bottom:1px solid var(--border)}
+ .customer-relation-table tr:last-child{border-bottom:0}
+ .customer-relation-table td{display:block;min-width:0;border:0;padding:5px 7px}
+ .customer-relation-table td:first-child{grid-column:1/-1}
+ .customer-relation-table td::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;margin-bottom:3px}
+}
+
+
+
+
+
 .customer-relation-link{padding:0;border:0;background:transparent;text-align:left;color:#aea5ff;font-weight:600;overflow-wrap:anywhere}
 .customer-relation-link:hover{text-decoration:underline}
 .customer-relation-name{font-weight:600}
 .customer-relation-role.admin{color:#aea5ff;font-weight:600}
-.light .customer-relation-avatar,.light .customer-relation-link,.light .customer-relation-role.admin{color:#6457d3}
+.light .customer-relation-link,.light .customer-relation-role.admin{color:#6457d3}
 .customer-relation-status{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
 .customer-relation-status::before{content:"";width:7px;height:7px;flex:0 0 7px;background:currentColor;border-radius:50%}
 .customer-relation-status.active{color:var(--green)}
@@ -117,6 +129,19 @@ body.light{--nav-hover:#7367f00b;--nav-text:#5d5b73;--nav-accent:#6253d8;--nav-l
 #dialog:has(.customer-shop-dialog) .dialoghead{padding:14px 20px}
 #dialog:has(.customer-shop-dialog) .dialogfoot{padding:10px 20px}
 .customer-shop-dialog{display:grid;gap:12px;min-width:0}
+#dialog .customer-shop-dialog .customer-shop-filters{display:grid;grid-template-columns:max-content minmax(0,320px) max-content;align-items:center;justify-content:start;gap:8px;margin:0;min-width:0;width:100%}
+#dialog .customer-shop-filters select,#dialog .customer-shop-filters input,#dialog .customer-shop-filters button{width:100%;min-width:0;max-width:100%;margin:0;height:40px}
+#dialog .customer-shop-filters select{max-width:145px}
+#dialog .customer-shop-filters button{white-space:nowrap;padding-inline:14px}
+@media(max-width:540px){#dialog .customer-shop-dialog .customer-shop-filters{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;gap:5px}#dialog .customer-shop-filters select,#dialog .customer-shop-filters input,#dialog .customer-shop-filters button{font-size:12px;padding-inline:6px;height:36px}}
+.customer-shop-table td:first-child{min-width:0}
+#dialogFoot .customer-shop-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:1 1 auto;min-width:0;margin-right:12px;color:var(--muted);font-size:13px}
+#dialogFoot .customer-shop-pagination .customer-pages{gap:8px;flex-shrink:0}
+#dialogFoot .customer-shop-pagination button{padding:6px 12px;white-space:nowrap;line-height:1.5}
+.customer-shop-page-number{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:540px){#dialog:has(.customer-shop-pagination) .dialogfoot{flex-wrap:wrap;gap:8px;padding-inline:12px}#dialogFoot .customer-shop-pagination{flex-basis:100%;margin-right:0;gap:6px;font-size:11px}#dialogFoot .customer-shop-pagination .customer-pages{gap:4px}#dialogFoot .customer-shop-pagination button{font-size:11px;padding:5px 6px}}
+
+
 .customer-shop-metrics{margin:0;gap:10px}
 .customer-shop-metrics .metric{padding:10px 14px}
 .customer-shop-metrics .number{font-size:22px;margin:4px 0}
@@ -161,8 +186,8 @@ body.light{--nav-hover:#7367f00b;--nav-text:#5d5b73;--nav-accent:#6253d8;--nav-l
 .customer-overview-records th,.customer-overview-records td{white-space:normal;overflow-wrap:anywhere;padding:9px}
 .customer-overview-records th:first-child{width:29%}.customer-overview-records th:nth-child(2){width:45%}.customer-overview-records th:last-child{width:12%}
 @media(max-width:650px){.customer-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.customer-overview-header{align-items:flex-start;flex-wrap:wrap}.customer-resource-grid{grid-template-columns:1fr}.customer-overview-meta>span{flex-wrap:wrap}.customer-overview-card>strong{font-size:18px}}
-@media(max-width:800px){.customer-shop-table table{min-width:780px}.customer-shop-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:540px){#dialog:has(.customer-relation-dialog) .dialoghead,#dialog:has(.customer-relation-dialog) .dialogbody,#dialog:has(.customer-relation-table) .dialogfoot{padding-left:12px;padding-right:12px}.customer-relation-avatar{display:none}.customer-relation-table th,.customer-relation-table td{padding:8px 5px;font-size:11px}.customer-relation-link,.customer-relation-status{font-size:12px}.customer-relation-summary{gap:6px 12px}}.nav-backdrop{display:none}
+@media(max-width:800px){.customer-shop-table table{min-width:900px}.customer-shop-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){#dialog:has(.customer-relation-dialog) .dialoghead,#dialog:has(.customer-relation-dialog) .dialogbody,#dialog:has(.customer-relation-table) .dialogfoot{padding-left:12px;padding-right:12px}.customer-relation-table th,.customer-relation-table td{padding:8px 5px;font-size:11px}.customer-relation-link,.customer-relation-status{font-size:12px}.customer-relation-summary{gap:6px 12px}}.nav-backdrop{display:none}
 body.nav-collapsed{--nav-width:76px}body.nav-collapsed .brand{justify-content:center;padding:12px 0;flex-direction:column;gap:6px;min-height:91px}body.nav-collapsed .brand-copy,body.nav-collapsed .nav-label,body.nav-collapsed .nav-chevron,body.nav-collapsed .nav-sub,body.nav-collapsed .group,body.nav-collapsed .nav-person{display:none}
 body.nav-collapsed #nav{padding:6px 10px}body.nav-collapsed .nav{justify-content:center;padding:9px 0;min-height:43px}body.nav-collapsed .nav-section{padding:5px 0}body.nav-collapsed .nav-footer{flex-direction:column;padding:10px 0;gap:6px}body.nav-collapsed .tabs{display:flex}
 @media(max-width:1100px){.main{padding:20px}.top{padding:0 20px}}
@@ -297,6 +322,11 @@ function syncCommercialProjection(){
 }
 const operationsKey="shuomi:admin-operations-demo-v1:SM-ENT-000001",operationsSections=new Set(["projects","tasks","listing","orders","recovery","delivery","calls","shops","toolGrants","agentGrants","serviceOrders"]);
 let operationsUpdated="",operationsSession="";
+function safeOperationsStore(row){
+ const s=row.storeSummary,id=row.id.slice("shops:".length);
+ if(row.section!=="shops"||!s||s.id!==id||s.platform!=="SHEIN"||!["name","region","type","ownerMemberId"].every(k=>typeof s[k]==="string"&&s[k].length<=160)||!["正常","连接异常","待核验"].includes(s.connection)||!["有效","即将到期","已到期","未开通","待核实"].includes(s.service)||s.expiresAt!==null&&(typeof s.expiresAt!=="string"||!Number.isFinite(Date.parse(s.expiresAt)))||typeof s.status!=="string"||s.status!==row.status)return null;
+ return {id,name:s.name,platform:s.platform,region:s.region,type:s.type,ownerMemberId:s.ownerMemberId,connection:s.connection,service:s.service,expiresAt:s.expiresAt,status:s.status};
+}
 function syncOperationsProjection(){
  state.records=state.records.filter(r=>!r.operationsProjection&&!operationsSections.has(r.section));operationsUpdated="";operationsSession="";
  try{
@@ -306,7 +336,7 @@ function syncOperationsProjection(){
   const seen=new Set(),rows=[];
   for(const r of data.rows){
    if(!r||!operationsSections.has(r.section)||typeof r.id!=="string"||r.id.length>220||seen.has(r.id)||typeof r.name!=="string"||typeof r.status!=="string"||!Array.isArray(r.fields)||r.fields.length!==3||r.fields.some(x=>typeof x!=="string")||typeof r.description!=="string")continue;
-   seen.add(r.id);rows.push({id:"operations:"+r.id,section:r.section,name:r.name.slice(0,220),fields:r.fields.map(x=>x.slice(0,200)),status:r.status.slice(0,40),description:r.description.slice(0,800),version:1,updated:envelope.updatedAt,operationsProjection:true,locatable:r.locatable===true});
+   seen.add(r.id);rows.push({id:"operations:"+r.id,section:r.section,name:r.name.slice(0,220),fields:r.fields.map(x=>x.slice(0,200)),status:r.status.slice(0,40),description:r.description.slice(0,800),version:1,updated:envelope.updatedAt,operationsProjection:true,locatable:r.locatable===true,storeSummary:safeOperationsStore(r)});
   }
   operationsUpdated=envelope.updatedAt;operationsSession=typeof envelope.sessionId==="string"&&/^[a-zA-Z0-9-]{1,80}$/.test(envelope.sessionId)?envelope.sessionId:"";state.records=[...rows,...state.records];
  }catch{/* no fabricated monitor records on invalid source */}
@@ -410,16 +440,22 @@ function customerMembershipTable(rows,d,mode,withStats=false){
  const stats=withStats?'<div class="customer-relation-summary">'+stat(isOrg?"成员":"所属组织",accepted.length)+stat("管理员",admins)+stat(isOrg?"其他成员":"其他角色",accepted.length-admins)+(isOrg&&invites?stat("待接受邀请",invites):"")+'</div>':"";
  const date=m=>typeof m.joined==="number"&&Number.isFinite(m.joined)?new Date(m.joined).toISOString().slice(0,10):"—";
  const sorted=[...rows].sort((a,b)=>Number(a.status==="邀请中")-Number(b.status==="邀请中")||Number(b.role==="管理员")-Number(a.role==="管理员"));
+ const headings=isOrg?["成员姓名","用户编号","邮箱","手机号码","组织角色","成员状态","加入时间"]:["组织名称","组织编号","主体类型","组织角色","成员状态","加入时间"];
+ const widths=isOrg?[13,18,23,13,11,10,12]:[25,25,10,13,12,15];
  const body=sorted.map(m=>{
   const user=d.users.find(u=>u.id===m.userId),org=d.organizations.find(o=>o.id===m.orgId);
-  const name=isOrg?(user?.name||m.name):(org?.name||m.orgId),sub=isOrg?maskCustomerEmail(user?.email||m.email):m.orgId,phone=isOrg?(user?.phone||m.phone||""):"";
+  const name=isOrg?(user?.name||m.name):(org?.name||m.orgId);
   const canOpen=isOrg?!!user&&m.status!=="邀请中":!!org;
   const action=isOrg?"data-relation-user":"data-relation-org",id=isOrg?m.userId:m.orgId;
   const tone=m.status==="正常"?"active":m.status==="已停用"?"disabled":m.status==="邀请中"?"pending":"unknown";
-  return '<tr><td><div class="customer-relation-person"><span class="customer-relation-avatar '+(m.role==="管理员"?"admin":"")+'" aria-hidden="true">'+esc(isOrg?Array.from(name)[0]||"·":"企")+'</span><div class="customer-relation-identity">'+(canOpen?'<button type="button" class="customer-relation-link" '+action+'="'+esc(id)+'">'+esc(name)+'</button>':'<span class="customer-relation-name">'+esc(name)+'</span>')+'<small>'+esc(sub)+'</small>'+(phone?'<small>'+esc(maskCustomerPhone(phone))+'</small>':"")+'</div></div></td><td><span class="customer-relation-role '+(m.role==="管理员"?"admin":"")+'">'+esc(m.role)+'</span></td><td><span class="customer-relation-status '+tone+'">'+esc(m.status)+'</span></td><td class="customer-relation-date">'+esc(date(m))+'</td></tr>';
+  const nameCell=canOpen?'<button type="button" class="customer-relation-link" '+action+'="'+esc(id)+'">'+esc(name)+'</button>':'<span class="customer-relation-name">'+esc(name)+'</span>';
+  const cols=isOrg?[nameCell,'<span class="customer-org-id">'+esc(user?.displayId||"—")+'</span>',esc(maskCustomerEmail(user?.email||m.email)),esc(user?.phone||m.phone?maskCustomerPhone(user?.phone||m.phone):"—")]:[nameCell,'<span class="customer-org-id">'+esc(m.orgId)+'</span>',esc(org?.type||"未核实")];
+  cols.push('<span class="customer-relation-role '+(m.role==="管理员"?"admin":"")+'">'+esc(m.role)+'</span>','<span class="customer-relation-status '+tone+'">'+esc(m.status)+'</span>','<span class="customer-relation-date">'+esc(date(m))+'</span>');
+  return '<tr>'+cols.map((value,i)=>'<td data-label="'+headings[i]+'">'+value+'</td>').join("")+'</tr>';
  }).join("");
- return stats+'<div class="customer-relation-table"><table><colgroup><col style="width:43%"><col style="width:18%"><col style="width:18%"><col style="width:21%"></colgroup><thead><tr><th scope="col">'+(isOrg?"成员信息":"组织信息")+'</th><th scope="col">组织角色</th><th scope="col">成员状态</th><th scope="col">加入时间</th></tr></thead><tbody>'+body+'</tbody></table></div>'+(rows.length?"":'<p class="muted">暂无关联记录</p>');
+ return stats+'<div class="customer-relation-table '+(isOrg?"customer-members-table":"customer-membership-org-table")+'"><table><colgroup>'+widths.map(w=>'<col style="width:'+w+'%">').join("")+'</colgroup><thead><tr>'+headings.map(h=>'<th scope="col">'+h+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table></div>'+(rows.length?"":'<p class="muted">暂无关联记录</p>');
 }
+
 function readCustomerSummary(o){
   try{
    const env=JSON.parse(localStorage.getItem(customerSummaryPrefix+o.id)||"null");
@@ -455,7 +491,14 @@ function drawCustomerDirectory(){
  const walletIssue=state.records.find(r=>r.section==="cost"&&r.id==="commercial:cost:wallet-reconcile"&&r.commercialProjection&&r.status==="对账异常");
  const orgWallet=o=>summary(o)?summary(o).walletStatus==="mismatch"?"待核对":amount(summary(o).wallet):primary(o)&&commercialUpdated?walletIssue?"待核对":money(wallet):"—";
  const orgSpent=o=>summary(o)?amount(summary(o).spent):primary(o)&&commercialUpdated&&wallet?money(spent):"—";
- const shopRows=o=>summary(o)?summary(o).shops:primary(o)&&operationsUpdated?shops.map(s=>({id:s.id.slice("operations:shops:".length),platform:s.fields[0],status:s.status})):null;
+ const shopRows=o=>{
+  const s=summary(o);
+  const operationShops=primary(o)&&operationsUpdated?shops.map(r=>r.storeSummary||{id:r.id.slice("operations:shops:".length),platform:r.fields[0],status:r.status}):null;
+  if(!s)return operationShops;
+  // Do not merge different session inventories or replace invalid snapshots.
+  if(Array.isArray(s.shops)&&s.shops.some(r=>r.name===undefined)&&operationShops?.every(r=>r.name!==undefined)&&s.shops.length===operationShops.length&&s.shops.every(r=>operationShops.some(t=>t.id===r.id))&&Date.parse(operationsUpdated)>=Date.parse(s.updatedAt))return operationShops;
+  return s.shops;
+ };
  const certificationLabel=o=>orgCertification(o)==="—"?"待核实":orgCertification(o).replace("（演示）","");
  const knownMembers=o=>memberRows(o.id).filter(m=>m.status!=="邀请中").length;
  const unknown=(value,reason)=>value==="—"?'<span class="muted" title="'+esc(reason)+'">—</span>':esc(value);
@@ -497,8 +540,8 @@ function drawCustomerDirectory(){
   const filtered=records.filter(s=>isMatch(s,filter)&&[s.id,s.name||"",s.platform,s.region||"",s.type||"",storeOwner(o,s)].join(" ").toLowerCase().includes(search.toLowerCase()));
   const pages=Math.max(1,Math.ceil(filtered.length/10));view.shopPage=Math.max(1,Math.min(view.shopPage,pages));
   const stats=cards.map(([key,label])=>'<button type="button" class="metric customer-metric '+(filter===key?"customer-selected":"")+'" data-shop-filter="'+key+'" aria-pressed="'+(filter===key)+'"><p class="muted">'+label+'</p><div class="number">'+records.filter(s=>isMatch(s,key)).length+'</div></button>').join("");
-  const rows=filtered.slice((view.shopPage-1)*10,view.shopPage*10).map(s=>'<tr><td><span class="customer-name">'+esc(s.name||s.id)+'</span>'+(s.name?'<small class="customer-id">'+esc(s.id)+'</small>':"")+'</td><td>'+esc(s.platform||"—")+'</td><td>'+esc(s.region||"—")+'</td><td>'+esc(s.type||"—")+'</td><td>'+esc(storeOwner(o,s))+'</td><td>'+storeStatus(storeConnection(s))+'</td><td>'+storeStatus(storeService(s))+'</td><td>'+esc(storeDate(s))+'</td></tr>').join("");
-  return '<section class="customer-shop-dialog"><div class="metrics customer-shop-metrics">'+stats+'</div><div class="filters"><select id="customerShopCondition" aria-label="店铺状态筛选">'+[["all","其他状态筛选"],["unopened","未开通"],["pending","连接待核验"],["soon","即将到期"],["unknown","状态待核实"]].map(([key,label])=>'<option value="'+key+'" '+(filter===key?"selected":"")+'>'+label+'</option>').join("")+'</select><input type="search" id="customerShopSearch" aria-label="搜索店铺" placeholder="搜索店铺名称、编号、负责人" value="'+esc(search)+'"><button type="button" id="customerShopFind">确定</button></div><div class="customer-shop-table"><table><colgroup><col style="width:25%"><col style="width:7%"><col style="width:9%"><col style="width:10%"><col style="width:11%"><col style="width:12%"><col style="width:13%"><col style="width:13%"></colgroup><thead><tr>'+["店铺信息","平台","站点","类型","负责人","连接状态","服务状态","到期时间"].map(x=>'<th scope="col">'+x+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+(rows?"":'<p class="empty">暂无符合条件的店铺</p>')+'<div class="foot customer-footer"><span>共 '+filtered.length+' 家 · 每页 10 条</span><div class="customer-pages"><button type="button" id="customerShopPrev" aria-label="上一页" '+(view.shopPage===1?"disabled":"")+'>‹</button><span>'+view.shopPage+' / '+pages+'</span><button type="button" id="customerShopNext" aria-label="下一页" '+(view.shopPage===pages?"disabled":"")+'>›</button></div></div></section>';
+  const rows=filtered.slice((view.shopPage-1)*10,view.shopPage*10).map(s=>'<tr><td><span class="customer-name">'+esc(s.name||"—")+'</span></td><td><span class="customer-org-id">'+esc(s.id)+'</span></td><td>'+esc(s.platform||"—")+'</td><td>'+esc(s.region||"—")+'</td><td>'+esc(s.type||"—")+'</td><td>'+esc(storeOwner(o,s))+'</td><td>'+storeStatus(storeConnection(s))+'</td><td>'+storeStatus(storeService(s))+'</td><td>'+esc(storeDate(s))+'</td></tr>').join("");
+  return '<section class="customer-shop-dialog"><div class="metrics customer-shop-metrics">'+stats+'</div><div class="filters customer-shop-filters"><select id="customerShopCondition" aria-label="店铺状态筛选">'+[["all","其他状态筛选"],["unopened","未开通"],["pending","连接待核验"],["soon","即将到期"],["unknown","状态待核实"]].map(([key,label])=>'<option value="'+key+'" '+(filter===key?"selected":"")+'>'+label+'</option>').join("")+'</select><input type="search" id="customerShopSearch" aria-label="搜索店铺" placeholder="搜索店铺名称、编号、负责人" value="'+esc(search)+'"><button type="button" id="customerShopFind">确定</button></div><div class="customer-shop-table"><table><colgroup><col style="width:18%"><col style="width:17%"><col style="width:7%"><col style="width:8%"><col style="width:9%"><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:12%"></colgroup><thead><tr>'+["店铺名称","店铺编号","平台","站点","类型","负责人","连接状态","服务状态","到期时间"].map(x=>'<th scope="col">'+x+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+(rows?"":'<p class="empty">暂无符合条件的店铺</p>')+(records.some(s=>s.name===undefined)?'<p class="muted">部分店铺来自旧版快照，请在原组织客户端刷新后同步完整信息。</p>':"")+'<div class="customer-shop-pagination" id="customerShopPagination" aria-label="店铺列表分页"><span class="customer-shop-page-total">共 '+filtered.length+' 家 · 每页 10 条</span><div class="customer-pages"><button type="button" id="customerShopPrev" aria-label="上一页" '+(view.shopPage===1?"disabled":"")+'>上一页</button><span class="customer-shop-page-number" aria-live="polite">'+view.shopPage+' / '+pages+'</span><button type="button" id="customerShopNext" aria-label="下一页" '+(view.shopPage===pages?"disabled":"")+'>下一页</button></div></div></section>';
  }
  document.querySelectorAll("[data-customer-shops]").forEach(b=>b.onclick=()=>showOrg(b.dataset.customerShops,null,"shops"));
  const showUser=(id,back=null)=>{
@@ -518,8 +561,8 @@ function drawCustomerDirectory(){
   const used=/(?:^|[：:；;\s])已消耗 ([0-9,.]+) (期|积分|条|GiB)(?:[；;。\s]|$)/.exec(r.description||"");
   return total&&available&&unit?{total:total[1]+" "+unit[1],allocated:total[2]+" "+unit[1],used:used&&used[2]===unit[1]?used[1]+" "+unit[1]:"—",available:available[1]+" "+unit[1]}:null;
  };
- const orgTabs=[["overview","组织概况"],["members","组织成员"],["shops","绑定店铺"],["finance","钱包与账单"],["resources","资源与权益"]];
- const newOrgView=()=>({shopFilter:"all",shopSearch:"",shopPage:1,financeFilter:"all",financePage:1,resourceFilter:"all",resourcePage:1});
+ const orgTabs=[["overview","组织概况"],["members","组织成员"],["shops","绑定店铺"],["finance","钱包与账单"],["resources","资源与权益"],["referral","推广与收益"]];
+ const newOrgView=()=>({shopFilter:"all",shopSearch:"",shopPage:1,financeFilter:"all",financePage:1,resourceFilter:"all",resourcePage:1,referralFilter:"customers",referralPage:1});
  const inlineRecords=(rows,view,pageKey,empty)=>{
   if(!rows.length){view[pageKey]=1;return '<p class="empty">'+esc(empty)+'</p>'}
   const pages=Math.max(1,Math.ceil(rows.length/10));view[pageKey]=Math.max(1,Math.min(view[pageKey],pages));
@@ -532,7 +575,32 @@ function drawCustomerDirectory(){
   }).join("");
   return '<div class="customer-overview-records '+(finance?"customer-billing-table":"")+'"><table><thead><tr>'+ (finance?["账单记录","交易类型","交易金额","状态","交易时间"]:["记录及说明","业务信息","状态","发生时间"]).map(x=>'<th scope="col">'+x+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table></div><div class="foot customer-footer"><span>共 '+rows.length+' 条 · 每页 10 条</span>'+(pages>1?'<div class="customer-pages"><button type="button" data-inline-page="'+pageKey+'" data-delta="-1" aria-label="上一页" '+(view[pageKey]===1?"disabled":"")+'>‹</button><span>'+view[pageKey]+' / '+pages+'</span><button type="button" data-inline-page="'+pageKey+'" data-delta="1" aria-label="下一页" '+(view[pageKey]===pages?"disabled":"")+'>›</button></div>':"")+'</div>';
  };
- const inlineFilters=(kind,options,selected)=>'<div class="customer-inline-filters" role="group" aria-label="'+(kind==="finance"?"账单类型":"资源类型")+'">'+options.map(([key,label])=>'<button type="button" data-inline-filter="'+kind+'" data-filter-value="'+key+'" aria-pressed="'+(selected===key)+'" class="'+(selected===key?"selected":"")+'">'+label+'</button>').join("")+'</div>';
+ const inlineFilters=(kind,options,selected)=>'<div class="customer-inline-filters" role="group" aria-label="'+(kind==="finance"?"账单类型":kind==="referral"?"推广记录类型":"资源类型")+'">'+options.map(([key,label])=>'<button type="button" data-inline-filter="'+kind+'" data-filter-value="'+key+'" aria-pressed="'+(selected===key)+'" class="'+(selected===key?"selected":"")+'">'+label+'</button>').join("")+'</div>';
+ function referralPanel(o,view){
+  let members=null;
+  try{
+   const env=JSON.parse(localStorage.getItem("shuomi:admin-referral-summary-v1:"+o.id)||"null");
+   if(!env||typeof env.payload!=="string"||env.payload.length>2000000||!Number.isFinite(Date.parse(env.updatedAt)))throw Error("missing");
+   const p=JSON.parse(env.payload),allowed=new Set(memberRows(o.id).filter(m=>m.status!=="邀请中").map(m=>m.userId));
+   const idOk=v=>typeof v==="string"&&/^[A-Za-z0-9:_-]{1,180}$/.test(v),timeOk=v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<=8640000000000000,amountOk=v=>Number.isSafeInteger(v)&&v>=0,labelOk=v=>typeof v==="string"&&v.length<=160;
+   const validRows=(rows,check)=>Array.isArray(rows)&&rows.length<=500&&rows.every(x=>x&&idOk(x.id)&&timeOk(x.at)&&check(x))&&new Set(rows.map(x=>x.id)).size===rows.length;
+   if(p.schema!==1||p.organizationId!==o.id||!Array.isArray(p.members)||p.members.length!==allowed.size||new Set(p.members.map(m=>m?.memberId)).size!==p.members.length||!p.members.every(m=>m&&allowed.has(m.memberId)&&validRows(m.customers,x=>labelOk(x.name)&&amountOk(x.paid)&&amountOk(x.commission))&&validRows(m.earnings,x=>labelOk(x.referred)&&(x.orderId===""||idOk(x.orderId))&&amountOk(x.amount)&&["已结算","已提现"].includes(x.status))&&validRows(m.withdrawals,x=>amountOk(x.amount)&&["企业钱包","收款账户"].includes(x.method)&&["模拟审核通过","已转入钱包","提现中","已驳回"].includes(x.status))))throw Error("invalid");
+   members=p.members;
+  }catch{}
+  if(!members)return '<p class="muted">暂无完整的本组织推广快照，请由本组织管理员打开客户端同步。不会读取其他组织的推广收益。</p>';
+  const customerRows=members.flatMap(m=>m.customers.map(x=>({...x,memberId:m.memberId}))),earningRows=members.flatMap(m=>m.earnings.map(x=>({...x,memberId:m.memberId}))),withdrawalRows=members.flatMap(m=>m.withdrawals.map(x=>({...x,memberId:m.memberId})));
+  const total=earningRows.reduce((n,x)=>n+x.amount,0),available=members.reduce((n,m)=>n+Math.max(0,m.earnings.filter(x=>x.status==="已结算").reduce((s,x)=>s+x.amount,0)-m.withdrawals.filter(x=>x.status==="提现中").reduce((s,x)=>s+x.amount,0)),0),withdrawn=withdrawalRows.filter(x=>["模拟审核通过","已转入钱包"].includes(x.status)).reduce((n,x)=>n+x.amount,0);
+  const fmt=n=>Number.isSafeInteger(n)?amount(n/100):"待核对",date=x=>new Date(x.at).toISOString().replace("T"," ").slice(0,16)+" UTC",promoter=x=>d.users.find(u=>u.id===x.memberId)?.name||x.memberId;
+  const metrics=[["推广客户",customerRows.length+" 人次"],["累计收益",fmt(total)],["可提现收益",fmt(available)],["累计提现",fmt(withdrawn)]].map(([label,v])=>'<div class="customer-overview-card"><span class="muted">'+label+'</span><strong>'+esc(v)+'</strong></div>').join("");
+  const kind=view.referralFilter,rows=(kind==="earnings"?earningRows:kind==="withdrawals"?withdrawalRows:customerRows).slice().sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id));
+  const pages=Math.max(1,Math.ceil(rows.length/10));view.referralPage=Math.max(1,Math.min(view.referralPage,pages));
+  const headers=kind==="earnings"?["推广人","收益编号","推广客户","关联订单","收益金额","收益状态","产生时间"]:kind==="withdrawals"?["推广人","提现编号","提现方式","提现金额","提现状态","申请时间"]:["推广人","客户名称","客户编号","注册时间","有效消费","产生收益"];
+  const body=rows.slice((view.referralPage-1)*10,view.referralPage*10).map(x=>{
+   const values=kind==="earnings"?[promoter(x),x.id,x.referred,x.orderId||"—",fmt(x.amount),x.status,date(x)]:kind==="withdrawals"?[promoter(x),x.id,x.method,fmt(x.amount),x.status,date(x)]:[promoter(x),x.name,x.id,date(x),fmt(x.paid),fmt(x.commission)];
+   return '<tr>'+values.map((v,i)=>'<td data-label="'+headers[i]+'">'+esc(v)+'</td>').join("")+'</tr>';
+  }).join("");
+  return '<div class="customer-overview-grid">'+metrics+'</div><p class="muted">按成员汇总的推广收益，不计入组织钱包余额；累计提现含已转入钱包。推广客户按成员推广记录计数。</p>'+inlineFilters("referral",[["customers","推广客户"],["earnings","收益明细"],["withdrawals","提现记录"]],kind)+(body?'<div class="customer-relation-table customer-referral-table"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table></div>':'<p class="empty">暂无本组织对应记录</p>')+'<div class="customer-shop-pagination" id="customerReferralPagination" aria-label="推广记录分页"><span>共 '+rows.length+' 条 · 每页 10 条</span><div class="customer-pages"><button type="button" data-inline-page="referralPage" data-delta="-1" '+(view.referralPage===1?"disabled":"")+'>上一页</button><span class="customer-shop-page-number">'+view.referralPage+' / '+pages+'</span><button type="button" data-inline-page="referralPage" data-delta="1" '+(view.referralPage===pages?"disabled":"")+'>下一页</button></div></div>';
+ }
  const valueClass=v=>v==="待核对"?" customer-overview-warning":"";
  const trimGiB=v=>v?.replace(/(\d+)\.0+ GiB$/,"$1 GiB").replace(/(\d+\.\d*?[1-9])0+ GiB$/,"$1 GiB")||"—";
  const showOrg=(id,back=null,tab="overview",view=newOrgView())=>{
@@ -548,6 +616,7 @@ function drawCustomerDirectory(){
   if(tab==="overview")panel='<h3>经营概况</h3><div class="customer-overview-grid">'+overview+'</div>'+(resourceCards?'<h3>资源与权益</h3><div class="customer-resource-grid">'+resourceCards+'</div>':'<p class="muted">'+resourceNotice+'</p>');
   else if(tab==="members")panel=customerMembershipTable(memberRows(id),d,"members",true);
   else if(tab==="shops")panel=storePanel(o,view);
+  else if(tab==="referral")panel=referralPanel(o,view);
   else if(tab==="finance"){
    const financeRows=records.filter(r=>r.section==="topup"||r.section==="consumption"||r.section==="billing"&&r.fields[0]==="收益转入钱包").filter(r=>view.financeFilter==="all"||view.financeFilter==="topup"&&r.section==="topup"||view.financeFilter==="spent"&&r.section==="consumption"||view.financeFilter==="credit"&&r.section==="billing").sort((a,b)=>String(b.updated).localeCompare(String(a.updated)));
    panel='<div class="customer-overview-grid customer-finance-summary">'+card("wallet","钱包余额",orgWallet(o),false)+card("spent","累计消费",orgSpent(o),false)+'</div><p class="muted">账本状态：'+esc(orgWallet(o)==="待核对"?"对账异常，需核对原账本":orgWallet(o)==="—"?"暂无有效快照":"已对账（演示）")+'</p><h3>账单明细</h3>'+inlineFilters("finance",[["all","全部记录"],["topup","充值记录"],["spent","消费记录"],["credit","收益转入"]],view.financeFilter)+inlineRecords(financeRows,view,"financePage","暂无本组织对应的明细记录，不读取其他组织账本。");
@@ -564,7 +633,9 @@ function drawCustomerDirectory(){
   $("dialogBody").querySelectorAll("[data-overview-resource]").forEach(b=>b.onclick=()=>{view.resourceFilter=b.dataset.overviewResource;view.resourcePage=1;switchTo("resources")});
   $("dialogBody").querySelectorAll("[data-inline-filter]").forEach(b=>b.onclick=()=>{const key=b.dataset.inlineFilter;view[key+"Filter"]=b.dataset.filterValue;view[key+"Page"]=1;restore()});
   $("dialogBody").querySelectorAll("[data-inline-page]").forEach(b=>b.onclick=()=>{view[b.dataset.inlinePage]+=Number(b.dataset.delta);restore()});
+  if(tab==="referral"&&$("customerReferralPagination"))$("dialogFoot").prepend($("customerReferralPagination"));
   if(tab==="shops"&&$("customerShopFind")){
+   const pager=$("customerShopPagination");if(pager)$("dialogFoot").prepend(pager);
    $("dialogBody").querySelectorAll("[data-shop-filter]").forEach(b=>b.onclick=()=>{view.shopFilter=b.dataset.shopFilter;view.shopPage=1;restore()});
    $("customerShopCondition").onchange=()=>{view.shopFilter=$("customerShopCondition").value;view.shopPage=1;restore()};
    $("customerShopFind").onclick=()=>{view.shopSearch=$("customerShopSearch").value.trim();view.shopPage=1;restore()};
@@ -1192,7 +1263,7 @@ function setTheme(light){document.body.classList.toggle("light",light);$("theme"
 let light=false;try{light=localStorage.getItem(themeKey)==="light"}catch{}setTheme(light);$("theme").onclick=()=>setTheme(!document.body.classList.contains("light"));
 $("adminAvatar").innerHTML=svgIcon("person");$("merchantLink").innerHTML=svgIcon("external");$("navMobile").innerHTML=svgIcon("menu");let collapsed=false;try{collapsed=localStorage.getItem(collapseKey)==="1"}catch{}updateCollapse(collapsed);
 $("navCollapse").onclick=()=>updateCollapse(!document.body.classList.contains("nav-collapsed"));$("navMobile").onclick=()=>mobileOpen(!document.body.classList.contains("nav-open"));$("navBackdrop").onclick=()=>mobileOpen(false);window.addEventListener("resize",()=>{if(!mobile()){document.body.classList.remove("nav-open");$("nav").closest("aside").inert=false;$("navMobile").setAttribute("aria-expanded","false")}else $("nav").closest("aside").inert=!document.body.classList.contains("nav-open")});document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("nav-open"))mobileOpen(false)});$("nav").closest("aside").inert=mobile();
-window.addEventListener("storage",e=>{if(current==="customers"&&(active==="companies"||active==="users")&&!$("dialog").open&&(e.key===null||e.key===customerSuiteKey||e.key?.startsWith(customerSummaryPrefix)||e.key==="shuomi-showcase-organizations-v1"||e.key===commercialKey||e.key===operationsKey||e.key?.startsWith(reviewBridgePrefix))){render();return}if(active==="serviceProcurements"){if((e.key===null||e.key===platformEcoOrderKey||e.key===aftercareKey)&&!$("dialog").open)drawServiceProcurements(modules.find(x=>x[0]===current));return}if(active==="withdrawal"&&e.key===referralReviewCommandKey&&!$("dialog").open){render();return}if(active==="services"){if((e.key===null||e.key===shuomiServiceTermsKey)&&!$("dialog").open)drawShuomiServiceProducts(modules.find(x=>x[0]===current));return}if(active==="skuOperations"){if((e.key===null||e.key===skuOperationKey)&&!$("dialog").open)drawSkuOperations(modules.find(x=>x[0]===current));return}if(active==="warehouseReturns"){if((e.key===null||e.key===warehouseReturnKey)&&!$("dialog").open)drawWarehouseReturns(modules.find(x=>x[0]===current));return}if(active==="ecologyQualifications"){if((e.key===null||e.key===ecologyQualificationKey)&&!$("dialog").open)drawEcologyQualifications(modules.find(x=>x[0]===current));return}if(active==="ecologyExpansion"){if((e.key===null||e.key===ecologyExpansionKey)&&!$("dialog").open)drawEcologyExpansion(modules.find(x=>x[0]===current));return}if(active==="apparelVersions"){if((e.key===null||e.key===apparelVersionKey)&&!$("dialog").open)drawApparelVersions(modules.find(x=>x[0]===current));return}if(active==="platformOutbound"){if((e.key===null||e.key===outboundKey)&&!$("dialog").open)drawPlatformOutbound(modules.find(x=>x[0]===current));return}if(active==="replenishment"){if((e.key===null||e.key===replenishmentKey)&&!$("dialog").open)drawReplenishment(modules.find(x=>x[0]===current));return}if(active==="settlement"){if((e.key===null||e.key===providerSettlementKey)&&!$("dialog").open)drawProviderSettlement(modules.find(x=>x[0]===current));return}if((e.key===null||e.key===commercialKey||e.key===operationsKey||e.key===aftercareKey||e.key===providerSettlementKey||e.key.startsWith(reviewBridgePrefix))&&!$("dialog").open&&(current==="dashboard"||Object.values(bridgeSections).includes(active)||commercialSections.has(active)||active==="aftercare"||operationsSections.has(active)||sections.some(s=>s[0]===active&&s[2]==="logs")))render()});
+window.addEventListener("storage",e=>{if(current==="customers"&&(active==="companies"||active==="users")&&!$("dialog").open&&(e.key===null||e.key===customerSuiteKey||e.key?.startsWith(customerSummaryPrefix)||e.key?.startsWith("shuomi:admin-referral-summary-v1:")||e.key==="shuomi-showcase-organizations-v1"||e.key===commercialKey||e.key===operationsKey||e.key?.startsWith(reviewBridgePrefix))){render();return}if(active==="serviceProcurements"){if((e.key===null||e.key===platformEcoOrderKey||e.key===aftercareKey)&&!$("dialog").open)drawServiceProcurements(modules.find(x=>x[0]===current));return}if(active==="withdrawal"&&e.key===referralReviewCommandKey&&!$("dialog").open){render();return}if(active==="services"){if((e.key===null||e.key===shuomiServiceTermsKey)&&!$("dialog").open)drawShuomiServiceProducts(modules.find(x=>x[0]===current));return}if(active==="skuOperations"){if((e.key===null||e.key===skuOperationKey)&&!$("dialog").open)drawSkuOperations(modules.find(x=>x[0]===current));return}if(active==="warehouseReturns"){if((e.key===null||e.key===warehouseReturnKey)&&!$("dialog").open)drawWarehouseReturns(modules.find(x=>x[0]===current));return}if(active==="ecologyQualifications"){if((e.key===null||e.key===ecologyQualificationKey)&&!$("dialog").open)drawEcologyQualifications(modules.find(x=>x[0]===current));return}if(active==="ecologyExpansion"){if((e.key===null||e.key===ecologyExpansionKey)&&!$("dialog").open)drawEcologyExpansion(modules.find(x=>x[0]===current));return}if(active==="apparelVersions"){if((e.key===null||e.key===apparelVersionKey)&&!$("dialog").open)drawApparelVersions(modules.find(x=>x[0]===current));return}if(active==="platformOutbound"){if((e.key===null||e.key===outboundKey)&&!$("dialog").open)drawPlatformOutbound(modules.find(x=>x[0]===current));return}if(active==="replenishment"){if((e.key===null||e.key===replenishmentKey)&&!$("dialog").open)drawReplenishment(modules.find(x=>x[0]===current));return}if(active==="settlement"){if((e.key===null||e.key===providerSettlementKey)&&!$("dialog").open)drawProviderSettlement(modules.find(x=>x[0]===current));return}if((e.key===null||e.key===commercialKey||e.key===operationsKey||e.key===aftercareKey||e.key===providerSettlementKey||e.key.startsWith(reviewBridgePrefix))&&!$("dialog").open&&(current==="dashboard"||Object.values(bridgeSections).includes(active)||commercialSections.has(active)||active==="aftercare"||operationsSections.has(active)||sections.some(s=>s[0]===active&&s[2]==="logs")))render()});
 
 /* Local configuration prototype only. Never use this data as authentication or authorization. */
 const subaccountKey="shuomi:admin-subaccount-config-demo-v1";

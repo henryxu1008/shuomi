@@ -8,13 +8,13 @@ import {isPreStartProject,isPreStartTask,evaluationPhase} from "./pre-start-stat
 import {inheritedTaskLifecycle} from "./task-project-lifecycle";
 import {projectSequentialProgress} from "./project-step-order";
 import {readMeter,METER_EVENT,meterKey} from "./showcase-meter-state";
-import {readDemoStoreBindings,demoStoreServiceActive} from "./store-binding-demo";
+import {readDemoStoreBindings,demoStoreServiceActive,adminStoreDisplay} from "./store-binding-demo";
 import {readShowcaseEnabledTools,showcaseToolsChanged,showcaseToolId,tools} from "./showcase-tool-resource-state";
 import {readShowcaseEnabledAgents,showcaseAgentStateChanged,showcaseAgentId} from "./showcase-agent-demo-state";
 import {readEcologyOrderMonitor,ecologyOrdersChanged} from "./showcase-ecology-services";
 export const ADMIN_OPERATIONS_KEY="shuomi:admin-operations-demo-v1:SM-ENT-000001";
 type Section="projects"|"tasks"|"listing"|"orders"|"recovery"|"delivery"|"calls"|"shops"|"toolGrants"|"agentGrants"|"serviceOrders";
-type Row={id:string;section:Section;name:string;fields:[string,string,string];status:string;description:string;locatable?:boolean};
+type Row={id:string;section:Section;name:string;fields:[string,string,string];status:string;description:string;locatable?:boolean;storeSummary?:ReturnType<typeof adminStoreDisplay>};
 const CHANNEL="shuomi:admin-operations-locate-v1";
 let documentSessionId="";
 const recoveryKey="shuomi:admin-operations-recovery-v1:SM-ENT-000001:admin";
@@ -62,6 +62,7 @@ export function readAdminOperationsProjection(org:string,member:string){
   if(!idSafe(store.id)||store.archived)continue;
   const status=store.connectionIssue?"连接异常":!store.platformStoreId?"待核验":demoStoreServiceActive(store)?"服务有效":"未开通或已到期";
   add("shops",store.id,"店铺 "+store.id,["SHEIN","已绑定",status],status,"来源：当前演示会话店铺绑定；不共享账号、密码、代理配置或授权凭证。");
+  const row=rows.find(r=>r.id==="shops:"+store.id);if(row)row.storeSummary=adminStoreDisplay(store);
   if(store.connectionIssue||!store.platformStoreId)add("recovery","store:"+store.id,"店铺异常 "+store.id,["连接或绑定核验","店铺中心","原会话处理"],"需处理","当前演示绑定记录存在连接或身份问题；在原店铺中心核对。");
  }
  for(const source of sources){

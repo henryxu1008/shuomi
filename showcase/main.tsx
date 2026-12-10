@@ -4,6 +4,7 @@ import { Menu, X } from "lucide-react";
 import { ShowcaseTopbarActions, ShowcaseNotifications,type NoticeId } from "./topbar-interactions";
 import {useDemoIdentity,getDemoMembership,useExternalCertification} from "./demo-identity";
 import {useAdminCustomerSummary} from "@/components/workbench/admin-commercial-projection";
+import {useAdminReferralProjection} from "@/components/workbench/admin-referral-projection";
 import {useShowcaseSuite,permissionKey} from "@/components/workbench/account/showcase-account-state";
 import {showcaseTenant as tenant} from "@/components/workbench/account/showcase-tenant";
 import {useMySupply,isMySupplyPath} from "@/components/workbench/showcase-my-supply";
@@ -39,6 +40,7 @@ function Showcase() {
   const demoOrg=organizations.find(o=>o.id===identity.organizationId);
   const restricted=selectedRole!=="管理员";
   useAdminCustomerSummary(identity.organizationId,!restricted&&(identity.organizationId===tenant.id?member?.id==="admin":externalMembership?.role==="管理员"));
+  useAdminReferralProjection(identity.organizationId,identity.memberId,!restricted&&(identity.organizationId===tenant.id?member?.id==="admin":externalMembership?.role==="管理员"));
   const permissions=accountState.rolePermissions[selectedRole]||[];
   const ownReferralPreview=restricted&&(router.pathname==="/workbench/account/referrals"||router.pathname.startsWith("/workbench/account/referrals/"));
   const externalStorePreview=identity.organizationId!==tenant.id&&externalMembership&&(["/workbench/store-center","/workbench/stores","/workbench/store-products","/workbench/store-orders","/workbench/store-purchases","/workbench/plans"].includes(router.pathname)||router.pathname.startsWith("/workbench/plans/"));

@@ -20,6 +20,15 @@ const expiredDemoStores:DemoStoreBinding[]=[
 export const demoStoreKey=(organizationId:string)=>prefix+"-"+organizationId;
 export const DEMO_STORE_PERIOD_DAYS=30;
 const periodMs=DEMO_STORE_PERIOD_DAYS*24*60*60*1000;
+/** Safe, read-only store fields for organization admin snapshots. No credentials,
+ * authorization tokens, account names, proxy details or raw binding objects. */
+export function adminStoreDisplay(store:DemoStoreBinding,now=Date.now()){
+ const label=(v:unknown)=>typeof v==="string"?v.slice(0,160):"";
+ const expiry=typeof store.serviceExpiresAt==="string"&&Number.isFinite(Date.parse(store.serviceExpiresAt))?store.serviceExpiresAt:null;
+ const connection=store.connectionIssue?"连接异常":!store.platformStoreId||store.platformIdStatus==="获取失败"?"待核验":"正常";
+ const service=expiry?(Date.parse(expiry)<=now?"已到期":Date.parse(expiry)-now<=7*86400000?"即将到期":"有效"):Number(store.servicePeriods)>0?"待核实":"未开通";
+ return {id:store.id,name:label(store.name),platform:store.platform,region:label(store.region),type:label(store.type),ownerMemberId:label(store.ownerMemberId),connection,service,expiresAt:expiry,status:store.connectionIssue?"连接异常":!store.platformStoreId?"待核验":demoStoreServiceActive(store,now)?"服务有效":"未开通或已到期"};
+}
 export function demoStoreServiceActive(store:DemoStoreBinding,now=Date.now()):boolean{
  return typeof store.serviceExpiresAt==="string"&&Number.isFinite(Date.parse(store.serviceExpiresAt))&&Date.parse(store.serviceExpiresAt)>now;
 }

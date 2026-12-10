@@ -3,7 +3,7 @@ import {useEffect} from "react";
 import {plansDemoFacts,plansDemoPurchases,plansDemoWalletCredit,plansDemoRates,demoTariffs,demoTariffVersion} from "./plans-demo-facts";
 import {readDemoPurchases,demoResourceTotals,reconcileDemoPurchases,demoStoragePeriods,DEMO_PURCHASES_EVENT,demoPurchaseKey,type DemoPurchase} from "./showcase-purchases";
 import {readSuite,type SuiteState} from "./account/showcase-account-state";
-import {readDemoStoreBindings,countPoolConsumedStorePeriods,demoStoreServiceActive,demoStoreKey,type DemoStoreBinding} from "./store-binding-demo";
+import {readDemoStoreBindings,countPoolConsumedStorePeriods,demoStoreServiceActive,demoStoreKey,adminStoreDisplay,type DemoStoreBinding} from "./store-binding-demo";
 import {meterUsage,formatMeterBytes,readMeter,meterKey,METER_EVENT,GIB,type MeterState} from "./showcase-meter-state";
 
 /** Read-only projection of the existing demonstration ledger, not a second ledger.
@@ -150,13 +150,7 @@ export function useAdminCustomerSummary(org:string,authorized:boolean){
      if(raw!==null){const parsed=JSON.parse(raw);if(!Array.isArray(parsed)||parsed.some(s=>!s||typeof s.id!=="string"||typeof s.name!=="string"||s.platform!=="SHEIN"||!["已绑定","待授权"].includes(s.status)||typeof s.ownerMemberId!=="string")||new Set(parsed.map(s=>s.id)).size!==parsed.length)throw Error("invalid stores");}
      const stores=readDemoStoreBindings(org);
      const now=Date.now();
-     const label=(v:unknown)=>typeof v==="string"?v.slice(0,160):"";
-     shops=stores.filter(s=>!s.archived&&safeId(s.id)).map(s=>{
-      const expiry=typeof s.serviceExpiresAt==="string"&&Number.isFinite(Date.parse(s.serviceExpiresAt))?s.serviceExpiresAt:null;
-      const connection=s.connectionIssue?"连接异常":!s.platformStoreId||s.platformIdStatus==="获取失败"?"待核验":"正常";
-      const service=expiry?(Date.parse(expiry)<=now?"已到期":Date.parse(expiry)-now<=7*86400000?"即将到期":"有效"):Number(s.servicePeriods)>0?"待核实":"未开通";
-      return {id:s.id,name:label(s.name),platform:s.platform,region:label(s.region),type:label(s.type),ownerMemberId:label(s.ownerMemberId),connection,service,expiresAt:expiry,status:s.connectionIssue?"连接异常":!s.platformStoreId?"待核验":demoStoreServiceActive(s)?"服务有效":"未开通或已到期"};
-     });
+     shops=stores.filter(s=>!s.archived&&safeId(s.id)).map(s=>adminStoreDisplay(s,now));
     }catch{/* unknown is not zero */}
     const payload=JSON.stringify({schema:1,organizationId:org,wallet,spent,walletStatus,shops,...(org!=="SM-ENT-000001"?{transactions}: {})});
     const previous=JSON.parse(localStorage.getItem(key)||"null");
