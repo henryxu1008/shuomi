@@ -117,7 +117,11 @@ export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly (
  // Completion is derived from actual task/business records. No project-level acceptance.
  const expected=[...new Set((project.expectedOutcomes??[]).map(value=>value.trim()).filter(Boolean))];
  const achieved=expected.filter(outcome=>executable.slice(0,completed).some(task=>task.expectedOutcome===outcome&&Boolean(projectStepArtifact(task))));
- const missingOutcomes=expected.filter(outcome=>!achieved.includes(outcome));
+ // Legacy and ordinary Chat plans contain descriptive goals, not proof bindings.
+ // Once any stage/task opts into a typed output contract, all declared outcomes remain mandatory.
+ const strictOutcomeContract=(project.stages??[]).some(stage=>Boolean(stage.output||stage.expectedOutcome))||executable.some(task=>Boolean(task.projectOutput||task.expectedOutcome));
+ const missingOutcomes=strictOutcomeContract?expected.filter(outcome=>!achieved.includes(outcome)):[];
+ const unverifiedExpectedOutcomes=strictOutcomeContract?[]:expected;
  const missingPlannedSteps=(project.started?project.stages??[]:[]).filter(stage=>stage.taskId&&executable.filter(task=>task.id===stage.taskId).length!==1).map(stage=>stage.title);
  const executionEnded=total>0&&executable.every(task=>["completed","errors"].includes(task.state));
  const partialSuccess=!missingOutcomes.length?executionEnded&&completed>0&&completed<total:completed>0&&executionEnded;
@@ -128,7 +132,7 @@ export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly (
   project.lifecycle==="paused"||project.lifecycle==="stopped"?project.status:
   allTasksCompleted?"已完成":project.evaluationAwaitingConfirmation||currentNeedsConfirmation||executionEnded||missingPlannedSteps.length?"待确认":
   total?"进行中":project.status==="已完成"?"待确认":project.status;
- return {status,total,completed,needsAttention,progress:total?Math.min(allTasksCompleted?100:99,Math.round(completed/total*100)):null,readyForAcceptance,acceptanceValid,fingerprint,missingOutcomes,missingPlannedSteps,executionEnded,partialSuccess};
+ return {status,total,completed,needsAttention,progress:total?Math.min(allTasksCompleted?100:99,Math.round(completed/total*100)):null,readyForAcceptance,acceptanceValid,fingerprint,missingOutcomes,unverifiedExpectedOutcomes,missingPlannedSteps,executionEnded,partialSuccess};
 }
 export const demoProjectTasks:DemoProjectTask[]=[
  {id:"demo-task-growth-scope",resourceIds:["demo-knowledge-profit","demo-skill-profit","demo-report-growth"],projectId:"demo-project-shein-growth",name:"核对一号店与经营数据授权",description:"待确认当前登录账号是否有一号店及经营指标权限，未调用真实数据",scope:"SHEIN美国站 一号店",state:"running",time:"模拟准备中",progress:30,history:[{time:"演示",event:"创建权限与数据核对任务"}]},
