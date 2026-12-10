@@ -229,7 +229,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
   if(check.mode==="business"||Boolean(activeTaskStep(steps)?.sourceRequired||activeTaskStep(steps)?.sourceKind||activeTaskStep(steps)?.sourceId)){
    setDialog("detail");setNotice("请前往对应业务模块处理，任务状态将随业务记录更新。");return;
   }
-  if(!check.allowed){setTasks(old=>old.map(row=>row.id===current.id?{...row,executionCheck:check}:row));setDialog("detail");setNotice("请核对店铺及关联资源后再执行");return;}
+  if(!check.allowed){setTasks(old=>old.map(row=>row.id===current.id?{...row,executionCheck:check}:row));setDialog("detail");setNotice(localOutcomeKind(current)?"请核对店铺及关联资源后再执行":"此任务没有可核对的本地执行方式，尚未生成成果。");return;}
   const inherited=inheritedLocalArtifact(current,rows);
   const selectedProducts=current.previousOutputTaskId?artifactProducts(inherited):current.selectedProducts;
   const artifact=buildLocalTaskArtifact({...current,selectedProducts},readBatches(),inherited);
