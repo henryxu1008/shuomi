@@ -13,7 +13,7 @@ export type CommercialSection="grants"|"metering"|"storage"|"topup"|"consumption
 type Row={id:string;section:CommercialSection;name:string;fields:[string,string,string];status:string;at:string;description:string};
 const money=(n:number)=>"¥"+n.toFixed(2);
 const count=(n:number)=>n.toLocaleString("zh-CN");
-const knownTypes=new Set(["店铺服务","token 积分","数据资源","企业存储","账户充值"]);
+const knownTypes=new Set(["店铺服务","token 积分","数据资源","企业存储","账户充值","生态服务","商品采购"]);
 const safeId=(id:string)=>/^[A-Za-z0-9:_-]{1,160}$/.test(id)?id:null;
 const validTime=(at:string)=>typeof at==="string"&&at.length<=40&&Number.isFinite(Date.parse(at.replace(" ","T")));
 function grant(type:string,quantity:number){
@@ -29,7 +29,7 @@ export function buildAdminCommercialProjection(purchases:readonly DemoPurchase[]
   const name=(topup?"充值 ":"购买 ")+id,description="来源：客户端原有模拟交易；非真实资金。";
   if(topup)add("topup",id,name,["模拟钱包",money(amount),"模拟已到账"],"模拟已到账",at,description);
   else{
-   add("grants",id,name,[type,grant(type,quantity),"已发放（演示）"],"已发放",at,description);
+   if(type!=="生态服务"&&type!=="商品采购")add("grants",id,name,[type,grant(type,quantity),"已发放（演示）"],"已发放",at,description);
    add("consumption",id,name,[type,"一次购买",money(amount)],"模拟扣款",at,description);
   }
   add("billing",id,name,[topup?"账户充值":type,money(amount),"模拟成功"],"模拟成功",at,description);
@@ -116,4 +116,53 @@ export function useAdminCommercialProjection(org:string,member:string,revision:s
   const clock=window.setInterval(refresh,60000);
   return()=>{window.clearInterval(clock);window.removeEventListener("storage",changed);window.removeEventListener(DEMO_PURCHASES_EVENT,refresh);window.removeEventListener(METER_EVENT,refresh);window.removeEventListener("shuomi-suite-updated",refresh);window.removeEventListener("focus",refresh)};
  },[org,member,revision]);
+}
+
+/** Minimal customer-directory projection; never a second ledger. The shell calls
+ * this for the active authorized demo administrator, including the cockpit.
+ * Only derived amounts and public demo store identifiers leave the workbench. */
+export const ADMIN_CUSTOMER_SUMMARY_PREFIX="shuomi:admin-customer-summary-v1:";
+export function useAdminCustomerSummary(org:string,authorized:boolean){
+ useEffect(()=>{
+  if(!authorized||! /^(SM-ENT-000001|SIM-ORG-COLLEAGUE-ADMIN)$/.test(org))return;
+  const key=ADMIN_CUSTOMER_SUMMARY_PREFIX+org;
+  const refresh=()=>{
+   try{
+    let wallet:number|null=null,spent:number|null=null,walletStatus:"verified"|"mismatch"|"unavailable"="unavailable";
+    try{
+     const raw=localStorage.getItem(demoPurchaseKey(org)),parsed=raw===null?[]:JSON.parse(raw);
+     const purchases=readDemoPurchases(org);
+     if(!Array.isArray(parsed)||parsed.length>200||parsed.length!==purchases.length)throw Error("invalid ledger");
+     const checked=reconcileDemoPurchases(purchases,org);
+     const gross=(org==="SM-ENT-000001"?plansDemoFacts.walletSpentCny:0)+purchases.filter(p=>p.status==="模拟购买成功"&&p.type!=="账户充值").reduce((sum,p)=>sum+Math.round(p.amountCny*100)/100,0);
+     if(checked.ok&&Number.isFinite(checked.recordedBalance)&&checked.recordedBalance>=0){wallet=checked.recordedBalance;walletStatus="verified"}
+     else walletStatus="mismatch";
+     // A balance discrepancy does not by itself invalidate individual purchase amounts.
+     if((checked.ok||checked.issues.every(x=>x.startsWith("余额不一致：")))&&Number.isFinite(gross)&&gross>=0)spent=Math.round(gross*100)/100;
+    }catch{/* invalid ledger is never replaced by a fake zero balance */}
+    let shops:null|{id:string;name:string;platform:string;region:string;type:string;ownerMemberId:string;connection:string;service:string;expiresAt:string|null;status:string}[]=null;
+    try{
+     const raw=sessionStorage.getItem(demoStoreKey(org));
+     if(raw!==null){const parsed=JSON.parse(raw);if(!Array.isArray(parsed)||parsed.some(s=>!s||typeof s.id!=="string"||typeof s.name!=="string"||s.platform!=="SHEIN"||!["已绑定","待授权"].includes(s.status)||typeof s.ownerMemberId!=="string")||new Set(parsed.map(s=>s.id)).size!==parsed.length)throw Error("invalid stores");}
+     const stores=readDemoStoreBindings(org);
+     const now=Date.now();
+     const label=(v:unknown)=>typeof v==="string"?v.slice(0,160):"";
+     shops=stores.filter(s=>!s.archived&&safeId(s.id)).map(s=>{
+      const expiry=typeof s.serviceExpiresAt==="string"&&Number.isFinite(Date.parse(s.serviceExpiresAt))?s.serviceExpiresAt:null;
+      const connection=s.connectionIssue?"连接异常":!s.platformStoreId||s.platformIdStatus==="获取失败"?"待核验":"正常";
+      const service=expiry?(Date.parse(expiry)<=now?"已到期":Date.parse(expiry)-now<=7*86400000?"即将到期":"有效"):Number(s.servicePeriods)>0?"待核实":"未开通";
+      return {id:s.id,name:label(s.name),platform:s.platform,region:label(s.region),type:label(s.type),ownerMemberId:label(s.ownerMemberId),connection,service,expiresAt:expiry,status:s.connectionIssue?"连接异常":!s.platformStoreId?"待核验":demoStoreServiceActive(s)?"服务有效":"未开通或已到期"};
+     });
+    }catch{/* unknown is not zero */}
+    const payload=JSON.stringify({schema:1,organizationId:org,wallet,spent,walletStatus,shops});
+    const previous=JSON.parse(localStorage.getItem(key)||"null");
+    if(previous?.payload!==payload)localStorage.setItem(key,JSON.stringify({updatedAt:new Date().toISOString(),payload}));
+   }catch{/* projection never interrupts the client */}
+  };
+  const changed=(e:StorageEvent)=>{if(e.key===null||e.key===demoPurchaseKey(org)||e.key===demoStoreKey(org))refresh()};
+  refresh();
+  window.addEventListener("storage",changed);window.addEventListener(DEMO_PURCHASES_EVENT,refresh);window.addEventListener("shuomi-demo-store-bindings-changed",refresh);window.addEventListener("focus",refresh);
+  const clock=window.setInterval(refresh,60000);
+  return()=>{window.clearInterval(clock);window.removeEventListener("storage",changed);window.removeEventListener(DEMO_PURCHASES_EVENT,refresh);window.removeEventListener("shuomi-demo-store-bindings-changed",refresh);window.removeEventListener("focus",refresh)};
+ },[org,authorized]);
 }
