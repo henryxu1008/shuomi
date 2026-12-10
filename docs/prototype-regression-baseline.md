@@ -44,16 +44,17 @@ pnpm exec playwright test --config playwright.showcase-interactions.config.ts --
 
 ## 当前落地清单（未合并）
 
-Fork 的 Issues 功能当前禁用（创建 Issue 返回 HTTP 410），因此暂在此记录可独立接单的剩余工作；启用 Issues 后按此清单拆单，避免重复。以下 PR 已提交但不得当作已验收或已合并。
+Fork 的 Issues 功能已启用，整改拆单为 [#8](https://github.com/henryxu1008/shuomi/issues/8)、[#10](https://github.com/henryxu1008/shuomi/issues/10)、[#12](https://github.com/henryxu1008/shuomi/issues/12)、[#14](https://github.com/henryxu1008/shuomi/issues/14)、[#16](https://github.com/henryxu1008/shuomi/issues/16)、[#18](https://github.com/henryxu1008/shuomi/issues/18)。以 Issue 和最新 PR HEAD 为准，避免重复。以下 PR 已提交但不得当作已验收或已合并。
 
 | 已提交 PR | 范围 | 验收状态 |
 | --- | --- | --- |
-| [#1](https://github.com/henryxu1008/shuomi/pull/1) | Chat 回复精确关联新任务 | Ready；PR 描述报告本地构建/Chromium 通过，当前 CI/评审无记录 |
+| [#1](https://github.com/henryxu1008/shuomi/pull/1) | Chat/任务/项目、商品资料到标题采用及图片策划的本地闭环 | Ready；PR 最新说明报告定向单测、构建和浏览器验证，尚未独立复现；到刊登的同项目交接仍未完成 |
 | [#2](https://github.com/henryxu1008/shuomi/pull/2) | 工程规范、回归基线及 PR CI | Ready；等待 CI/评审 |
 | [#3](https://github.com/henryxu1008/shuomi/pull/3) | 智能体模型偏好作用域与写入失败 | Ready；新增单测未运行 |
 | [#4](https://github.com/henryxu1008/shuomi/pull/4) | 刊登账本恢复与存储读取错误 | Ready；新增单测未运行 |
 | [#5](https://github.com/henryxu1008/shuomi/pull/5) | 平台草稿不进入预制 direct 分支 | Ready；浏览器验收未运行 |
-| [#6](https://github.com/henryxu1008/shuomi/pull/6) | 暂停/停止/完成项目启动守卫 | Ready；新增单测未运行 |
+| [#6](https://github.com/henryxu1008/shuomi/pull/6) | 暂停/停止/完成项目启动守卫 | Ready；最新 #1 已包含同类启动守卫，合并时去重 |
+| [#20](https://github.com/henryxu1008/shuomi/pull/20) | Pages 原型使用 shell route、导航与历史一致 | Ready；新增 Chromium 测试未运行 |
 
 ### 待实施（不是完成声明）
 
@@ -67,4 +68,4 @@ Fork 的 Issues 功能当前禁用（创建 Issue 返回 HTTP 410），因此暂
 - [ ] **P2 刊登/壳组件及公共样式收敛**：配置、字段编辑、审核；App Shell 导航/主题；复用现有公共组件、设计令牌，保留响应式布局和暗色主题。每个小 PR 有前后交互及截图、单测与 Pages 构建。
 - [ ] **P3 冗余路径及 CI 性能**：审计 Next/Vite 入口、不可达依赖；证明不可达且回归通过才删除。优化测试调度/重复构建而非删除或跳过断言；保持发布门禁。
 
-执行阻塞：当前 Fork 的 PR HEAD 尚无 Actions 运行记录，未证明 Actions 已启用；本会话不能运行完整依赖构建和 Chromium。不得把静态评审当作 CI 成功。先启用 Fork 的 Actions 和 Issues，再以实际 HEAD 证据完成评审/CI；不得为解除阻塞放宽测试或直接合并。
+执行阻塞：当前 Fork 的 PR HEAD 尚无 Actions 运行记录，未证明 Actions 已启用；本会话不能运行完整依赖构建和 Chromium。不得把静态评审当作 CI 成功。Issues 已启用；Actions 用户报告已启用，但 API 尚未返回工作流运行。以实际 HEAD 证据完成评审/CI；不得为解除阻塞放宽测试或直接合并。
