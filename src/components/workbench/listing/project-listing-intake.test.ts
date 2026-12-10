@@ -9,7 +9,7 @@ const scope={organizationId:"org",memberId:"member"};
 const batch:DemoCollectionBatch={
  id:"batch",organizationId:"org",ownerMemberId:"member",source:"Amazon",method:"fixture",name:"Selected products",
  createdAt:"2026-12-11T00:00:00Z",status:"已采集 · 待上传",demo:true,
- products:["A","B","C"].map(id=>({id,name:id+", container",originalTitle:"Old "+id,sku:"SKU-"+id,source:"Amazon",status:"演示数据",
+ products:["A","B","C"].map(id=>({id,name:id+", container",originalTitle:"Old "+id,sku:"SKU-"+id,source:"Amazon",status:"演示数据" as const,
   price:"$12",supplyVersion:"v2",variantCount:1,images:["https://example.test/"+id+".png"]})),
 };
 const fixture=()=>{
@@ -24,7 +24,7 @@ const fixture=()=>{
  image.localArtifact=buildLocalTaskArtifact(image,[batch],title.localArtifact)!;
  const tasks=[facts,title,image];
  const project:PreviewProject={id:"project",name:"商品资料交接",goal:"核对原商品",scope:"通用",category:"商品",milestone:"图片",progress:100,status:"已完成",updated:0,visited:0,reports:[],resources:[],started:true,storeScope:"none",
-  stages:tasks.map(task=>({taskId:task.id,title:task.id,detail:"local",state:"已完成",output:task.projectOutput}))};
+  stages:tasks.map(task=>({taskId:task.id,title:task.id,detail:"local",state:"已完成" as const,output:task.projectOutput}))};
  return {project,tasks};
 };
 describe("read-only project to listing intake",()=>{
