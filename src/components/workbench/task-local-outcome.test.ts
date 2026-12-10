@@ -64,6 +64,7 @@ describe("local task outcome", () => {
     const adopted = adoptLocalTitle({...content,localArtifact:candidate},candidate.items[0],data,"now")!;
     const downstream = {id:"images",previousOutputTaskId:"title",demoScenario:"amazon-gallery",selectedProducts:[selected]};
     expect(buildLocalTaskArtifact(downstream,data)).toBeUndefined();
+    expect(buildLocalTaskArtifact(downstream,data,candidate)).toBeUndefined();
     const changed = [batch("second",[{...data[0].products[0],supplyVersion:"v3"}])];
     expect(buildLocalTaskArtifact(downstream,changed,adopted)?.items[0]).toMatchObject({status:"blocked"});
     const planned = buildLocalTaskArtifact(downstream,data,adopted)!;

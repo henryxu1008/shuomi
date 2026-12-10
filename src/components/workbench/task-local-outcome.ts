@@ -63,7 +63,8 @@ function outcome(ref: LocalProductRef, kind: LocalOutcomeKind, batch: DemoCollec
 
 export function buildLocalTaskArtifact(task: LocalTask, batches: readonly DemoCollectionBatch[], input?: LocalTaskArtifact): LocalTaskArtifact | undefined {
   const kind = localOutcomeKind(task);
-  if (!kind || !task.selectedProducts?.length || task.previousOutputTaskId && input?.taskId !== task.previousOutputTaskId) return;
+  if (!kind || !task.selectedProducts?.length) return;
+  if (task.previousOutputTaskId && (!input || input.taskId !== task.previousOutputTaskId || !verifiedLocalTaskArtifact({id:input.taskId,localArtifact:input,selectedProducts:input.items}))) return;
   const refs = [...new Map(task.selectedProducts.map(ref => [localProductKey(ref), ref])).values()];
   const previous = task.localArtifact?.taskId === task.id && task.localArtifact.kind === kind && task.localArtifact.demo === true
     ? task.localArtifact.items : [];

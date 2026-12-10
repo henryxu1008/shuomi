@@ -270,7 +270,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
  const taskDeletionReason=(item:ShowcaseTask)=>{
   if(!item.archivedAt)return "必须先归档才能删除";
   if(item.projectId)return "任务仍属于项目，必须保留任务历史和执行进度";
-  if(item.sourceKind||item.sourceId||item.businessPath)return "任务关联原业务记录，不能删除业务追溯信息";
+  if(item.sourceKind||item.sourceId||item.businessPath||item.chatSource||item.localArtifact||item.selectedProducts?.length)return "任务关联原业务记录、对话或已选商品，不能删除追溯信息";
   if(item.planId||tasks.some(row=>row.planId===item.id))return "任务存在定时计划或执行记录关联";
   if(item.resourceIds?.length||item.resourceRefs?.length)return "任务仍关联知识、技能或报告，需要保留引用历史";
   return "";
