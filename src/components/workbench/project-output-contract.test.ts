@@ -17,11 +17,19 @@ describe("project completion reads exact prior outputs",()=>{
  it("takes exact adopted title forward and rejects a replaced source version",()=>{
   const ref={batchId:source.batchId,productId:source.productId};
   const title=task("title",1,{projectOutput:"title-drafts",expectedOutcome:"已采用英文标题",selectedProducts:[ref],localArtifact:{taskId:"title",kind:"title-drafts",demo:true,items:[{...source,titleDraft:{original:"旧标题",suggested:"B red container"},titleApproval:{...ref,taskId:"title",sourceVersion:source.sourceVersion,value:"B red container",acceptedAt:"2026-12-10T00:00:00Z"}}]}});
-  const images=task("image",2,{previousOutputTaskId:"title",projectOutput:"image-plan",selectedProducts:[ref],localArtifact:{taskId:"image",kind:"image-plan",demo:true,items:[{...source,imagePlan:{references:["hero.png"],skus:[source.sku]}}]}});
+  const inherited={taskId:"title",sourceVersion:source.sourceVersion,adoptedTitle:{...ref,taskId:"title",sourceVersion:source.sourceVersion,value:"B red container",acceptedAt:"2026-12-10T00:00:00Z"}};
+  const images=task("image",2,{previousOutputTaskId:"title",projectOutput:"image-plan",selectedProducts:[ref],localArtifact:{taskId:"image",kind:"image-plan",demo:true,items:[{...source,input:inherited,imagePlan:{references:["hero.png"],skus:[source.sku],skuImages:[{sku:source.sku,url:"hero.png"}]}}]}});
   const same=[title,images];
   expect(projectStepInput(images,same)).toMatchObject({taskId:"title",items:[expect.objectContaining({titleApproval:expect.objectContaining({value:"B red container",sourceVersion:"V7"})})]});
   expect(projectSequentialProgress(same).completed).toBe(2);
-  expect(projectSequentialProgress([title,{...images,localArtifact:{...images.localArtifact!,items:[{...source,sourceVersion:"V8",imagePlan:{references:["hero.png"],skus:[source.sku]}}]}}]).completed).toBe(1);
+  const imageItem=images.localArtifact!.items[0];
+  if(imageItem.status!=="ready")throw Error("expected ready fixture");
+  expect(projectSequentialProgress([title,{...images,localArtifact:{...images.localArtifact!,items:[{...imageItem,input:{...inherited,adoptedTitle:{...inherited.adoptedTitle,value:"changed title"}}}]}}]).completed).toBe(1);
+  const second={...source,productId:"product-C",sku:"C-Blue"},secondRef={batchId:second.batchId,productId:second.productId};
+  const multi=task("multi",1,{projectOutput:"product-facts",selectedProducts:[ref,secondRef],localArtifact:{taskId:"multi",kind:"product-facts",demo:true,items:[source,second]}});
+  const subset=task("subset",2,{previousOutputTaskId:"multi",projectOutput:"product-facts",selectedProducts:[ref],localArtifact:{taskId:"subset",kind:"product-facts",demo:true,items:[{...source,input:{taskId:"multi",sourceVersion:source.sourceVersion}}]}});
+  expect(projectSequentialProgress([multi,subset]).completed).toBe(1);
+  expect(projectSequentialProgress([title,{...images,localArtifact:{...images.localArtifact!,items:[{...source,sourceVersion:"V8",input:inherited,imagePlan:{references:["hero.png"],skus:[source.sku],skuImages:[{sku:source.sku,url:"hero.png"}]}}]}}]).completed).toBe(1);
   expect(projectSequentialProgress([{...title,localArtifact:{...title.localArtifact!,items:[{...source,titleDraft:{original:"旧标题",suggested:"B red container"}}]}},images]).completed).toBe(0);
  });
  it("distinguishes execution ended, partial and delivered; references do not count",()=>{
@@ -31,7 +39,10 @@ describe("project completion reads exact prior outputs",()=>{
   const reference=task("note",3,{projectRole:"reference",state:"pending"});
   expect(summarizeProjectWorkflow(project,[facts,receipt,reference])).toMatchObject({total:2,completed:1,status:"待确认",executionEnded:true,partialSuccess:true,missingOutcomes:["提交结果"]});
   expect(summarizeProjectWorkflow(project,[facts,{...receipt,sourceEvidence:{kind:"listing",id:"wrong",storeId:"store",version:"receipt-3",milestone:"listing-submitted",demo:true}}])).toMatchObject({completed:1,acceptanceValid:false});
+  expect(summarizeProjectWorkflow(project,[facts,{...receipt,sourceEvidence:{kind:"listing",id:"original-listing",storeId:"store",version:42 as never,milestone:"listing-submitted",demo:true}}])).toMatchObject({completed:1,acceptanceValid:false});
   expect(summarizeProjectWorkflow(project,[facts,{...receipt,sourceEvidence:{kind:"listing",id:"original-listing",storeId:"store",version:"receipt-3",milestone:"listing-submitted",demo:true}}])).toMatchObject({completed:2,acceptanceValid:true,missingOutcomes:[]});
   expect(summarizeProjectWorkflow(project,[task("done",1)])).toMatchObject({completed:1,executionEnded:true,acceptanceValid:false,missingOutcomes:["商品资料","提交结果"]});
+  expect(summarizeProjectWorkflow({...project,expectedOutcomes:[],stages:[{title:"不可替代的原任务",detail:"读取原结果",state:"待开始",taskId:"missing"}]},[task("lookalike",1)]))
+   .toMatchObject({status:"待确认",acceptanceValid:false,missingPlannedSteps:["不可替代的原任务"]});
  });
 });

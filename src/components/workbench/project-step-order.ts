@@ -7,8 +7,8 @@ export function projectStepArtifact(task:OrderedTask):LocalTaskArtifact|ProjectB
  if(task.state!=="completed"||task.evaluationRequired||task.evaluationAwaitingConfirmation||!task.id)return;
  if(task.sourceKind||task.sourceId||task.sourceMilestone||task.projectOutput==="business-source"){
   const proof=task.sourceEvidence;
-  return proof?.demo===true&&proof.kind===task.sourceKind&&proof.id===task.sourceId&&(!task.sourceStoreId||proof.storeId===task.sourceStoreId)&&
-   (!task.sourceMilestone||proof.milestone===task.sourceMilestone)&&proof.version.trim()?proof:undefined;
+  return proof?.demo===true&&proof.kind===task.sourceKind&&proof.id===task.sourceId&&(task.sourceStoreId!==undefined&&proof.storeId===task.sourceStoreId)&&
+   (!task.sourceMilestone||proof.milestone===task.sourceMilestone)&&typeof proof.version==="string"&&proof.version.trim()?proof:undefined;
  }
  const artifact=verifiedLocalTaskArtifact({id:task.id,localArtifact:task.localArtifact,selectedProducts:task.selectedProducts});
  return artifact&&(!task.projectOutput||artifact.kind===task.projectOutput)?artifact:undefined;
@@ -26,8 +26,20 @@ export function isProjectStepComplete(task:OrderedTask,tasks:readonly OrderedTas
  if(task.previousOutputTaskId){
   const input=projectStepInput(task,tasks);
   if(!input)return false;
-  if(artifact&&"items" in artifact&&"items" in input&&!artifact.items.every(item=>input.items.some(prior=>item.status==="ready"&&prior.status==="ready"&&
-    item.batchId===prior.batchId&&item.productId===prior.productId&&item.sourceVersion===prior.sourceVersion)))return false;
+  if(artifact&&"items" in artifact&&"items" in input){
+   if(artifact.items.length!==input.items.length)return false;
+   const sameSet=artifact.items.every(item=>input.items.some(prior=>{
+    if(item.status!=="ready"||prior.status!=="ready"||
+     item.batchId!==prior.batchId||item.productId!==prior.productId||item.sourceVersion!==prior.sourceVersion||
+     item.input?.taskId!==input.taskId||item.input?.sourceVersion!==prior.sourceVersion)return false;
+    const title=prior.titleApproval??prior.input?.adoptedTitle;
+    const inherited=item.input?.adoptedTitle;
+    if(!title||!inherited)return !title&&!inherited;
+    return title.taskId===inherited.taskId&&title.batchId===inherited.batchId&&title.productId===inherited.productId&&
+     title.sourceVersion===inherited.sourceVersion&&title.value===inherited.value&&title.acceptedAt===inherited.acceptedAt;
+   }));
+   if(!sameSet)return false;
+  }
  }
  return true;
 }
