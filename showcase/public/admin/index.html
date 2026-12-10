@@ -316,7 +316,7 @@ function syncReviewBridge(){seedDemoOrgReview();const incoming=[];try{for(let i=
 // Older V3 seed records were labeled published without a released snapshot. Retain their content, but require explicit first publication.
 for(const r of state.records){if(sections.find(t=>t[0]===r.section)?.[2]==="publish"&&r.status==="已发布"&&!releaseEntry(r))r.status="草稿";}
 
-const commercialKey="shuomi:admin-commercial-demo-v1:SM-ENT-000001",commercialSections=new Set(["grants","metering","storage","topup","consumption","billing","renewal","enterpriseResources","pricing","entitlements","cost","withdrawal","refund","settlement","payment"]);
+const commercialKey="shuomi:admin-commercial-demo-v1:SM-ENT-000001",commercialSections=new Set(["grants","metering","storage","topup","consumption","billing","renewal","enterpriseResources","pricing","entitlements","cost","withdrawal","refund","settlement","payment","resourceChanges"]);
 let commercialUpdated="";
 function syncCommercialProjection(){
  state.records=state.records.filter(r=>!r.commercialProjection&&!commercialSections.has(r.section));commercialUpdated="";
@@ -327,7 +327,7 @@ function syncCommercialProjection(){
   const seen=new Set(),rows=[];
   for(const r of data.rows){
    if(!r||!commercialSections.has(r.section)||typeof r.id!=="string"||r.id.length>200||seen.has(r.id)||typeof r.name!=="string"||typeof r.status!=="string"||!Array.isArray(r.fields)||r.fields.length!==3||r.fields.some(x=>typeof x!=="string")||typeof r.at!=="string"||typeof r.description!=="string")continue;
-   seen.add(r.id);rows.push({id:"commercial:"+r.id,section:r.section,name:r.name.slice(0,200),fields:r.fields.map(x=>x.slice(0,200)),status:r.status.slice(0,40),description:r.description.slice(0,400),version:1,updated:r.at||envelope.updatedAt,eventAt:r.at,commercialProjection:true,balanceAfter:typeof r.balanceAfter==="number"&&Number.isFinite(r.balanceAfter)?r.balanceAfter:null,actorId:typeof r.actorId==="string"&&/^[A-Za-z0-9:_-]{1,160}$/.test(r.actorId)?r.actorId:"",expiresAt:typeof r.expiresAt==="string"&&Number.isFinite(Date.parse(r.expiresAt))?r.expiresAt:"",usedBytes:Number.isSafeInteger(r.usedBytes)&&r.usedBytes>=0?r.usedBytes:null});
+   seen.add(r.id);rows.push({id:"commercial:"+r.id,section:r.section,name:r.name.slice(0,200),fields:r.fields.map(x=>x.slice(0,200)),status:r.status.slice(0,40),description:r.description.slice(0,400),version:1,updated:r.at||envelope.updatedAt,eventAt:r.at,commercialProjection:true,balanceAfter:typeof r.balanceAfter==="number"&&Number.isFinite(r.balanceAfter)?r.balanceAfter:null,actorId:typeof r.actorId==="string"&&/^[A-Za-z0-9:_-]{1,160}$/.test(r.actorId)?r.actorId:"",expiresAt:typeof r.expiresAt==="string"&&Number.isFinite(Date.parse(r.expiresAt))?r.expiresAt:"",usedBytes:Number.isSafeInteger(r.usedBytes)&&r.usedBytes>=0?r.usedBytes:null,targetName:typeof r.targetName==="string"?r.targetName.slice(0,160):""});
   }
   commercialUpdated=envelope.updatedAt;state.records=[...rows,...state.records];
  }catch{/* invalid or missing source is shown as unavailable, not fake zero */}
@@ -587,19 +587,20 @@ function drawCustomerDirectory(){
   const pages=Math.max(1,Math.ceil(rows.length/10));view[pageKey]=Math.max(1,Math.min(view[pageKey],pages));
   const finance=pageKey==="financePage";
   const body=rows.slice((view[pageKey]-1)*10,view[pageKey]*10).map(r=>{
-   const id=r.id.replace(/^(commercial:|customer:[^:]+:)/,"").replace(/^(topup|consumption|billing|metering|renewal|storage|grants):/,""),actor=d.users.find(u=>u.id===r.actorId)?.name||"—";
+   const id=r.id.replace(/^(commercial:|customer:[^:]+:)/,"").replace(/^(topup|consumption|billing|metering|renewal|storage|grants|resourceChanges):/,""),actor=d.users.find(u=>u.id===r.actorId)?.name||"—";
    if(finance){
     const type=r.section==="topup"?"钱包充值":r.section==="consumption"?(r.fields[0]==="token 积分"?"AI积分":r.fields[0]==="数据资源"?"数据额度":r.fields[0]):"收益转入";
     const out=r.section==="consumption",v=out?r.fields[2]:r.fields[1];
     return '<tr><td>'+esc(id)+'</td><td>'+esc(type)+'</td><td>'+ (out?"支出":"收入")+'</td><td class="'+(out?"customer-debit":"customer-credit")+'">'+esc((out?"-":"+")+v)+'</td><td>'+esc(amount(r.balanceAfter))+'</td><td>'+esc(r.status)+'</td><td class="customer-event-date">'+esc(beijing(r.eventAt))+'</td></tr>';
    }
    const x=resourceRecord(r);
-   return '<tr><td>'+esc(id)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.kind)+'</td><td>'+esc(x.delta)+'</td><td>'+esc(actor)+'</td><td>'+esc(r.status)+'</td><td class="customer-event-date">'+esc(beijing(r.eventAt))+'</td><td class="customer-event-date">'+esc(beijing(r.expiresAt))+'</td></tr>';
+   return '<tr><td>'+esc(id)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.kind)+'</td><td>'+esc(x.delta)+'</td><td>'+esc(actor)+'</td><td>'+esc(r.targetName||"—")+'</td><td>'+esc(r.status)+'</td><td class="customer-event-date">'+esc(beijing(r.eventAt))+'</td><td class="customer-event-date">'+esc(beijing(r.expiresAt))+'</td></tr>';
   }).join("");
-  const headers=finance?["交易编号","交易类型","收支方向","交易金额","交易后余额","交易状态","交易时间（北京时间）"]:["记录编号","资源类型","变动类型","变动数量","操作人员","状态","发生时间（北京时间）","到期时间"];
+  const headers=finance?["交易编号","交易类型","收支方向","交易金额","交易后余额","交易状态","交易时间（北京时间）"]:["记录编号","资源类型","变动类型","变动数量","操作人员","涉及成员","状态","发生时间（北京时间）","到期时间"];
   return '<div class="customer-overview-records customer-detail-ledger '+(finance?"customer-billing-table":"customer-movement-table")+'"><table><thead><tr>'+headers.map(x=>'<th scope="col">'+x+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table></div>'+(body?"":'<p class="empty">'+esc(empty)+'</p>')+pagerMarkup(pageKey,view[pageKey],pages,rows.length);
  };
  const resourceRecord=r=>{
+  if(r.section==="resourceChanges")return {type:r.fields[0],kind:r.fields[1],delta:r.fields[2]};
   if(r.section==="metering"){
    const delta=r.fields[2],kind=r.fields[0],storage=kind==="存储";
    const bytes=Number(delta.replace(/,/g,""));
@@ -670,11 +671,11 @@ function drawCustomerDirectory(){
    const tableRows=resources.filter(r=>r.value).map(({label,value:v,row})=>'<tr><td>'+esc(label)+'</td><td>'+esc(trimGiB(v?.total))+'</td><td>'+esc(trimGiB(v?.allocated))+'</td><td>'+esc(trimGiB(v?.used))+'</td><td>'+esc(trimGiB(v?.available))+'</td></tr>').join("");
    const useRows=records.filter(r=>{
     if(r.section==="renewal"&&r.id!=="commercial:renewal:summary")return true;
-    if(r.section==="metering")return true;
+    if(r.section==="metering"||r.section==="resourceChanges")return true;
     if(r.section==="storage")return !!r.expiresAt||/^扩容 /.test(r.name);
     return r.section==="grants"&&r.fields[0]!=="企业存储";
-   }).filter(r=>{const x=resourceRecord(r),typeKey={"店铺续费期数":"store","AI积分":"ai","数据额度":"data","存储空间":"storage"}[x.type];return (view.resourceFilter==="all"||view.resourceFilter===typeKey)&&(view.resourceKind==="all"||view.resourceKind===x.kind)&&[r.id,d.users.find(u=>u.id===r.actorId)?.name||""].join(" ").toLowerCase().includes(view.resourceSearch.toLowerCase())&&dateMatches(r.eventAt,view.resourceFrom,view.resourceTo)}).sort((a,b)=>(recordTime(b.eventAt)??0)-(recordTime(a.eventAt)??0));
-   panel=(tableRows?'<div class="customer-overview-records customer-resource-table"><table><thead><tr><th>资源类型</th><th>资源总量</th><th>已分配</th><th>已使用</th><th>可分配额度</th></tr></thead><tbody>'+tableRows+'</tbody></table></div>':'<p class="muted">'+resourceNotice+'</p>')+'<h3>资源变动记录</h3>'+inlineFilters("resource",[["all","全部"],...resourceSpecs],view.resourceFilter)+detailSearch("resource",view,[["all","全部变动"],...["购买","使用","开通","续费","扩容","占用","释放"].map(x=>[x,x])],view.resourceKind)+inlineRecords(useRows,view,"resourcePage","暂无本组织对应的变动记录。");
+   }).filter(r=>{const x=resourceRecord(r),typeKey={"店铺续费期数":"store","AI积分":"ai","数据额度":"data","存储空间":"storage"}[x.type];return (view.resourceFilter==="all"||view.resourceFilter===typeKey)&&(view.resourceKind==="all"||view.resourceKind===x.kind)&&[r.id,r.targetName||"",d.users.find(u=>u.id===r.actorId)?.name||""].join(" ").toLowerCase().includes(view.resourceSearch.toLowerCase())&&dateMatches(r.eventAt,view.resourceFrom,view.resourceTo)}).sort((a,b)=>(recordTime(b.eventAt)??0)-(recordTime(a.eventAt)??0));
+   panel=(tableRows?'<div class="customer-overview-records customer-resource-table"><table><thead><tr><th>资源类型</th><th>资源总量</th><th title="成员尚未使用的已分配资源；存储为已预留额度">已分配（剩余）</th><th>已使用</th><th>可分配额度</th></tr></thead><tbody>'+tableRows+'</tbody></table></div>':'<p class="muted">'+resourceNotice+'</p>')+'<h3>资源变动记录</h3>'+inlineFilters("resource",[["all","全部"],...resourceSpecs],view.resourceFilter)+detailSearch("resource",view,[["all","全部变动"],...["购买","分配","收回","使用","开通","续费","扩容","占用","释放"].map(x=>[x,x])],view.resourceKind)+inlineRecords(useRows,view,"resourcePage","暂无本组织对应的变动记录。");
 
   }
   const body='<section class="customer-org-overview customer-org-tabbed"><div class="customer-overview-header"><div><h3>'+esc(o.name)+'</h3><p class="customer-relation-subtitle">'+esc(subtitle)+'</p></div></div><div class="customer-overview-meta"><span><small>管理员</small><strong>'+esc(manager(o))+'</strong></span></div><div class="tabs customer-org-tabs" role="tablist" aria-label="组织详情分类">'+orgTabs.map(([key,label])=>'<button type="button" role="tab" id="org-tab-'+key+'" aria-controls="customerOrgPanel" aria-selected="'+(tab===key)+'" tabindex="'+(tab===key?0:-1)+'" class="tab '+(tab===key?"active":"")+'" data-org-tab="'+key+'">'+label+'</button>').join("")+'</div><section class="customer-org-panel" id="customerOrgPanel" role="tabpanel" aria-labelledby="org-tab-'+tab+'">'+panel+'</section></section>';
