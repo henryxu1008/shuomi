@@ -3,13 +3,15 @@ name: GitHub Pages Showcase
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: github-pages-showcase
+  group: github-pages-showcase-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'release' }}
   # Keep active builds running; replace superseded pending releases.
   cancel-in-progress: false
 
@@ -77,6 +79,7 @@ jobs:
           }
           NODE
       - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: dist-pages
 
@@ -187,7 +190,7 @@ jobs:
           retention-days: 7
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [build, verify-sidebar, verify-interactions-1, verify-interactions-2]
     runs-on: ubuntu-latest
     permissions:
