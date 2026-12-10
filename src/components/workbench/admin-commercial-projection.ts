@@ -9,8 +9,8 @@ import {meterUsage,formatMeterBytes,readMeter,meterKey,METER_EVENT,GIB,type Mete
 /** Read-only projection of the existing demonstration ledger, not a second ledger.
  * No raw store data, payloads, contacts, credentials or free-text AI content. */
 export const ADMIN_COMMERCIAL_KEY="shuomi:admin-commercial-demo-v1:SM-ENT-000001";
-export type CommercialSection="grants"|"metering"|"storage"|"topup"|"consumption"|"billing"|"renewal"|"enterpriseResources"|"pricing"|"entitlements"|"cost"|"withdrawal"|"refund"|"settlement"|"payment";
-type Row={id:string;section:CommercialSection;name:string;fields:[string,string,string];status:string;at:string;description:string;balanceAfter?:number;actorId?:string;expiresAt?:string;usedBytes?:number};
+export type CommercialSection="grants"|"metering"|"storage"|"topup"|"consumption"|"billing"|"renewal"|"enterpriseResources"|"pricing"|"entitlements"|"cost"|"withdrawal"|"refund"|"settlement"|"payment"|"resourceChanges";
+type Row={id:string;section:CommercialSection;name:string;fields:[string,string,string];status:string;at:string;description:string;balanceAfter?:number;actorId?:string;expiresAt?:string;usedBytes?:number;targetName?:string};
 const money=(n:number)=>"¥"+n.toFixed(2);
 const count=(n:number)=>n.toLocaleString("zh-CN");
 const knownTypes=new Set(["店铺服务","token 积分","数据资源","企业存储","账户充值","生态服务","商品采购"]);
@@ -78,6 +78,19 @@ export function buildAdminCommercialProjection(purchases:readonly DemoPurchase[]
    if(!safeId(item.id)||!Number.isFinite(item.at)||!Number.isFinite(item.amount)||item.amount<=0||!["模拟审核通过","已转入钱包","提现中","已驳回"].includes(item.status))continue;
    const at=new Date(item.at);if(!Number.isFinite(at.getTime()))continue;
    add("withdrawal",item.id,"提现 "+item.id,["推广佣金 · "+(item.status==="已转入钱包"?"企业钱包":"收款账户"),money(item.amount),item.status],item.status,at.toISOString(),"来源：指定演示企业推广佣金提现；仅模拟，不代表真实打款。"+(item.reason?" 核对说明："+item.reason:""));
+  }
+  // Existing account audit events explicitly record each allocation and reclaim. Do not infer historical events from current balances.
+  for(const event of suite.audit??[]){
+   if(!safeId(event.id)||!Number.isFinite(event.at)||typeof event.message!=="string")continue;
+   const allocation=event.category==="资源与额度"?/^追加分配成员 (.+) 资源额度：续费期数 (\d+)，AI 积分 (\d+)，数据 (\d+) 条，存储 (\d+(?:\.\d+)?) GiB$/.exec(event.message):null;
+   const reclaim=event.category==="成员与权限"?/^(.+) 已已停用；已回收未使用额度：续费 (\d+) 期、AI 积分 (\d+)、数据 (\d+) 条、存储 (\d+(?:\.\d+)?) GiB$/.exec(event.message):null;
+   const m=allocation||reclaim;if(!m)continue;
+   const when=new Date(event.at);if(!Number.isFinite(when.getTime()))continue;
+   const names=["店铺续费期数","AI积分","数据额度","存储空间"],units=["期","积分","条","GiB"];
+   for(let i=0;i<4;i++){const n=Number(m[i+2]);if(!Number.isFinite(n)||n<=0)continue;
+    const id=event.id+":"+i;add("resourceChanges",id,"资源变动 "+id,[names[i],allocation?"分配":"收回",(allocation?"-":"+")+count(n)+" "+units[i]],"已记录",when.toISOString(),"");
+    const row=rows.find(r=>r.id==="resourceChanges:"+id);if(row){const actor=suite.members.find(x=>x.name===event.actor&&x.id==="admin");if(actor)row.actorId=actor.id;row.targetName=m[1].slice(0,160)}
+   }
   }
   const resources=[["store","店铺续费期数",gross.renewalPeriods,sum(suite.storeAllocations),countPoolConsumedStorePeriods(stores),"期"],["ai","AI积分",gross.aiPoints,sum(suite.pointAllocations),usage.aiPoints,"积分"],["data","数据额度",gross.dataRows,sum(suite.dataAllocations),usage.dataRows,"条"],["storage","企业存储",gross.storageGiB,sum(suite.allocations),usage.storageBytes/GIB,"GiB"]] as const;
   for(const [id,label,total,allocated,used,unit] of resources){
