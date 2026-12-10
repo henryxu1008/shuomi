@@ -33,3 +33,24 @@ test("assessment and archive routes resolve to registered task pages",async({pag
   await expect(page.locator("[data-invalid-showcase-route]")).toHaveCount(0);
  }
 });
+
+test("Pages section tabs update the shell route and preserve browser history",async({page})=>{
+ await page.goto(base+"/workbench/listing");
+ const tabs=page.getByRole("navigation",{name:"刊登管理分类"});
+ await expect(tabs.getByRole("button",{name:"刊登总览",exact:true})).toHaveAttribute("aria-current","page");
+ await tabs.getByRole("button",{name:"待上传",exact:true}).click();
+ await expect(page).toHaveURL(/#\/workbench\/listing\/waiting$/);
+ await expect(page.locator('main[data-route="/workbench/listing/waiting"]')).toBeVisible();
+ await expect(tabs.getByRole("button",{name:"待上传",exact:true})).toHaveAttribute("aria-current","page");
+ await tabs.getByRole("button",{name:"待补全",exact:true}).click();
+ await expect(page).toHaveURL(/#\/workbench\/listing\/missing$/);
+ await expect(page.locator('main[data-route="/workbench/listing/missing"]')).toBeVisible();
+ await page.goBack();
+ await expect(page.locator('main[data-route="/workbench/listing/waiting"]')).toBeVisible();
+ await expect(tabs.getByRole("button",{name:"待上传",exact:true})).toHaveAttribute("aria-current","page");
+ await page.goForward();
+ await expect(page.locator('main[data-route="/workbench/listing/missing"]')).toBeVisible();
+ await page.reload();
+ await expect(page.locator('main[data-route="/workbench/listing/missing"]')).toBeVisible();
+ await expect(tabs.getByRole("button",{name:"待补全",exact:true})).toHaveAttribute("aria-current","page");
+});
