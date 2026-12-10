@@ -504,6 +504,8 @@ test("organization referral tab uses member-scoped source records and read-only 
 test("primary referral can read the original local demo source without a client tab",async({page})=>{
  await page.goto("/shuomi/admin/#customers/companies");
  await page.evaluate(()=>localStorage.removeItem("shuomi:admin-referral-summary-v1:SM-ENT-000001"));
+ const exported=await page.evaluate(async()=>{const path="/shuomi/assets/admin-read-model.js";const m=await import(path);return [typeof m.readPrimaryReferralProjection,typeof m.inspectWallet]});
+ expect(exported).toEqual(["function","function"]);
  await page.locator("[data-customer-org=SM-ENT-000001]").click();
  const dialog=page.locator("#dialog");
  await dialog.getByRole("tab",{name:"推广与收益",exact:true}).click();
@@ -544,7 +546,7 @@ test("organization overview avoids duplicated member tables and reuses scoped fi
  await dialog.locator("[data-overview-action=wallet]").click();
  await expect(dialog.getByRole("tab",{name:"钱包与账单",exact:true})).toHaveAttribute("aria-selected","true");
  await expect(dialog.getByRole("columnheader",{name:"交易金额",exact:true})).toBeVisible();
- await expect(dialog.getByRole("columnheader",{name:"交易时间",exact:true})).toBeVisible();
+ await expect(dialog.getByRole("columnheader",{name:"交易时间（北京时间）",exact:true})).toBeVisible();
  await expect(dialog.getByRole("row").filter({hasText:"TEST-TOPUP"}).locator("td").nth(3)).toHaveText("+¥100.00");
  await expect(dialog.getByRole("row").filter({hasText:"TEST-SPENT"}).locator("td").nth(3)).toHaveText("-¥168.00");
  await expect(dialog).toContainText("TEST-TOPUP");
