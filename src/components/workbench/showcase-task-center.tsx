@@ -36,7 +36,7 @@ import {evaluationRevision,evaluationVersion,confirmEvaluation,preserveEvaluatio
 import {projectEvaluationIssues,isProjectEvaluating} from "./project-evaluation-gate";
 import {showcaseChatSourcePath,type PreviewChatSource} from "./showcase-chat-history";
 import {TaskLocalOutcomePanel} from "./task-local-outcome-panel";
-import {adoptLocalTitle,buildLocalTaskArtifact,localOutcomeKind,localProductKey,localProductOptions,localTaskArtifactSummary,verifiedLocalTaskArtifact,type LocalTaskArtifact,type LocalProductRef,type LocalOutcomeKind,type LocalProductOutcome} from "./task-local-outcome";
+import {canApplyLocalArtifactToStep,canAdvanceSavedLocalArtifact,adoptLocalTitle,buildLocalTaskArtifact,localOutcomeKind,localProductKey,localProductOptions,localTaskArtifactSummary,verifiedLocalTaskArtifact,type LocalTaskArtifact,type LocalProductRef,type LocalOutcomeKind,type LocalProductOutcome} from "./task-local-outcome";
 
 export type ProjectResourceSnapshot={kind:"knowledge"|"skill"|"report";id:string;name:string;version:number;description:string;definition?:import("./resource-definition-schema").ResourceDefinition};
 type Mode="all"|"evaluating"|"pending"|"running"|"completed"|"errors"|"paused"|"stopped"|"scheduled"|"archived";
@@ -110,13 +110,14 @@ function applyLocalArtifact(t:ShowcaseTask,artifact:LocalTaskArtifact,now=new Da
  const verified=verifiedLocalTaskArtifact({...t,localArtifact:artifact});
  const outcome=localTaskArtifactSummary(artifact);
  const failed=artifact.items.some(item=>item.status==="blocked");
- const active=t.executionSteps?.findIndex(step=>step.state!=="completed");
+ const canApply=canApplyLocalArtifactToStep(t);
+ const active=canApply?t.executionSteps?.findIndex(step=>step.state!=="completed"):-1;
  const executionSteps=t.executionSteps?.map((step,index)=>index!==active?step:{
   ...step,state:verified?"completed" as const:failed?"errors" as const:"pending" as const,
   ...(verified?{completedAt:now}:{}),result:outcome,
   logs:[...(step.logs??[]),{at:now,event:verified?"已核验原商品本地成果":"当前仅记录已核验的原商品成果；剩余项目待处理"}],
  });
- const finished=Boolean(verified)&&(!executionSteps||executionSteps.every(step=>step.state==="completed"));
+ const finished=Boolean(verified)&&canApply&&(!executionSteps||executionSteps.every(step=>step.state==="completed"));
  return {...t,localArtifact:artifact,executionSteps,state:finished?"completed":failed?"errors":verified?"revision":"pending",
   progress:finished?100:undefined,result:outcome,time:"刚刚",history:[...(t.history??[]),{time:now,event:finished?"保存原商品本地成果（未调用外部服务）":"原任务仍需完成余项；已验证结果保持不变"}]};
 }
@@ -235,10 +236,17 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
   }
   if(!check.allowed){setTasks(old=>old.map(row=>row.id===current.id?{...row,executionCheck:check}:row));setDialog("detail");setNotice(localOutcomeKind(current)?"请核对店铺及关联资源后再执行":"此任务没有可核对的本地执行方式，尚未生成成果。");return;}
   const inherited=inheritedLocalArtifact(current,rows);
+  if(current.previousOutputTaskId&&!inherited){setNotice("前序商品成果暂不可用，不能跳步。");setDialog("detail");return;}
+  const saved=verifiedLocalTaskArtifact(current);
+  if(saved){
+   if(!canAdvanceSavedLocalArtifact(current)){setNotice("原成果已保存；未绑定本地核验契约的步骤仍须提供对应业务证据。");return;}
+   const result=applyLocalArtifact({...current,executionCheck:check},saved);
+   setTasks(old=>old.map(row=>row.id===current.id?result:row));
+   setDialog("detail");setNotice(result.state==="completed"?"本地核验步骤已完成，原成果未改变。":"已核验当前本地步骤，请继续核对下一步。");return;
+  }
   const selectedProducts=current.previousOutputTaskId?artifactProducts(inherited):current.selectedProducts;
   const artifact=buildLocalTaskArtifact({...current,selectedProducts},readBatches(),inherited);
   if(!artifact){setNotice(current.previousOutputTaskId?"前序商品成果暂不可用，不能跳步。":"请在原任务中明确选择本次商品。");setDialog("detail");return;}
-  if(verifiedLocalTaskArtifact(current)){setNotice("原成果已保存；其他执行步骤仍须由对应业务提供证据。");return;}
   if(JSON.stringify(artifact)===JSON.stringify(current.localArtifact)){setNotice("原资料没有变化；之前的结果仍在。");return;}
   const startedAt=current.startedAt??new Date().toISOString();
   const result=applyLocalArtifact({...current,selectedProducts,startedAt,executionCheck:check,conversation:messages},artifact);
