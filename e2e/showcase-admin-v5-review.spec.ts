@@ -501,6 +501,21 @@ test("organization referral tab uses member-scoped source records and read-only 
   await expect(dialog.locator(".customer-referral-table")).toHaveCount(0);
  }finally{await admin.close()}
 });
+test("primary referral can read the original local demo source without a client tab",async({page})=>{
+ await page.goto("/shuomi/admin/#customers/companies");
+ await page.evaluate(()=>localStorage.removeItem("shuomi:admin-referral-summary-v1:SM-ENT-000001"));
+ await page.locator("[data-customer-org=SM-ENT-000001]").click();
+ const dialog=page.locator("#dialog");
+ await dialog.getByRole("tab",{name:"推广与收益",exact:true}).click();
+ await expect(dialog.getByRole("columnheader",{name:"推广人",exact:true})).toBeVisible();
+ await expect(dialog.locator(".customer-referral-table tbody tr")).toHaveCount(10);
+ await dialog.getByRole("button",{name:"收益明细",exact:true}).click();
+ await expect(dialog.getByRole("columnheader",{name:"佣金比例",exact:true})).toBeVisible();
+ await dialog.locator("#referralExtra").selectOption("SIM-COLLEAGUE-01");
+ await dialog.locator("#referralFind").click();
+ await expect(dialog.locator(".customer-referral-table tbody tr")).toHaveCount(6);
+ await expect(dialog.locator(".customer-referral-table tbody")).not.toContainText("林晨");
+});
 test("organization overview avoids duplicated member tables and reuses scoped finance, resource and shop details",async({page})=>{
  await page.goto("/shuomi/admin/#customers/companies");
  await page.evaluate(()=>{
@@ -529,8 +544,8 @@ test("organization overview avoids duplicated member tables and reuses scoped fi
  await expect(dialog.getByRole("tab",{name:"钱包与账单",exact:true})).toHaveAttribute("aria-selected","true");
  await expect(dialog.getByRole("columnheader",{name:"交易金额",exact:true})).toBeVisible();
  await expect(dialog.getByRole("columnheader",{name:"交易时间",exact:true})).toBeVisible();
- await expect(dialog.getByRole("row").filter({hasText:"TEST-TOPUP"}).locator("td").nth(2)).toHaveText("¥100.00");
- await expect(dialog.getByRole("row").filter({hasText:"TEST-SPENT"}).locator("td").nth(2)).toHaveText("¥168.00");
+ await expect(dialog.getByRole("row").filter({hasText:"TEST-TOPUP"}).locator("td").nth(3)).toHaveText("+¥100.00");
+ await expect(dialog.getByRole("row").filter({hasText:"TEST-SPENT"}).locator("td").nth(3)).toHaveText("-¥168.00");
  await expect(dialog).toContainText("TEST-TOPUP");
  await expect(dialog).toContainText("TEST-SPENT");
  await dialog.getByRole("button",{name:"充值记录",exact:true}).click();
