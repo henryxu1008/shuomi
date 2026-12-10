@@ -49,9 +49,10 @@ export type ShowcaseUploadTask={
  rule:string;ruleConfig?:{id:string;name:string;skuMode:string;prefix:string;suffix:string;priceMode:string;priceValue:string;currencyConversion:boolean;aiFill:boolean};agentId:string|null;agentName:string|null;
  templateId:string|null;mode:"平台草稿"|"直接上传到平台"|"定时上传";
  status:"待补全"|"待执行智能体"|"待审核"|"待平台提交"|"模拟已提交";
+ projectHandoff?:{projectId:string;imageTaskId:string;sourceVersion:string;titleApproval:import("../task-local-outcome").LocalTitleApproval;skuImages:{sku:string;url:string}[];sourcePrice:string};
  /** Local demonstration only; not evidence of external API submission. */
  demoSubmission?:{reviewedAt:string;submittedAt:string;platform:"SHEIN";site:string;storeId:string;storeName:string;result:"模拟提交成功";externalReceiptId:null;listingStatus?:"未上架"|"已上架"|"已下架";publishedAt?:string;simulatedPlatformProductId?:string;simulatedReceiptId?:string};
- demoProduct?:{sourceName:string;sourceDescription:string;sourceImages:string[];optimizedName:string;optimizedDescription:string;optimizedImages:string[];missingFields:string[];agentRun:"模拟已优化";reviewedAt?:string;variantDetails?:ListingVariantDetail[];variantImageGroups?:ListingVariantImageGroup[];imageProvenance?:"品牌/零售商真实商品照片（未进行图片 AI 重绘）"};
+ demoProduct?:{sourceName:string;sourceDescription:string;sourceImages:string[];optimizedName:string;optimizedDescription:string;optimizedImages:string[];missingFields:string[];agentRun:"模拟已优化"|"沿用项目已采用成果";reviewedAt?:string;variantDetails?:ListingVariantDetail[];variantImageGroups?:ListingVariantImageGroup[];imageProvenance?:"品牌/零售商真实商品照片（未进行图片 AI 重绘）"};
  textEdits?:{title?:string;description?:string;colorDescriptions?:Record<string,string>;skuDescriptions?:Record<string,string>;skuNames?:Record<string,string>;merchantSkuCodes?:Record<string,string>;categoryPath?:string;categoryRulePending?:boolean;revision?:number;updatedAt?:string;fieldValues?:ScopedFieldValues;legacyMissingValues?:Record<string,string>;variantStructure?:VariantStructureDraft;variantStructurePending?:boolean};
  /** Authoritative schema only; no guessed marketplace categories. */
  platformFieldSchema?:PlatformFieldSchema;
@@ -347,7 +348,7 @@ export function completeShowcaseUploadTask(org:string,member:string,taskId:strin
 }
 export function approveShowcaseUploadTask(org:string,member:string,taskId:string):ShowcaseUploadTask{
  const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
- if(!task||task.status!=="待审核"||!task.demoProduct||task.demoProduct.missingFields.length)throw Error("智能体优化结果尚未完成资料检查与人工审核");
+ if(!task||task.projectHandoff||task.status!=="待审核"||!task.demoProduct||task.demoProduct.missingFields.length)throw Error("智能体优化结果尚未完成资料检查与人工审核");
  if(task.textEdits?.categoryRulePending)throw Error("目标分类规则尚未重新验证，不能审核通过");
  if(task.textEdits?.variantStructurePending)throw Error("变体结构变更尚未完成SKU关联核验，不能审核通过");
  if(task.textEdits?.categoryPath){

@@ -173,5 +173,38 @@ test("explicit local product handoff saves the exact typed stages, then launches
  await page.goto("/shuomi/"+href); await page.reload();
  await expect(page.getByRole("dialog",{name:"项目详情"})).toContainText("3/3 项完成");
  await expect(page.getByLabel("待核实的预期成果")).toHaveCount(0);
+ const listing=page.getByRole("region",{name:"原商品模拟刊登"});
+ const create=listing.getByRole("button",{name:"建立本地刊登草稿"});
+ await expect(create).toBeDisabled();
+ await listing.getByLabel("SHEIN 演示店铺").selectOption("SIM-ADMIN-01");
+ await create.click();
+ await expect(listing).toContainText("chosen · e2e-v2");
+ await expect(listing).toContainText("Chosen - exact item");
+ await expect(listing).toContainText("SKU-CHOSEN-S");
+ await expect(listing).toContainText("SKU-CHOSEN-M");
+ await expect(listing).not.toContainText("SKU-NOT-CHOSEN");
+ await expect(listing.getByRole("button",{name:"确认模拟提交（不发布）"})).toHaveCount(0);
+ await listing.getByRole("button",{name:"确认本地刊登资料"}).click();
+ const submit=listing.getByRole("button",{name:"确认模拟提交（不发布）"});
+ const originalBatches=await page.evaluate(()=>sessionStorage.getItem("shuomi:demo-collection-batches-v1:SM-ENT-000001"));
+ await page.evaluate(()=>{
+  const key="shuomi:demo-collection-batches-v1:SM-ENT-000001";
+  const data=JSON.parse(sessionStorage.getItem(key)!);
+  data.find((batch:{id:string})=>batch.id==="artifact-e2e-second").products[0].supplyVersion="e2e-v3";
+  sessionStorage.setItem(key,JSON.stringify(data));
+ });
+ await submit.click();
+ await expect(listing.getByRole("alert")).toContainText("原商品版本");
+ await expect(listing).not.toContainText("本地模拟回执");
+ await page.evaluate(data=>sessionStorage.setItem("shuomi:demo-collection-batches-v1:SM-ENT-000001",data!),originalBatches);
+ await submit.click();
+ await expect(listing).toContainText("SIM-RECEIPT-PROJECT-LOCAL-LIST:"+projectId);
+ await page.reload();
+ await expect(listing).toContainText("SIM-RECEIPT-PROJECT-LOCAL-LIST:"+projectId);
+ await expect(submit).toHaveCount(0);
+ const records=await page.evaluate(id=>JSON.parse(sessionStorage.getItem("shuomi:listing-upload-tasks-v1:SM-ENT-000001:admin")??"[]")
+  .filter((row:{id:string})=>row.id==="PROJECT-LOCAL-LIST:"+id),projectId);
+ expect(records).toEqual([expect.objectContaining({batchId:"artifact-e2e-second",productIds:["chosen"],storeId:"SIM-ADMIN-01",
+  demoSubmission:expect.objectContaining({externalReceiptId:null,listingStatus:"未上架",simulatedReceiptId:"SIM-RECEIPT-PROJECT-LOCAL-LIST:"+projectId})})]);
  expect(platformWrites).toEqual([]);
 });

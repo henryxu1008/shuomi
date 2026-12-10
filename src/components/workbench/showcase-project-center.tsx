@@ -1,5 +1,7 @@
 "use client";
 import type {ReactNode} from "react";
+import {isLocalProductHandoffPlan} from "./showcase-chat-product-handoff";
+import {ProjectListingHandoff} from "./project-listing-handoff-panel";
 import {useAdminDemoReleases} from "./admin-demo-catalog";
 import {useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
@@ -386,6 +388,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  </div></article>})}
  {!detail.started&&detail.status!=="已归档"&&<div className={s.projectPlanFooter}><button type="button" onClick={()=>{close();router.push("/workbench/ai/chat/new?preview=1&projectMode=plan&projectId="+encodeURIComponent(detail.id))}}>修改项目计划</button><button type="button" className={s.primary} disabled={!detail.stages?.length} onClick={startManualExecution}>确认计划并启动</button></div>}</section>
  <section className={s.projectWorkspacePanel}><h3>项目成果</h3>
+ {isLocalProductHandoffPlan((detail.stages??[]).map(stage=>({...stage,period:"按顺序"})))&&<div className={s.projectWorkspaceResult}><ProjectListingHandoff key={detail.id} org={organizationId} member={memberId} projectId={detail.id} ready={summary.acceptanceValid&&detail.status!=="已归档"&&detail.lifecycle!=="paused"&&detail.lifecycle!=="stopped"}/></div>}
  {summary.missingPlannedSteps.length>0&&<div className={s.projectWorkspaceResult} role="status"><strong>有计划任务无法核对</strong><p>{summary.missingPlannedSteps.join("、")}。原记录未找回，项目不可标记完成。</p></div>}
  {summary.unverifiedExpectedOutcomes.length>0&&<div className={s.projectWorkspaceResult} aria-label="描述性预期成果"><strong>计划预期成果（未绑定独立验证证据）</strong><p>任务完成仅表示已记录的执行步骤结束，不代表这些经营目标已经验证达成。</p><ul>{summary.unverifiedExpectedOutcomes.map(outcome=><li key={outcome}>{outcome}</li>)}</ul></div>}
  {summary.missingOutcomes.length>0&&<div className={s.projectWorkspaceResult} aria-label="待核实的预期成果"><strong>{summary.partialSuccess?"部分成果已核实":"目标尚未达成"}</strong><ul>{summary.missingOutcomes.map(outcome=><li key={outcome}>{outcome}</li>)}</ul></div>}
