@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DemoCollectedProduct, DemoCollectionBatch } from "./showcase-collection-batches";
-import { adoptLocalTitle, buildLocalTaskArtifact, localProductOptions, verifiedLocalTaskArtifact } from "./task-local-outcome";
+import { adoptLocalTitle, buildLocalTaskArtifact, localProductOptions, verifiedLocalTaskArtifact, defaultLocalProductSteps, canAdvanceSavedLocalArtifact, canApplyLocalArtifactToStep } from "./task-local-outcome";
 
 const product = (id: string, patch: Partial<DemoCollectedProduct> = {}): DemoCollectedProduct => ({
   id, name: id + ", base", sku: "SKU-" + id, source: "Amazon", status: "演示数据", price: "$10", ...patch,
@@ -91,5 +91,28 @@ describe("local task outcome", () => {
     expect(repaired.items[0]).toBe(adopted.items[0]);
     expect(repaired.items[1].status).toBe("ready");
     expect(verifiedLocalTaskArtifact({...task,localArtifact:repaired})).toBeUndefined();
+  });
+});
+
+describe("saved local artifact step progression",()=>{
+  it("allows each supported step of a verified title plan without accepting custom or business steps",()=>{
+    const task={id:"title-plan",demoScenario:"amazon-title",selectedProducts:[ref("second","selected")]};
+    const draft=buildLocalTaskArtifact(task,fixtures)!;
+    const steps=defaultLocalProductSteps(task.demoScenario)!.map((title,index)=>({title,state:index===0?"completed":"pending"}));
+    expect(canAdvanceSavedLocalArtifact({...task,localArtifact:draft,executionSteps:steps})).toBe(false);
+    const localArtifact=adoptLocalTitle({...task,localArtifact:draft},draft.items[0],fixtures,"now")!;
+    expect(canAdvanceSavedLocalArtifact({...task,localArtifact,executionSteps:steps})).toBe(true);
+    expect(canAdvanceSavedLocalArtifact({...task,localArtifact,executionSteps:steps.map((step,index)=>index===1?{...step,state:"completed"}:step)})).toBe(true);
+    expect(canAdvanceSavedLocalArtifact({...task,localArtifact,executionSteps:steps.map(step=>({...step,state:"completed"}))})).toBe(false);
+    expect(canAdvanceSavedLocalArtifact({...task,localArtifact,executionSteps:steps.map((step,index)=>index===1?{...step,sourceRequired:true}:step)})).toBe(false);
+    expect(canAdvanceSavedLocalArtifact({...task,localArtifact,executionSteps:steps.map((step,index)=>index===2?{...step,title:"提交平台"}:step)})).toBe(false);
+    expect(canApplyLocalArtifactToStep({...task,executionSteps:[{title:"外部操作",state:"pending",sourceKind:"listing"}]})).toBe(false);
+  });
+  it("supports exact legacy gallery plans but not changed steps",()=>{
+    const task={id:"gallery",demoScenario:"amazon-gallery",selectedProducts:[ref("picked","a")]};
+    const localArtifact=buildLocalTaskArtifact(task,[batch("picked",[product("a",{images:["https://example.test/a.png"]})])])!;
+    const executionSteps=["选择已有商品及原始图片","引用轮播图技能规划主图和附图","检查图片方案并提交确认"].map((title,index)=>({title,state:index===0?"completed":"pending"}));
+    expect(canAdvanceSavedLocalArtifact({...task,localArtifact,executionSteps})).toBe(true);
+    expect(canAdvanceSavedLocalArtifact({...task,localArtifact,executionSteps:executionSteps.map((step,index)=>index===1?{...step,title:"生成真实图片"}:step)})).toBe(false);
   });
 });
