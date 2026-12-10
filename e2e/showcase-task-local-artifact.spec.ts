@@ -13,13 +13,13 @@ test("chosen product, human title adoption, and exact SKU image handoff on the o
  await page.evaluate(({taskKey,projectKey,batchKey})=>{
   const createdAt="2026-12-10T17:00:00Z";
   const projectId="artifact-e2e-project";
-  const common={projectId,projectRole:"planned",scope:"无关联",state:"pending",createdAt,time:"等待处理"};
+  const common={projectId,projectRole:"planned",scope:"无关联",state:"pending",createdAt,startedAt:createdAt,time:"等待处理"};
   sessionStorage.setItem(taskKey,JSON.stringify([
    {...common,id:"artifact-e2e-title",sequence:1,name:"所选商品标题",description:"只优化明确选择的商品",demoScenario:"amazon-title",projectOutput:"title-drafts"},
    {...common,id:"artifact-e2e-images",sequence:2,name:"所选商品图片",description:"检查同一商品的原图与变体",demoScenario:"amazon-gallery",projectOutput:"image-plan",previousOutputTaskId:"artifact-e2e-title"},
   ]));
   sessionStorage.setItem(projectKey,JSON.stringify([{
-   id:projectId,name:"本地资料衔接演示",goal:"核对同一原商品的标题与图片",scope:"无关联",category:"商品优化",
+   id:projectId,name:"本地资料衔接演示",goal:"核对同一原商品的标题与图片",scope:"无关联",storeScope:"none",category:"商品优化",
    status:"进行中",milestone:"标题",started:true,lifecycle:"active",progress:0,reports:[],resources:[],links:[],updated:1,visited:1,
   }]));
   const product=(id:string,sku:string,name:string)=>({id,sku,name,source:"Amazon",status:"演示数据",price:"$10",
