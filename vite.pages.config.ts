@@ -120,5 +120,9 @@ export default defineConfig({
   build: {
     outDir: `${here}/dist-pages`,
     emptyOutDir: true,
+    rollupOptions: {
+      input: {main:here+"/showcase/index.html","admin-read-model":here+"/showcase/admin-read-model.ts"},
+      output: {entryFileNames:chunk=>chunk.name==="admin-read-model"?"assets/admin-read-model.js":"assets/[name]-[hash].js"}
+    },
   },
 });
