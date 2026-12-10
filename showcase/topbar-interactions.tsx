@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bell, Headset, LogOut, Mail, MoonStar, Sun, UserRound, X, ShieldAlert, UserCircle2, Send, ArrowLeft, CheckCheck, Clock3, UsersRound, Building2, Check, Search } from "lucide-react";
 import {showcaseTenant as tenant} from "@/components/workbench/account/showcase-tenant";
 import type {Member} from "@/components/workbench/account/showcase-account-state";
-import {colleagueId,colleagueOtherMemberships,getDemoMembership,type DemoIdentity,type DemoOrganization} from "./demo-identity";
+import {colleagueOtherMemberships,getDemoMembership,type DemoIdentity,type DemoOrganization} from "./demo-identity";
 
 import {queueSupplyNotice,type SupplyNotice} from "@/components/workbench/provider-demo-supply-notices";
 export type NoticeId=number|string;
@@ -52,8 +52,8 @@ export function ShowcaseTopbarActions({ navigate, pathname, light, onTheme, read
  const displayName=identity.organizationId===tenant.id?(identity.memberId==="admin"?profileName:selectedMember?.name||"无效子账号"):(externalMembership?.name||"无效成员");
  const displayEmail=identity.organizationId===tenant.id?(identity.memberId==="admin"?profileEmail:selectedMember?.email||tenant.email):(externalMembership?.email||"未关联");
  const canSwitchMembers=identity.organizationId===tenant.id&&identity.memberId==="admin";
- const accessibleOrgs=organizations.filter(org=>org.id===tenant.id||(identity.memberId===colleagueId&&colleagueOtherMemberships.some(m=>m.organizationId===org.id)));
- const resolveOrgIdentity=(id:string):DemoIdentity=>({organizationId:id,memberId:identity.memberId===colleagueId?colleagueId:"admin"});
+ const accessibleOrgs=organizations.filter(org=>org.id===tenant.id||colleagueOtherMemberships.some(m=>m.organizationId===org.id&&m.memberId===identity.memberId));
+ const resolveOrgIdentity=(id:string):DemoIdentity=>({organizationId:id,memberId:identity.memberId});
  const selectIdentity=()=>{if(pendingIdentity.memberId!==identity.memberId&&!canSwitchMembers)return;if(pendingIdentity.organizationId!==tenant.id&&getDemoMembership(pendingIdentity)===null)return;onSwitchIdentity(pendingIdentity);setPanel(null);setAccountView("menu")};
  const openSwitcher=()=>{setPanel(null);setPendingIdentity(identity);setSwitchTab("members");setSwitchQuery("");setAccountView("switch")};
  const normalizedQuery=switchQuery.trim().toLocaleLowerCase();
@@ -122,7 +122,7 @@ export function ShowcaseTopbarActions({ navigate, pathname, light, onTheme, read
       <div className="showcase-identity-section-head"><h3>选择企业组织</h3><small>仅显示已关联企业</small></div>
       <div className="showcase-identity-list">
        {matchedOrganizations.map(org=><button type="button" key={org.id} className="showcase-identity-option" aria-pressed={pendingIdentity.organizationId===org.id} onClick={()=>setPendingIdentity(resolveOrgIdentity(org.id))}>
-        <span className="showcase-identity-member-icon"><Building2 size={17}/></span><span className="showcase-identity-option-copy"><strong>{org.name}</strong><small>{org.id===tenant.id?(identity.memberId===colleagueId?"子账号 · 主企业":"管理员 · 主企业"):(colleagueOtherMemberships.find(m=>m.organizationId===org.id)?.role||"未关联")+" · 模拟关联"}</small></span><span className="showcase-identity-radio">{pendingIdentity.organizationId===org.id&&<span/>}</span>
+        <span className="showcase-identity-member-icon"><Building2 size={17}/></span><span className="showcase-identity-option-copy"><strong>{org.name}</strong><small>{org.id===tenant.id?(identity.memberId==="admin"?"管理员 · 主企业":"子账号 · 主企业"):(colleagueOtherMemberships.find(m=>m.organizationId===org.id&&m.memberId===identity.memberId)?.role||"未关联")+" · 模拟关联"}</small></span><span className="showcase-identity-radio">{pendingIdentity.organizationId===org.id&&<span/>}</span>
        </button>)}
        {matchedOrganizations.length===0&&<div className="showcase-identity-empty">未找到匹配的企业</div>}
       </div>

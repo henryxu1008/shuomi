@@ -129,6 +129,7 @@ export function useAdminCustomerSummary(org:string,authorized:boolean){
   const refresh=()=>{
    try{
     let wallet:number|null=null,spent:number|null=null,walletStatus:"verified"|"mismatch"|"unavailable"="unavailable";
+    let transactions: {id:string;at:string;type:string;amount:number;kind:"topup"|"consumption"}[]|null=null;
     try{
      const raw=localStorage.getItem(demoPurchaseKey(org)),parsed=raw===null?[]:JSON.parse(raw);
      const purchases=readDemoPurchases(org);
@@ -138,7 +139,10 @@ export function useAdminCustomerSummary(org:string,authorized:boolean){
      if(checked.ok&&Number.isFinite(checked.recordedBalance)&&checked.recordedBalance>=0){wallet=checked.recordedBalance;walletStatus="verified"}
      else walletStatus="mismatch";
      // A balance discrepancy does not by itself invalidate individual purchase amounts.
-     if((checked.ok||checked.issues.every(x=>x.startsWith("余额不一致：")))&&Number.isFinite(gross)&&gross>=0)spent=Math.round(gross*100)/100;
+     if((checked.ok||checked.issues.every(x=>x.startsWith("余额不一致：")))&&Number.isFinite(gross)&&gross>=0){
+      spent=Math.round(gross*100)/100;
+      if(org!=="SM-ENT-000001"&&purchases.every(p=>safeId(p.id)&&validTime(p.at)&&knownTypes.has(p.type)&&Number.isFinite(p.amountCny)&&p.amountCny>0&&["模拟充值成功","模拟购买成功"].includes(p.status)))transactions=purchases.map(p=>({id:p.id,at:p.at,type:p.type,amount:Math.round(p.amountCny*100)/100,kind:p.status==="模拟充值成功"?"topup":"consumption"}));
+     }
     }catch{/* invalid ledger is never replaced by a fake zero balance */}
     let shops:null|{id:string;name:string;platform:string;region:string;type:string;ownerMemberId:string;connection:string;service:string;expiresAt:string|null;status:string}[]=null;
     try{
@@ -154,7 +158,7 @@ export function useAdminCustomerSummary(org:string,authorized:boolean){
       return {id:s.id,name:label(s.name),platform:s.platform,region:label(s.region),type:label(s.type),ownerMemberId:label(s.ownerMemberId),connection,service,expiresAt:expiry,status:s.connectionIssue?"连接异常":!s.platformStoreId?"待核验":demoStoreServiceActive(s)?"服务有效":"未开通或已到期"};
      });
     }catch{/* unknown is not zero */}
-    const payload=JSON.stringify({schema:1,organizationId:org,wallet,spent,walletStatus,shops});
+    const payload=JSON.stringify({schema:1,organizationId:org,wallet,spent,walletStatus,shops,...(org!=="SM-ENT-000001"?{transactions}: {})});
     const previous=JSON.parse(localStorage.getItem(key)||"null");
     if(previous?.payload!==payload)localStorage.setItem(key,JSON.stringify({updatedAt:new Date().toISOString(),payload}));
    }catch{/* projection never interrupts the client */}

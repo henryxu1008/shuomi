@@ -8,11 +8,17 @@ export type DemoMembership={organizationId:string;memberId:string;name:string;em
 export const colleagueId="SIM-COLLEAGUE-01";
 export const demoOtherOrganizations:DemoOrganization[]=[
  {id:"SIM-ORG-COLLEAGUE-ADMIN",name:"模拟企业A（运营公司）"},
- {id:"SIM-ORG-COLLEAGUE-MEMBER",name:"模拟企业B（供应链公司）"}
+ {id:"SIM-ORG-COLLEAGUE-MEMBER",name:"模拟企业B（供应链公司）"},
+ {id:"SIM-ORG-PERSONAL-01",name:"模拟个人工作室"},
+ {id:"SIM-ORG-PERSONAL-02",name:"模拟个人创业团队"},
+ {id:"SIM-ORG-PERSONAL-03",name:"模拟个人运营团队"}
 ];
 export const colleagueOtherMemberships:DemoMembership[]=[
  {organizationId:demoOtherOrganizations[0].id,memberId:colleagueId,name:"模拟同事01",email:"colleague01@example.test",role:"管理员"},
- {organizationId:demoOtherOrganizations[1].id,memberId:colleagueId,name:"模拟同事01",email:"colleague01@example.test",role:"子账号"}
+ {organizationId:demoOtherOrganizations[1].id,memberId:colleagueId,name:"模拟同事01",email:"colleague01@example.test",role:"子账号"},
+ {organizationId:demoOtherOrganizations[2].id,memberId:"SIM-COLLEAGUE-02",name:"模拟同事02",email:"colleague02@example.test",role:"管理员"},
+ {organizationId:demoOtherOrganizations[3].id,memberId:"SIM-COLLEAGUE-03",name:"模拟同事03",email:"colleague03@example.test",role:"管理员"},
+ {organizationId:demoOtherOrganizations[4].id,memberId:"SIM-COLLEAGUE-03",name:"模拟同事03",email:"colleague03@example.test",role:"管理员"}
 ];
 const KEY="shuomi-showcase-active-identity-v1";
 const ORGS="shuomi-showcase-organizations-v1";
@@ -47,4 +53,36 @@ export function useDemoIdentity(){
   try{sessionStorage.setItem(KEY,JSON.stringify(next))}catch{}
  },[]);
  return {identity,organizations,switchIdentity};
+}
+
+/** The external demo organization has a single, explicitly scoped mock
+ * certification request shared with the existing admin review screen.
+ * Never use this local fixture as production certification or authorization. */
+const reviewPrefix="shuomi:admin-review-demo-v1:verify:";
+const reviewFixtures:Record<string,{id:string;applicant:string}>={
+ "SIM-ORG-COLLEAGUE-ADMIN":{id:"DEMO-VERIFY-ORG-A-01",applicant:"SIM-COLLEAGUE-01"},
+ "SIM-ORG-COLLEAGUE-MEMBER":{id:"DEMO-VERIFY-ORG-B-01",applicant:"SIM-ORG-B-APPLICANT"},
+ "SIM-ORG-PERSONAL-01":{id:"DEMO-VERIFY-PERSONAL-01",applicant:"SIM-COLLEAGUE-02"},
+ "SIM-ORG-PERSONAL-03":{id:"DEMO-VERIFY-PERSONAL-03",applicant:"SIM-COLLEAGUE-03"}
+};
+function readExternalCertification(identity:DemoIdentity):string{
+ if(!getDemoMembership(identity))return "";
+ if(identity.organizationId==="SIM-ORG-PERSONAL-02")return "未认证（演示）";
+ const fixture=reviewFixtures[identity.organizationId];if(!fixture)return "待核实";
+ try{
+  const r=JSON.parse(localStorage.getItem(reviewPrefix+fixture.id)||"null");
+  if(r?.schema!==1||r.id!==fixture.id||r.section!=="verify"||r.organizationId!==identity.organizationId||r.memberId!==fixture.applicant)return "待核实";
+  return r.status==="待审核"?"待审核（演示）":r.status==="已通过"?"已认证（演示）":r.status==="未通过"?"审核未通过（演示）":"待核实";
+ }catch{return "待核实"}
+}
+export function useExternalCertification(identity:DemoIdentity){
+ const [status,setStatus]=useState("");
+ useEffect(()=>{
+  const refresh=()=>setStatus(readExternalCertification(identity));
+  refresh();
+  const onStorage=(event:StorageEvent)=>{if(event.key===null||event.key===reviewPrefix+reviewFixtures[identity.organizationId]?.id)refresh()};
+  window.addEventListener("storage",onStorage);window.addEventListener("focus",refresh);
+  return()=>{window.removeEventListener("storage",onStorage);window.removeEventListener("focus",refresh)};
+ },[identity.organizationId,identity.memberId]);
+ return status;
 }

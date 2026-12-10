@@ -138,6 +138,55 @@ test("V5 simultaneous tabs cannot create duplicate catalog requests or overwrite
  }finally{await Promise.all([other,admin1,admin2].map(p=>p.close()))}
 });
 
+test("organization IDs and demo certification are scoped, review decision updates the same client organization",async({page,context})=>{
+ await page.goto("/shuomi/admin/#customers/companies");
+ const table=page.locator(".customer-table"),main=table.getByRole("row").filter({hasText:"SM-ENT-000001"}),a=table.getByRole("row").filter({hasText:"SIM-ORG-COLLEAGUE-ADMIN"}),b=table.getByRole("row").filter({hasText:"SIM-ORG-COLLEAGUE-MEMBER"});
+ await expect(table.getByRole("columnheader",{name:"组织编号",exact:true})).toBeVisible();
+ await expect(main.locator("td").nth(1)).toHaveText("SM-ENT-000001");
+ await expect(table.locator("tbody tr")).toHaveCount(6);
+ await expect(main.locator("td").nth(2)).toHaveText("企业");
+ await expect(table.getByRole("row").filter({hasText:"SIM-ORG-PERSONAL-01"}).locator("td").nth(2)).toHaveText("个人");
+ await page.getByRole("button",{name:/个人主体/}).click();
+ await expect(table.locator("tbody tr")).toHaveCount(3);
+ await page.locator("#customerCertFilter").selectOption("pending");
+ await page.locator("#customerFind").click();
+ await expect(table.locator("tbody tr")).toHaveCount(1);
+ await expect(table.locator("tbody")).toContainText("模拟个人运营团队");
+ await page.getByRole("button",{name:/全部组织/}).click();
+ await page.locator("#customerCertFilter").selectOption("all");
+ await page.locator("#customerFind").click();
+ await expect(a.locator("td").nth(3)).toHaveText("待审核");
+ await expect(b.locator("td").nth(3)).toHaveText("审核未通过");
+ await expect(main.locator("td").nth(3)).toHaveText("已认证");
+ await page.locator("#customerCertFilter").selectOption("pending");
+ await page.locator("#customerFind").click();
+ await expect(table.locator("tbody tr")).toHaveCount(2);
+ await expect(a).toBeVisible();
+ await page.locator("#customerCertFilter").selectOption("all");
+ await page.locator("#customerFind").click();
+ await a.getByRole("button",{name:"模拟企业A（运营公司）",exact:true}).click();
+ await expect(page.locator("#dialog")).toContainText("待审核（演示）");
+ await page.locator("#customerClose").click();
+ const client=await context.newPage();
+ try{
+  await client.goto(base);
+  await client.evaluate(()=>sessionStorage.setItem("shuomi-showcase-active-identity-v1",JSON.stringify({organizationId:"SIM-ORG-COLLEAGUE-ADMIN",memberId:"SIM-COLLEAGUE-01"})));
+  await client.reload();
+  await expect(client.locator("[data-external-certification]")).toHaveText("主体认证：待审核（演示）");
+  await page.goto("/shuomi/admin/#customers/verify");
+  const request=page.locator("#tablearea tr").filter({hasText:"DEMO-VERIFY-ORG-A-01"});
+  await expect(request).toHaveCount(1);
+  await request.getByRole("button",{name:"去审核"}).click();
+  await page.locator("#reason").fill("模拟认证通过");
+  await page.locator("#approve").click();
+  await expect(request).toContainText("审核通过");
+  await expect(client.locator("[data-external-certification]")).toHaveText("主体认证：已认证（演示）");
+  await page.goto("/shuomi/admin/#customers/companies");
+  await expect(a.locator("td").nth(3)).toHaveText("已认证");
+  await expect(b.locator("td").nth(3)).toHaveText("审核未通过");
+  await expect(main.locator("td").nth(3)).toHaveText("已认证");
+ }finally{await client.close()}
+});
 test("customer directory unifies navigation and preserves multi-organization roles without cross-tenant resources",async({page})=>{
  await page.goto("/shuomi/admin/#customers");
  await expect(page.getByRole("heading",{name:"客户列表"})).toBeVisible();
@@ -245,7 +294,13 @@ test("customer contacts use source phone, mask lists, and audit explicit reveal"
  expect(JSON.stringify(logs)).not.toContain("2025550142");
  await dialog.locator("#customerClose").click();
  await page.getByRole("tab",{name:"用户列表"}).click();
- await expect(page.getByRole("row").filter({hasText:"SM-USER-000001"})).toContainText("202****0142");
+ const user=page.getByRole("row").filter({hasText:"SM-USER-000001"});
+ await expect(user.locator("td").nth(1)).toHaveText("SM-USER-000001");
+ await expect(user.locator("td").nth(2)).toHaveText("a***@example.com");
+ await expect(user.locator("td").nth(3)).toHaveText("202****0142");
+ await page.locator("#customerSearch").fill("2025550142");
+ await page.locator("#customerFind").click();
+ await expect(page.locator(".customer-table tbody tr")).toHaveCount(1);
 });
 test("customer permission preview respects assigned organization, field levels, revoked role and disabled accounts",async({page})=>{
  await page.goto("/shuomi/admin/#system/admins");
@@ -280,26 +335,36 @@ test("customer summaries refresh from the actual cockpit ledger and keep other o
  try{
   await admin.goto("/shuomi/admin/#customers");
   const main=admin.getByRole("row").filter({hasText:"SM-ENT-000001"}),a=admin.getByRole("row").filter({hasText:"SIM-ORG-COLLEAGUE-ADMIN"}),b=admin.getByRole("row").filter({hasText:"SIM-ORG-COLLEAGUE-MEMBER"});
-  await expect(main.locator("td").nth(5)).toHaveText("¥8161.00");
-  await expect(main.locator("td").nth(6)).toHaveText("¥1839.00");
-  await expect(a.locator("td").nth(2)).toHaveText("模拟同事01");
-  await expect(a.locator("td").nth(5)).toHaveText("—");
-  await expect(b.locator("td").nth(5)).toHaveText("—");
+  await expect(main.locator("td").nth(7)).toHaveText("¥8161.00");
+  await expect(main.locator("td").nth(8)).toHaveText("¥1839.00");
+  await expect(a.locator("td").nth(4)).toHaveText("模拟同事01");
+  await expect(a.locator("td").nth(7)).toHaveText("—");
+  await expect(b.locator("td").nth(7)).toHaveText("—");
   await page.evaluate(()=>{
    localStorage.setItem("shuomi-showcase-plans-direct-purchases-v1",JSON.stringify([{id:"TEST-TOPUP",at:new Date().toISOString(),type:"账户充值",quantity:100,amountCny:100,detail:"test",balanceAfter:8261,status:"模拟充值成功"}]));
    window.dispatchEvent(new CustomEvent("shuomi-demo-purchases-changed",{detail:"SM-ENT-000001"}));
   });
-  await expect(main.locator("td").nth(5)).toHaveText("¥8261.00");
+  await expect(main.locator("td").nth(7)).toHaveText("¥8261.00");
   await page.evaluate(()=>{
    const key="shuomi-showcase-plans-direct-purchases-v1",rows=JSON.parse(localStorage.getItem(key)||"[]");rows[0].balanceAfter=1;localStorage.setItem(key,JSON.stringify(rows));window.dispatchEvent(new CustomEvent("shuomi-demo-purchases-changed",{detail:"SM-ENT-000001"}));
   });
-  await expect(main.locator("td").nth(5)).toHaveText("待核对");
-  await expect(main.locator("td").nth(6)).toHaveText("¥1839.00");
+  await expect(main.locator("td").nth(7)).toHaveText("待核对");
+  await expect(main.locator("td").nth(8)).toHaveText("¥1839.00");
   await page.evaluate(()=>sessionStorage.setItem("shuomi-showcase-active-identity-v1",JSON.stringify({organizationId:"SIM-ORG-COLLEAGUE-ADMIN",memberId:"SIM-COLLEAGUE-01"})));
   await page.reload();
-  await expect(a.locator("td").nth(5)).toHaveText("¥0.00");
-  await expect(a.locator("td").nth(4)).toHaveText("0 家");
-  await expect(b.locator("td").nth(5)).toHaveText("—");
+  await expect(a.locator("td").nth(7)).toHaveText("¥0.00");
+  await expect(a.locator("td").nth(6)).toHaveText("0 家");
+  await expect(b.locator("td").nth(7)).toHaveText("—");
+  await page.evaluate(()=>{localStorage.setItem("shuomi-showcase-plans-direct-purchases-v1-SIM-ORG-COLLEAGUE-ADMIN",JSON.stringify([{id:"ORG-A-TOPUP",at:new Date().toISOString(),type:"账户充值",quantity:200,amountCny:200,detail:"test",balanceAfter:200,status:"模拟充值成功"}]));window.dispatchEvent(new CustomEvent("shuomi-demo-purchases-changed",{detail:"SIM-ORG-COLLEAGUE-ADMIN"}))});
+  await expect(a.locator("td").nth(7)).toHaveText("¥200.00");
+  await a.getByRole("button",{name:"模拟企业A（运营公司）",exact:true}).click();
+  const dialog=admin.locator("#dialog");
+  await dialog.getByRole("tab",{name:"钱包与账单",exact:true}).click();
+  await expect(dialog).toContainText("ORG-A-TOPUP");
+  await expect(dialog).not.toContainText("TEST-TOPUP");
+  await dialog.locator("#customerClose").click();
+  await expect(b.locator("td").nth(7)).toHaveText("—");
+
  }finally{await admin.close()}
 });
 test("customer directory paginates and counts accepted memberships without mistaking invitations for users",async({page})=>{
@@ -307,7 +372,7 @@ test("customer directory paginates and counts accepted memberships without mista
  await page.evaluate(()=>localStorage.setItem("shuomi-demo-account-suite-SM-ENT-000001-v1",JSON.stringify({members:[{id:"admin",name:"林晨",email:"admin@example.com",role:"管理员",status:"正常"},...Array.from({length:12},(_,i)=>({id:"TEST-"+i,name:"分页用户"+i,email:"u"+i+"@example.test",role:"子账号",status:"正常"})),{id:"INVITE",name:"待接受邀请",email:"invite@example.test",role:"子账号",status:"邀请中"}]})));
  await page.reload();
  const main=page.getByRole("row").filter({hasText:"SM-ENT-000001"});
- await expect(main.locator("td").nth(3)).toHaveText("16 人");
+ await expect(main.locator("td").nth(5)).toHaveText("16 人");
  await main.getByRole("button",{name:"16 人"}).click();
  await expect(page.locator("#dialog")).toContainText("邀请中");
  await page.locator("#customerClose").click();
@@ -316,7 +381,7 @@ test("customer directory paginates and counts accepted memberships without mista
  await page.getByRole("button",{name:"下一页"}).click();
  await expect(page.locator(".customer-table tbody tr")).toHaveCount(6);
  await page.getByRole("button",{name:/多组织用户/}).click();
- await expect(page.locator(".customer-table tbody tr")).toHaveCount(1);
+ await expect(page.locator(".customer-table tbody tr")).toHaveCount(3);
  await expect(page.locator(".customer-table tbody")).toContainText("SIM-COLLEAGUE-01");
 });
 test("organization shop dialog separates connection and service states, filters, paginates and traces original records",async({page,context})=>{
@@ -428,7 +493,7 @@ test("customer tables use only organization-scoped wallet and shop snapshots",as
  await expect(page.getByRole("columnheader",{name:"当前套餐"})).toHaveCount(0);
  const main=page.getByRole("row").filter({hasText:"SM-ENT-000001"});
  const other=page.getByRole("row").filter({hasText:"SIM-ORG-COLLEAGUE-ADMIN"});
- await expect(main.locator("td").nth(5)).toHaveText("—");
+ await expect(main.locator("td").nth(7)).toHaveText("—");
  await expect(page.getByRole("columnheader",{name:"组织状态",exact:true})).toHaveCount(0);
  await expect(page.getByRole("columnheader",{name:"创建时间",exact:true})).toHaveCount(0);
  await page.evaluate(()=>{
@@ -440,15 +505,16 @@ test("customer tables use only organization-scoped wallet and shop snapshots",as
   localStorage.setItem("shuomi:admin-operations-demo-v1:SM-ENT-000001",wrap([{id:"shops:TEST-STORE",section:"shops",name:"店铺 TEST-STORE",fields:["SHEIN","已绑定","服务有效"],status:"服务有效",description:"演示"}]));
  });
  await page.reload();
- await expect(main.locator("td").nth(5)).toHaveText("¥336.00");
- await expect(main.locator("td").nth(6)).toHaveText("¥168.00");
- await expect(other.locator("td").nth(4)).toHaveText("—");
- await expect(other.locator("td").nth(5)).toHaveText("—");
+ await expect(main.locator("td").nth(7)).toHaveText("¥336.00");
+ await expect(main.locator("td").nth(8)).toHaveText("¥168.00");
  await expect(other.locator("td").nth(6)).toHaveText("—");
+ await expect(other.locator("td").nth(7)).toHaveText("—");
+ await expect(other.locator("td").nth(8)).toHaveText("—");
  await main.getByRole("button",{name:"1 家"}).click();
  await expect(page.locator("#dialog")).toContainText("TEST-STORE");
  await page.locator("#customerClose").click();
- await page.getByRole("button",{name:/企业主体/}).click();
+ await page.locator("#customerCertFilter").selectOption("verified");
+ await page.locator("#customerFind").click();
  await expect(other).toHaveCount(0);
  await expect(main).toBeVisible();
  await page.getByRole("tab",{name:"用户列表"}).click();
