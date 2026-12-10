@@ -2,7 +2,9 @@ name: GitHub Pages Showcase
 
 on:
   push:
-    branches: [main]
+    # Bootstrap the fork's PR validation before this workflow is on main.
+    # The bootstrap branch runs checks only; Pages publication remains main-only.
+    branches: [main, codex/prototype-engineering-baseline]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -11,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: github-pages-showcase-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'release' }}
+  group: github-pages-showcase-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   # Keep active builds running; replace superseded pending releases.
   cancel-in-progress: false
 
