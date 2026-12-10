@@ -41,3 +41,30 @@ pnpm exec playwright test --config playwright.showcase-interactions.config.ts --
 5. P2：按职责渐进拆分巨型组件及公共样式；清理冗余代码前证明不可达并完成回归。
 
 业务闭环优先于大型架构重构；不要求一次性统一所有存储、重新设计 UI 或迁移框架。原型不承担生产领域事实、真实权限、计费及平台执行。
+
+## 当前落地清单（未合并）
+
+Fork 的 Issues 功能当前禁用（创建 Issue 返回 HTTP 410），因此暂在此记录可独立接单的剩余工作；启用 Issues 后按此清单拆单，避免重复。以下 PR 已提交但不得当作已验收或已合并。
+
+| 已提交 PR | 范围 | 验收状态 |
+| --- | --- | --- |
+| [#1](https://github.com/henryxu1008/shuomi/pull/1) | Chat 回复精确关联新任务 | Ready；PR 描述报告本地构建/Chromium 通过，当前 CI/评审无记录 |
+| [#2](https://github.com/henryxu1008/shuomi/pull/2) | 工程规范、回归基线及 PR CI | Ready；等待 CI/评审 |
+| [#3](https://github.com/henryxu1008/shuomi/pull/3) | 智能体模型偏好作用域与写入失败 | Ready；新增单测未运行 |
+| [#4](https://github.com/henryxu1008/shuomi/pull/4) | 刊登账本恢复与存储读取错误 | Ready；新增单测未运行 |
+| [#5](https://github.com/henryxu1008/shuomi/pull/5) | 平台草稿不进入预制 direct 分支 | Ready；浏览器验收未运行 |
+| [#6](https://github.com/henryxu1008/shuomi/pull/6) | 暂停/停止/完成项目启动守卫 | Ready；新增单测未运行 |
+
+### 待实施（不是完成声明）
+
+- [ ] **P0 Chat、任务、项目职责及必要确认**：`project-evaluation-gate.ts` 强制店铺、`showcase-project-plan.ts` 固定方案、`chat-new-preview.tsx` 模式分流。用明确业务依赖表达是否需要店铺；未知依赖需确认，不能默认为安全。调研、选品、独立内容可无店铺；刊登/经营/履约保留已绑定可访问店铺校验。简单需求不强制项目；仅必要信息、风险、授权处请求确认。与 #1 协调唯一 Writer。验收无店铺调研可推进、缺店铺刊登阻断、原 ID 回读。
+- [ ] **P0 成果传递与目标达成**：`project-execution-plan.ts`、`showcase-project-data.ts`、`showcase-task-center.tsx`。复用原业务记录及 milestone 以准确 ID/版本连接阶段输出和后续输入；交付物缺失不得称目标达成；区分执行结束/部分成功/目标达成。测试至少两个不同商品的资料→内容审核→图片/SKU→刊登资料→本地模拟回执→汇总；缺前置成果阻断，刷新可回读。不得增加虚假成功、生产副作用或第二事实源。
+- [ ] **P0 计划修订与恢复**：复用 `project-plan-revision.ts` 和原生命周期。区分计划任务、参考记录、补救任务；已完成/执行历史保持不变，失败仅重试未完成项。#6 仅处理启动入口，仍需检查任务详情、恢复、暂停/停止跨入口。不为此引入 DAG 引擎。
+- [ ] **P1 隔离固定场景**：`listing/showcase-listing-stages.tsx` 预制 Amazon 初始化及提交分支；保留已存在的明确模拟场景，但普通业务提交只根据用户精确选择、版本、模板 ID、店铺、规则和模式。初始化幂等、不得覆盖筛选或已处理状态。#5 仅修复 mode；验收两个非默认批次、改名模板、草稿/direct/未接通定时，新增商品不被固定五/七件吞掉。
+- [ ] **P1 账本事实源与并发**：`listing/showcase-upload-tasks.ts` 等。先盘点所有读写者、旧 fixture/reset/migration 与事件，逐账本收敛唯一权威源及版本/冲突语义；必要时利用现有 IndexedDB 事务。不丢存量数据、不静默覆盖；#4 的恢复修复不等于跨标签页一致性。验收两标签页先后/并发写入、刷新、重开、配额失败、损坏与身份切换。
+- [ ] **P1 路由唯一事实源**：`demo-workbench-preview.tsx` 的 currentPath、SectionPageTabs、navigateInline 及 Pages Hash shim。与 #3 有共享文件，待合并后从新 main 修改；不迁移框架，不破坏正式 Next.js 路由。验收组内页签、跨模块、深链接、精确 taskId/storeId、前进后退、刷新及桌面/移动菜单。
+- [ ] **P2 Chat 等巨型组件渐进拆分及异步处理**：消息/资源选择/任务创建/项目规划/轮询按职责拆分；轮询串行或取消、失败可见、稳定消息 ID，验证切换会话不串写。与 #1 和 P0 唯一 Writer 协调；不一次性重写。
+- [ ] **P2 刊登/壳组件及公共样式收敛**：配置、字段编辑、审核；App Shell 导航/主题；复用现有公共组件、设计令牌，保留响应式布局和暗色主题。每个小 PR 有前后交互及截图、单测与 Pages 构建。
+- [ ] **P3 冗余路径及 CI 性能**：审计 Next/Vite 入口、不可达依赖；证明不可达且回归通过才删除。优化测试调度/重复构建而非删除或跳过断言；保持发布门禁。
+
+执行阻塞：当前 Fork 的 PR HEAD 尚无 Actions 运行记录，未证明 Actions 已启用；本会话不能运行完整依赖构建和 Chromium。不得把静态评审当作 CI 成功。先启用 Fork 的 Actions 和 Issues，再以实际 HEAD 证据完成评审/CI；不得为解除阻塞放宽测试或直接合并。
