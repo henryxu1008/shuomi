@@ -247,7 +247,8 @@ test("new task opens the task-specific new Chat conversation and keeps task guid
 
  test("clean evaluation automatically awaits confirmation without executing task",async({page})=>{
  await seedTaskTestData(page);
- await page.evaluate(()=>{const key="shuomi-task-center-clean-v1:SM-ENT-000001:admin";const rows=JSON.parse(sessionStorage.getItem(key)??"[]");rows.unshift({id:"e2e-auto-evaluation",name:"自动评估通过任务",description:"核对商品资料",scope:"通用业务",state:"pending",progress:0,evaluationRequired:true,time:"演示时间"});sessionStorage.setItem(key,JSON.stringify(rows));});
+ // Seed before the application mounts, so the previous page cannot overwrite the fixture via its persistence effect.
+ await page.addInitScript(()=>{if(location.origin==="null")return;const key="shuomi-task-center-clean-v1:SM-ENT-000001:admin",marker="e2e:auto-evaluation:seeded";if(sessionStorage.getItem(marker))return;const rows=JSON.parse(sessionStorage.getItem(key)??"[]");rows.unshift({id:"e2e-auto-evaluation",name:"自动评估通过任务",description:"核对商品资料",scope:"通用业务",state:"pending",progress:0,evaluationRequired:true,time:"演示时间"});sessionStorage.setItem(key,JSON.stringify(rows.filter((r:{id:string},i:number)=>r.id!=="e2e-auto-evaluation"||i===0)));sessionStorage.setItem(marker,"1");});
  await page.reload();await page.goto("/shuomi/#/workbench/ai/tasks/evaluating");
  const row=page.locator('[data-task-state]').filter({hasText:"自动评估通过任务"});
  await expect(row.locator('[data-state="待启动"]')).toBeVisible();await expect(row).toBeVisible();await taskAction(row);
