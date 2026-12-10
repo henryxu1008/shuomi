@@ -1,11 +1,11 @@
 import type { DemoCollectionBatch } from "./showcase-collection-batches";
 import {
-  localOutcomeKind, localProductKey, localProductOptions, localTaskArtifactSummary, localTitleApproved,
+  canAdvanceSavedLocalArtifact, localOutcomeKind, localProductKey, localProductOptions, localTaskArtifactSummary, localTitleApproved,
   verifiedLocalTaskArtifact, type LocalTaskArtifact, type LocalProductRef, type LocalOutcomeKind, type LocalProductOutcome,
 } from "./task-local-outcome";
 
 type Props = {
-  task: { id: string; state: string; demoScenario?: string; projectOutput?: LocalOutcomeKind | "business-source"; previousOutputTaskId?: string; selectedProducts?: LocalProductRef[]; localArtifact?: LocalTaskArtifact; resourceRefs?: {id:string;kind:string}[] };
+  task: { id: string; state: string; sourceKind?:string;sourceId?:string;businessPath?:string;executionSteps?:readonly {title:string;state:string;sourceRequired?:boolean;sourceKind?:string;sourceId?:string;sourceStoreId?:string}[]; demoScenario?: string; projectOutput?: LocalOutcomeKind | "business-source"; previousOutputTaskId?: string; selectedProducts?: LocalProductRef[]; localArtifact?: LocalTaskArtifact; resourceRefs?: {id:string;kind:string}[] };
   batches: readonly DemoCollectionBatch[];
   blocked?: string;
   inheritedProducts?: LocalProductRef[];
@@ -48,6 +48,8 @@ export function TaskLocalOutcomePanel({ task, batches, blocked, inheritedProduct
     {mutable && !completed ? <button type="button" disabled={!selected.size} onClick={onExecute}>
       {artifact ? "仅复查未完成商品" : "核对并生成本地成果"}
     </button> : null}
+    {mutable && completed && canAdvanceSavedLocalArtifact(task) ? <button type="button" onClick={onExecute}>核对下一项本地步骤</button> : null}
+    {mutable && completed && !canAdvanceSavedLocalArtifact(task) ? <p role="status">原成果已保存；其他计划步骤仍需相应的业务证据。</p> : null}
     <p>操作只读取当前演示资料，不调用模型、不修改平台，也不生成实际刊登回执。</p>
   </section>;
 }
