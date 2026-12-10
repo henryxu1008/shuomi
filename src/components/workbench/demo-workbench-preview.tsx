@@ -81,8 +81,9 @@ const pages: Record<string, PageSpec> = {
   "/workbench/account/profile/settings": { section: "我的账户 / 账户资料 / 账户设置", title: "账户设置", description: "修改账户信息、联系与登录安全。", layout: "accountSettings" },
 };
 
-type ShowcasePreviewProps={pathname:string;memberId?:string;organizationId?:string;organizationName?:string};
+type ShowcasePreviewProps={pathname:string;memberId?:string;organizationId?:string;organizationName?:string;routeDriven?:boolean};
 export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
+ const router=useRouter();
  // One-time, browser-local AI Workbench data reset. Do not touch store, product,
  // billing or other modules' records. Run before demo children mount, so stale
  // task/conversation effects cannot write the old example data back.
@@ -124,18 +125,21 @@ export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
   setAiReadyScope(readyScope);
   return dispose;
  },[org,member,aiScope,aiRoute,readyScope]);
- const [currentPath,setCurrentPath]=useState(props.pathname);
- useEffect(()=>setCurrentPath(props.pathname),[props.pathname]);
+ // The static Pages shell owns URL, navigation permissions and selected menu.
+ // Keep legacy Next preview behavior until those routes have been verified separately.
+ const [inlinePath,setInlinePath]=useState(props.pathname);
+ useEffect(()=>{if(!props.routeDriven)setInlinePath(props.pathname)},[props.pathname,props.routeDriven]);
+ const currentPath=props.routeDriven?props.pathname:inlinePath;
  const section=sectionForPath(currentPath);
  // The header and tabs remain the same height on every selected view.
- const onSectionSelect=(href:string)=>setCurrentPath(href.split("?")[0]);
+ const onSectionSelect=(href:string)=>{if(props.routeDriven)router.push(href);else setInlinePath(href.split("?")[0])};
  const tabNavigation=section?<SectionPageTabs section={section} activeHref={currentPath} onSelect={onSectionSelect}/>:null;
  if(aiReadyScope!==readyScope)return null;
  return <DemoWorkbenchPreviewContent {...props} pathname={currentPath} onSectionSelect={onSectionSelect} tabNavigation={tabNavigation}/>;
 }
-function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId=accountTenant.id,organizationName=accountTenant.name,onSectionSelect,tabNavigation }: ShowcasePreviewProps & {onSectionSelect:(path:string)=>void;tabNavigation?:React.ReactNode}) {
+function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId=accountTenant.id,organizationName=accountTenant.name,routeDriven,onSectionSelect,tabNavigation }: ShowcasePreviewProps & {onSectionSelect:(path:string)=>void;tabNavigation?:React.ReactNode}) {
   const router = useRouter();
-  const navigateInline=(href:string)=>{const target=href.split("?")[0];const origin=sectionForPath(pathname);if(origin&&sectionForPath(target)===origin)onSectionSelect(target);else router.push(href);};
+  const navigateInline=(href:string)=>{if(routeDriven){router.push(href);return;}const target=href.split("?")[0];const origin=sectionForPath(pathname);if(origin&&sectionForPath(target)===origin)onSectionSelect(target);else router.push(href);};
   const {state:accountSuite}=useShowcaseSuite();
   const {purchases:resourcePurchases,totals:resourceTotals,usage:metered,gross:resourceGross}=useDemoPurchases(organizationId);
   const organizationAdmin=memberId==="admin"||getDemoMembership({organizationId,memberId})?.role==="管理员";
