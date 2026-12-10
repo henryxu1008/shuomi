@@ -281,7 +281,7 @@ function readSuiteBase(readOnly=false):SuiteState{if(!readOnly)resetLegacyAccoun
   const referralIds=new Set(originalReferrals.map(item=>item.id));
   const referrals=[...originalReferrals,...demoReferralEarnings.filter(item=>!referralIds.has(item.id))];
   return seedAdminWithdrawals({...structuredClone(initialSuiteBase),...v,roles,rolePermissions,members,referredCustomers,trackedVisits,referrals,allocations:{...(v.allocations||{})},storeAllocations:{...(v.storeAllocations||{})},pointAllocations:{...(v.pointAllocations||{})},dataAllocations:{...(v.dataAllocations||{})}});
- }}catch{}return structuredClone(initialSuite)}
+ }}catch(e){if(readOnly)throw e}return structuredClone(initialSuite)}
 /** The wallet credit is the single monetary commit. Reconstruct the exact
  * debit from the same durable receipt, including after reload or failed UI writes. */
 export function readSuite(readOnly=false):SuiteState{
