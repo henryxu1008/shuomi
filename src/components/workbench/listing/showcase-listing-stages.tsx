@@ -159,10 +159,19 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
  },[organizationId,memberId]);
 
  // Existing and freshly seeded demo tasks auto-link only after all public images load.
+ const hostedAttempt=useRef("");
  useEffect(()=>{
-  if(repository||organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
-  void linkHostedCrocsDemoPhotos(organizationId,memberId).catch(()=>{/* A partial deploy must not affect the demo task. */});
- },[organizationId,memberId,taskVersion]);
+  if(organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
+  if(!repository){void linkHostedCrocsDemoPhotos(organizationId,memberId).catch(()=>{});return;}
+  if(repository.state.writing||commandBusy.current)return;
+  const candidates=repository.state.data.records.filter(row=>row.task.id.startsWith("SHUOMI-AMZ-AI-MULTI:")&&row.task.productIds.includes("SIM-AMZ-US-CROCS-10001")&&row.task.demoProduct?.variantImageGroups?.length&&["待补全","待审核"].includes(row.task.status));
+  if(candidates.length!==1)return;
+  const observed=structuredClone(candidates[0]);
+  const attempt=JSON.stringify([observed.key,observed.version]);
+  if(hostedAttempt.current===attempt)return;
+  hostedAttempt.current=attempt;
+  void linkHostedCrocsDemoPhotos(organizationId,memberId,{observed,commit:changes=>repository.session.commit(changes)}).catch(()=>{/* Concurrent edits or partial deploy leave the ledger untouched. */});
+ },[organizationId,memberId,taskVersion,repository?.session,repository?.state.data.records,repository?.state.writing,writing]);
  const demoTaskInitialized=useRef(false);
  useEffect(()=>{
   if(repository||demoTaskInitialized.current||organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
