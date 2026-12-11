@@ -609,12 +609,6 @@
 .cockpitPreview .goalMetrics article[data-step="1"] > strong { color: #d9d6ff; background: #3a3b64; }
 .cockpitPreview .goalMetrics article b,
 .cockpitPreview .goalMetrics article[data-step="1"] b { color: #aba4f6; font-size: 15px; }
-.goalsPreview .goalMetrics article:nth-child(1) { --metric-accent: #00cfe8; }
-.goalsPreview .goalMetrics article:nth-child(2) { --metric-accent: #28c76f; }
-.goalsPreview .goalMetrics article:nth-child(3) { --metric-accent: #ff9f43; }
-.goalsPreview .goalMetrics article { border-color: color-mix(in srgb, var(--metric-accent), #44485e 76%); background: color-mix(in srgb, var(--metric-accent), #2f3349 93%); }
-.goalsPreview .goalMetrics article > strong { color: var(--metric-accent); background: color-mix(in srgb, var(--metric-accent), transparent 82%); }
-.goalsPreview .goalMetrics article b { color: var(--metric-accent); }
 .storeMatrixPreview .goalMetrics article:nth-child(1) { --metric-accent: #00cfe8; }
 .storeMatrixPreview .goalMetrics article:nth-child(2) { --metric-accent: #28c76f; }
 .storeMatrixPreview .goalMetrics article:nth-child(3) { --metric-accent: #ff9f43; }
