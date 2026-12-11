@@ -16,6 +16,7 @@ import {activeChatKey,readChatHistorySnapshot,recordChatHistory,type PreviewChat
 import {evaluationNeedAccepts,openEvaluationNeed} from "./task-evaluation-gate";
 import {readBusinessSourceRecords} from "./project-business-source";
 import {configuredEvaluationOutcomeApi,evaluationGenerationMode,type EvaluationGenerationTarget} from "./evaluation-generation";
+import {startChatJobPolling,type ChatJobRef,type ChatJobResponse} from "./chat-job-polling";
 import {bindEvaluationResource} from "./evaluation-resource-repair";
 import {projectEvaluationNeeds,attachProjectEvaluationResource} from "./project-evaluation-gate";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
@@ -404,33 +405,31 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   // This preserves task/report/knowledge entry modes and the cleared workspace.
   // A configured service owns the work, and is polled by job id. Closing the dialog
   // does not cancel it; after reload the persisted job ids can be checked again.
+  const pollingKey=JSON.stringify(jobMessages.map(m=>({messageId:m.id,jobId:m.jobId!})));
   useEffect(()=>{
-    if(!outcomeApi||!jobMessages.length)return;
-    let stopped=false;
-    const check=async()=>{
-      for(const msg of jobMessages){
-        if(stopped||!msg.jobId)break;
-        try{
-          const response=await fetch(outcomeApi+"/"+encodeURIComponent(msg.jobId),{headers:{"Accept":"application/json"},cache:"no-store"});
-          if(!response.ok)throw new Error("HTTP "+response.status);
-          const result=await response.json() as {status?:string;sections?:unknown;error?:string};
-          if(stopped)return;
-          if(result.status==="completed"){
-            const sections=validSections(result.sections);
-            setMessages(current=>current.map(m=>m.id===msg.id?{...m,jobStatus:sections?"ready":"failed",outcomeSections:sections||undefined,text:sections?"完整成果已生成，可以打开预览并审核。":"生成服务未返回完整成果，无法确认保存。"}:m));
-          }else if(result.status==="failed"){
-            setMessages(current=>current.map(m=>m.id===msg.id?{...m,jobStatus:"failed",text:"成果生成失败："+(result.error||"请稍后重试。")}:m));
-          }else if(result.status==="running"){
-            setMessages(current=>current.map(m=>m.id===msg.id&&m.jobStatus!=="running"?{...m,jobStatus:"running",text:"正在生成具体内容。可关闭弹窗，任务由生成服务继续处理。"}:m));
-          }
-        }catch{/* Temporary polling failure must not discard an existing server job. */}
-      }
-    };
-    void check();
-    const interval=window.setInterval(()=>{void check()},10000);
-    return()=>{stopped=true;window.clearInterval(interval)};
-  // Depend only on the pending id list to avoid restarting polling on status text changes.
-  },[jobMessages.map(m=>m.jobId).join("|")]);
+    if(!outcomeApi)return;
+    const jobs=JSON.parse(pollingKey) as ChatJobRef[];
+    if(!jobs.length)return;
+    const matches=(m:PreviewMessage,job:ChatJobRef)=>m.id===job.messageId&&m.jobId===job.jobId&&m.jobStatus!=="ready"&&m.jobStatus!=="failed"&&m.jobStatus!=="blocked";
+    return startChatJobPolling(jobs,{
+      read:async(job,signal)=>{
+        const response=await fetch(outcomeApi+"/"+encodeURIComponent(job.jobId),{headers:{"Accept":"application/json"},cache:"no-store",signal});
+        if(!response.ok)throw Error("HTTP "+response.status);
+        return await response.json() as ChatJobResponse;
+      },
+      onResult:(job,result)=>{
+        if(result.status==="completed"){
+          const sections=validSections(result.sections);
+          setMessages(current=>current.map(m=>matches(m,job)?{...m,jobStatus:sections?"ready":"failed",outcomeSections:sections||undefined,text:sections?"完整成果已生成，可以打开预览并审核。":"生成服务未返回完整成果，无法确认保存。"}:m));
+        }else if(result.status==="failed"){
+          setMessages(current=>current.map(m=>matches(m,job)?{...m,jobStatus:"failed",text:"成果生成失败："+(result.error||"请稍后重试。")}:m));
+        }else if(result.status==="running"){
+          setMessages(current=>current.map(m=>matches(m,job)?{...m,jobStatus:"running",text:"正在生成具体内容。可关闭弹窗，任务由生成服务继续处理。"}:m));
+        }
+      },
+      onUnavailable:job=>setMessages(current=>current.map(m=>matches(m,job)?{...m,text:"暂时无法查询生成任务，仍保留原任务编号，将继续尝试查询。"}:m)),
+    });
+  },[pollingKey,conversationId,organizationId,memberId]);
   const requestOutcome=async(index:number,request:string,auto=false)=>{
     const kind:ApprovalKind=resourceEdit?.kind??(index===3?"knowledge":index===4?"skill":"report");
     const id=Date.now()+1;
