@@ -65,3 +65,26 @@ it("keeps the current milestone aligned with an unconfirmed evaluation",()=>{
  expect(firstIncompleteTaskIndex(tasks)).toBe(1);
  expect(projectTaskPositionLabel(tasks,true,3)).toBe("正在执行任务二");
 });
+
+describe("project outcome verification is separate from execution completion",()=>{
+ it("keeps descriptive Chat outcomes unverified after every task completes",()=>{
+  const project={id:"research",status:"进行中",started:true,expectedOutcomes:["竞品调研报告"]} as PreviewProject;
+  const tasks=[{id:"research-step",projectId:project.id,state:"completed" as const,description:"调研步骤结束",result:"步骤完成"}];
+  expect(summarizeProjectWorkflow(project,tasks)).toMatchObject({
+   status:"待确认",completed:1,total:1,progress:99,executionEnded:true,
+   readyForAcceptance:false,acceptanceValid:false,unverifiedExpectedOutcomes:["竞品调研报告"]
+  });
+ });
+ it("retains completed execution for plans without declared outcomes",()=>{
+  const project={id:"legacy",status:"进行中",started:true} as PreviewProject;
+  const tasks=[{id:"step",projectId:project.id,state:"completed" as const,description:"步骤结束"}];
+  expect(summarizeProjectWorkflow(project,tasks)).toMatchObject({status:"已完成",progress:100,acceptanceValid:true});
+ });
+ it("does not change paused or stopped project status",()=>{
+  const tasks=[{id:"step",state:"completed" as const,description:"步骤结束"}];
+  for(const lifecycle of ["paused","stopped"] as const){
+   const project={status:"进行中",lifecycle,expectedOutcomes:["报告"]} as PreviewProject;
+   expect(summarizeProjectWorkflow(project,tasks)).toMatchObject({status:"进行中",acceptanceValid:false});
+  }
+ });
+});
