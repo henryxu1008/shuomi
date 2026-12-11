@@ -582,9 +582,9 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
  };
  const demoLegacyFields=()=>{
   const fields=selectedItem?.missing??[];
-  return fields.filter(field=>!(form[field]??textDraft.legacyMissingValues[field]??"").trim()).map(field=>
+  return fields.map(field=>
    <div className={styles.individualField} key={field}>
-    <div className={styles.individualFieldHeading}><strong>{field}</strong></div>
+    <div className={styles.individualFieldHeading}><strong>{field}</strong><small>{(form[field]??textDraft.legacyMissingValues[field]??"").trim()?"已填写 · 待提交检查":"待补全"}</small></div>
     {/(资质|认证|证书|检测|报告|文件|许可)/.test(field)?
      <label className={styles.demoUploadButton}>选择文件（演示）
       <input type="file" accept=".pdf,.png,.jpg,.jpeg" aria-label={"上传"+field} onChange={e=>setSelectedQualification(x=>({...x,[field]:e.target.files?.[0]?.name??""}))}/>
@@ -889,7 +889,7 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
        {selectedItem?.missing.length?demoLegacyFields():null}
       </>):<>
       {scopedGroup("common","missing",
-       (selectedItem?.missing?.some(field=>!(form[field]??textDraft.legacyMissingValues[field]??"").trim())||!textDraft.title.trim()||!textDraft.description.trim())?<>
+       (Boolean(selectedItem?.missing?.length)||!textDraft.title.trim()||!textDraft.description.trim())?<>
         {!textDraft.title.trim()?<div className={styles.aiEditableField}><div><label htmlFor="listing-edit-title">商品标题</label></div><input id="listing-edit-title" value={textDraft.title} onChange={e=>setTextDraft(d=>({...d,title:e.target.value}))}/></div>:null}
         {!textDraft.description.trim()?<div className={styles.aiEditableField}><div><label htmlFor="listing-edit-desc">商品描述</label></div><textarea id="listing-edit-desc" rows={3} value={textDraft.description} onChange={e=>setTextDraft(d=>({...d,description:e.target.value}))}/></div>:null}
         {demoLegacyFields()}
