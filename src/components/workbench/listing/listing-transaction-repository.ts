@@ -88,7 +88,13 @@ async function transaction<T>(db:IDBDatabase,mode:IDBTransactionMode,work:(tx:ID
  // Observe an abort even if work is still awaiting a failed IDB request.
  void done.catch(()=>{});
  try{const result=await work(tx);await done;return result;}
- catch(error){try{tx.abort()}catch{/* already finished */}await done.catch(()=>{});throw error;}
+ catch(error){
+  try{tx.abort()}catch{/* already finished */}
+  await done.catch(()=>{});
+  if(error instanceof DOMException&&error.name==="QuotaExceededError")
+   throw new Error("浏览器存储空间不足，本次操作未保存。请释放空间后重试。",{cause:error});
+  throw error;
+ }
 }
 function canonical(value:unknown):string{
  if(Array.isArray(value))return "["+value.map(canonical).join(",")+"]";

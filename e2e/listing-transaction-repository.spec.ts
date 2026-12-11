@@ -75,6 +75,39 @@ test("real concurrent pages preserve independent records and reject stale same-t
  expect(state.records.map(row=>row.task.id).sort()).toEqual(["A","B","same"]);
  expect(state.records.find(row=>row.task.id==="same")?.version).toBe(2);
 });
+test("a storage quota failure rolls back an earlier write and leaves both tabs able to recover",async({page,context})=>{
+ await page.goto(origin);
+ const second=await context.newPage();
+ await second.goto(origin);
+ const changes=[{task:task("existing",{rule:"updated"}),expectedVersion:1},{task:task("new"),expectedVersion:null}];
+ const failed=await page.evaluate(async({scope,initial,changes})=>{
+  const url="/repository.js";const repo=await import(url) as Repository;const db=await repo.openListingRepository();
+  const original=IDBObjectStore.prototype.put;
+  let successfulRequests=0;
+  try{
+   await repo.importLegacyListingRecords(db,scope,[[initial]]);
+   IDBObjectStore.prototype.put=function(value,key){
+    if(this.name==="records"&&value.task.id==="new")throw new DOMException("quota","QuotaExceededError");
+    const request=original.call(this,value,key);
+    if(this.name==="records")request.addEventListener("success",()=>{successfulRequests++});
+    return request;
+   };
+   try{await repo.commitListingChanges(db,scope,changes);return {error:null,successfulRequests}}
+   catch(error){return {message:error instanceof Error?error.message:String(error),cause:error instanceof Error&&error.cause instanceof DOMException?error.cause.name:null,successfulRequests}}
+  }finally{IDBObjectStore.prototype.put=original;db.close()}
+ },{scope,initial:task("existing"),changes});
+ expect(failed).toEqual({message:"浏览器存储空间不足，本次操作未保存。请释放空间后重试。",cause:"QuotaExceededError",successfulRequests:1});
+ await page.close();
+ await second.reload();
+ expect((await read(second)).records.map(row=>[row.task.id,row.version,row.task.rule])).toEqual([["existing",1,"demo"]]);
+ await second.evaluate(async({scope,changes})=>{
+  const url="/repository.js";const repo=await import(url) as Repository;const db=await repo.openListingRepository();
+  try{await repo.commitListingChanges(db,scope,changes)}finally{db.close()}
+ },{scope,changes});
+ const reopened=await context.newPage();
+ await reopened.goto(origin);
+ expect((await read(reopened)).records.map(row=>[row.task.id,row.version,row.task.rule])).toEqual([["existing",2,"updated"],["new",1,"demo"]]);
+});
 test("migration preserves conflicts, isolates scopes, and cannot overwrite committed records on retry",async({page})=>{
  await page.goto(origin);
  const result=await page.evaluate(async({scope,a,b,c,conflict})=>{

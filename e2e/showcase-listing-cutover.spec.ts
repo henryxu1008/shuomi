@@ -472,6 +472,24 @@ test("ordinary listing stays bound to two non-default batches and denies schedul
  await page.reload();
  await configure(batchB);
  await expect(stage.getByLabel("执行模板",{exact:true}).locator("option:checked")).toHaveText("改名后继续使用同一模板");
+ const prior=(await ordinary())[0];
+ await page.evaluate(({batchB,templateId})=>{
+  const original=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==="records"&&value?.task?.batchId===batchB&&value?.task?.templateId===templateId){
+    IDBObjectStore.prototype.put=original;
+    throw new DOMException("The quota has been exceeded.","QuotaExceededError");
+   }
+   return original.call(this,value,key);
+  };
+ },{batchB,templateId});
+ await stage.getByRole("button",{name:"直接上传到平台",exact:true}).click();
+ await expect(stage.getByRole("status").filter({hasText:"浏览器存储空间不足，本次操作未保存。请释放空间后重试。"})).toBeVisible();
+ expect(await ordinary()).toEqual([prior]);
+ expect(await seeded()).toEqual(beforeSeed);
+ await page.reload();
+ expect(await ordinary()).toEqual([prior]);
+ await configure(batchB);
  await stage.getByRole("button",{name:"直接上传到平台",exact:true}).click();
  await expect.poll(async()=>(await ordinary()).length).toBe(2);
  const saved=(await ordinary()).map(row=>row.task).sort((a,b)=>a.batchId.localeCompare(b.batchId));
