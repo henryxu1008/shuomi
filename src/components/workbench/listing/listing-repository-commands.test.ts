@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {describe,expect,it,vi} from "vitest";
-import {prepareListingEdit,executeListingEdit,prepareListingDemoBatch,executeListingDemoBatch,prepareListingDemoReceipt} from "./listing-repository-commands";
+import {prepareListingEdit,executeListingEdit,prepareListingDemoBatch,executeListingDemoBatch,prepareListingDemoReceipt,prepareListingDemoInitialization,executeListingDemoInitialization} from "./listing-repository-commands";
 import type {ListingRecord} from "./listing-transaction-repository";
 import type {ShowcaseUploadTask} from "./showcase-upload-tasks";
 
@@ -94,6 +94,27 @@ describe("versioned preconfigured listing batches",()=>{
   expect(receipt?.task.id.endsWith(":B00008GKD3")).toBe(true);
   expect(records.every(record=>record.task.status!=="模拟已提交")).toBe(true);
   expect(prepareListingDemoReceipt(admin,{records,conflicts:[]},{kind:"lodge",storeId:"other"})).toBeUndefined();
+ });
+ const completeArgs={...args,products:[...args.products,...["AMZ-US-CROCS-10001","AMZ-US-STANLEY-QUENCHER40"].map(sku=>({id:"SIM-"+sku,sku,name:sku,images:["/assets/photo.png"],variantDetails:[{sku:sku+"-a",label:"A",color:"Black",size:"S",image:"/assets/a.png"},{sku:sku+"-b",label:"B",color:"Black",size:"M",image:"/assets/b.png"}]}))]};
+ it("installs all seven tasks and both simulated receipts with one commit",async()=>{
+  const commit=vi.fn(async(_changes:readonly import("./listing-transaction-repository").ListingChange[])=>[] as ListingRecord[]);
+  const outcome=await executeListingDemoInitialization({commit},admin,empty,completeArgs);
+  expect(outcome).toMatchObject({result:{created:5},extra:{created:2},lodgeSimulated:true,kindleSimulated:true});
+  expect(commit).toHaveBeenCalledTimes(1);
+  const changes=commit.mock.calls[0][0];
+  expect(changes).toHaveLength(7);
+  expect(changes.every(change=>change.expectedVersion===null)).toBe(true);
+  expect(changes.filter(change=>change.task.status==="模拟已提交")).toHaveLength(2);
+  expect(changes.filter(change=>change.task.status==="模拟已提交").every(change=>change.task.demoSubmission?.externalReceiptId===null)).toBe(true);
+  const installed={records:changes.map(({task})=>({key:[admin.organizationId,admin.memberId,task.id] as ListingRecord["key"],task,version:1})),conflicts:[]};
+  expect(prepareListingDemoInitialization(admin,installed,completeArgs).changes).toEqual([]);
+ });
+ it("does not partially commit if the multi-variant plan fails or the commit is rejected",async()=>{
+  const commit=vi.fn(async()=>{throw Error("版本冲突")});
+  await expect(executeListingDemoInitialization({commit},admin,empty,args)).rejects.toThrow();
+  expect(commit).not.toHaveBeenCalled();
+  await expect(executeListingDemoInitialization({commit},admin,empty,completeArgs)).rejects.toThrow("版本冲突");
+  expect(commit).toHaveBeenCalledTimes(1);
  });
  it("blocks duplicate multi-variant inputs and unresolved historical conflicts",()=>{
   const sku="AMZ-US-CROCS-10001";
