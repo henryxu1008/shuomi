@@ -154,9 +154,14 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
  const missingCount=0;
  const savedTasks=useMemo(()=>repository?repository.state.data.records.map(row=>row.task):readShowcaseUploadTasks(organizationId,memberId),[organizationId,memberId,taskVersion,repository?.state.data.records]);
  const photoUpgradeAttempt=useRef("");
+ const repositoryMode=Boolean(repository);
+ useEffect(()=>{
+  // Preserve the legacy one-time upgrade without reacting to editor changes.
+  if(!repositoryMode)refreshAmazonFiveDemoPhotos(organizationId,memberId);
+ },[organizationId,memberId,repositoryMode]);
  useEffect(()=>{
   // One-time safe migration for people who already ran the 8-SVG preview.
-  if(!repository){refreshAmazonFiveDemoPhotos(organizationId,memberId);return;}
+  if(!repository)return;
   // Never change the version captured by an open editor or race an active write.
   if(selected||repository.state.writing||commandBusy.current)return;
   if(repository.state.data.conflicts.some(row=>!row.resolution))return;
