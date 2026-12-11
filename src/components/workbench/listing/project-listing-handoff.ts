@@ -26,7 +26,7 @@ export type ProjectListingAction="create"|"review"|"submit";
  * This prepares a change but never writes to either ledger. The repository
  * caller must commit with the observed record version (or create-only null).
  */
-export function prepareProjectListingChange(org:string,member:string,projectId:string,storeId:string,action:ProjectListingAction,prior:ShowcaseUploadTask|undefined,observedTasks?:readonly ShowcaseUploadTask[],productId?:string):ShowcaseUploadTask{
+export function prepareProjectListingChange(org:string,member:string,projectId:string,storeId:string,action:ProjectListingAction,prior:ShowcaseUploadTask|undefined,observedTasks:readonly ShowcaseUploadTask[]|undefined,productId:string):ShowcaseUploadTask{
  if(prior&&(prior.productIds.length!==1||prior.id!==projectListingId(projectId,prior.batchId,prior.productIds[0])||prior.organizationId!==org||prior.memberId!==member||prior.projectHandoff?.projectId!==projectId))
   throw Error("原刊登记录身份或项目不一致。");
  const project=readPreviewProjects(org,member).find(row=>row.id===projectId);
@@ -38,7 +38,7 @@ export function prepareProjectListingChange(org:string,member:string,projectId:s
  const batches=readDemoCollectionBatches(org,member);
  const intake=prepareProjectListingIntake({organizationId:org,memberId:member},project,stages[2]?.taskId??"",tasks,batches);
  if(!intake.ok)throw Error("原商品版本或交接条件无法核对："+intake.reason);
- const selectedId=productId??prior?.productIds[0];
+ const selectedId=productId;
  const matches=intake.intake.products.filter(row=>row.productId===selectedId);
  if(matches.length!==1)throw Error("请选择唯一的原商品刊登记录。");
  const item=matches[0];
@@ -108,4 +108,23 @@ export function changeProjectListing(org:string,member:string,projectId:string,s
  persistShowcaseUploadTaskRecords(org,member,prior?records.map(row=>row.id===next.id?next:row):[next,...records]);
  window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
+}
+
+/** Prepare every missing selected product before any ledger write. */
+export function prepareProjectListingDrafts(org:string,member:string,projectId:string,storeId:string,productIds:readonly string[],observedTasks:readonly ShowcaseUploadTask[]){
+ const products=projectListingProducts(org,member,projectId,observedTasks);
+ if(!productIds.length||new Set(productIds).size!==productIds.length)throw Error("请选择不重复的原商品");
+ return productIds.flatMap(productId=>{
+  const product=products.find(row=>row.productId===productId);
+  if(!product)throw Error("原商品成果无法核验");
+  if(observedTasks.some(row=>row.id===product.id))throw Error("原商品已有刊登记录，请刷新后选择未创建商品");
+  return [prepareProjectListingChange(org,member,projectId,storeId,"create",undefined,observedTasks,productId)];
+ });
+}
+export function createProjectListingDrafts(org:string,member:string,projectId:string,storeId:string,productIds:readonly string[]){
+ const records=readShowcaseUploadTasks(org,member);
+ const drafts=prepareProjectListingDrafts(org,member,projectId,storeId,productIds,records);
+ persistShowcaseUploadTaskRecords(org,member,[...drafts,...records]);
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
+ return drafts;
 }
