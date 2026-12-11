@@ -4,6 +4,26 @@ import {listingVariantPhotoRoles,readShowcaseUploadTasks,persistShowcaseUploadTa
 /** User-provided ZIP is browser-local; neither this demo nor GitHub Pages has a server image store.
  * ZIP bytes are kept in IndexedDB scoped to this organization's member and task.
  */
+import type {ListingRecord,ListingChange} from "./listing-transaction-repository";
+
+export type ListingPhotoEdit={observed:ListingRecord;commit:(changes:readonly ListingChange[])=>Promise<ListingRecord[]>};
+/** The editor must pass the record captured before opening the file picker.
+ * A conflict may leave unreferenced, content-addressed blobs, but cannot
+ * overwrite any already referenced image or advance the listing record.
+ */
+function observedPhotoTask(org:string,member:string,taskId:string,edit:ListingPhotoEdit):ShowcaseUploadTask{
+ const {key,task,version}=edit.observed;
+ if(key[0]!==org||key[1]!==member||key[2]!==taskId||task.id!==taskId||
+    task.organizationId!==org||task.memberId!==member||task.projectHandoff||
+    !Number.isSafeInteger(version)||version<1||!["待补全","待审核"].includes(task.status))
+  throw Error("原图片编辑任务身份、版本或状态不一致，请重新打开");
+ return structuredClone(task);
+}
+async function commitPhotoEdit(edit:ListingPhotoEdit,task:ShowcaseUploadTask){
+ const [record]=await edit.commit([{task,expectedVersion:edit.observed.version}]);
+ if(!record||record.task.id!==task.id)throw Error("图片关联未返回原任务的保存回执");
+ return record;
+}
 const dbName="shuomi-demo-variant-photo-library-v1";
 const storeName="photos";
 const scheme="shuomi-bundle:";
@@ -118,7 +138,7 @@ export async function recoverLocalListingPhotos(org:string,member:string,taskId:
  const legacy=new Set<string>();
  for(const {key,blob} of entries){
   const suffix=key.slice(base.length);
-  const match=/^([^|]+)\|(\d+)\|generated-([a-f0-9]{16})$/.exec(suffix);
+  const match=/^([^|]+)\|(\d+)\|generated-([a-f0-9]{16}|[a-f0-9]{64})$/.exec(suffix);
   if(match){
    if(blob.type!=="image/jpeg"||blob.size<1024)continue;
    const bytes=await blob.arrayBuffer();
@@ -228,10 +248,9 @@ export async function linkHostedCrocsDemoPhotos(org:string,member:string):Promis
  * AI generation provenance is provided with the ZIP and outputs still require review before publication.
  */
 export async function importSingleColorAIReconstruction(
- organizationId:string,memberId:string,taskId:string,colorGroupId:string,file:File
+ organizationId:string,memberId:string,taskId:string,colorGroupId:string,file:File,edit?:ListingPhotoEdit
 ):Promise<number>{
- const tasks=readShowcaseUploadTasks(organizationId,memberId);
- const task=tasks.find(t=>t.id===taskId);
+ const task=edit?observedPhotoTask(organizationId,memberId,taskId,edit):readShowcaseUploadTasks(organizationId,memberId).find(t=>t.id===taskId);
  const group=task?.demoProduct?.variantImageGroups?.find(g=>g.id===colorGroupId);
  if(!task||!group||!["待补全","待审核"].includes(task.status))throw new Error("当前商品或颜色不可导入图片");
  const packageFiles=await readZip(file);
@@ -258,24 +277,25 @@ export async function importSingleColorAIReconstruction(
   const digest=Array.from(new Uint8Array(hashBytes)).map(x=>x.toString(16).padStart(2,"0")).join("");
   if(details.sha256!==digest||hashes.has(digest))throw new Error("图片校验不通过或出现重复成品："+path);
   hashes.add(digest);
-  const key=[organizationId,memberId,taskId,colorGroupId,String(index)].join("|")+"|generated-"+digest.slice(0,16);
+  const key=[organizationId,memberId,taskId,colorGroupId,String(index)].join("|")+"|generated-"+(edit?digest:digest.slice(0,16));
   photos.push({key,blob:new Blob([bytes as BlobPart],{type:"image/jpeg"})});
   outputs.push({role:listingVariantPhotoRoles[index],url:scheme+key,version:group.version,
    source:"ai-generated",provenance:"OpenAI ImageGen 新生成图片包；需核对商品真实性，未自动通过审核；SHA256 "+digest});
  }
  await storePhotos(photos);
- // Re-read task after async validation to retain other edits and user actions.
- const latest=readShowcaseUploadTasks(organizationId,memberId);
- const current=latest.find(t=>t.id===taskId);
- if(!current?.demoProduct?.variantImageGroups)throw new Error("保存前商品任务已改变，请重试");
+ // Repository mode uses the observed version, never a silently rebased record.
+ const latest=edit?[]:readShowcaseUploadTasks(organizationId,memberId);
+ const current=edit?task:latest.find(t=>t.id===taskId);
+ if(!current?.demoProduct?.variantImageGroups||!["待补全","待审核"].includes(current.status)||!current.demoProduct.variantImageGroups.some(g=>g.id===colorGroupId&&g.version===group.version))throw new Error("保存前商品任务已改变，请重试");
  const nextGroups=current.demoProduct.variantImageGroups.map(g=>{
   if(g.id!==colorGroupId)return g;
   const replaced=new Set(outputs.map(x=>x.role));
   return {...g,optimizedImages:[...g.optimizedImages.filter(x=>!replaced.has(x.role)),...outputs],reviewedAt:undefined};
  });
  const next={...current,demoProduct:{...current.demoProduct,variantImageGroups:nextGroups}};
- persistShowcaseUploadTaskRecords(organizationId,memberId,latest.map(t=>t.id===taskId?next:t));
- window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId,memberId}}));
+ if(edit)await commitPhotoEdit(edit,next);
+ else{persistShowcaseUploadTaskRecords(organizationId,memberId,latest.map(t=>t.id===taskId?next:t));
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId,memberId}}));}
  return outputs.length;
 }
 
@@ -286,10 +306,9 @@ export async function importSingleColorAIReconstruction(
  * logged-in browser and must first be selected by that user.
  */
 export async function importThreeColorAIReconstruction(
- organizationId:string,memberId:string,taskId:string,file:File
+ organizationId:string,memberId:string,taskId:string,file:File,edit?:ListingPhotoEdit
 ):Promise<{count:number;colors:number}>{
- const tasks=readShowcaseUploadTasks(organizationId,memberId);
- const task=tasks.find(t=>t.id===taskId);
+ const task=edit?observedPhotoTask(organizationId,memberId,taskId,edit):readShowcaseUploadTasks(organizationId,memberId).find(t=>t.id===taskId);
  const colors=["black","white","navy"] as const;
  if(!task?.id.startsWith("SHUOMI-AMZ-AI-MULTI:")||!task.productIds.includes("SIM-AMZ-US-CROCS-10001")||
     !task.demoProduct?.variantImageGroups||!["待补全","待审核"].includes(task.status))
@@ -321,7 +340,7 @@ export async function importThreeColorAIReconstruction(
    if(meta.sha256!==digest||hashes.has(digest))
     throw new Error(color+" 第 "+(idx+1)+" 张校验失败或图片重复");
    hashes.add(digest);
-   const key=[organizationId,memberId,taskId,color,String(idx)].join("|")+"|generated-"+digest.slice(0,16);
+   const key=[organizationId,memberId,taskId,color,String(idx)].join("|")+"|generated-"+(edit?digest:digest.slice(0,16));
    photos.push({key,blob:new Blob([bytes as BlobPart],{type:"image/jpeg"})});
    outputs.push({role:listingVariantPhotoRoles[idx],url:scheme+key,version:group.version,
     source:"ai-generated",provenance:"已导入生成的 AI 商品图片，待人工核对；SHA256 "+digest});
@@ -329,8 +348,8 @@ export async function importThreeColorAIReconstruction(
   validated.push({color,items:outputs});
  }
  // All checks must pass before any writes; keep source photos and other tasks.
- const latest=readShowcaseUploadTasks(organizationId,memberId);
- const current=latest.find(t=>t.id===taskId);
+ const latest=edit?[]:readShowcaseUploadTasks(organizationId,memberId);
+ const current=edit?task:latest.find(t=>t.id===taskId);
  if(!current?.demoProduct?.variantImageGroups||!["待补全","待审核"].includes(current.status))
   throw new Error("导入期间商品状态变化，请重新打开任务");
  await storePhotos(photos);
@@ -341,8 +360,9 @@ export async function importThreeColorAIReconstruction(
   return {...group,optimizedImages:[...group.optimizedImages.filter(i=>!roles.has(i.role)),...pack.items],reviewedAt:undefined};
  });
  const next={...current,demoProduct:{...current.demoProduct,variantImageGroups:groups}};
- persistShowcaseUploadTaskRecords(organizationId,memberId,latest.map(t=>t.id===taskId?next:t));
- window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId,memberId}}));
+ if(edit)await commitPhotoEdit(edit,next);
+ else{persistShowcaseUploadTaskRecords(organizationId,memberId,latest.map(t=>t.id===taskId?next:t));
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId,memberId}}));}
  return {count:photos.length,colors:validated.length};
 }
 
