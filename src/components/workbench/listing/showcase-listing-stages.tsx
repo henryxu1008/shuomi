@@ -61,6 +61,7 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
  const capturedEdit=useRef<ListingRecord|undefined>(undefined);
  const [ownEdit,setOwnEdit]=useState<ListingRecord|undefined>(undefined);
  const pendingPhotoSelection=useRef<{record:ListingRecord;kind:"single"|"three";color?:string}|undefined>(undefined);
+ const pendingBundleSelection=useRef<readonly ListingRecord[]|undefined>(undefined);
  const commandBusy=useRef(false);
  const [writing,setWriting]=useState(false);
  const runCommand=async<T,>(work:()=>Promise<T>):Promise<T>=>{
@@ -315,10 +316,19 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
  const mediaUrl=(src:string|null|undefined):string|undefined=>src?(isVariantBundleUrl(src)?bundlePhotoUrls[src]:src.startsWith("/assets/")&&typeof window!=="undefined"&&window.location.pathname.startsWith("/shuomi")?"/shuomi"+src:src):undefined;
  const importBundle=async(file:File|undefined)=>{
   if(!file)return;
-  if(repository){setNotice("图片包事务导入尚未接入，未修改账本。");return;}
   setBundleImporting(true);
   try{
-   const result=await importAmazonVariantBundle(organizationId,memberId,file);
+   const observed=pendingBundleSelection.current;
+   pendingBundleSelection.current=undefined;
+   if(repository&&!observed)throw Error("缺少图片包原任务版本，请重新选择文件");
+   const result=repository&&observed?await runCommand(()=>importAmazonVariantBundle(organizationId,memberId,file,{observed,commit:async changes=>{
+    const records=await repository.session.commit(changes);
+    const current=capturedEdit.current;
+    const before=observed.find(row=>row.task.id===current?.task.id);
+    const updated=records.find(row=>row.task.id===current?.task.id);
+    if(current&&before?.version===current.version&&updated){capturedEdit.current=updated;setOwnEdit(updated);}
+    return records;
+   }})):await importAmazonVariantBundle(organizationId,memberId,file);
    setNotice("已从图片包自动关联 "+result.imported+" 张素材到 Crocs 和 Stanley 的六个颜色组；原有人工审核成果保留。演示素材未被视为真实 AI 成品。");
    setPhotoIndex(0);setVariantPreviewIndex(null);
   }catch(e){setNotice(e instanceof Error?e.message:"图片包导入失败");}
@@ -365,10 +375,15 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
  };
   const restoreHistoricalPhotos=async()=>{
   if(!selectedTask)return;
-  if(repository){setNotice("历史图片事务恢复尚未接入，未修改账本。");return;}
   setRecoveringPhotos(true);
   try{
-   const found=await recoverLocalListingPhotos(organizationId,memberId,selectedTask.id);
+   const observed=capturedEdit.current;
+   if(repository&&!observed)throw Error("缺少原编辑版本，请重新打开商品");
+   const found=repository&&observed?await runCommand(()=>recoverLocalListingPhotos(organizationId,memberId,selectedTask.id,{observed,commit:async changes=>{
+    const records=await repository.session.commit(changes);
+    if(capturedEdit.current===observed&&records[0]){capturedEdit.current=records[0];setOwnEdit(records[0]);}
+    return records;
+   }})):await recoverLocalListingPhotos(organizationId,memberId,selectedTask.id);
    if(!found.restored){setPhotoAiOpen(true);setPictureTab("main");setPhotoMode("original");setPhotoIndex(0);}
    setNotice(found.restored
     ?"已找回 "+found.restored+" 张历史图片并恢复了商品/颜色/图片位次关联；请核对来源，之前真实的 AI 成品不会被覆盖。"
@@ -720,7 +735,7 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
      </div>:null}
      {selectedVariantGroup&&pictureTab==="main"&&photoMode==="optimized"&&selectedVariantGroup.optimizedImages.length<6?<div className={styles.galleryRecoverRow}>
       <span>此次模拟已优化文字，图片须单独导入到本任务</span>
-      <button type="button" disabled={!selectedTask||recoveringPhotos} onClick={()=>void restoreHistoricalPhotos()}>{recoveringPhotos?"正在查找…":"恢复已生成的 AI 重构图片"}</button>
+      <button type="button" disabled={!selectedTask||recoveringPhotos||writing||repository?.state.writing} onClick={()=>void restoreHistoricalPhotos()}>{recoveringPhotos?"正在查找…":"恢复已生成的 AI 重构图片"}</button>
       {selectedTask?.id.startsWith("SHUOMI-AMZ-AI-MULTI:")&&["black","white","navy"].includes(selectedVariantGroup?.id??"")?<>
        <input ref={aiAllColorImportRef} className={styles.galleryFileInput} type="file" accept=".zip,application/zip" aria-label="导入Black White Navy三色共18张AI成品" onClick={()=>capturePhotoSelection("three")} onChange={e=>{const file=e.currentTarget.files?.[0];void uploadAllAIImages(file);e.currentTarget.value=""}}/>
        <button type="button" disabled={!selectedTask||aiSixImporting||writing||repository?.state.writing} onClick={()=>{capturePhotoSelection("three");aiAllColorImportRef.current?.click()}}>{aiSixImporting?"正在关联…":"导入三色18张AI成品"}</button>
@@ -758,7 +773,7 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
      {selectedVariantGroup&&selectedTask?.id.startsWith("SHUOMI-AMZ-AI-MULTI:")?<details className={styles.galleryImportAdvanced}>
       <summary>导入已生成的图片包 / 已生成图片地址</summary>
       <div className={styles.variantPhotoAdvancedBody}>
-       <label>导入现有图片包<input type="file" accept=".zip,application/zip" disabled={bundleImporting} onChange={e=>{const file=e.currentTarget.files?.[0];void importBundle(file);e.currentTarget.value=""}}/></label>
+       <label>导入现有图片包<input type="file" accept=".zip,application/zip" disabled={bundleImporting||writing||repository?.state.writing} onClick={()=>{pendingBundleSelection.current=repository?structuredClone(repository.state.data.records):undefined;}} onChange={e=>{const file=e.currentTarget.files?.[0];void importBundle(file);e.currentTarget.value=""}}/></label>
        <label>图片用途<select aria-label="要关联的优化图用途" value={editingPhotoRole??listingVariantPhotoRoles[0]} onChange={e=>setEditingPhotoRole(e.target.value as ListingVariantPhotoRole)}>{listingVariantPhotoRoles.map(role=><option key={role} value={role}>{role}</option>)}</select></label>
        <label>成品图片地址<input value={photoDraft} onChange={e=>setPhotoDraft(e.target.value)} placeholder="已生成图片的 HTTPS 地址"/></label>
        <button type="button" onClick={()=>saveColorPhoto(editingPhotoRole??listingVariantPhotoRoles[0])}>保存图片关联</button>
