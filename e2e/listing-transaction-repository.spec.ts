@@ -180,7 +180,7 @@ test("malformed legacy records abort migration and allow a corrected import",asy
    {...valid,storeId:undefined},
    {...valid,source:"unknown"},
    {...valid,createdAt:"invalid"},
-   {...valid,missingCount:2},
+   {...valid,missingCount:-1},
    {...valid,demo:false}
   ];
   try{
@@ -244,4 +244,20 @@ test("async page session blocks uninitialized writes and preserves the captured 
  expect(result.committed[0]).toMatchObject({version:3,task:{rule:"approved fresh edit"}});
  expect(result.final).toMatchObject({status:"ready",writing:false,data:{records:[{version:3}]}});
  expect(result.states).toContain("ready:true");
+});
+
+test("a single product with multiple missing fields remains importable",async({page})=>{
+ await page.goto(origin);
+ const result=await page.evaluate(async({scope,task})=>{
+  const url="/repository.js";const repo=await import(url) as Repository;
+  const key="shuomi:listing-upload-tasks-v1:"+scope.organizationId+":"+scope.memberId;
+  sessionStorage.setItem(key,JSON.stringify([task]));
+  const db=await repo.openListingRepository();
+  try{
+   await repo.importLegacyListingRecords(db,scope,repo.captureLegacyListingSnapshots(scope,sessionStorage,localStorage));
+   return await repo.readListingRecords(db,scope);
+  }finally{db.close()}
+ },{scope,task:task("incomplete",{status:"待补全",missingCount:2})});
+ expect(result.migrated).toBe(true);
+ expect(result.records[0].task).toMatchObject({productCount:1,missingCount:2,status:"待补全"});
 });
