@@ -52,7 +52,7 @@ function assertTask(s:ListingScope,t:ShowcaseUploadTask){
   !["采集批次","自有商品库","数据集"].includes(t.source)||!nonblank(t.batchId)||!nonblank(t.batchName)||
   !Array.isArray(t.productIds)||!t.productIds.length||!t.productIds.every(nonblank)||
   new Set(t.productIds).size!==t.productIds.length||t.productCount!==t.productIds.length||
-  !Number.isSafeInteger(t.missingCount)||t.missingCount<0||t.missingCount>t.productCount||
+  !Number.isSafeInteger(t.missingCount)||t.missingCount<0||
   !nonblank(t.storeId)||!nonblank(t.storeName)||t.platform!=="SHEIN"||!nonblank(t.region)||!nonblank(t.storeType)||
   !text(t.rule)||!optionalId(t.agentId)||!optionalId(t.agentName)||!optionalId(t.templateId)||
   !["平台草稿","直接上传到平台","定时上传"].includes(t.mode)||
