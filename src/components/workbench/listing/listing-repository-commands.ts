@@ -1,6 +1,6 @@
 import {
  transitionListingVariantPhoto,transitionListingGallery,transitionListingText,transitionListingSchema,
- transitionListingCompletion,transitionListingApproval,type ShowcaseUploadTask,type ListingVariantPhotoRole
+ transitionListingCompletion,transitionListingApproval,transitionWorkBenchDemoSubmission,type ShowcaseUploadTask,type ListingVariantPhotoRole
 } from "./showcase-upload-tasks";
 import type {PlatformFieldSchema} from "./showcase-platform-field-schema";
 import type {ListingRecord,ListingChange,ListingScope} from "./listing-transaction-repository";
@@ -12,7 +12,8 @@ export type ListingEditCommand=
  |{kind:"text";updates:NonNullable<ShowcaseUploadTask["textEdits"]>}
  |{kind:"schema";schema:PlatformFieldSchema}
  |{kind:"complete";fields:Record<string,string>}
- |{kind:"approve"};
+ |{kind:"approve"}
+ |{kind:"submit-workbench-demo"};
 
 /** Compute the same validated transitions as the legacy UI, from the exact
  * version the editor opened. Never silently rebase a draft onto fresh data. */
@@ -34,6 +35,7 @@ export function prepareListingEdit(scope:ListingScope,observed:ListingRecord,com
    case "schema":next=transitionListingSchema(next,command.schema);break;
    case "complete":next=transitionListingCompletion(next,command.fields);break;
    case "approve":next=transitionListingApproval(next);break;
+   case "submit-workbench-demo":next=transitionWorkBenchDemoSubmission(scope.organizationId,scope.memberId,next);break;
   }
  }
  return {task:next,expectedVersion:version};
