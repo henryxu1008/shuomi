@@ -8,6 +8,33 @@ export type ListingRecord={key:[string,string,string];version:number;task:Showca
 export type ListingConflict={key:[string,string,string];candidates:ShowcaseUploadTask[];resolution?:{selectedIndex:number;recordVersion:1;resolvedAt:string}};
 export type ListingChange={task:ShowcaseUploadTask;expectedVersion:number|null};
 const dbName="shuomi-listing-transaction-v1";
+export const listingRepositoryChanged="shuomi:listing-repository-changed";
+function notifyCommitted(db:IDBDatabase,scope:ListingScope){
+ // Notification is advisory: the committed database remains authoritative.
+ // Never make a successful transaction appear failed because notification fails.
+ try{window.dispatchEvent(new CustomEvent(listingRepositoryChanged,{detail:{database:db.name,...scope}}))}catch{/* non-window runtime */}
+ try{
+  const channel=new BroadcastChannel(listingRepositoryChanged);
+  try{channel.postMessage({database:db.name,...scope})}finally{channel.close()}
+ }catch{/* Browsers without BroadcastChannel can refresh on focus. */}
+}
+export function subscribeListingRepository(db:IDBDatabase,scope:ListingScope,onChanged:()=>void):()=>void{
+ const matches=(value:unknown)=>{
+  if(!value||typeof value!=="object")return false;
+  const notice=value as Partial<ListingScope>&{database?:string};
+  return notice.database===db.name&&notice.organizationId===scope.organizationId&&notice.memberId===scope.memberId;
+ };
+ const local=(event:Event)=>{if(matches((event as CustomEvent).detail))onChanged()};
+ const focus=()=>onChanged();
+ window.addEventListener(listingRepositoryChanged,local);
+ window.addEventListener("focus",focus);
+ let channel:BroadcastChannel|undefined;
+ try{
+  channel=new BroadcastChannel(listingRepositoryChanged);
+  channel.onmessage=event=>{if(matches(event.data))onChanged()};
+ }catch{/* Focus remains available. */}
+ return ()=>{channel?.close();window.removeEventListener(listingRepositoryChanged,local);window.removeEventListener("focus",focus)};
+}
 const scopeKey=(s:ListingScope):[string,string]=>[s.organizationId,s.memberId];
 const taskKey=(s:ListingScope,id:string):[string,string,string]=>[...scopeKey(s),id];
 const range=(s:ListingScope)=>IDBKeyRange.bound(scopeKey(s),[...scopeKey(s),[]],false,true);
@@ -66,7 +93,7 @@ export async function importLegacyListingRecords(db:IDBDatabase,scope:ListingSco
   if(!candidates.some(row=>canonical(row)===canonical(task)))candidates.push(structuredClone(task));
   grouped.set(task.id,candidates);
  }
- return transaction(db,"readwrite",async tx=>{
+ const result=await transaction(db,"readwrite",async tx=>{
   const migrations=tx.objectStore("migrations"),records=tx.objectStore("records"),conflicts=tx.objectStore("conflicts");
   if(await request(migrations.get(scopeKey(scope))))return {alreadyImported:true};
   for(const [id,candidates] of grouped){
@@ -78,6 +105,8 @@ export async function importLegacyListingRecords(db:IDBDatabase,scope:ListingSco
   await request(migrations.add({key:scopeKey(scope),completed:true}));
   return {alreadyImported:false};
  });
+ if(!result.alreadyImported)notifyCommitted(db,scope);
+ return result;
 }
 export async function readListingRecords(db:IDBDatabase,scope:ListingScope){
  assertScope(scope);
@@ -101,7 +130,7 @@ export async function commitListingChanges(db:IDBDatabase,scope:ListingScope,cha
   if(change.expectedVersion!==null&&(!Number.isSafeInteger(change.expectedVersion)||change.expectedVersion<1))throw Error("非法任务版本");
  }
  const frozen=structuredClone([...changes]);
- return transaction(db,"readwrite",async tx=>{
+ const result=await transaction(db,"readwrite",async tx=>{
   if(!await request(tx.objectStore("migrations").get(scopeKey(scope))))throw Error("刊登账本尚未完成导入");
   const records=tx.objectStore("records"),conflicts=tx.objectStore("conflicts"),next:ListingRecord[]=[];
   for(const change of frozen){
@@ -117,6 +146,8 @@ export async function commitListingChanges(db:IDBDatabase,scope:ListingScope,cha
   for(const row of next)await request(records.put(row));
   return next;
  });
+ if(result.length)notifyCommitted(db,scope);
+ return result;
 }
 
 /** Resolve only the exact candidate set inspected by the operator. Archive all
@@ -132,7 +163,7 @@ export async function resolveListingConflict(
   throw Error("历史冲突选择无效");
  const expected=structuredClone(observed);
  const resolvedAt=new Date().toISOString();
- return transaction(db,"readwrite",async tx=>{
+ const result=await transaction(db,"readwrite",async tx=>{
   if(!await request(tx.objectStore("migrations").get(key.slice(0,2))))throw Error("刊登账本尚未完成导入");
   const records=tx.objectStore("records"),conflicts=tx.objectStore("conflicts");
   const current=await request(conflicts.get(key)) as ListingConflict|undefined;
@@ -146,6 +177,8 @@ export async function resolveListingConflict(
   await request(conflicts.put({...current,resolution:{selectedIndex,recordVersion:1,resolvedAt}} satisfies ListingConflict));
   return record;
  });
+ notifyCommitted(db,scope);
+ return result;
 }
 
 /** Capture both legacy sources without treating malformed/inaccessible data
