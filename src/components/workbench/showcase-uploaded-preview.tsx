@@ -10,7 +10,7 @@ import {readReusableOptimizedDatasets,optimizedDatasetsChanged} from "./showcase
 import {ShowcaseBatchVersionPicker,type PickBatch,type PickSource} from "./listing/showcase-batch-version-picker";
 import {parseListingPhoto,listingPhotoAtlasUrl} from "./listing/showcase-listing-ai-images";
 
-type Item={sku:string;name:string;batch:string;batchKey:string;batchVersion:string;site:string;platform:string;time:string;productId:string;reviewStatus:string;listingStatus:string;datasetId:string;receiptId:string;demo?:boolean;storeName?:string;storeType?:string;image?:string;acceptanceStatus:string};
+type Item={submissionId?:string;sku:string;name:string;batch:string;batchKey:string;batchVersion:string;site:string;platform:string;time:string;productId:string;reviewStatus:string;listingStatus:string;datasetId:string;receiptId:string;demo?:boolean;storeName?:string;storeType?:string;image?:string;acceptanceStatus:string};
 const displayTime=(input:string)=>{
  const timestamp=Date.parse(input);
  if(!Number.isFinite(timestamp))return input.replace("T"," ");
@@ -47,7 +47,8 @@ function UploadedContent({organizationId,memberId,tabNavigation,observedTasks}:U
  const [batch,setBatch]=useState(readPreferredBatch),[appliedBatch,setAppliedBatch]=useState(readPreferredBatch);
  const [batchDialog,setBatchDialog]=useState(false),[pickSource,setPickSource]=useState<PickSource>("采集批次");
  const [query,setQuery]=useState(""),[appliedQuery,setAppliedQuery]=useState("");
- const [revision,setRevision]=useState(0),[page,setPage]=useState(1),[selected,setSelected]=useState<Item|null>(null);
+ const [revision,setRevision]=useState(0),[page,setPage]=useState(1),[selectedKey,setSelectedKey]=useState<string|null>(null);
+ const itemKey=(item:Item)=>JSON.stringify([item.datasetId,item.submissionId??null,item.sku]);
  useEffect(()=>{const refresh=(event:Event)=>{const d=(event as CustomEvent<{organizationId:string;memberId:string}>).detail;if(d?.organizationId===organizationId&&d.memberId===memberId)setRevision(v=>v+1)};window.addEventListener(optimizedDatasetsChanged,refresh);window.addEventListener(showcaseUploadTasksEvent,refresh);return()=>{window.removeEventListener(optimizedDatasetsChanged,refresh);window.removeEventListener(showcaseUploadTasksEvent,refresh)}},[organizationId,memberId]);
  const repositoryMode=observedTasks!==undefined;
  useEffect(()=>{if(!repositoryMode)simulateApprovedKindleListing(organizationId,memberId,"SIM-ADMIN-01")},[organizationId,memberId,repositoryMode]);
@@ -56,7 +57,8 @@ function UploadedContent({organizationId,memberId,tabNavigation,observedTasks}:U
  // Keep verified platform receipts separate from browser-only demo acceptances.
  const batches=datasets.map(d=>({key:JSON.stringify([d.sourceKind,d.sourceBatchId,d.id]),label:d.sourceBatchName+" · V"+d.version+" · "+d.platform+" "+d.site,name:d.sourceBatchName,source:d.sourceKind,version:d.id}));
  const demoBatches=allDatasets.filter(d=>d.demo).map(d=>({key:JSON.stringify([d.sourceKind,d.sourceBatchId,d.id]),label:d.sourceBatchName+" · V"+(d.version+1)+" · 演示",name:d.sourceBatchName,source:d.sourceKind,version:d.id}));
- const directTasks=useMemo(()=>(observedTasks??readShowcaseUploadTasks(organizationId,memberId)).filter(t=>t.id.startsWith("SIM-LIST-APPAREL-")&&t.status==="模拟已提交"&&!t.agentId&&t.demoSubmission),[organizationId,memberId,revision,observedTasks]);
+ const scopedTasks=useMemo(()=>(observedTasks??readShowcaseUploadTasks(organizationId,memberId)).filter(t=>t.organizationId===organizationId&&t.memberId===memberId),[organizationId,memberId,revision,observedTasks]);
+ const directTasks=scopedTasks.filter(t=>t.id.startsWith("SIM-LIST-APPAREL-")&&t.status==="模拟已提交"&&!t.agentId&&t.demoSubmission);
  const directBatches=Array.from(new Map(directTasks.map(t=>[t.batchId,{key:JSON.stringify([t.source,t.batchId,"original"]),label:t.batchName+" · 原始版本",name:t.batchName,source:t.source,version:"original"}])).values());
  const allBatches=[...batches,...demoBatches,...directBatches];
  const activeBatch=allBatches.find(option=>option.key===appliedBatch);
@@ -78,18 +80,28 @@ function UploadedContent({organizationId,memberId,tabNavigation,observedTasks}:U
    time:d.acceptedAt||d.createdAt,productId:"未返回独立商品ID",reviewStatus:d.reviewStatus||"待审核",
    listingStatus:d.listingStatus||"未上架",datasetId:d.id,receiptId:d.externalReceiptId,storeName:d.storeName,image:p.images[0],acceptanceStatus:"平台已接收"
  })));
- const demoRecords:Item[]=allDatasets.filter(d=>d.demo).flatMap(d=>d.products.map(p=>({
-  sku:p.sourceProductId,name:p.name,batch:d.sourceBatchName,batchVersion:"V"+(d.version+1)+" · 优化版本（演示）",
-  batchKey:JSON.stringify([d.sourceKind,d.sourceBatchId,d.id]),platform:d.platform,site:d.site,time:d.acceptedAt||d.createdAt,
-  productId:d.simulatedPlatformProductId||"无平台商品ID（演示）",reviewStatus:"审核通过（演示）",listingStatus:p.demoListingStatus??d.listingStatus??"未上架",datasetId:d.id,receiptId:d.simulatedReceiptId||"",
-  demo:true,storeName:d.storeName,storeType:d.storeType,image:p.images[0],acceptanceStatus:"平台已接收（演示）"
- })));
+ // Content version groups are not receipt history. Resolve each row from the
+ // exact submitted task, not the first task of a shared optimization version.
+ const demoRecords:Item[]=allDatasets.filter(d=>d.demo).flatMap(d=>(d.demoSubmissionTaskIds??[]).flatMap(taskId=>{
+  const matches=scopedTasks.filter(t=>t.id===taskId&&t.status==="模拟已提交"&&t.demoSubmission?.result==="模拟提交成功"&&t.demoSubmission.externalReceiptId===null&&t.demoSubmission.storeId===t.storeId&&t.demoProduct);
+  if(matches.length!==1)return [];
+  const t=matches[0],p=t.demoProduct!,receipt=t.demoSubmission!;
+  const images=[...Object.values(t.imageEdits??{}).flatMap(x=>x.main??[]),...p.optimizedImages,...(p.variantImageGroups??[]).flatMap(g=>g.optimizedImages.map(x=>x.url))];
+  return t.productIds.map(sku=>({
+   submissionId:t.id,sku,name:t.textEdits?.title??p.optimizedName,batch:d.sourceBatchName,batchVersion:"V"+(d.version+1)+" · 优化版本（演示）",
+   batchKey:JSON.stringify([d.sourceKind,d.sourceBatchId,d.id]),platform:t.platform,site:t.region,time:receipt.submittedAt,
+   productId:receipt.simulatedPlatformProductId||"无平台商品ID（演示）",reviewStatus:"审核通过（演示）",listingStatus:receipt.listingStatus??"未上架",datasetId:d.id,receiptId:receipt.simulatedReceiptId||"",
+   demo:true,storeName:t.storeName,storeType:t.storeType,image:images[0],acceptanceStatus:"平台已接收（演示）"
+  }));
+ }));
  const directRecords:Item[]=directTasks.flatMap(t=>{
   const p=selectedCatalogFixtures.find(p=>t.productIds.includes("SIM-COLLECT-"+p.id));if(!p)return [];
   return [{sku:p.skus.map(s=>s.id).join(" / "),name:p.name,batch:t.batchName,batchVersion:"原始版本",batchKey:JSON.stringify([t.source,t.batchId,"original"]),site:t.region,platform:t.platform,time:t.demoSubmission!.submittedAt,productId:t.demoSubmission!.simulatedPlatformProductId||"",reviewStatus:"审核通过（演示）",listingStatus:t.demoSubmission!.listingStatus||"未上架",datasetId:t.id,receiptId:t.demoSubmission!.simulatedReceiptId||"",demo:true,storeName:t.storeName,storeType:t.storeType,image:p.images[0],acceptanceStatus:"平台已接收（演示）"}];
  });
  demoRecords.push(...directRecords);
  const allRecords=[...demoRecords,...records];
+ const selected=selectedKey===null?null:allRecords.find(item=>itemKey(item)===selectedKey)??null;
+ const setSelected=(item:Item|null)=>setSelectedKey(item?itemKey(item):null);
  const chooseBatch=(id:string,versionId:string)=>{const key=JSON.stringify([pickSource,id,versionId]);setBatch(key);setAppliedBatch(key);setPage(1);sessionStorage.setItem(showcaseUploadBatchPreferenceKey(organizationId,memberId),key);setBatchDialog(false)};
  const closeDetail=useRef<HTMLButtonElement>(null);
  useEffect(()=>{
@@ -99,7 +111,7 @@ function UploadedContent({organizationId,memberId,tabNavigation,observedTasks}:U
    const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.preventDefault();setSelected(null);}};
    document.addEventListener("keydown",onKey);
    return()=>{document.removeEventListener("keydown",onKey);previous?.focus?.();};
- },[selected]);
+ },[selectedKey,Boolean(selected)]);
  const filtered=allRecords.filter(item=>
   (!activeBatch||item.batchKey===appliedBatch)&&
   (item.name+" "+item.sku+" "+item.batch+" "+item.productId+" "+(item.storeName||"")).toLowerCase().includes(appliedQuery.toLowerCase())
@@ -126,7 +138,7 @@ function UploadedContent({organizationId,memberId,tabNavigation,observedTasks}:U
    <div className={styles.listTitle}><h2>已上传商品</h2><span>共 {filtered.length} 条记录</span></div>
    <div className={styles.tableScroll}><div className={styles.table}>
     <div className={styles.columns}><span>商品 / SKU</span><span>所属批次 / 版本</span><span>平台 / 站点</span><span>目标店铺 / 类型</span><span>平台商品ID</span><span>上传时间</span><span>审核 / 接收 / 上架</span><span>操作</span></div>
-    {visible.map(item=><div className={styles.item} key={item.datasetId+item.sku}>
+    {visible.map(item=><div className={styles.item} key={itemKey(item)}>
       <div className={styles.productCell}><ProductThumb src={item.image} name={item.name}/><div className={styles.productText}><b title={item.name}>{item.name}</b><small title={item.sku}>{item.sku}</small></div></div>
       <div className={styles.stackCell}><b title={item.batch}>{item.batch}</b><small>{item.batchVersion}</small></div>
       <div className={styles.stackCell}><b>{item.platform}</b><small>{item.site}</small></div>
