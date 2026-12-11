@@ -42,6 +42,16 @@ describe("real listing editor in repository mode",()=>{
   expect(mocks.legacyRead).not.toHaveBeenCalled();
   expect(mocks.legacyWrite).not.toHaveBeenCalled();
  });
+ it("upgrades only old demo previews through the repository and preserves manual photography",async()=>{
+  const legacy={...task,id:"SHUOMI-AMZ-AI-5:batch:B00008GKD3",productIds:["SIM-AMZ-US-B00008GKD3"],demoProduct:{...task.demoProduct!,optimizedImages:["data:image/svg+xml,old"]}};
+  const manual={...legacy,id:"SHUOMI-AMZ-AI-5:manual:B00008GKD3",demoProduct:{...legacy.demoProduct,optimizedImages:["/assets/reviewed.jpg"]}};
+  const {commit}=setup(ready([row(7,legacy),row(8,manual)]));
+  await waitFor(()=>expect(commit).toHaveBeenCalledTimes(1));
+  expect(commit.mock.calls[0][0]).toEqual([expect.objectContaining({expectedVersion:7,task:expect.objectContaining({id:legacy.id,status:legacy.status,demoProduct:expect.objectContaining({sourceName:legacy.demoProduct.sourceName,optimizedImages:expect.not.arrayContaining(["data:image/svg+xml,old"])})})})]);
+  expect(commit.mock.calls[0][0][0].task.demoProduct!.optimizedImages.length).toBeGreaterThan(0);
+  expect(mocks.legacyRead).not.toHaveBeenCalled();
+  expect(mocks.legacyWrite).not.toHaveBeenCalled();
+ });
  it("does not silently rebase an open editor after another tab changes the task",async()=>{
   const {publish,commit}=setup();
   fireEvent.click(screen.getByRole("button",{name:/^审核$/}));
