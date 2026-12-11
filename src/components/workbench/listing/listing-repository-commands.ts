@@ -1,9 +1,11 @@
 import {
  transitionListingVariantPhoto,transitionListingGallery,transitionListingText,transitionListingSchema,
- transitionListingCompletion,transitionListingApproval,transitionWorkBenchDemoSubmission,type ShowcaseUploadTask,type ListingVariantPhotoRole
+ transitionListingCompletion,transitionListingApproval,transitionWorkBenchDemoSubmission,
+ planAmazonFiveListingWorkflow,planAmazonMultiVariantListingWorkflow,planAmazonFiveDemoPhotoUpdates,planApprovedLodgeSubmission,planApprovedKindleListing,
+ type AmazonDemoListingArgs,type AmazonDemoListingResult,type ShowcaseUploadTask,type ListingVariantPhotoRole
 } from "./showcase-upload-tasks";
 import type {PlatformFieldSchema} from "./showcase-platform-field-schema";
-import type {ListingRecord,ListingChange,ListingScope} from "./listing-transaction-repository";
+import type {ListingRecord,ListingChange,ListingScope,ListingConflict} from "./listing-transaction-repository";
 import type {createListingRepositorySession} from "./listing-repository-session";
 
 export type ListingEditCommand=
@@ -45,4 +47,60 @@ export async function executeListingEdit(session:CommandSession,scope:ListingSco
  const change=prepareListingEdit(scope,observed,commands);
  const [result]=await session.commit([change]);
  return result;
+}
+
+type ObservedLedger={records:readonly ListingRecord[];conflicts:readonly ListingConflict[]};
+type DemoBatchCommand={kind:"five"|"multi";args:AmazonDemoListingArgs};
+type DemoReceiptCommand={kind:"lodge"|"kindle";storeId:string};
+/** A fixture may read a whole scoped snapshot, but writes only its exact
+ * affected records. Refuse unresolved legacy conflicts rather than treat
+ * absent conflicted records as missing fixture tasks. */
+function fixtureSnapshot(scope:ListingScope,observed:ObservedLedger){
+ const snapshot=structuredClone(observed);
+ if(snapshot.conflicts.some(row=>!row.resolution))throw Error("存在未解决的历史刊登冲突，请先核对");
+ const rows=new Map<string,ListingRecord>();
+ for(const record of snapshot.records){
+  const {task,key,version}=record;
+  if(key[0]!==scope.organizationId||key[1]!==scope.memberId||key[2]!==task.id||
+    task.organizationId!==scope.organizationId||task.memberId!==scope.memberId||
+    !Number.isSafeInteger(version)||version<1||rows.has(task.id))throw Error("演示账本身份或版本不一致");
+  rows.set(task.id,record);
+ }
+ return {rows,tasks:[...rows.values()].map(row=>row.task)};
+}
+export function prepareListingDemoBatch(scope:ListingScope,observed:ObservedLedger,command:DemoBatchCommand):{changes:ListingChange[];result:AmazonDemoListingResult}{
+ if(command.args.organizationId!==scope.organizationId||command.args.memberId!==scope.memberId)throw Error("演示任务身份不一致");
+ const {rows,tasks}=fixtureSnapshot(scope,observed);
+ const plan=command.kind==="five"?planAmazonFiveListingWorkflow(command.args,tasks):planAmazonMultiVariantListingWorkflow(command.args,tasks);
+ const changes:ListingChange[]=plan.created.map(task=>{
+  if(rows.has(task.id))throw Error("演示任务已存在，不能覆盖");
+  return {task,expectedVersion:null};
+ });
+ for(const task of plan.updated){
+  const prior=rows.get(task.id);
+  if(!prior)throw Error("原演示任务不存在");
+  changes.push({task,expectedVersion:prior.version});
+ }
+ return {changes,result:plan.result};
+}
+export async function executeListingDemoBatch(session:CommandSession,scope:ListingScope,observed:ObservedLedger,command:DemoBatchCommand){
+ const {changes,result}=prepareListingDemoBatch(scope,observed,command);
+ if(changes.length)await session.commit(changes);
+ return result;
+}
+export function prepareListingDemoPhotoRefresh(scope:ListingScope,observed:ObservedLedger):ListingChange[]{
+ const {rows,tasks}=fixtureSnapshot(scope,observed);
+ return planAmazonFiveDemoPhotoUpdates(tasks).map(task=>({task,expectedVersion:rows.get(task.id)!.version}));
+}
+export function prepareListingDemoReceipt(scope:ListingScope,observed:ObservedLedger,command:DemoReceiptCommand):ListingChange|undefined{
+ const {rows,tasks}=fixtureSnapshot(scope,observed);
+ const task=command.kind==="lodge"?planApprovedLodgeSubmission(scope.organizationId,scope.memberId,command.storeId,tasks):planApprovedKindleListing(scope.organizationId,scope.memberId,command.storeId,tasks);
+ if(!task)return undefined;
+ return {task,expectedVersion:rows.get(task.id)!.version};
+}
+export async function executeListingDemoReceipt(session:CommandSession,scope:ListingScope,observed:ObservedLedger,command:DemoReceiptCommand){
+ const change=prepareListingDemoReceipt(scope,observed,command);
+ if(!change)return false;
+ await session.commit([change]);
+ return true;
 }
