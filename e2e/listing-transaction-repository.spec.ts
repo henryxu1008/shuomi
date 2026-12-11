@@ -412,6 +412,65 @@ test("36-image demo ZIP commits both original tasks or neither on version confli
  expect(result.images).toEqual(Array.from({length:36},()=>({source:"demo-import",contentAddressed:true})));
 });
 
+test("legacy ZIP preserves edits made during extraction and rejects changes during photo preparation",async({page,context})=>{
+ await context.route(origin+"/showcase-upload-tasks",route=>route.fulfill({status:200,contentType:"text/javascript",body:rolesSource+`
+ const key=(org,member)=>"shuomi:listing-upload-tasks-v1:"+org+":"+member;
+ export const readShowcaseUploadTasks=(org,member)=>JSON.parse(sessionStorage.getItem(key(org,member))||"[]");
+ export const persistShowcaseUploadTaskRecords=(org,member,rows)=>{const raw=JSON.stringify(rows);sessionStorage.setItem(key(org,member),raw);localStorage.setItem(key(org,member),raw)};
+ export const showcaseUploadTasksEvent="legacy";
+ `}));
+ await page.goto(origin);
+ const fixture=(id:string,product:string,colors:string[])=>task(id,{productIds:[product],demoProduct:{sourceName:id,sourceDescription:"Original",sourceImages:[],optimizedName:"Draft",optimizedDescription:"Draft",optimizedImages:[],missingFields:[],agentRun:"模拟已优化",variantImageGroups:colors.map(color=>({id:color,color,skuIds:[id+"-"+color],originalImages:[],optimizedImages:[],version:1}))}});
+ const initial=[fixture("crocs","SIM-AMZ-US-CROCS-10001",["black","white","navy"]),fixture("stanley","SIM-AMZ-US-STANLEY-Q40",["cream 2.0","black","rose quartz"])];
+
+ const result=await page.evaluate(async({scope,initial})=>{
+  const photoUrl="/photo-import.js";const photos=await import(photoUrl) as PhotoModule;
+  const key="shuomi:listing-upload-tasks-v1:"+scope.organizationId+":"+scope.memberId;
+  const write=(rows:ShowcaseUploadTask[])=>{const raw=JSON.stringify(rows);sessionStorage.setItem(key,raw);localStorage.setItem(key,raw)};
+  const read=()=>JSON.parse(sessionStorage.getItem(key)!) as ShowcaseUploadTask[];
+  const names=["01_product_hero.jpg","02_purchase_reasons.jpg","03_core_solution.jpg","04_product_structure.jpg","05_detail_evidence.jpg","06_usage_scenario.jpg"];
+  function makeZip(seed:number){
+   const files:{name:string;data:Uint8Array}[]=[];
+   const images:{path:string;method:string}[]=[];
+   for(const [folder,colors] of [["crocs",["black","white","navy"]],["stanley",["cream","black","rose_quartz"]]] as const)for(const color of colors)for(const name of names){
+    const path=folder+"/"+color+"/"+name,data=new Uint8Array(1024);data[0]=255;data[1]=216;data[2]=seed;data[3]=files.length;
+    files.push({name:path,data});images.push({path,method:"demo fixture"});
+   }
+   files.push({name:"manifest.json",data:new TextEncoder().encode(JSON.stringify({count:36,images}))});
+   const local:Uint8Array[]=[],central:Uint8Array[]=[];let offset=0,centralSize=0;
+   for(const file of files){
+    const name=new TextEncoder().encode(file.name),head=new Uint8Array(30+name.length),h=new DataView(head.buffer);
+    h.setUint32(0,0x04034b50,true);h.setUint32(18,file.data.length,true);h.setUint32(22,file.data.length,true);h.setUint16(26,name.length,true);head.set(name,30);
+    const dir=new Uint8Array(46+name.length),d=new DataView(dir.buffer);
+    d.setUint32(0,0x02014b50,true);d.setUint32(20,file.data.length,true);d.setUint32(24,file.data.length,true);d.setUint16(28,name.length,true);d.setUint32(42,offset,true);dir.set(name,46);
+    local.push(head,file.data);central.push(dir);offset+=head.length+file.data.length;centralSize+=dir.length;
+   }
+   const end=new Uint8Array(22),e=new DataView(end.buffer);
+   e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);
+   return new File([...local,...central,end] as BlobPart[],"synthetic.zip",{type:"application/zip"});
+  }
+
+  write(initial);
+  const file=makeZip(1),readBytes=file.arrayBuffer.bind(file);
+  file.arrayBuffer=async()=>{const bytes=await readBytes();write(initial.map(t=>t.id==="crocs"?{...t,rule:"changed during ZIP extraction"}:t));return bytes};
+  const accepted=await photos.importAmazonVariantBundle(scope.organizationId,scope.memberId,file);
+  const saved=read(),ref=saved[0].demoProduct!.variantImageGroups![0].optimizedImages[0].url;
+  const prior=await photos.readVariantBundlePhoto(ref);
+  const hash=crypto.subtle.digest.bind(crypto.subtle);
+  let injected=false;
+  crypto.subtle.digest=async(...args:Parameters<SubtleCrypto["digest"]>)=>{
+   if(!injected){injected=true;write(read().map(t=>t.id==="stanley"?{...t,rule:"changed while hashing"}:t))}
+   return hash(...args);
+  };
+  let rejected=false;
+  try{await photos.importAmazonVariantBundle(scope.organizationId,scope.memberId,makeZip(2))}catch(e){rejected=String(e).includes("账本已变化")}
+  finally{crypto.subtle.digest=hash}
+  const final=read(),after=await photos.readVariantBundlePhoto(ref);
+  return {accepted,rejected,extractionEdit:final[0].rule,hashEdit:final[1].rule,referencePreserved:final[0].demoProduct!.variantImageGroups![0].optimizedImages[0].url===ref,contentAddressed:/demo-[a-f0-9]{64}$/.test(ref),before:prior?new Uint8Array(await prior.arrayBuffer())[2]:null,after:after?new Uint8Array(await after.arrayBuffer())[2]:null};
+ },{scope,initial});
+ expect(result).toEqual({accepted:{imported:36,skipped:0,tasks:2,colors:6},rejected:true,extractionEdit:"changed during ZIP extraction",hashEdit:"changed while hashing",referencePreserved:true,contentAddressed:true,before:1,after:1});
+});
+
 test("hosted demo photos require all assets and an exact version, preserving reviewed images",async({page})=>{
  await page.goto(origin);
  const initial=task("SHUOMI-AMZ-AI-MULTI:hosted",{
