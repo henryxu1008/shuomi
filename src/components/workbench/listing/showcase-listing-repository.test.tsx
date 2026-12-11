@@ -34,9 +34,9 @@ describe("real listing editor in repository mode",()=>{
  afterEach(cleanup);
  it("reviews in one transaction with the originally opened version",async()=>{
   const {commit}=setup();
-  fireEvent.click(screen.getByRole("button",{name:"审核",exact:true}));
+  fireEvent.click(screen.getByRole("button",{name:/^审核$/}));
   const dialog=screen.getByRole("dialog",{name:"审核智能体建议"});
-  fireEvent.click(within(dialog).getByRole("button",{name:"审核通过",exact:true}));
+  fireEvent.click(within(dialog).getByRole("button",{name:/^审核通过$/}));
   await waitFor(()=>expect(commit).toHaveBeenCalledTimes(1));
   expect(commit.mock.calls[0][0]).toEqual([expect.objectContaining({expectedVersion:7,task:expect.objectContaining({status:"待平台提交",textEdits:expect.objectContaining({title:"Repository draft"})})})]);
   expect(mocks.legacyRead).not.toHaveBeenCalled();
@@ -44,9 +44,9 @@ describe("real listing editor in repository mode",()=>{
  });
  it("does not silently rebase an open editor after another tab changes the task",async()=>{
   const {publish,commit}=setup();
-  fireEvent.click(screen.getByRole("button",{name:"审核",exact:true}));
+  fireEvent.click(screen.getByRole("button",{name:/^审核$/}));
   act(()=>publish(ready([row(8,{...task,rule:"new external rule"})])));
-  fireEvent.click(within(screen.getByRole("dialog",{name:"审核智能体建议"})).getByRole("button",{name:"审核通过",exact:true}));
+  fireEvent.click(within(screen.getByRole("dialog",{name:"审核智能体建议"})).getByRole("button",{name:/^审核通过$/}));
   await screen.findByText("刊登任务版本冲突，请重新读取");
   expect(commit.mock.calls[0][0][0].expectedVersion).toBe(7);
   expect(screen.getByRole("dialog",{name:"审核智能体建议"})).toBeTruthy();
