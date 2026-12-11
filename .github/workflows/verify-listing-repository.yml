@@ -1,7 +1,22 @@
 name: Verify prototype listing transaction repository
 on:
+  pull_request:
+    paths:
+      - "src/components/workbench/**"
+      - "e2e/**"
+      - "playwright.listing-*.config.ts"
+      - ".github/workflows/verify-listing-repository.yml"
+      - "package.json"
+      - "pnpm-lock.yaml"
   push:
-    branches: ["codex/prototype-listing-idb-repository", "codex/prototype-listing-integration"]
+    branches: ["main"]
+    paths:
+      - "src/components/workbench/**"
+      - "e2e/**"
+      - "playwright.listing-*.config.ts"
+      - ".github/workflows/verify-listing-repository.yml"
+      - "package.json"
+      - "pnpm-lock.yaml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,7 +44,6 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test --config playwright.listing-repository.config.ts
   pages-cutover:
-    if: github.ref_name == 'codex/prototype-listing-integration'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

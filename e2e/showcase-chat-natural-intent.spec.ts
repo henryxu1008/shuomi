@@ -246,6 +246,8 @@ test("explicit local product handoff saves the exact typed stages, then launches
  const create=listing.getByRole("button",{name:"建立本地刊登草稿"});
  await expect(create).toBeDisabled();
  await listing.getByLabel("SHEIN 演示店铺").selectOption("SIM-ADMIN-01");
+ await expect(create).toBeDisabled();
+ await listing.getByRole("checkbox",{name:"Chosen - exact item",exact:true}).check();
  await create.click();
  await expect(listing).toContainText("chosen · e2e-v2");
  await expect(listing).toContainText("Chosen - exact item");
@@ -254,7 +256,8 @@ test("explicit local product handoff saves the exact typed stages, then launches
  await expect(listing).not.toContainText("SKU-NOT-CHOSEN");
  await expect(listing.getByRole("button",{name:"确认模拟提交（不发布）"})).toHaveCount(0);
  // The generic review list must not mutate an original project draft.
- const originalDraft=await page.evaluate(id=>JSON.parse(sessionStorage.getItem("shuomi:listing-upload-tasks-v1:SM-ENT-000001:admin")??"[]").find((row:{id:string})=>row.id==="PROJECT-LOCAL-LIST:"+id),projectId);
+ const listingId="PROJECT-LOCAL-LIST:"+[projectId,"artifact-e2e-second","chosen"].map(encodeURIComponent).join(":");
+ const originalDraft=await page.evaluate(id=>JSON.parse(sessionStorage.getItem("shuomi:listing-upload-tasks-v1:SM-ENT-000001:admin")??"[]").find((row:{id:string})=>row.id===id),listingId);
  await page.goto("/shuomi/#/workbench/listing/review");
  await page.reload();
  const filters=page.locator("[data-listing-batch-filter]");
@@ -263,7 +266,7 @@ test("explicit local product handoff saves the exact typed stages, then launches
  await filters.getByRole("button",{name:"确认",exact:true}).click();
  await page.getByRole("button",{name:"返回原项目",exact:true}).click();
  await expect(page.getByRole("dialog",{name:"项目详情"})).toBeVisible();
- expect(await page.evaluate(id=>JSON.parse(sessionStorage.getItem("shuomi:listing-upload-tasks-v1:SM-ENT-000001:admin")??"[]").find((row:{id:string})=>row.id==="PROJECT-LOCAL-LIST:"+id),projectId)).toEqual(originalDraft);
+ expect(await page.evaluate(id=>JSON.parse(sessionStorage.getItem("shuomi:listing-upload-tasks-v1:SM-ENT-000001:admin")??"[]").find((row:{id:string})=>row.id===id),listingId)).toEqual(originalDraft);
  await listing.getByRole("button",{name:"确认本地刊登资料"}).click();
  const submit=listing.getByRole("button",{name:"确认模拟提交（不发布）"});
  const originalBatches=await page.evaluate(()=>sessionStorage.getItem("shuomi:demo-collection-batches-v1:SM-ENT-000001"));
@@ -278,13 +281,13 @@ test("explicit local product handoff saves the exact typed stages, then launches
  await expect(listing).not.toContainText("本地模拟回执");
  await page.evaluate(data=>sessionStorage.setItem("shuomi:demo-collection-batches-v1:SM-ENT-000001",data!),originalBatches);
  await submit.click();
- await expect(listing).toContainText("SIM-RECEIPT-PROJECT-LOCAL-LIST:"+projectId);
+ await expect(listing).toContainText("SIM-RECEIPT-"+listingId);
  await page.reload();
- await expect(listing).toContainText("SIM-RECEIPT-PROJECT-LOCAL-LIST:"+projectId);
+ await expect(listing).toContainText("SIM-RECEIPT-"+listingId);
  await expect(submit).toHaveCount(0);
  const records=await page.evaluate(id=>JSON.parse(sessionStorage.getItem("shuomi:listing-upload-tasks-v1:SM-ENT-000001:admin")??"[]")
-  .filter((row:{id:string})=>row.id==="PROJECT-LOCAL-LIST:"+id),projectId);
+  .filter((row:{id:string})=>row.id===id),listingId);
  expect(records).toEqual([expect.objectContaining({batchId:"artifact-e2e-second",productIds:["chosen"],storeId:"SIM-ADMIN-01",
-  demoSubmission:expect.objectContaining({externalReceiptId:null,listingStatus:"未上架",simulatedReceiptId:"SIM-RECEIPT-PROJECT-LOCAL-LIST:"+projectId})})]);
+  demoSubmission:expect.objectContaining({externalReceiptId:null,listingStatus:"未上架",simulatedReceiptId:"SIM-RECEIPT-"+listingId})})]);
  expect(platformWrites).toEqual([]);
 });

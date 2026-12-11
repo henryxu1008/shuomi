@@ -1,5 +1,5 @@
 import {beforeEach,describe,expect,it,vi} from "vitest";
-import {prepareProjectListingChange} from "./project-listing-handoff";
+import {prepareProjectListingChange,prepareProjectListingDrafts,projectListingId} from "./project-listing-handoff";
 
 const mocks=vi.hoisted(()=>({
  readLedger:vi.fn(),writeLedger:vi.fn(),readProjects:vi.fn(),readBatches:vi.fn(),readTasks:vi.fn(),readStores:vi.fn(),intake:vi.fn()
@@ -23,23 +23,40 @@ describe("prepare project listing changes independently of storage",()=>{
  });
  it("prepares create, review and submit without reading or writing the listing ledger",()=>{
   const observed:readonly import("./showcase-upload-tasks").ShowcaseUploadTask[]=[];
-  const draft=prepareProjectListingChange("org","member","project","store","create",undefined,observed);
+  const draft=prepareProjectListingChange("org","member","project","store","create",undefined,observed,"product");
   expect(mocks.readTasks).toHaveBeenCalledWith("org","member",observed);
   expect(draft.status).toBe("待审核");
-  expect(()=>prepareProjectListingChange("org","member","project","store","submit",draft)).toThrow();
-  const reviewed=prepareProjectListingChange("org","member","project","store","review",draft);
-  const submitted=prepareProjectListingChange("org","member","project","store","submit",reviewed);
-  expect(submitted).toMatchObject({status:"模拟已提交",demoSubmission:{externalReceiptId:null,listingStatus:"未上架",simulatedReceiptId:"SIM-RECEIPT-PROJECT-LOCAL-LIST:project"}});
-  expect(prepareProjectListingChange("org","member","project","store","submit",submitted)).toBe(submitted);
+  expect(()=>prepareProjectListingChange("org","member","project","store","submit",draft,undefined,"product")).toThrow();
+  const reviewed=prepareProjectListingChange("org","member","project","store","review",draft,undefined,"product");
+  const submitted=prepareProjectListingChange("org","member","project","store","submit",reviewed,undefined,"product");
+  expect(submitted).toMatchObject({status:"模拟已提交",demoSubmission:{externalReceiptId:null,listingStatus:"未上架",simulatedReceiptId:"SIM-RECEIPT-PROJECT-LOCAL-LIST:project:batch:product"}});
+  expect(prepareProjectListingChange("org","member","project","store","submit",submitted,undefined,"product")).toBe(submitted);
   expect(draft.status).toBe("待审核");
   expect(mocks.readLedger).not.toHaveBeenCalled();
   expect(mocks.writeLedger).not.toHaveBeenCalled();
  });
  it("rejects a foreign observed record and rechecks source evidence before review",()=>{
-  const draft=prepareProjectListingChange("org","member","project","store","create",undefined);
-  expect(()=>prepareProjectListingChange("org","member","project","store","review",{...draft,memberId:"other"})).toThrow("身份或项目不一致");
+  const draft=prepareProjectListingChange("org","member","project","store","create",undefined,undefined,"product");
+  expect(()=>prepareProjectListingChange("org","member","project","store","review",{...draft,memberId:"other"},undefined,"product")).toThrow("身份或项目不一致");
   mocks.intake.mockReturnValue({ok:false,reason:"source changed"});
-  expect(()=>prepareProjectListingChange("org","member","project","store","review",draft)).toThrow("source changed");
+  expect(()=>prepareProjectListingChange("org","member","project","store","review",draft,undefined,"product")).toThrow("source changed");
+  expect(mocks.writeLedger).not.toHaveBeenCalled();
+ });
+ it("creates exact independent product drafts and never rewrites a completed sibling",()=>{
+  const batch=mocks.readBatches()[0];
+  batch.products.push({id:"second",name:"Second",price:"$19",status:"演示数据",description:"Second description"});
+  const intake=mocks.intake().intake;
+  intake.products.push({productId:"second",sourceVersion:"v2",adoptedTitle:{value:"Second title"},referenceImages:["/assets/second.png"],skuImages:[{sku:"SECOND",url:"/assets/second.png"}]});
+  const [a,b]=prepareProjectListingDrafts("org","member","project","store",["product","second"],[]);
+  expect(a.id).toBe(projectListingId("project","batch","product"));
+  expect(b).toMatchObject({id:projectListingId("project","batch","second"),productIds:["second"],projectHandoff:{sourceVersion:"v2",sourcePrice:"$19",titleApproval:{value:"Second title"}}});
+  const reviewed=prepareProjectListingChange("org","member","project","store","review",a,[a,b],"product");
+  const done=prepareProjectListingChange("org","member","project","store","submit",reviewed,[reviewed,b],"product");
+  expect(b.status).toBe("待审核");
+  expect(done.demoSubmission?.simulatedReceiptId).toBe("SIM-RECEIPT-"+a.id);
+  expect(()=>prepareProjectListingDrafts("org","member","project","store",["product","second"],[done])).toThrow();
+  expect(prepareProjectListingDrafts("org","member","project","store",["second"],[done])[0].id).toBe(b.id);
+  expect(()=>prepareProjectListingChange("org","member","project","store","review",a,[a,b],"second")).toThrow();
   expect(mocks.writeLedger).not.toHaveBeenCalled();
  });
 });

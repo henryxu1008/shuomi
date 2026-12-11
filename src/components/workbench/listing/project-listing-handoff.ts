@@ -6,10 +6,10 @@ import {prepareProjectListingIntake} from "./project-listing-intake";
 import {demoStoreServiceActive,readDemoStoreBindings} from "../store-binding-demo";
 import {persistShowcaseUploadTaskRecords,readShowcaseUploadTasks,showcaseUploadTasksEvent,type ShowcaseUploadTask} from "./showcase-upload-tasks";
 
-const listingId=(projectId:string)=>"PROJECT-LOCAL-LIST:"+projectId;
+export const projectListingId=(projectId:string,batchId:string,productId:string)=>"PROJECT-LOCAL-LIST:"+[projectId,batchId,productId].map(encodeURIComponent).join(":");
 
-export function projectListingRecord(org:string,member:string,projectId:string){
- return readShowcaseUploadTasks(org,member).find(task=>task.id===listingId(projectId)&&task.projectHandoff?.projectId===projectId);
+export function projectListingRecords(org:string,member:string,projectId:string){
+ return readShowcaseUploadTasks(org,member).filter(task=>task.projectHandoff?.projectId===projectId);
 }
 
 export function projectListingStores(org:string,member:string){
@@ -26,8 +26,8 @@ export type ProjectListingAction="create"|"review"|"submit";
  * This prepares a change but never writes to either ledger. The repository
  * caller must commit with the observed record version (or create-only null).
  */
-export function prepareProjectListingChange(org:string,member:string,projectId:string,storeId:string,action:ProjectListingAction,prior:ShowcaseUploadTask|undefined,observedTasks?:readonly ShowcaseUploadTask[]):ShowcaseUploadTask{
- if(prior&&(prior.id!==listingId(projectId)||prior.organizationId!==org||prior.memberId!==member||prior.projectHandoff?.projectId!==projectId))
+export function prepareProjectListingChange(org:string,member:string,projectId:string,storeId:string,action:ProjectListingAction,prior:ShowcaseUploadTask|undefined,observedTasks:readonly ShowcaseUploadTask[]|undefined,productId:string):ShowcaseUploadTask{
+ if(prior&&(prior.productIds.length!==1||prior.id!==projectListingId(projectId,prior.batchId,prior.productIds[0])||prior.organizationId!==org||prior.memberId!==member||prior.projectHandoff?.projectId!==projectId))
   throw Error("原刊登记录身份或项目不一致。");
  const project=readPreviewProjects(org,member).find(row=>row.id===projectId);
  const stages=project?.stages??[];
@@ -38,8 +38,10 @@ export function prepareProjectListingChange(org:string,member:string,projectId:s
  const batches=readDemoCollectionBatches(org,member);
  const intake=prepareProjectListingIntake({organizationId:org,memberId:member},project,stages[2]?.taskId??"",tasks,batches);
  if(!intake.ok)throw Error("原商品版本或交接条件无法核对："+intake.reason);
- if(intake.intake.products.length!==1)throw Error("本地刊登每次只接收一个已核对的原商品。");
- const item=intake.intake.products[0];
+ const selectedId=productId;
+ const matches=intake.intake.products.filter(row=>row.productId===selectedId);
+ if(matches.length!==1)throw Error("请选择唯一的原商品刊登记录。");
+ const item=matches[0];
  const batch=batches.find(row=>row.id===intake.intake.batchId&&row.organizationId===org&&row.ownerMemberId===member&&row.demo===true);
  const product=batch?.products.find(row=>row.id===item.productId&&row.status==="演示数据");
  if(!batch||!product||!product.price.trim()||product.price.includes("待"))throw Error("原商品报价缺失或待核实。");
@@ -69,7 +71,7 @@ export function prepareProjectListingChange(org:string,member:string,projectId:s
  if(action==="create"){
   if(prior)return prior;
   return {
-   id:listingId(projectId),organizationId:org,memberId:member,projectHandoff:handoff,createdAt:new Date().toISOString(),
+   id:projectListingId(projectId,batch.id,product.id),organizationId:org,memberId:member,projectHandoff:handoff,createdAt:new Date().toISOString(),
    source:"采集批次",batchId:batch.id,batchName:batch.name,productIds:[product.id],productCount:1,missingCount:0,
    storeId:store.id,storeName:store.name,platform:"SHEIN",region:store.region,storeType:store.type,mode:"平台草稿",
    status:"待审核",rule:"本地资料核对 · 原报价 "+product.price,agentId:null,agentName:null,templateId:null,demo:true,demoProduct,
@@ -88,12 +90,41 @@ export function prepareProjectListingChange(org:string,member:string,projectId:s
  }};
 }
 
-export function changeProjectListing(org:string,member:string,projectId:string,storeId:string,action:ProjectListingAction){
+/** Read-only list of exact eligible products for the project controls. */
+export function projectListingProducts(org:string,member:string,projectId:string,observedTasks?:readonly ShowcaseUploadTask[]){
+ const project=readPreviewProjects(org,member).find(row=>row.id===projectId);
+ if(!project)return [];
+ const tasks=readShowcaseTaskCenterTasks(org,member,observedTasks).filter(task=>task.projectId===projectId&&!task.archivedAt);
+ const intake=prepareProjectListingIntake({organizationId:org,memberId:member},project,project.stages?.[2]?.taskId??"",tasks,readDemoCollectionBatches(org,member));
+ if(!intake.ok)return [];
+ return intake.intake.products.map(item=>({id:projectListingId(projectId,intake.intake.batchId,item.productId),productId:item.productId,title:item.adoptedTitle.value}));
+}
+
+export function changeProjectListing(org:string,member:string,projectId:string,storeId:string,action:ProjectListingAction,productId:string){
  const records=readShowcaseUploadTasks(org,member);
- const prior=records.find(task=>task.id===listingId(projectId));
- const next=prepareProjectListingChange(org,member,projectId,storeId,action,prior);
+ const prior=records.find(task=>task.projectHandoff?.projectId===projectId&&task.productIds.length===1&&task.productIds[0]===productId);
+ const next=prepareProjectListingChange(org,member,projectId,storeId,action,prior,records,productId);
  if(next===prior)return prior;
  persistShowcaseUploadTaskRecords(org,member,prior?records.map(row=>row.id===next.id?next:row):[next,...records]);
  window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
+}
+
+/** Prepare every missing selected product before any ledger write. */
+export function prepareProjectListingDrafts(org:string,member:string,projectId:string,storeId:string,productIds:readonly string[],observedTasks:readonly ShowcaseUploadTask[]){
+ const products=projectListingProducts(org,member,projectId,observedTasks);
+ if(!productIds.length||new Set(productIds).size!==productIds.length)throw Error("请选择不重复的原商品");
+ return productIds.flatMap(productId=>{
+  const product=products.find(row=>row.productId===productId);
+  if(!product)throw Error("原商品成果无法核验");
+  if(observedTasks.some(row=>row.id===product.id))throw Error("原商品已有刊登记录，请刷新后选择未创建商品");
+  return [prepareProjectListingChange(org,member,projectId,storeId,"create",undefined,observedTasks,productId)];
+ });
+}
+export function createProjectListingDrafts(org:string,member:string,projectId:string,storeId:string,productIds:readonly string[]){
+ const records=readShowcaseUploadTasks(org,member);
+ const drafts=prepareProjectListingDrafts(org,member,projectId,storeId,productIds,records);
+ persistShowcaseUploadTaskRecords(org,member,[...drafts,...records]);
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
+ return drafts;
 }
