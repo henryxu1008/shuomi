@@ -107,6 +107,9 @@ describe("saved local artifact step progression",()=>{
     expect(canAdvanceSavedLocalArtifact({...task,localArtifact,executionSteps:steps.map((step,index)=>index===1?{...step,sourceRequired:true}:step)})).toBe(false);
     expect(canAdvanceSavedLocalArtifact({...task,localArtifact,executionSteps:steps.map((step,index)=>index===2?{...step,title:"提交平台"}:step)})).toBe(false);
     expect(canApplyLocalArtifactToStep({...task,executionSteps:[{title:"外部操作",state:"pending",sourceKind:"listing"}]})).toBe(false);
+    expect(canApplyLocalArtifactToStep({...task,executionSteps:[{title:"真实平台提交",state:"pending"}]})).toBe(false);
+    expect(canAdvanceSavedLocalArtifact({...task,localArtifact,executionSteps:[{title:"真实平台提交",state:"pending"}]})).toBe(false);
+    expect(canApplyLocalArtifactToStep(task)).toBe(true);
   });
   it("supports exact legacy gallery plans but not changed steps",()=>{
     const task={id:"gallery",demoScenario:"amazon-gallery",selectedProducts:[ref("picked","a")]};
