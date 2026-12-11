@@ -1,5 +1,7 @@
 "use client";
 import {useEffect,useState,useRef} from "react";
+import {ListingRepositoryReadBoundary} from "../listing/listing-repository-boundary";
+import type {ShowcaseUploadTask} from "../listing/showcase-upload-tasks";
 import {DemoAftercarePanel} from "../provider-demo-aftercare-panel";
 import {seedProcurementAftercareScenarios} from "../provider-demo-procurement-scenarios";
 import {totalRefundableCustomerCents,deliveryTotal} from "@/lib/workbench/provider-commerce";
@@ -25,7 +27,11 @@ const money=(v:number|undefined)=>typeof v==="number"&&Number.isFinite(v)?"¥"+v
 const localDay=(v:string)=>{const d=new Date(v);if(!Number.isFinite(d.getTime()))return "";return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 const purchaseDate=(o:PurchaseOrder)=>o.purchaseCreatedAt||o.purchasePayment?.paidAt||"";
 const blank={store:"全部店铺",source:"全部来源",from:"",until:"",query:""};
-export function ShowcasePurchaseManagement({organizationId,memberId,administrator,embedded}:{organizationId:string;memberId:string;administrator:boolean;embedded?:EmbeddedCommerce}){
+type PurchaseManagementProps={organizationId:string;memberId:string;administrator:boolean;embedded?:EmbeddedCommerce};
+export function ShowcasePurchaseManagement(props:PurchaseManagementProps){
+ return <ListingRepositoryReadBoundary organizationId={props.organizationId} memberId={props.memberId}>{observedTasks=><ShowcasePurchaseManagementContent key={JSON.stringify([props.organizationId,props.memberId])} {...props} observedTasks={observedTasks}/>}</ListingRepositoryReadBoundary>;
+}
+function ShowcasePurchaseManagementContent({organizationId,memberId,administrator,embedded,observedTasks}:PurchaseManagementProps&{observedTasks?:readonly ShowcaseUploadTask[]}){
  const [records,setRecords]=useState<PurchaseOrder[]>([]),[stores,setStores]=useState<DemoStoreBinding[]>([]);
  const [tab,setTab]=useState<StatusTab>("全部采购"),[draft,setDraft]=useState(blank),[applied,setApplied]=useState(blank),[page,setPage]=useState(1),[error,setError]=useState("");
  const [loaded,setLoaded]=useState(false),[storePickerOpen,setStorePickerOpen]=useState(false);
@@ -45,14 +51,14 @@ export function ShowcasePurchaseManagement({organizationId,memberId,administrato
   const refresh=()=>{
    const accessible=readDemoStoreBindings(organizationId).filter(s=>!s.archived&&(administrator||s.ownerMemberId===memberId));
    setStores(accessible);
-   const all=readDemoOrders(organizationId,accessible);
+   const all=readDemoOrders(organizationId,accessible,observedTasks);
    const rows=all.filter(o=>accessible.some(s=>s.id===o.storeId)&&Boolean(o.purchaseId)&&(o.fulfillmentSource==="硕米优选"||o.fulfillmentSource==="硕米自营"));
    setRecords(rows);setLoaded(true);
   };
   refresh();window.addEventListener("shuomi:demo-orders-updated",refresh);window.addEventListener("storage",refresh);
-  if(!embedded&&administrator&&memberId==="admin")void seedProcurementAftercareScenarios(organizationId,memberId).catch(e=>setActionError(e instanceof Error?e.message:"演示订单生成失败"));
+  if(!embedded&&administrator&&memberId==="admin")void seedProcurementAftercareScenarios(organizationId,memberId,observedTasks).catch(e=>setActionError(e instanceof Error?e.message:"演示订单生成失败"));
   return()=>{window.removeEventListener("shuomi:demo-orders-updated",refresh);window.removeEventListener("storage",refresh)};
- },[organizationId,memberId,administrator]);
+ },[organizationId,memberId,administrator,embedded,observedTasks]);
  const storeOf=(o:PurchaseOrder)=>stores.find(s=>s.id===o.storeId);
  const detail=records.find(o=>o.purchaseId===selected&&(!embedded||embedded.view.kind==="purchase"&&o.storeId===embedded.view.storeId));
  const local=useCommerceNavigation(detail?.purchaseId?{kind:"purchase",storeId:detail.storeId,purchaseId:detail.purchaseId}:undefined,()=>{setOpenRequest(false);setViewAftercare(false);setZoom(false);setSelected(null);setActionError("")}),nav=embedded?.navigation??local.navigation;
@@ -63,7 +69,7 @@ export function ShowcasePurchaseManagement({organizationId,memberId,administrato
  const resume=(o:PurchaseOrder)=>{const store=storeOf(o);if(!store||!o.supplyProductId||!o.supplySkuId){setActionError("采购关联商品或店铺不可用");return}if(o.fulfillmentSource!=="硕米优选"){setActionError("硕米自营支付接口待接入。");return}nav.open({kind:"market",intent:{orderId:o.id,storeId:o.storeId,productId:o.supplyProductId,skuId:o.supplySkuId,quantity:o.purchaseCost?.quantity??1,pendingPurchaseId:o.purchaseId,source:o.fulfillmentSource,org:organizationId,member:memberId,storeName:store.name,region:store.region,destinationCountry:store.region.replace(/站$/,""),orderAmount:o.amount,orderCreated:o.created}})};
  const changeStatus=async(o:PurchaseOrder,next:"已关闭"|"已完成")=>{
   setActionError("");
-  try{const store=storeOf(o);if(!store)throw Error("无权操作该采购单");const key="shuomi:demo-orders:"+organizationId+":"+o.storeId;if(!navigator.locks?.request)throw Error("浏览器不支持安全的演示写入");await navigator.locks.request(aftercareKey+":write",()=>navigator.locks.request(key+":write",()=>{const rows=JSON.parse(localStorage.getItem(key)||"[]") as PurchaseOrder[];const fresh=rows.find(r=>r.id===o.id&&r.purchaseId===o.purchaseId);if(!fresh)throw Error("采购单不存在");const before=purchaseStatusOf(fresh);if(next==="已关闭"&&fresh.purchaseId&&hasDemoProcurementDebit(organizationId,fresh.storeId,fresh.purchaseId))throw Error("采购单已有钱包扣款凭证，请继续钱包支付完成原交易，不可取消");if(readAftercare({organizationId,memberId}).some(c=>sameSource(c.source,sourceOf(fresh))&&caseOpen(c)))throw Error("售后处理中，暂停履约状态变更");if(next==="已关闭"?before!=="待支付":before!=="运输中")throw Error("当前状态不允许该操作");const now=new Date().toISOString();if(next==="已完成"&&(fresh.stage!==3||!fresh.trackingNumber||deriveOrderFulfillment(organizationId,memberId,fresh,readAftercare({organizationId,memberId})).issues.length))throw Error("物流记录不完整或存在履约异常，请先处理");const patch=next==="已完成"?{stage:4,purchaseCompletedAt:now,deliveredAt:now}:{};localStorage.setItem(key,JSON.stringify(rows.map(r=>r.id===fresh.id?{...r,...patch,purchaseStatus:next}:r)));window.dispatchEvent(new Event("shuomi:demo-orders-updated"))}));}catch(e){setActionError(e instanceof Error?e.message:"保存失败")}
+  try{const store=storeOf(o);if(!store)throw Error("无权操作该采购单");const key="shuomi:demo-orders:"+organizationId+":"+o.storeId;if(!navigator.locks?.request)throw Error("浏览器不支持安全的演示写入");await navigator.locks.request(aftercareKey+":write",()=>navigator.locks.request(key+":write",()=>{const rows=JSON.parse(localStorage.getItem(key)||"[]") as PurchaseOrder[];const fresh=rows.find(r=>r.id===o.id&&r.purchaseId===o.purchaseId);if(!fresh)throw Error("采购单不存在");const before=purchaseStatusOf(fresh);if(next==="已关闭"&&fresh.purchaseId&&hasDemoProcurementDebit(organizationId,fresh.storeId,fresh.purchaseId))throw Error("采购单已有钱包扣款凭证，请继续钱包支付完成原交易，不可取消");if(readAftercare({organizationId,memberId}).some(c=>sameSource(c.source,sourceOf(fresh))&&caseOpen(c)))throw Error("售后处理中，暂停履约状态变更");if(next==="已关闭"?before!=="待支付":before!=="运输中")throw Error("当前状态不允许该操作");const now=new Date().toISOString();if(next==="已完成"&&(fresh.stage!==3||!fresh.trackingNumber||deriveOrderFulfillment(organizationId,memberId,fresh,readAftercare({organizationId,memberId}),observedTasks).issues.length))throw Error("物流记录不完整或存在履约异常，请先处理");const patch=next==="已完成"?{stage:4,purchaseCompletedAt:now,deliveredAt:now}:{};localStorage.setItem(key,JSON.stringify(rows.map(r=>r.id===fresh.id?{...r,...patch,purchaseStatus:next}:r)));window.dispatchEvent(new Event("shuomi:demo-orders-updated"))}));}catch(e){setActionError(e instanceof Error?e.message:"保存失败")}
  };
  const base=records.filter(o=>{
   const date=localDay(purchaseDate(o)),store=storeOf(o);

@@ -70,6 +70,25 @@ test("actual Pages cutover keeps ordinary listing intent and projects a simulate
 
  await page.goto(path("store-orders"));
  await expect(page.getByText("SIM-ORDER-20261127-001",{exact:true})).toBeVisible();
+ await page.goto(path("store-purchases"));
+ const purchases=page.locator('[data-store-center-showcase="purchases"]');
+ await expect(purchases.getByRole("heading",{name:"采购管理",exact:true})).toBeVisible();
+ const purchaseId="SIM-PURCHASE-SIM-AFTERCARE-DEMO-TRANSIT";
+ await purchases.getByLabel("搜索采购记录").fill(purchaseId);
+ await purchases.getByRole("button",{name:"确认",exact:true}).click();
+ const purchase=purchases.getByRole("row").filter({hasText:purchaseId});
+ await expect(purchase).toContainText("运输中");
+ await purchase.getByRole("button",{name:"查看详情"}).click();
+ const purchaseDetail=page.getByRole("dialog",{name:"采购详情"});
+ await expect(purchaseDetail).toContainText(purchaseId);
+ await purchaseDetail.getByRole("button",{name:"模拟签收完成",exact:true}).click();
+ await expect(purchaseDetail).toContainText("已完成");
+ await expect(purchaseDetail.getByRole("button",{name:"模拟签收完成",exact:true})).toHaveCount(0);
+ await page.reload();
+ await expect(purchases).toBeVisible();
+ await purchases.getByLabel("搜索采购记录").fill(purchaseId);
+ await purchases.getByRole("button",{name:"确认",exact:true}).click();
+ await expect(purchase).toContainText("已完成");
  const storeProductId=receipt.task.demoSubmission!.simulatedPlatformProductId!;
  await page.goto(path("store-products")+"?storeId=SIM-ADMIN-01&productId="+encodeURIComponent(storeProductId)+"&sku=B0CFPJYX7P");
  const product=page.getByRole("row").filter({hasText:"B0CFPJYX7P"});
