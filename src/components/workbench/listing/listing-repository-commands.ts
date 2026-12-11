@@ -104,3 +104,35 @@ export async function executeListingDemoReceipt(session:CommandSession,scope:Lis
  await session.commit([change]);
  return true;
 }
+
+/** Install the preconfigured demonstration and its local receipts as a single
+ * transaction. Compose all changes in memory; never submit intermediate
+ * records or rebase onto a newer ledger snapshot. */
+export function prepareListingDemoInitialization(scope:ListingScope,observed:ObservedLedger,args:AmazonDemoListingArgs){
+ if(scope.organizationId!=="SM-ENT-000001"||scope.memberId!=="admin"||
+    args.organizationId!==scope.organizationId||args.memberId!==scope.memberId||
+    args.storeId!=="SIM-ADMIN-01"||args.region!=="美国站"||args.storeName!=="管理员演示店铺01")
+  throw Error("预制刊登演示身份或目标店铺无效");
+ const {rows,tasks}=fixtureSnapshot(scope,observed);
+ const current=new Map(tasks.map(task=>[task.id,task]));
+ const changed=new Set<string>();
+ const apply=(task:ShowcaseUploadTask)=>{current.set(task.id,task);changed.add(task.id)};
+ const five=planAmazonFiveListingWorkflow(args,[...current.values()]);
+ for(const task of five.created)apply(task);
+ for(const task of five.updated)apply(task);
+ const multi=planAmazonMultiVariantListingWorkflow(args,[...current.values()]);
+ for(const task of multi.created)apply(task);
+ for(const task of multi.updated)apply(task);
+ const fixtureTasks=()=>[...current.values()].filter(task=>task.batchId===args.batchId&&task.storeId===args.storeId);
+ const lodge=planApprovedLodgeSubmission(scope.organizationId,scope.memberId,args.storeId,fixtureTasks());
+ if(lodge)apply(lodge);
+ const kindle=planApprovedKindleListing(scope.organizationId,scope.memberId,args.storeId,fixtureTasks());
+ if(kindle)apply(kindle);
+ const changes:ListingChange[]=[...changed].map(id=>({task:current.get(id)!,expectedVersion:rows.get(id)?.version??null}));
+ return {changes,result:five.result,extra:multi.result,lodgeSimulated:Boolean(lodge),kindleSimulated:Boolean(kindle)};
+}
+export async function executeListingDemoInitialization(session:CommandSession,scope:ListingScope,observed:ObservedLedger,args:AmazonDemoListingArgs){
+ const {changes,...result}=prepareListingDemoInitialization(scope,observed,args);
+ if(changes.length)await session.commit(changes);
+ return result;
+}
