@@ -1,9 +1,13 @@
 "use client";
-import {useEffect,useState,type ReactNode} from "react";
+import {createContext,useContext,useEffect,useState,type ReactNode} from "react";
 import {ListingCutoverProvider} from "./listing-cutover-provider";
 import {listingCutoverKey} from "./listing-cutover-guard";
 import {wantsWorkbenchFixtures} from "../admin-eight-project-workspace";
 import type {ListingScope} from "./listing-transaction-repository";
+
+const MigrationAction=createContext<(()=>void)|null>(null);
+/** Only an authorized legacy cutover entry can offer this action. */
+export function useListingMigrationAction(){return useContext(MigrationAction)}
 
 type Mode="legacy"|"confirm"|"resume"|"error";
 function readMode(scope:ListingScope):Mode{
@@ -39,10 +43,7 @@ function ScopedEntry({organizationId,memberId,children,offerMigration=false}:Lis
   return()=>{window.removeEventListener("storage",refresh);window.removeEventListener("focus",refresh);window.removeEventListener("pageshow",refresh)};
  },[organizationId,memberId]);
  if(mode==="error")return <p role="alert">刊登迁移标记或浏览器存储无法核验，已停止进入旧账本。</p>;
- if(mode==="legacy")return <>
-  {offerMigration&&!wantsWorkbenchFixtures(organizationId,memberId)&&<aside aria-label="刊登账本迁移入口" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:"12px 16px",flexWrap:"wrap"}}><span>新版刊登账本支持跨标签页同步、历史冲突核对。</span><button type="button" onClick={()=>setMode("confirm")}>切换新版刊登账本</button></aside>}
-  {children}
- </>;
+ if(mode==="legacy")return <MigrationAction.Provider value={offerMigration&&!wantsWorkbenchFixtures(organizationId,memberId)?()=>setMode("confirm"):null}>{children}</MigrationAction.Provider>;
  if(wantsWorkbenchFixtures(organizationId,memberId))return <p role="alert">旧版专项演示数据与新版账本验收须使用独立浏览器环境。</p>;
  if(mode==="confirm"&&!confirmed)return <section aria-label="刊登账本切换" style={{padding:24,maxWidth:800}}>
   <h2>切换刊登账本</h2>
