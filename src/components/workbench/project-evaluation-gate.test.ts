@@ -20,3 +20,18 @@ describe("project evaluation gate",()=>{
 
 it("attaches selected skill only to matching explicit stages",()=>{const draft={...p,evaluationNeeds:[{key:"title",kind:"skill" as const,name:"亚马逊高质量标题技能",reason:"需要标题技能"}],stages:[{title:"优化标题",detail:"关键词",state:"待开始" as const,resourceIds:[]},{title:"轮播图片",detail:"制作主图",state:"待开始" as const,resourceIds:[]}]};const next=attachProjectEvaluationResource(draft,"title",{id:"skill-title",kind:"skill",name:"标题优化",available:true,capability:"invoke",version:"V1"});expect(next?.stages?.map(s=>s.resourceIds)).toEqual([["skill-title"],[]]);});
 it("rejects unavailable stores and changes to started project store scope",()=>{expect(attachProjectEvaluationStores(p,["missing"],[])).toBeNull();expect(attachProjectEvaluationStores({...p,started:true},["missing"],[])).toBeNull();});
+
+it("does not require a store for an explicitly store-independent research project",()=>{
+ const research:PreviewProject={...p,name:"市场调研",goal:"核对候选产品及价格",storeScope:"none",stages:[{title:"核对市场数据",detail:"保留实际来源",state:"待开始",storeScope:"none"}]};
+ expect(projectEvaluationIssues(research,[],[],[],[]).filter(issue=>issue.kind==="store")).toEqual([]);
+});
+it("typed store-dependent stage overrides a project-wide no-store choice",()=>{
+ const listing:PreviewProject={...p,storeScope:"none",stages:[{title:"核对商品资料",detail:"核对来源",state:"待开始",storeScope:"none"},{title:"刊登",detail:"核验授权店铺",state:"待开始",storeScope:"required"}]};
+ expect(projectEvaluationIssues(listing,[],[],[],[])).toEqual(expect.arrayContaining([expect.objectContaining({key:"store:required"})]));
+});
+it("requires the store on the exact dependent stage before execution",()=>{
+ const listing:PreviewProject={...p,storeScope:"required",links:[{kind:"store",id:"store-a",label:"目标店铺",status:"演示可引用",path:"/workbench/stores"}],stages:[{title:"核对商品资料",detail:"核对来源",state:"待开始",storeScope:"none",resourceIds:["store-a"]},{title:"刊登",detail:"核验授权店铺",state:"待开始",storeScope:"required",resourceIds:[]}]};
+ expect(projectEvaluationIssues(listing,[],[],[],[])).toEqual(expect.arrayContaining([expect.objectContaining({key:"store:stage:1"})]));
+ const assigned={...listing,stages:listing.stages!.map((stage,index)=>index===1?{...stage,resourceIds:["store-a"]}:stage)};
+ expect(projectEvaluationIssues(assigned,[],[],[],[]).some(issue=>issue.key==="store:stage:1")).toBe(false);
+});
