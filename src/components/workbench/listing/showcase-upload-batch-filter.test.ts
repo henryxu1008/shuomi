@@ -121,3 +121,40 @@ it("reports durable quota failure without changing the session ledger",()=>{
   expect(JSON.parse(localStorage.getItem(key)!)).toEqual([first]);
  }finally{spy.mockRestore()}
 });
+
+it("recovers a successful durable commit after a legacy session cache quota failure",()=>{
+ const first=sample(),edited=sample({status:"待审核"}),next=sample({status:"待平台提交"});
+ expect(addShowcaseUploadTask(first)).toBe(true);
+ const key="shuomi:listing-upload-tasks-v1:org-one:user-one";
+ sessionStorage.setItem(key,JSON.stringify([edited]));
+ expect(readShowcaseUploadTasks("org-one","user-one")).toEqual([edited]);
+ const write=Storage.prototype.setItem;
+ const spy=vi.spyOn(Storage.prototype,"setItem").mockImplementation(function(this:Storage,k:string,v:string){
+  if(this===sessionStorage)throw Error("session quota exhausted");
+  write.call(this,k,v);
+ });
+ try{
+  persistShowcaseUploadTaskRecords("org-one","user-one",[next]);
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual([next]);
+  expect(JSON.parse(sessionStorage.getItem(key)!)).toEqual([edited]);
+  expect(readShowcaseUploadTasks("org-one","user-one")).toEqual([next]);
+ }finally{spy.mockRestore()}
+ expect(readShowcaseUploadTasks("org-one","user-one")).toEqual([next]);
+ expect(JSON.parse(sessionStorage.getItem(key)!)).toEqual([next]);
+ expect(addShowcaseUploadTask(sample({id:"TASK-02"}))).toBe(true);
+});
+
+it("recovers a cache whose sync marker alone failed to save",()=>{
+ const first=sample(),next=sample({status:"待审核"});
+ expect(addShowcaseUploadTask(first)).toBe(true);
+ const key="shuomi:listing-upload-tasks-v1:org-one:user-one";
+ readShowcaseUploadTasks("org-one","user-one");
+ const write=Storage.prototype.setItem;
+ const spy=vi.spyOn(Storage.prototype,"setItem").mockImplementation(function(this:Storage,k:string,v:string){
+  if(this===sessionStorage&&k===key+":last-synced")throw Error("marker quota exhausted");
+  write.call(this,k,v);
+ });
+ try{persistShowcaseUploadTaskRecords("org-one","user-one",[next])}finally{spy.mockRestore()}
+ expect(readShowcaseUploadTasks("org-one","user-one")).toEqual([next]);
+ expect(sessionStorage.getItem(key+":last-synced")).toBe(localStorage.getItem(key));
+});
