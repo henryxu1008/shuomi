@@ -70,11 +70,29 @@ const syncedKey=(k:string)=>k+":last-synced";
 // Track the exact durable value seen by the last read in this document. This
 // detects stale writes but is not an atomic transaction across documents.
 const durableObservations=new Map<string,string|null>();
-function rememberSynced(k:string,raw:string){
- try{sessionStorage.setItem(syncedKey(k),raw)}catch{/* Missing marker causes conservative conflict detection. */}
-}
+// A failed cache/marker refresh after a durable commit is not an independent
+// session edit. Remember exactly the cache value we attempted to replace.
+// Any subsequent independent edit invalidates that recovery evidence.
+const pendingCacheRefresh=new Map<string,{session:string|null;marker:string|null}>();
 function refreshSession(k:string,raw:string){
- try{sessionStorage.setItem(k,raw);rememberSynced(k,raw)}catch{/* Durable copy remains readable. */}
+ try{
+  const session=sessionStorage.getItem(k),marker=sessionStorage.getItem(syncedKey(k));
+  pendingCacheRefresh.set(k,{session,marker});
+  sessionStorage.setItem(k,raw);
+  // If only the marker write fails, the cache itself is already current.
+  pendingCacheRefresh.set(k,{session:raw,marker});
+  sessionStorage.setItem(syncedKey(k),raw);
+  pendingCacheRefresh.delete(k);
+ }catch{/* The exact unchanged cache is recoverable on the next read. */}
+}
+function selectCurrentLedger(k:string,session:string|null,durable:string|null,marker:string|null){
+ const pending=pendingCacheRefresh.get(k);
+ const sessionSnapshot=parseLedgerSnapshot<ShowcaseUploadTask>(session);
+ const durableSnapshot=parseLedgerSnapshot<ShowcaseUploadTask>(durable);
+ if(pending&&pending.session===session&&pending.marker===marker&&durableSnapshot.rows&&durable!==null)
+  return {rows:durableSnapshot.rows,conflict:false,refreshSession:true};
+ if(pending)pendingCacheRefresh.delete(k);
+ return selectLedgerSnapshot(sessionSnapshot,durableSnapshot,marker);
 }
 /** Durable metadata is authoritative for successful new saves; never silently
  * overwrite divergent legacy session data or report a quota failure as saved. */
@@ -83,7 +101,7 @@ export function persistShowcaseUploadTaskRecords(org:string,member:string,tasks:
  let durable:string|null;
  try{durable=localStorage.getItem(k)}catch{throw Error("刊登账本持久存储不可用，原记录未修改。");}
  const session=sessionStorage.getItem(k),marker=sessionStorage.getItem(syncedKey(k));
- const selection=selectLedgerSnapshot(parseLedgerSnapshot<ShowcaseUploadTask>(session),parseLedgerSnapshot<ShowcaseUploadTask>(durable),marker);
+ const selection=selectCurrentLedger(k,session,durable,marker);
  if(selection.conflict)throw Error("刊登账本存在不同的本地版本，已保留两份记录，不能直接覆盖。");
  if(durableObservations.has(k)?durableObservations.get(k)!==durable:durable!==null||session!==null)
   throw Error("刊登账本已在其他页面更新，请重新读取后再操作。");
@@ -100,13 +118,13 @@ export function readShowcaseUploadTasks(organizationId:string,memberId:string):S
   const session=sessionStorage.getItem(k);
   let durable:string|null=null,available=true;
   try{durable=localStorage.getItem(k);durableObservations.set(k,durable)}catch{available=false;durableObservations.delete(k)}
-  const sessionRecords=parseLedgerSnapshot<ShowcaseUploadTask>(session),durableRecords=parseLedgerSnapshot<ShowcaseUploadTask>(durable);
-  const selection=selectLedgerSnapshot(sessionRecords,durableRecords,sessionStorage.getItem(syncedKey(k)));
+  const durableRecords=parseLedgerSnapshot<ShowcaseUploadTask>(durable);
+  const selection=selectCurrentLedger(k,session,durable,sessionStorage.getItem(syncedKey(k)));
   let raw:unknown=selection.rows;
   const existing=selection.rows;
   // Refresh only a clean stale tab; legacy session-only edits remain intact.
   if(selection.refreshSession&&durable!==null)refreshSession(k,durable);
-  else if(session===durable&&durableRecords.rows&&durable!==null)rememberSynced(k,durable);
+  else if(session===durable&&durableRecords.rows&&durable!==null&&sessionStorage.getItem(syncedKey(k))!==durable)refreshSession(k,durable);
   const seed:ShowcaseUploadTask[]=apparelDemoEntries(organizationId,memberId).filter(e=>!existing.some(t=>t?.id===e.taskId)).map(e=>({
    id:e.taskId,organizationId,memberId,source:"采集批次",batchId:apparelDemoBatchId,batchName:apparelDemoBatchName,sourceVersionId:"original",sourceVersionLabel:"原始版本",productIds:["SIM-COLLECT-"+e.product.id],productCount:1,missingCount:0,
    storeId:e.store.id,storeName:e.store.name,platform:"SHEIN",region:e.store.region,storeType:e.store.type,rule:"演示固定售价 "+e.plan.price,agentId:null,agentName:null,templateId:null,mode:"直接上传到平台",status:"模拟已提交",createdAt:apparelDemoTime,demo:true,
