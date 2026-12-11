@@ -3,9 +3,10 @@
 import {recordDemoAiCall} from "./showcase-metering";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import styles from "./chat-new-preview.module.css";
+import {useChatResources} from "./use-chat-resources";
 import {ChatReferencePicker} from "./chat-reference-picker";
 import {cleanResourceHeading,resourceSectionRole} from "./resource-reader-format";
-import {readChatResourceCatalog,loadChatDeliveredDatasets,chatResourceToken,findChatResource,chatResourceName,normalizeChatResources,chatResourceLinks} from "./chat-resource-catalog";
+import {readChatResourceCatalog,chatResourceToken,findChatResource,chatResourceName,normalizeChatResources,chatResourceLinks} from "./chat-resource-catalog";
 import type {ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {ListingRepositoryReadBoundary} from "./listing/listing-repository-boundary";
 import {buildProjectPlan} from "./showcase-project-plan";
@@ -343,11 +344,7 @@ function ChatNewPreviewContent({ organizationId="SM-ENT-000001",memberId="admin"
   const schedulePlannedSteps=scheduledSteps??(/价格|竞品|监控/.test(planningText)?["读取已有商品或竞品数据","检查变化并整理结果","保存记录并通知确认"]:/印花|趋势|调研/.test(planningText)?["读取已关联资料","整理可核实的变化与结论","保存结果并通知用户"]:["读取已授权业务数据","执行指定检查或处理","保存结果与异常记录"]);
   const [drawer, setDrawer] = useState<"resources" | "stores" | null>(null);
   const [resourceTab, setResourceTab] = useState("我的数据");
-  const [deliveredDatasets,setDeliveredDatasets]=useState<Awaited<ReturnType<typeof loadChatDeliveredDatasets>>>([]);
-  const [datasetNotice,setDatasetNotice]=useState("");
-  const [,refreshResources]=useState(0);
-  useEffect(()=>{const events=["focus","storage","shuomi-skills-changed","shuomi-knowledge-changed","shuomi-projects-changed","shuomi-reports-changed","shuomi:demo-agent-state-updated","shuomi:agent-preview-templates-changed","shuomi:showcase-tools-changed","shuomi:ecology-catalog-changed","shuomi:demo-batches-updated","shuomi:own-products-updated","shuomi:optimized-datasets-changed"];const update=()=>refreshResources(v=>v+1);events.forEach(event=>window.addEventListener(event,update));return()=>events.forEach(event=>window.removeEventListener(event,update));},[]);
-  useEffect(()=>{const controller=new AbortController();setDeliveredDatasets([]);setDatasetNotice("正在读取已交付数据集…");void loadChatDeliveredDatasets(organizationId,memberId,controller.signal).then(rows=>{if(!controller.signal.aborted){setDeliveredDatasets(rows);setDatasetNotice("")}}).catch(()=>{if(!controller.signal.aborted)setDatasetNotice("正式数据集服务暂不可读；本地已保存资源仍可引用。")});return()=>controller.abort();},[organizationId,memberId]);
+  const {resourceCatalog,datasetNotice,refreshResources}=useChatResources(organizationId,memberId,observedTasks);
   const [scheduleFrequency, setScheduleFrequency] = useState(resumed?.scheduleFrequency||"weekly");
   const [scheduleTime, setScheduleTime] = useState(resumed?.scheduleTime||"09:00");
   const [scheduleWeekday, setScheduleWeekday] = useState(resumed?.scheduleWeekday||"1");
@@ -541,7 +538,6 @@ function ChatNewPreviewContent({ organizationId="SM-ENT-000001",memberId="admin"
     if(!chatActive)onAction("演示对话已继续");
   };
   const availableProjects=readPreviewProjects(organizationId,memberId).filter(project=>project.status!=="已归档");
-  const resourceCatalog=readChatResourceCatalog(organizationId,memberId,deliveredDatasets,observedTasks);
   const selectedResourceNames=selectedResources.map(item=>chatResourceName(resourceCatalog,item));
   const resourceContext=()=>{const picked=selectedResources.map(value=>findChatResource(resourceCatalog,value)).filter((r):r is NonNullable<typeof r>=>Boolean(r?.available));return picked.length?"\n\n【本次已引用资源 · 展示版】\n"+picked.map(r=>r.tab+" · "+r.name+(r.version?" · "+r.version:"")+"："+r.description.slice(0,240)).join("\n")+"\n工具、智能体和生态服务尚未自动执行，需通过任务确认及正式能力服务调用。":"";};
   // Advisory resource check: never prevents creating a project with zero resources.
