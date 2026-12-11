@@ -158,3 +158,27 @@ it("recovers a cache whose sync marker alone failed to save",()=>{
  expect(readShowcaseUploadTasks("org-one","user-one")).toEqual([next]);
  expect(sessionStorage.getItem(key+":last-synced")).toBe(localStorage.getItem(key));
 });
+
+it("retains cache recovery evidence across a temporary durable read failure",()=>{
+ const first=sample(),edited=sample({status:"待审核"}),next=sample({status:"待平台提交"});
+ expect(addShowcaseUploadTask(first)).toBe(true);
+ const key="shuomi:listing-upload-tasks-v1:org-one:user-one";
+ sessionStorage.setItem(key,JSON.stringify([edited]));
+ expect(readShowcaseUploadTasks("org-one","user-one")).toEqual([edited]);
+ const write=Storage.prototype.setItem;
+ const writeSpy=vi.spyOn(Storage.prototype,"setItem").mockImplementation(function(this:Storage,k:string,v:string){
+  if(this===sessionStorage)throw Error("session quota exhausted");
+  write.call(this,k,v);
+ });
+ try{persistShowcaseUploadTaskRecords("org-one","user-one",[next])}finally{writeSpy.mockRestore()}
+ const get=Storage.prototype.getItem;
+ const readSpy=vi.spyOn(Storage.prototype,"getItem").mockImplementation(function(this:Storage,k:string){
+  if(this===localStorage)throw Error("temporary durable read failure");
+  return get.call(this,k);
+ });
+ try{expect(readShowcaseUploadTasks("org-one","user-one")).toEqual([edited])}
+ finally{readSpy.mockRestore()}
+ expect(readShowcaseUploadTasks("org-one","user-one")).toEqual([next]);
+ expect(addShowcaseUploadTask(sample({id:"TASK-02"}))).toBe(true);
+ expect(JSON.parse(localStorage.getItem(key)!)).toEqual([sample({id:"TASK-02"}),next]);
+});
