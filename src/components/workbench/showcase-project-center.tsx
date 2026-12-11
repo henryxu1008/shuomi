@@ -22,8 +22,9 @@ import {ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-202
 import {wantsWorkbenchFixtures} from "./admin-eight-project-workspace";
 import {reconcileSixDemoProjects} from "./showcase-project-reconcile";
 import {orderedProjectTasks,firstIncompleteTaskIndex,isFiniteExecutionTask,confirmPlannedProject} from "./project-execution-plan";
-import {projectSequentialProgress} from "./project-step-order";
+import {isProjectStepComplete,projectStepInput,projectSequentialProgress} from "./project-step-order";
 import {projectTaskOverview,projectUserOverview,projectListTaskLabel,templateOutcome} from "./project-user-overview";
+import {showcaseChatSourcePath} from "./showcase-chat-history";
 import {projectEvaluationIssues,isProjectEvaluating,markProjectEvaluationRequired,projectEvaluationResourcePath,attachProjectEvaluationResource,attachProjectEvaluationStores} from "./project-evaluation-gate";
 import {EvaluationReferencePicker,evaluationResourceButton,selectableEvaluationStores} from "./evaluation-reference-picker";
 import type {EvaluationNeed} from "./task-evaluation-gate";
@@ -74,7 +75,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const executionTasks=plannedTasks.filter(isFiniteExecutionTask);
  const currentStepIndex=firstIncompleteTaskIndex(executionTasks);
  
- const monitoringTasks=plannedTasks.filter(t=>(t.sequence===undefined&&(t.sourceKind==="goal"||t.sourceKind==="analysis"))||t.state==="scheduled");
+ const monitoringTasks=plannedTasks.filter(t=>!isFiniteExecutionTask(t));
  const summary=summarizeProjectWorkflow(detail??{status:"进行中"} as PreviewProject,linkedTasks);
  const derivedProgress=summary.progress;
  let derivedStatus=summary.status;
@@ -83,6 +84,8 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const selectedIndex=selectedWorkspaceIndex>=0?selectedWorkspaceIndex:detail?.started?currentStepIndex>=0?currentStepIndex:Math.max(executionTasks.length-1,0):0;
  const selectedExecutionTask=detail?.started?executionTasks[selectedIndex]:null;
  const selectedPlannedStage=!detail?.started?detail?.stages?.[selectedIndex]:null;
+ const originalChatPath=detail?.chatSource?showcaseChatSourcePath(detail.chatSource,organizationId,memberId):undefined;
+ const predecessorOutput=selectedExecutionTask?projectStepInput(selectedExecutionTask,executionTasks):undefined;
  const selectedResourceIds=selectedExecutionTask?[...(selectedExecutionTask.storeIds??[]),...(selectedExecutionTask.resourceIds??[]),...(selectedExecutionTask.resourceSnapshots??[]).map(row=>row.id)]:selectedPlannedStage?.resourceIds??detail?.links?.map(link=>link.id)??[];
  const resourceLinksForDisplay=[...(detail?.links??[])];
  for(const snapshot of selectedExecutionTask?.resourceSnapshots??[]){if(!resourceLinksForDisplay.some(link=>link.kind===snapshot.kind&&link.id===snapshot.id))resourceLinksForDisplay.push({kind:snapshot.kind,id:snapshot.id,label:snapshot.name,version:"V"+snapshot.version,status:"演示可引用"});}
@@ -119,11 +122,12 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  };
  const availableTasks=detail?readShowcaseTaskCenterTasks(organizationId,memberId).filter(task=>!task.projectId&&[task.name,task.description].join(" ").toLocaleLowerCase().includes(taskPickerQuery.toLocaleLowerCase())):[];
  const availableBusinessSources=businessPicker?readBusinessSourceRecords(organizationId,memberId).filter(source=>source.kind===businessPicker&&[source.name,source.subtitle,source.id].join(" ").toLocaleLowerCase().includes(businessQuery.toLocaleLowerCase())):[];
+ const projectCanChangeReferences=(id:string)=>{const current=readPreviewProjects(organizationId,memberId).find(row=>row.id===id);return Boolean(current&&current.status!=="已归档"&&current.status!=="已完成"&&current.lifecycle!=="paused"&&current.lifecycle!=="stopped");};
  const linkBusinessSource=(kind:BusinessSourceKind,id:string)=>{
-  if(!detail||detail.status==="已归档")return;
+  if(!detail||!projectCanChangeReferences(detail.id))return;
   const source=readBusinessSourceRecords(organizationId,memberId).find(row=>row.kind===kind&&row.id===id);
   if(!source){setNotice("来源记录不再可用，请刷新后重新选择");return;}
-  const task=projectBusinessSourceTask(source,detail.id);
+  const task={...projectBusinessSourceTask(source,detail.id),projectRole:"reference" as const};
   const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
   if(rows.some(row=>row.projectId===detail.id&&row.sourceKind===source.kind&&row.sourceId===source.id)){
    setNotice("这条业务记录已经关联当前项目，请在执行任务中查看");return;
@@ -134,19 +138,19 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  };
 
  const attachTask=(taskId:string)=>{
-  if(!detail||detail.status==="已归档")return;
+  if(!detail||!projectCanChangeReferences(detail.id))return;
   const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
   const task=rows.find(t=>t.id===taskId);
   if(!task||task.projectId){setNotice("此任务已关联其他项目，不能重复归属");return;}
-  saveShowcaseTaskCenterTasks(organizationId,memberId,rows.map(row=>row.id===taskId?{...row,projectId:detail.id}:row));
-  setTaskPicker(false);setTaskPickerQuery("");setNotice("已关联已有任务："+task.name+"。任务仍由任务中心执行和管理。");
+  saveShowcaseTaskCenterTasks(organizationId,memberId,rows.map(row=>row.id===taskId?{...row,projectId:detail.id,projectRole:"reference" as const}:row));
+  setTaskPicker(false);setTaskPickerQuery("");setNotice("已添加参考任务："+task.name+"。它不计入计划进度，仍由任务中心管理。");
  };
  const detachTask=()=>{
-   if(!detail||detail.status==="已归档"||!taskUnlink)return;
+   if(!detail||!projectCanChangeReferences(detail.id)||!taskUnlink)return;
    const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
    const target=rows.find(row=>row.id===taskUnlink.id&&row.projectId===detail.id);
-   if(!target||target.id.startsWith("demo-task-")){setNotice("无法解除这个内置演示流程任务");setTaskUnlink(null);return;}
-   saveShowcaseTaskCenterTasks(organizationId,memberId,rows.map(row=>row.id===target.id?{...row,projectId:undefined}:row));
+   if(!target||!("projectRole" in target)||target.projectRole!=="reference"||target.id.startsWith("demo-task-")){setNotice("无法解除这个内置演示流程任务");setTaskUnlink(null);return;}
+   saveShowcaseTaskCenterTasks(organizationId,memberId,rows.map(row=>row.id===target.id?{...row,projectId:undefined,projectRole:undefined}:row));
    setTaskUnlink(null);
    setNotice("已解除任务与项目的关系，任务记录和执行结果仍保留在任务中心");
   };
@@ -163,7 +167,7 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  const startAutomaticExecution=()=>{if(!detail||detail.status==="已归档"){setNotice("已归档项目不能执行任务，请先恢复");return;}if(!detail.started){const outcome=confirmPlannedProject(organizationId,memberId,detail.id);if(!outcome.ok){setNotice(outcome.message);return}refresh()}setNotice("项目方案已确认，请按顺序在任务中心执行。");close();router.push("/workbench/ai/tasks/pending?preview=1&projectId="+encodeURIComponent(detail.id))};
  const startManualExecution=()=>{if(!detail||detail.status==="已归档"){setNotice("已归档项目不能执行任务，请先恢复");return;}if(!detail.started){const outcome=confirmPlannedProject(organizationId,memberId,detail.id);setNotice(outcome.message);if(!outcome.ok)return;refresh()}setNotice("项目方案已确认，请按顺序执行任务。")};
  const startConfirmedPlan=()=>{if(!detail)return;const outcome=confirmPlannedProject(organizationId,memberId,detail.id);setNotice(outcome.message);if(outcome.ok)refresh()};
- const openPlannedTask=(task:DemoProjectTask)=>{if(task.state==="completed"){const rows=readShowcaseTaskCenterTasks(organizationId,memberId).filter(row=>row.projectId===task.projectId);if(projectSequentialProgress(rows).blockedIds.has(task.id)){setNotice("前序任务尚未完成，后续业务结果仅保留为证据");return;}setResultPreview(task);return;}if(detail?.status==="已归档"){setNotice("项目已归档，请先恢复后处理任务");return;}const ordered=orderedProjectTasks(readShowcaseTaskCenterTasks(organizationId,memberId).filter(row=>row.projectId===detail?.id&&isFiniteExecutionTask(row)));const step=firstIncompleteTaskIndex(ordered);if(step>=0&&ordered.findIndex(row=>row.id===task.id)>step){setNotice("该任务尚未轮到执行，请先完成当前任务");return;}const needsSource=Boolean(detail&&evaluatingProject(detail));const destination="/workbench/ai/tasks?preview=1&taskId="+encodeURIComponent(task.id)+"&action="+(needsSource?"inspect":"confirm");close();router.push(destination);};
+ const openPlannedTask=(task:DemoProjectTask)=>{if(task.state==="completed"){const rows=readShowcaseTaskCenterTasks(organizationId,memberId).filter(row=>row.projectId===task.projectId);if(!isProjectStepComplete(task,rows)||projectSequentialProgress(rows).blockedIds.has(task.id)){setNotice("前置成果或当前结果尚未核实，任务不计入项目完成。");return;}setResultPreview(task);return;}if(!detail||!projectCanChangeReferences(detail.id)){setNotice("项目当前不能处理任务；暂停项目请先恢复。");return;}const ordered=orderedProjectTasks(readShowcaseTaskCenterTasks(organizationId,memberId).filter(row=>row.projectId===detail?.id&&isFiniteExecutionTask(row)));const step=firstIncompleteTaskIndex(ordered);if(step>=0&&ordered.findIndex(row=>row.id===task.id)>step){setNotice("该任务尚未轮到执行，请先完成当前任务");return;}const needsSource=Boolean(detail&&evaluatingProject(detail));const destination="/workbench/ai/tasks?preview=1&taskId="+encodeURIComponent(task.id)+"&action="+(needsSource?"inspect":"confirm");close();router.push(destination);};
  const previewResource=(kind:string,id:string,task?:DemoProjectTask|null)=>{
   if(task){
    const executed=["completed","running","errors"].includes(task.state)||Boolean(task.result?.trim());
@@ -355,11 +359,12 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  </section>}
 
  <dialog ref={dialog} className={`${s.dialog} ${detail?s.projectDialog:""}`} onClose={close} aria-label={template?"模板介绍":"项目详情"}>{template?<><header><h2>模板介绍</h2><button aria-label="关闭" onClick={close}>×</button></header><h3>{template.name}</h3><p><strong>适用场景：</strong>{template.description}</p><p><strong>任务安排</strong></p><div className={s.milestones}>{template.milestones.map((m,i)=><div key={m}><b>0{i+1}</b>{m}</div>)}</div><p><strong>预期成果：</strong>{templateOutcome[template.name]??"根据实际任务结果生成成果"}</p><p>使用模板后可调整任务及关联资源，评估通过并确认后才会执行。</p><footer><button onClick={close}>返回</button><button className={s.primary} onClick={()=>chat("create",template.name)}>使用模板</button></footer></>:detail?<>
- <header className={s.projectDialogHeader}><div><h2>项目详情</h2><p>{detail.name}</p></div><button type="button" aria-label="关闭项目详情" onClick={close}>×</button></header>
+ <header className={s.projectDialogHeader}><div><h2>项目详情</h2><p>{detail.name}</p>{originalChatPath&&<a href={originalChatPath}>返回原会话消息</a>}</div><button type="button" aria-label="关闭项目详情" onClick={close}>×</button></header>
  {(evaluatingProject(detail)||detail.evaluationAwaitingConfirmation)?<><EvaluationDetailPanel name={detail.name} goal={detail.goal} scope={detail.scope} owner={detail} issues={issuesForProject(detail)} planLabel="项目任务分解" plan={detail.started?executionTasks.map(t=>({title:t.name,detail:t.description,status:taskLabel(t.state)})):(detail.stages??[]).map(stage=>({title:stage.title,detail:stage.detail,status:"待执行"}))} references={(detail.links??[]).map(link=>({id:link.id,kind:link.kind,label:link.label,version:link.version}))} resources={evaluationResources} stores={evaluationStores} renderActions={issue=><>{(()=>{const affected=linkedTasks.find(t=>issue.key.startsWith(t.id+":"));return affected?<button type="button" onClick={()=>{close();router.push("/workbench/ai/tasks?preview=1&taskId="+encodeURIComponent(affected.id)+"&action=inspect")}}>前往任务中心处理评估问题</button>:issue.need&&!detail.started&&["knowledge","skill","report"].includes(issue.need.kind)?<><button type="button" disabled={!configuredEvaluationOutcomeApi()} title={configuredEvaluationOutcomeApi()?"生成资源草案并审核":"正式生成服务尚未配置"} onClick={()=>{const path=evaluationAutoPath(projectEvaluationResourcePath(detail.id,issue.need!));if(path){close();router.push(path)}}}>AI 自动完成</button><button type="button" onClick={()=>{const path=projectEvaluationResourcePath(detail.id,issue.need!);if(path){close();router.push(path)}}}>前往硕米 Chat {issue.need.kind==="knowledge"?"创建知识库":issue.need.kind==="skill"?"定制技能":"生成报告"}</button><button type="button" onClick={()=>setEvaluationPicker(issue.need!)}>{evaluationResourceButton(issue.need.kind)}</button></>:issue.kind==="store"?<>{!detail.started&&<button type="button" onClick={()=>setEvaluationPicker("store")}>选择店铺</button>}<button type="button" onClick={()=>{close();router.push(projectStoreDestination((detail.links??[]).filter(l=>l.kind==="store").length===1?(detail.links??[]).find(l=>l.kind==="store")?.id:undefined))}}>前往店铺中心核对绑定及授权</button></>:issue.key==="plan:required"||issue.key==="source:legacy"?<button type="button" onClick={()=>{const id=detail.id;close();router.push("/workbench/ai/chat/new?preview=1&projectMode=plan&projectId="+encodeURIComponent(id))}}>前往硕米 Chat 完善项目方案</button>:null})()}</>}/><footer className={s.projectDialogFooter}><button type="button" onClick={close}>关闭</button><button type="button" className={detail.evaluationAwaitingConfirmation&&!evaluatingProject(detail)?undefined:s.primary} onClick={()=>reevaluateProject(detail)}>重新评估</button>{detail.evaluationAwaitingConfirmation&&!evaluatingProject(detail)&&<button className={s.primary} type="button" onClick={()=>detail.started?confirmRecheckedProject(detail):startConfirmedPlan()}>{detail.started?"确认恢复执行":"确认执行方案"}</button>}</footer></>:<><div className={s.projectWorkspace}>
  <div className={s.projectWorkspaceToolbar}><div className={s.projectUserGoal}><strong>项目目标</strong><span>{detail.goal||"尚未填写项目目标"}</span></div><div className={s.projectUserProgress}><div><span className={s.status} data-status={projectDisplayStatus(detail)}>{projectDisplayStatus(detail)}</span>　{projectListTaskLabel(detail,executionTasks,evaluationSources,projectDisplayStatus(detail))}</div><div className={s.projectUserProgressLine}><span>{summary.completed}/{detail.started?summary.total:detail.stages?.length??0} 项完成</span><div className={s.projectProgressTrack}><span style={{width:(derivedProgress??0)+"%"}}/></div><strong>{derivedProgress??0}%</strong></div></div></div>
  <div className={s.projectWorkspaceColumns}>
  <aside className={s.projectWorkspacePanel}><h3>当前任务资源</h3><p className={s.projectTaskResourceHint}>任务 {selectedIndex+1} · {selectedExecutionTask?projectTaskOverview(selectedExecutionTask,evaluationSources).title:selectedPlannedStage?.title??"项目规划"}</p>
+ {selectedExecutionTask?.previousOutputTaskId&&<section className={s.projectResourceListSection} aria-label="前序成果"><h4>前序成果</h4>{predecessorOutput?"items"in predecessorOutput?<ul>{predecessorOutput.items.map(item=><li key={item.batchId+":"+item.productId}>{item.status==="ready"?item.name+" · 资料版本 "+item.sourceVersion:item.reason}</li>)}</ul>:<p>演示业务记录 · {predecessorOutput.id} · {predecessorOutput.version}</p>:<p role="status">还没有可读取的前序成果，当前步骤不能推进。</p>}</section>}
  <section className={s.projectResourceListSection}><h4>关联资源</h4><div className={s.projectWorkspaceResourceList}>{resolvedResourceLinks.filter(link=>selectedResourceIds.includes(link.id)&&!(link.kind==="report"&&linkedReports.some(report=>report.id===link.id))).map(link=><div className={s.projectWorkspaceResource} data-project-resource={link.kind} key={link.kind+link.id}>
  <div className={s.projectWorkspaceResourceIdentity}><b className={s.projectResourceKind}>{({store:"店铺",batch:"商品批次",product:"商品",data:"数据",knowledge:"知识库",skill:"技能",agent:"智能体",tool:"工具",module:"业务模块",report:"报告"} as Record<string,string>)[link.kind]??"资源"}</b><span className={s.projectWorkspaceResourceName} title={link.label}>{link.label}{(["knowledge","skill","report"].includes(link.kind))&&<small className={s.projectUserVersion}>{(()=>{const snapshot=selectedExecutionTask?.resourceSnapshots?.find(row=>row.kind===link.kind&&row.id===link.id);return snapshot?"V"+snapshot.version:selectedExecutionTask?"历史版本未核实":link.version||"版本未指定"})()}</small>}</span>{link.status!=="演示可引用"&&!selectedExecutionTask?.resourceSnapshots?.some(row=>row.kind===link.kind&&row.id===link.id)&&<small className={s.projectWorkspaceResourceStatus}>{link.status}</small>}</div>
  {((["skill","knowledge","report"].includes(link.kind)&&(link.status==="演示可引用"||selectedExecutionTask?.resourceSnapshots?.some(row=>row.kind===link.kind&&row.id===link.id)))||(!detail.started&&detail.status!=="已归档"))&&<div className={s.projectWorkspaceResourceActions}>
@@ -373,12 +378,18 @@ export function ShowcaseProjectCenter({pathname,onSectionSelect,tabNavigation,or
  return <article key={task?.id??index} data-task-id={task?.id} className={s.projectWorkspaceTask} data-step={done?"done":active?"current":"future"} data-selected={selectedIndex===index} tabIndex={0} aria-label={"选择任务"+(index+1)+"查看关联资源"} onClick={()=>setSelectedWorkspaceTask(task?.id??"stage:"+index)} onKeyDown={event=>{if(event.target===event.currentTarget&&(event.key==="Enter"||event.key===" ")){event.preventDefault();setSelectedWorkspaceTask(task?.id??"stage:"+index)}}}><div className={s.projectWorkspaceTaskHeader}><span className={s.projectSequenceNumber}>任务{["一","二","三","四","五","六","七","八","九","十"][index]??String(index+1)}</span><div><strong>{task?projectTaskOverview(task,evaluationSources).title:stage?.title}</strong>{task&&projectTaskOverview(task,evaluationSources).subject&&<small className={s.projectUserSubject}>{projectTaskOverview(task,evaluationSources).subject}</small>}<p>{task?(done||active?projectTaskOverview(task,evaluationSources).detail:"等待前序任务完成。"):stage?.detail}</p></div><span className={s.projectTaskStatus} data-task-state={task&&!done&&!active?"scheduled":task?.state??"scheduled"}>{task?(!done&&!active?"待执行":active&&detail.lifecycle==="paused"?"已暂停":active&&detail.lifecycle==="stopped"?"已停止":task.evaluationAwaitingConfirmation?"待确认方案":task.evaluationRequired?"评估中":taskLabel(task.state)):"待执行"}</span></div>
 
  <div className={s.projectWorkspaceTaskActions}>
+ {task?.projectRole==="remediation"&&<small>已确认的补救任务</small>}
+ {task&&active&&!done&&task.state==="completed"&&<small role="status">执行已结束，缺少可核实成果</small>}
  {task&&done&&<button type="button" data-testid="project-task-operation" onClick={event=>{event.stopPropagation();openPlannedTask(task)}}>查看结果</button>}
  {task&&active&&task.state==="running"&&<button type="button" onClick={event=>{event.stopPropagation();setResultPreview(task)}}>查看进度</button>}
  {task&&active&&!done&&["pending","revision","errors"].includes(task.state)&&detail.lifecycle!=="paused"&&detail.lifecycle!=="stopped"&&detail.status!=="已归档"&&<button type="button" data-testid="project-task-operation" className={s.primary} onClick={event=>{event.stopPropagation();openPlannedTask(task)}}>{task.state==="errors"?"去处理":"去确认"}</button>}
  </div></article>})}
  {!detail.started&&detail.status!=="已归档"&&<div className={s.projectPlanFooter}><button type="button" onClick={()=>{close();router.push("/workbench/ai/chat/new?preview=1&projectMode=plan&projectId="+encodeURIComponent(detail.id))}}>修改项目计划</button><button type="button" className={s.primary} disabled={!detail.stages?.length} onClick={startManualExecution}>确认计划并启动</button></div>}</section>
  <section className={s.projectWorkspacePanel}><h3>项目成果</h3>
+ {summary.missingPlannedSteps.length>0&&<div className={s.projectWorkspaceResult} role="status"><strong>有计划任务无法核对</strong><p>{summary.missingPlannedSteps.join("、")}。原记录未找回，项目不可标记完成。</p></div>}
+ {summary.unverifiedExpectedOutcomes.length>0&&<div className={s.projectWorkspaceResult} aria-label="描述性预期成果"><strong>计划预期成果（未绑定独立验证证据）</strong><p>任务完成仅表示已记录的执行步骤结束，不代表这些经营目标已经验证达成。</p><ul>{summary.unverifiedExpectedOutcomes.map(outcome=><li key={outcome}>{outcome}</li>)}</ul></div>}
+ {summary.missingOutcomes.length>0&&<div className={s.projectWorkspaceResult} aria-label="待核实的预期成果"><strong>{summary.partialSuccess?"部分成果已核实":"目标尚未达成"}</strong><ul>{summary.missingOutcomes.map(outcome=><li key={outcome}>{outcome}</li>)}</ul></div>}
+ {monitoringTasks.some(task=>task.projectRole==="reference")&&<section aria-label="参考记录（不计入计划进度）"><h4>参考记录（不计入计划进度）</h4><ul>{monitoringTasks.filter(task=>task.projectRole==="reference").map(task=><li key={task.id}><a href={"/workbench/ai/tasks?preview=1&taskId="+encodeURIComponent(task.id)+"&action=inspect"}>{task.name}</a>{projectCanChangeReferences(detail.id)&&<button type="button" onClick={()=>setTaskUnlink({id:task.id,name:task.name})}>解除引用</button>}</li>)}</ul></section>}
  <div className={s.projectWorkspaceResult}><strong>当前情况</strong><p>{userOverview?.situation}</p>{(detail.lifecycle==="paused"||detail.lifecycle==="stopped")&&<><p>时间：{detail.lifecycleChangedAt?fmt(detail.lifecycleChangedAt):"未记录"}</p><p>原因：{detail.lifecycleReason||"原记录未填写原因"}</p></>}{userOverview?.currentInfo&&<p>{detail.lifecycle==="paused"||detail.lifecycle==="stopped"?"关联业务当前状态：":""}{userOverview.currentInfo.detail}</p>}</div><div className={s.projectWorkspaceResult}><strong>下一步安排</strong><p>{userOverview?.next}</p></div>
  {linkedReports.length>0?<section aria-label="最终报告">{linkedReports.map(r=><div className={s.projectWorkspaceResult} key={r.id}><strong>最终报告 · {r.title}</strong><button type="button" onClick={()=>previewResource("report",r.id)}>查看报告</button></div>)}</section>:
  mayGenerateFinalReport?<div className={s.projectWorkspaceResult}><strong>最终报告</strong><p className={s.projectTaskResourceHint}>全部任务已完成，可自行选择是否生成最终报告，不影响项目完成状态。</p><button type="button" className={s.primary} onClick={()=>{close();router.push("/workbench/ai/chat/new?preview=1&reportMode=create&projectId="+encodeURIComponent(detail.id))}}>生成最终报告</button></div>:

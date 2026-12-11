@@ -9,13 +9,14 @@ import {isShowcasePODScope} from "./pod-showcase-print-demo";
 import type {DemoGoal} from "./showcase-goal-form";
 import {demoTraffic,summarizeTraffic,localDay,orderCnyCents,formatDemoGmv} from "./cockpit/showcase-traffic-metrics";
 import {deriveLiveRisks} from "./cockpit/showcase-live-risks";
+import {isProjectStepComplete,isFiniteExecutionTask,orderedProjectTasks,type ProjectBusinessEvidence} from "./project-step-order";
 import type {DemoProjectTask} from "./showcase-project-data";
 
 export type BusinessMilestone="listing-filled"|"listing-reviewed"|"listing-submitted"|"order-shipped"|"order-delivered"|"inventory-restored"|"pod-approved";
 export type BusinessSourceKind="listing"|"order"|"goal"|"analysis"|"inventory"|"store"|"podPrint";
 export type BusinessSourceRecord={
  kind:BusinessSourceKind;id:string;storeId:string;name:string;subtitle:string;
- path:string;state:DemoProjectTask["state"];progress:number;summary:string;platformProductId?:string;sku?:string;printId?:string;printVersion?:number;listingStage?:"missing"|"review"|"submit"|"overview";listingStatus?:string;orderStage?:number;orderTrackingNumber?:string;inventoryStock?:number;
+ path:string;state:DemoProjectTask["state"];progress:number;summary:string;platformProductId?:string;sku?:string;printId?:string;printVersion?:number;listingStage?:"missing"|"review"|"submit"|"overview";listingStatus?:string;orderStage?:number;orderTrackingNumber?:string;inventoryStock?:number;sourceVersion?:string;
 };
 export const businessSourceEvents=[showcaseUploadTasksEvent,"shuomi:demo-orders-updated","shuomi:store-product-snapshot-updated","shuomi:cockpit-goals-updated","storage","focus"] as const;
 const goalKey=(org:string,member:string)=>"shuomi:cockpit-demo-goals-v2:"+org+":"+member;
@@ -61,11 +62,14 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
   });
  });
  const listings=readShowcaseUploadTasks(org,member).filter(t=>allowed.has(t.storeId)).map(task=>{
-  const state:DemoProjectTask["state"]=task.status==="模拟已提交"&&task.demoSubmission?"completed":task.status==="待补全"?"revision":task.status==="待执行智能体"?"running":"pending";
+  const receipt=task.demoSubmission;
+  const reviewedSubmission=task.status==="模拟已提交"&&receipt?.result==="模拟提交成功"&&receipt.externalReceiptId===null&&
+   receipt.storeId===task.storeId&&Boolean(receipt.submittedAt?.trim()&&receipt.reviewedAt?.trim());
+  const state:DemoProjectTask["state"]=reviewedSubmission?"completed":task.status==="待补全"?"revision":task.status==="待执行智能体"?"running":"pending";
   const progress=state==="completed"?100:state==="revision"?20:state==="running"?40:task.status==="待平台提交"?85:70;
-  return {kind:"listing" as const,id:task.id,storeId:task.storeId,name:task.batchName+" · "+task.storeName,
+  return {kind:"listing" as const,id:task.id,storeId:task.storeId,sourceVersion:(reviewedSubmission?receipt?.submittedAt:undefined)??task.textEdits?.updatedAt??task.createdAt,name:task.batchName+" · "+task.storeName,
    subtitle:task.status+" · "+task.productCount+" 款商品",listingStatus:task.status,listingStage:task.status==="待补全"?"missing" as const:task.status==="待审核"?"review" as const:task.status==="待平台提交"&&task.id.startsWith("WB13-LIST-")?"submit" as const:"overview" as const,path:(task.status==="待补全"?"/workbench/listing/missing":task.status==="待审核"||(task.status==="待平台提交"&&task.id.startsWith("WB13-LIST-"))?"/workbench/listing/review":"/workbench/listing")+"?taskId="+encodeURIComponent(task.id),
-   state,progress,summary:"商品刊登记录状态："+task.status+"。"+(task.demoSubmission?"仅为演示提交，非外部平台正式成功。":"审核和提交仍在原刊登管理模块处理。")};
+   state,progress,summary:"商品刊登记录状态："+task.status+"。"+(reviewedSubmission?"仅为演示提交，非外部平台正式成功。":"尚无可核对的提交结果，审核和提交仍在原刊登管理模块处理。")};
  });
  const allOrders=readDemoOrders(org,stores).filter(o=>allowed.has(o.storeId));
  const orders=allOrders.map(order=>{
@@ -137,25 +141,45 @@ export function projectMilestoneSatisfied(milestone:BusinessMilestone,source:Bus
   case "pod-approved":return source.kind==="podPrint"&&source.state==="completed";
  }
 }
+function exactSourceEvidence(task:DemoProjectTask,source:BusinessSourceRecord):ProjectBusinessEvidence|undefined{
+ const milestone=task.sourceMilestone;
+ if(milestone?!projectMilestoneSatisfied(milestone,source):source.state!=="completed")return;
+ const version=source.sourceVersion??
+  (source.kind==="podPrint"?String(source.printVersion??""):source.kind==="order"&&source.orderStage!==undefined?"stage:"+source.orderStage+":"+(source.orderTrackingNumber??""):source.kind==="inventory"&&source.inventoryStock!==undefined?"stock:"+source.inventoryStock:source.kind==="store"?"bound:"+source.storeId:"");
+ return version.trim()?{kind:source.kind,id:source.id,storeId:source.storeId,version,milestone,demo:true}:undefined;
+}
 export function withBusinessSourceState<T extends DemoProjectTask>(tasks:T[],org:string,member:string):T[]{
  const records=readBusinessSourceRecords(org,member);
  const projected=new Map<string,T>();
  let projects:{id:string;started?:boolean;status?:string;lifecycle?:string}[]=[];
  try{projects=JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:"+encodeURIComponent(org)+":"+encodeURIComponent(member))||"[]");}catch{}
- for(const project of projects.filter(p=>p.id.startsWith("wb13-project-"))){
-  const ordered=tasks.filter(t=>t.projectId===project.id).sort((a,b)=>(a.sequence??0)-(b.sequence??0));
-  if(!project.started||project.lifecycle==="paused"||project.lifecycle==="stopped"||project.status==="已归档"){for(const t of ordered)projected.set(t.id,t);continue;}
+ for(const project of projects){
+  const ordered=orderedProjectTasks(tasks.filter(t=>t.projectId===project.id&&isFiniteExecutionTask(t)));
+  if(!ordered.some(t=>t.sourceMilestone))continue;
+  if(!project.started||project.lifecycle==="paused"||project.lifecycle==="stopped"||project.status==="已归档"){
+   for(const t of ordered){
+    const source=records.filter(r=>r.kind===t.sourceKind&&r.id===t.sourceId&&r.storeId===t.sourceStoreId);
+    projected.set(t.id,{...t,sourceEvidence:t.state==="completed"&&source.length===1?exactSourceEvidence(t,source[0]):undefined});
+   }
+   continue;
+  }
   let blocked=false;
   for(const t of ordered){
-   if(blocked||t.state==="completed"||!t.sourceMilestone||t.evaluationRequired||t.evaluationAwaitingConfirmation){projected.set(t.id,t);blocked=blocked||t.state!=="completed";continue;}
    const matches=records.filter(r=>r.kind===t.sourceKind&&r.id===t.sourceId&&r.storeId===t.sourceStoreId);
    const source=matches.length===1?matches[0]:undefined;
-   if(!source){projected.set(t.id,{...t,state:"errors",progress:0,result:"原业务记录已失效，需要重新评估",executionSteps:t.executionSteps?.map(step=>step.state==="completed"?step:{...step,state:"errors",result:"原业务记录已失效，需要重新评估"})} as T);blocked=true;continue;}
-   const complete=projectMilestoneSatisfied(t.sourceMilestone,source);
+   if(blocked||t.state==="completed"||!t.sourceMilestone||t.evaluationRequired||t.evaluationAwaitingConfirmation){
+    const next={...t,sourceEvidence:t.state==="completed"&&source?exactSourceEvidence(t,source):undefined};
+    projected.set(t.id,next);
+    blocked=blocked||!isProjectStepComplete(next,Array.from(projected.values()));
+    continue;
+   }
+   if(!source){projected.set(t.id,{...t,sourceEvidence:undefined,state:"errors",progress:0,result:"原业务记录已失效，需要重新评估",executionSteps:t.executionSteps?.map(step=>step.state==="completed"?step:{...step,state:"errors",result:"原业务记录已失效，需要重新评估"})} as T);blocked=true;continue;}
+   const evidence=exactSourceEvidence(t,source);
+   const complete=Boolean(evidence)&&(!t.previousOutputTaskId||Array.from(projected.values()).some(previous=>previous.id===t.previousOutputTaskId&&isProjectStepComplete(previous,Array.from(projected.values()))));
    const state=complete?"completed":source.state==="completed"?"pending":source.state;
    const at=new Date().toISOString();
    const steps=t.executionSteps?.map(step=>({...step,state,result:source.summary,completedAt:complete?step.completedAt??at:undefined,logs:complete?[...(step.logs??[]),{at,event:"原业务记录已达到本任务的完成条件",sourceRecordId:source.id}]:step.logs}));
-   projected.set(t.id,{...t,state,progress:complete?100:source.progress,description:source.summary,result:source.summary,executionSteps:steps,history:complete?[...(t.history??[]),{time:at,event:"已读取完成证据："+source.id}]:t.history} as T);
+   projected.set(t.id,{...t,sourceEvidence:complete?evidence:undefined,state,progress:complete?100:source.progress,description:source.summary,result:source.summary,executionSteps:steps,history:complete?[...(t.history??[]),{time:at,event:"已读取完成证据："+source.id}]:t.history} as T);
    blocked=!complete;
   }
  }
@@ -180,9 +204,10 @@ export function withBusinessSourceState<T extends DemoProjectTask>(tasks:T[],org
    return {...task,executionSteps:projectedSteps,state,progress:Math.round(completed/projectedSteps.length*100),
     result:state==="completed"?projectedSteps.map(step=>step.title+"："+(step.result||"已记录完成")).join("\n"):task.result};
   }
-  const source=records.find(record=>record.kind===task.sourceKind&&record.id===task.sourceId&&(!task.sourceStoreId||task.sourceStoreId===record.storeId));
-  if(!source)return {...task,state:"errors" as const,progress:0,result:"关联业务记录无法读取；可能已删除、无权限或来源已失效。任务历史仍保留。",description:"需要在原业务模块重新选择有效记录。"};
+  const matches=records.filter(record=>record.kind===task.sourceKind&&record.id===task.sourceId&&(!task.sourceStoreId||task.sourceStoreId===record.storeId));
+  const source=matches.length===1?matches[0]:undefined;
+  if(!source)return {...task,sourceEvidence:undefined,state:"errors" as const,progress:0,result:"关联业务记录无法读取；可能已删除、无权限或来源已失效。任务历史仍保留。",description:"需要在原业务模块重新选择有效记录。"};
   const executionSteps=projectedSteps;
-  return {...task,state:source.state,progress:source.progress,description:source.summary,result:source.summary,time:"来源：原业务记录",businessPath:source.path,businessLabel:task.businessLabel||source.kind,executionSteps};
+  return {...task,sourceEvidence:exactSourceEvidence(task,source),state:source.state,progress:source.progress,description:source.summary,result:source.summary,time:"来源：原业务记录",businessPath:source.path,businessLabel:task.businessLabel||source.kind,executionSteps};
  });
 }

@@ -1,0 +1,177 @@
+import {expect, test} from "@playwright/test";
+
+const chat="/shuomi/#/workbench/ai/chat/new";
+const activeKey="shuomi-chat-outcomes-clean-v1:SM-ENT-000001:admin";
+
+test("natural Chat answer, corrected single task, and exact original message after reload",async({page})=>{
+ await page.goto(chat);
+ const input=page.getByLabel("描述你的业务目标");
+ await input.fill("你好");
+ await page.getByRole("button",{name:"发送消息",exact:true}).click();
+ await expect(page.getByLabel("聊天记录")).toContainText("我是硕米智能引擎");
+ await expect(page.getByLabel("会话内确认任务")).toHaveCount(0);
+
+ const goal="核对待审核商品属性，整理一份缺失资料清单";
+ await input.fill(goal);
+ await page.getByRole("button",{name:"发送消息",exact:true}).click();
+ await page.getByRole("button",{name:"规划多任务项目"}).click();
+ await expect(page.getByLabel("项目规划摘要")).toBeVisible();
+ await page.getByRole("button",{name:"改为单项任务"}).click();
+ await expect(page.getByLabel("任务规划摘要")).toContainText(goal);
+ await page.getByRole("button",{name:"确认创建任务",exact:true}).click();
+ const link=page.getByRole("link",{name:"查看刚创建的任务"});
+ await expect(link).toHaveAttribute("href",/taskId=.+/);
+ await expect(page.getByLabel("聊天记录").getByText(goal,{exact:true})).toHaveCount(1);
+ const source=await page.evaluate(({activeKey,goal})=>{
+   const state=JSON.parse(localStorage.getItem(activeKey)!);
+   const message=state.messages.find((row:{role:string;text:string})=>row.role==="user"&&row.text===goal);
+   const result=state.messages.find((row:{createdTaskId?:string})=>row.createdTaskId);
+   return {conversationId:state.id,messageId:message.id,replySource:result.sourceMessageId,taskId:result.createdTaskId};
+ },{activeKey,goal});
+ expect(source.replySource).toBe(source.messageId);
+ await expect(link).toHaveAttribute("href",new RegExp("taskId="+source.taskId+"$"));
+ await page.reload();
+ await expect(link).toHaveAttribute("href",new RegExp("taskId="+source.taskId+"$"));
+ await link.click();
+ await expect(page).toHaveURL(new RegExp("taskId="+source.taskId+"$"));
+ const deepLink=chat+"?preview=1&conversationId="+source.conversationId+"&messageId="+source.messageId;
+ await page.goto(deepLink);
+ await expect(page.locator("#preview-chat-message-"+source.messageId)).toHaveText(new RegExp(goal));
+ await expect(link).toHaveAttribute("href",new RegExp("taskId="+source.taskId+"$"));
+
+ await page.goto(chat+"?preview=1&conversationId=missing&messageId="+source.messageId);
+ await expect(page.getByText("没有找到当前企业和成员的原会话或消息。不会打开其他会话。")).toBeVisible();
+ await expect(link).toHaveCount(0);
+});
+
+test("project draft exposes a user-correctable store requirement without claiming execution",async({page})=>{
+ await page.goto(chat);
+ await page.getByLabel("描述你的业务目标").fill("调研美国站保温杯市场，整理竞品后比较候选并交付清单");
+ await page.getByRole("button",{name:"发送消息",exact:true}).click();
+ await page.getByRole("button",{name:"规划多任务项目"}).click();
+ const scope=page.getByRole("combobox",{name:"项目店铺依赖"});
+ await expect(scope).toHaveValue("");
+ await scope.selectOption("required");
+ await expect(page.getByText("后续执行前需关联有权限的店铺；目前可保存草案。")).toBeVisible();
+ await scope.selectOption("none");
+ await expect(page.getByText("后续执行前需关联有权限的店铺；目前可保存草案。")).toHaveCount(0);
+ await page.getByRole("button",{name:"确认创建项目",exact:true}).click();
+ await expect(page.getByLabel("聊天记录")).toContainText("项目尚未启动");
+ const projectLink=page.getByRole("link",{name:"查看项目",exact:true});
+ await expect(projectLink).toHaveAttribute("href",/projectId=.+/);
+ const href=await projectLink.getAttribute("href");
+ await page.reload();
+ await expect(projectLink).toHaveAttribute("href",href!);
+});
+
+test("explicit local product handoff saves the exact typed stages, then launches a scoped plan",async({page})=>{
+ const platformWrites:string[]=[];
+ page.on("request",request=>{if(!["GET","HEAD","OPTIONS"].includes(request.method()))platformWrites.push(request.url());});
+ const goal="把合成样品资料、标题和图片策划交接起来";
+ await page.goto(chat);
+ await page.getByLabel("描述你的业务目标").fill(goal);
+ await page.getByRole("button",{name:"发送消息",exact:true}).click();
+ await page.getByRole("button",{name:"规划多任务项目"}).click();
+ await page.getByRole("button",{name:"商品资料交接（本地演示）",exact:true}).click();
+ await expect(page.getByText("此本地交接不需要店铺，不调用模型或平台。")).toBeVisible();
+ await page.getByRole("button",{name:"查看／调整计划",exact:true}).click();
+ const taskEdit = page.getByRole("listitem").filter({hasText:"核对商品资料"}).getByRole("button",{name:"修改",exact:true});
+ await taskEdit.click();
+ await page.getByRole("textbox",{name:"任务1名称"}).fill("核对自有演示商品资料");
+ await page.getByRole("button",{name:"返回摘要",exact:true}).click();
+ await page.getByRole("button",{name:"确认创建项目",exact:true}).click();
+ const project = page.getByRole("link",{name:"查看项目",exact:true});
+ await expect(project).toBeVisible();
+ const href = (await project.getAttribute("href"))!;
+ const projectId = new URLSearchParams(href.split("?")[1]).get("projectId")!;
+ const snapshot = () => page.evaluate(id=>{
+   const rows=JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")!);
+   return rows.find((row:{id:string})=>row.id===id);
+ },projectId);
+ const saved = await snapshot();
+ expect(saved.started).toBe(false);
+ expect(saved.storeScope).toBe("none");
+ expect(saved.expectedOutcomes).toEqual(["已核对的商品资料","已采用的商品标题","商品轮播图策划"]);
+ expect(saved.stages.map(({output,expectedOutcome,storeScope}:{output:string;expectedOutcome:string;storeScope:string})=>[output,expectedOutcome,storeScope])).toEqual([
+   ["product-facts",saved.expectedOutcomes[0],"none"],["title-drafts",saved.expectedOutcomes[1],"none"],["image-plan",saved.expectedOutcomes[2],"none"],
+ ]);
+ expect(saved.stages[0].title).toBe("核对自有演示商品资料");
+ await page.reload();
+ await expect(project).toHaveAttribute("href",href);
+ expect(await snapshot()).toEqual(saved);
+
+ await project.click();
+ await page.getByRole("button",{name:"重新评估",exact:true}).click();
+ await page.getByRole("button",{name:"确认执行方案",exact:true}).click();
+ const started = await snapshot();
+ expect(started.started).toBe(true);
+ expect(started.stages.map(({taskId}:{taskId:string})=>taskId)).toEqual([1,2,3].map(i=>"project-step:"+projectId+":"+i));
+ const tasks=await page.evaluate(id=>{
+   const rows=JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")!);
+   return rows.filter((row:{projectId?:string})=>row.projectId===id);
+ },projectId);
+ expect(tasks.map(({projectOutput,previousOutputTaskId,state}:{projectOutput:string;previousOutputTaskId:string;state:string})=>[projectOutput,previousOutputTaskId??null,state])).toEqual([
+   ["product-facts",null,"pending"],["title-drafts",started.stages[0].taskId,"pending"],["image-plan",started.stages[1].taskId,"pending"],
+ ]);
+
+ // Seed only isolated product inputs. Every project/task ID and result is made by the UI above/below.
+ await page.evaluate(()=>{
+   const createdAt="2026-12-10T17:00:00Z";
+   const product=(id:string,sku:string,name:string)=>({id,sku,name,source:"Amazon",status:"演示数据",price:"$10",
+    originalTitle:"Old "+id,supplyVersion:"e2e-v2",images:["https://example.test/"+id+"-hero.png"],variantCount:2,variantDetails:[
+     {sku:sku+"-S",label:"S",color:"Black",size:"S",image:"https://example.test/"+id+"-s.png"},
+     {sku:sku+"-M",label:"M",color:"Black",size:"M",image:"https://example.test/"+id+"-m.png"},
+    ]});
+   const make=(id:string,p:ReturnType<typeof product>)=>({id,organizationId:"SM-ENT-000001",ownerMemberId:"admin",
+    source:"Amazon",method:"fixture",name:id,createdAt,products:[p],status:"已采集 · 待上传",demo:true});
+   sessionStorage.setItem("shuomi:demo-collection-batches-v1:SM-ENT-000001",JSON.stringify([
+    make("artifact-e2e-first",product("not-chosen","SKU-NOT-CHOSEN","Wrong, first item")),
+    make("artifact-e2e-second",product("chosen","SKU-CHOSEN","Chosen, exact item")),
+   ]));
+ });
+ const [factsId,titleId,imageId] = started.stages.map(({taskId}:{taskId:string})=>taskId);
+ const openTask=async(id:string)=>{
+   await page.goto("/shuomi/#/workbench/ai/tasks?preview=1&taskId="+encodeURIComponent(id));
+   await page.reload();
+   await expect(page.getByRole("dialog",{name:"任务详情"})).toBeVisible();
+ };
+ const storedTask=async(id:string)=>page.evaluate(taskId=>JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")??"[]")
+   .find((item:{id:string})=>item.id===taskId),id);
+ const outcome=page.getByRole("region",{name:"本地商品成果"});
+ const run=outcome.getByRole("button",{name:"核对并生成本地成果",exact:true});
+ await openTask(imageId);
+ await expect(run).toHaveCount(0);
+ await openTask(factsId);
+ await expect(run).toBeDisabled();
+ await outcome.getByRole("checkbox",{name:/Chosen, exact item/}).check();
+ await run.click();
+ await expect.poll(async()=>(await storedTask(factsId)).state).toBe("completed");
+ await expect(outcome.locator("pre")).not.toContainText("SKU-NOT-CHOSEN");
+
+ await openTask(titleId);
+ await expect(outcome.getByText("继续处理前序成果中的 1 款原商品。")).toBeVisible();
+ await run.click();
+ await expect(outcome.getByText(/尚待人工采用/)).toBeVisible();
+ await expect.poll(async()=>(await storedTask(titleId)).state).toBe("pending");
+ await page.reload();
+ await outcome.getByRole("button",{name:"采用本地标题建议 · SKU-CHOSEN",exact:true}).click();
+ await expect.poll(async()=>(await storedTask(titleId)).state).toBe("completed");
+
+ await openTask(imageId);
+ await expect(outcome.getByText("继续处理前序成果中的 1 款原商品。")).toBeVisible();
+ await expect(outcome.getByRole("group",{name:"选择本次商品"})).toHaveCount(0);
+ await run.click();
+ await expect(outcome.locator("pre")).toContainText("沿用已采用标题：Chosen - exact item");
+ await expect.poll(async()=>(await storedTask(imageId)).state).toBe("completed");
+ const facts=(await storedTask(factsId)).localArtifact.items[0];
+ const title=(await storedTask(titleId)).localArtifact.items[0];
+ const image=(await storedTask(imageId)).localArtifact.items[0];
+ for(const item of [facts,title,image])expect(item).toEqual(expect.objectContaining({batchId:"artifact-e2e-second",productId:"chosen",sourceVersion:"e2e-v2"}));
+ expect(title.input).toEqual(expect.objectContaining({taskId:factsId,sourceVersion:"e2e-v2"}));
+ expect(image.input).toEqual(expect.objectContaining({taskId:titleId,sourceVersion:"e2e-v2",adoptedTitle:expect.objectContaining({value:"Chosen - exact item"})}));
+ expect(await snapshot()).toEqual(expect.objectContaining({status:"已完成",progress:100}));
+ await page.goto("/shuomi/"+href); await page.reload();
+ await expect(page.getByRole("dialog",{name:"项目详情"})).toContainText("3/3 项完成");
+ await expect(page.getByLabel("待核实的预期成果")).toHaveCount(0);
+ expect(platformWrites).toEqual([]);
+});

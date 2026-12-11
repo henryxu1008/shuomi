@@ -1547,3 +1547,10 @@
 .cockpitAdviceQuestions button:hover{background:var(--cn-hover);border-color:#7367f0}
 :global(.light) .cockpitAdviceMetrics strong[data-risk="true"]{color:#a25b17}
 @media(max-width:650px){.cockpitAdviceMetrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cockpitAdviceMetrics>div:not(:last-child){border-right:0}.cockpitAdviceMetrics strong{font-size:16px}.cockpitAdviceMessage{gap:12px}}
+
+.intentActions{display:grid;gap:.5rem;margin-block:.65rem;color:var(--muted-foreground);}
+.intentActions div{display:flex;flex-wrap:wrap;gap:.5rem;}
+.intentActions button,.intentActions select{max-inline-size:100%;border:1px solid var(--border);border-radius:.45rem;color:var(--foreground);background:var(--background);font:inherit;padding:.4rem .65rem;}
+.intentActions button[data-suggested="true"]{border-color:var(--primary);font-weight:600;}
+.intentActions label{display:grid;gap:.3rem;}
+.intentActions p{margin:0;}
