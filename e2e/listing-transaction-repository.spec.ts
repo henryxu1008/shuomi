@@ -349,8 +349,58 @@ test("single color ZIP import uses the captured version and keeps prior linked i
    try{await photos.importSingleColorAIReconstruction(scope.organizationId,scope.memberId,initial.id,"black",await makeZip(2),{observed,commit})}
    catch(error){rejected=String(error).includes("版本冲突")}
    const after=await photos.readVariantBundlePhoto(ref),final=(await repo.readListingRecords(db,scope)).records[0];
-   return {count,rejected,savedVersion:saved.version,finalVersion:final.version,referencePreserved:final.task.demoProduct!.variantImageGroups![0].optimizedImages[0].url===ref,contentAddressed:/generated-[a-f0-9]{64}$/.test(ref),before:before?new Uint8Array(await before.arrayBuffer())[2]:null,after:after?new Uint8Array(await after.arrayBuffer())[2]:null};
+   // Clear associations explicitly, then confirm that neither accepted nor
+   // rejected full-hash blobs can be guessed back into the ledger by recovery.
+   const [cleared]=await commit([{task:{...final.task,demoProduct:{...final.task.demoProduct!,variantImageGroups:final.task.demoProduct!.variantImageGroups!.map(g=>({...g,optimizedImages:[]}))}},expectedVersion:final.version}]);
+   const recovery=await photos.recoverLocalListingPhotos(scope.organizationId,scope.memberId,initial.id,{observed:cleared,commit});
+   const recovered=(await repo.readListingRecords(db,scope)).records[0];
+   return {count,rejected,savedVersion:saved.version,finalVersion:final.version,referencePreserved:final.task.demoProduct!.variantImageGroups![0].optimizedImages[0].url===ref,contentAddressed:/generated-[a-f0-9]{64}$/.test(ref),before:before?new Uint8Array(await before.arrayBuffer())[2]:null,after:after?new Uint8Array(await after.arrayBuffer())[2]:null,recovery,recoveredVersion:recovered.version,recoveredImages:recovered.task.demoProduct!.variantImageGroups![0].optimizedImages.length};
   }finally{db.close()}
  },{scope,initial});
- expect(result).toEqual({count:6,rejected:true,savedVersion:2,finalVersion:2,referencePreserved:true,contentAddressed:true,before:1,after:1});
+ expect(result).toEqual({count:6,rejected:true,savedVersion:2,finalVersion:2,referencePreserved:true,contentAddressed:true,before:1,after:1,recovery:{found:12,restored:0},recoveredVersion:3,recoveredImages:0});
+});
+
+test("36-image demo ZIP commits both original tasks or neither on version conflict",async({page})=>{
+ await page.goto(origin);
+ const fixture=(id:string,product:string,colors:string[])=>task(id,{productIds:[product],demoProduct:{sourceName:id,sourceDescription:"Original",sourceImages:[],optimizedName:"Draft",optimizedDescription:"Draft",optimizedImages:[],missingFields:[],agentRun:"模拟已优化",variantImageGroups:colors.map(color=>({id:color,color,skuIds:[id+"-"+color],originalImages:[],optimizedImages:[],version:1}))}});
+ const initial=[fixture("crocs","SIM-AMZ-US-CROCS-10001",["black","white","navy"]),fixture("stanley","SIM-AMZ-US-STANLEY-Q40",["cream 2.0","black","rose quartz"])];
+ const result=await page.evaluate(async({scope,initial})=>{
+  const url="/repository.js",photoUrl="/photo-import.js";const repo=await import(url) as Repository;const photos=await import(photoUrl) as PhotoModule;
+  const db=await repo.openListingRepository();
+  const names=["01_product_hero.jpg","02_purchase_reasons.jpg","03_core_solution.jpg","04_product_structure.jpg","05_detail_evidence.jpg","06_usage_scenario.jpg"];
+  function makeZip(seed:number){
+   const files:{name:string;data:Uint8Array}[]=[];
+   const images:{path:string;method:string}[]=[];
+   for(const [folder,colors] of [["crocs",["black","white","navy"]],["stanley",["cream","black","rose_quartz"]]] as const)for(const color of colors)for(const name of names){
+    const path=folder+"/"+color+"/"+name,data=new Uint8Array(1024);data[0]=255;data[1]=216;data[2]=seed;data[3]=files.length;
+    files.push({name:path,data});images.push({path,method:"demo fixture"});
+   }
+   files.push({name:"manifest.json",data:new TextEncoder().encode(JSON.stringify({count:36,images}))});
+   const local:Uint8Array[]=[],central:Uint8Array[]=[];let offset=0,centralSize=0;
+   for(const file of files){
+    const name=new TextEncoder().encode(file.name),head=new Uint8Array(30+name.length),h=new DataView(head.buffer);
+    h.setUint32(0,0x04034b50,true);h.setUint32(18,file.data.length,true);h.setUint32(22,file.data.length,true);h.setUint16(26,name.length,true);head.set(name,30);
+    const dir=new Uint8Array(46+name.length),d=new DataView(dir.buffer);
+    d.setUint32(0,0x02014b50,true);d.setUint32(20,file.data.length,true);d.setUint32(24,file.data.length,true);d.setUint16(28,name.length,true);d.setUint32(42,offset,true);dir.set(name,46);
+    local.push(head,file.data);central.push(dir);offset+=head.length+file.data.length;centralSize+=dir.length;
+   }
+   const end=new Uint8Array(22),e=new DataView(end.buffer);
+   e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);
+   return new File([...local,...central,end] as BlobPart[],"synthetic.zip",{type:"application/zip"});
+  }
+  try{
+   await repo.importLegacyListingRecords(db,scope,[initial]);
+   const observed=(await repo.readListingRecords(db,scope)).records;
+   const commit=(changes:Parameters<Repository["commitListingChanges"]>[2])=>repo.commitListingChanges(db,scope,changes);
+   await commit([{task:{...initial[1],rule:"concurrent edit"},expectedVersion:1}]);
+   let rejected=false;
+   try{await photos.importAmazonVariantBundle(scope.organizationId,scope.memberId,makeZip(1),{observed,commit})}catch(error){rejected=String(error).includes("版本冲突")}
+   const after=(await repo.readListingRecords(db,scope)).records;
+   const saved=await photos.importAmazonVariantBundle(scope.organizationId,scope.memberId,makeZip(2),{observed:after,commit});
+   const final=(await repo.readListingRecords(db,scope)).records;
+   return {rejected,afterVersions:after.map(r=>r.version),afterCount:after.flatMap(r=>r.task.demoProduct!.variantImageGroups!.flatMap(g=>g.optimizedImages)).length,saved,finalVersions:final.map(r=>r.version),rule:final.find(r=>r.task.id==="stanley")!.task.rule,images:final.flatMap(r=>r.task.demoProduct!.variantImageGroups!.flatMap(g=>g.optimizedImages)).map(x=>({source:x.source,contentAddressed:/demo-[a-f0-9]{64}$/.test(x.url)}))};
+  }finally{db.close()}
+ },{scope,initial});
+ expect(result).toMatchObject({rejected:true,afterVersions:[1,2],afterCount:0,saved:{imported:36,skipped:0,tasks:2,colors:6},finalVersions:[2,3],rule:"concurrent edit"});
+ expect(result.images).toEqual(Array.from({length:36},()=>({source:"demo-import",contentAddressed:true})));
 });
