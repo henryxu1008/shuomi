@@ -49,6 +49,7 @@ describe("project listing panel with a coordinated transactional repository",()=
   fireEvent.click(screen.getByRole("button",{name:"确认模拟提交（不发布）"}));
   await screen.findByText(/原项目的本地模拟回执/);
   expect(commit.mock.calls.map(([changes])=>changes[0].expectedVersion)).toEqual([null,1,2]);
+  expect(mocks.prepare.mock.calls.map(call=>call[6]?.map((row:ShowcaseUploadTask)=>row.status))).toEqual([[],["待审核"],["待平台提交"]]);
   expect(mocks.legacyRead).not.toHaveBeenCalled();
   expect(mocks.legacyWrite).not.toHaveBeenCalled();
  });

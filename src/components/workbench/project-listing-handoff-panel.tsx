@@ -37,7 +37,7 @@ function RepositoryProjectListing({session,...props}:Props&{session:ListingPageR
  return <ProjectListingControls {...props} record={observed?.task} disabled={state.writing} run={async(action,storeId)=>{
   // Use the version rendered when the user chose the action. Do not rebase.
   const prior=observed?.task;
-  const next=prepareProjectListingChange(props.org,props.member,props.projectId,storeId,action,prior);
+  const next=prepareProjectListingChange(props.org,props.member,props.projectId,storeId,action,prior,state.data.records.map(row=>row.task));
   if(next!==prior)await session.commit([{task:next,expectedVersion:observed?.version??null}]);
   else await session.refresh();
  }}/>;

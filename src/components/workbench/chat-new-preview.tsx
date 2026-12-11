@@ -1014,7 +1014,7 @@ function ChatNewPreviewContent({ organizationId="SM-ENT-000001",memberId="admin"
         if(!existing){onAction("所选项目不存在或已归档，请重新选择");return;}
         if(projectEntry.mode==="plan"){
           if(existing.started){
-            const outcome=confirmStartedProjectRevision(organizationId,memberId,existing.id,editableProjectSteps,resolveSelectedLinks(matchingNames));
+            const outcome=confirmStartedProjectRevision(organizationId,memberId,existing.id,editableProjectSteps,resolveSelectedLinks(matchingNames),observedTasks);
             onAction(outcome.message);
             if(!outcome.ok)return;
             const replyId=allocateMessageId();

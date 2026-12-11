@@ -1,6 +1,7 @@
 "use client";
 import {readPreviewProjects,savePreviewProject,type ProjectStage,type ProjectResourceLink} from "./showcase-project-data";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
+import type {ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {orderedProjectTasks,isFiniteExecutionTask} from "./project-step-order";
 import {suggestStageResourceIds,freezeLinkedResourceSnapshots} from "./project-execution-plan";
 
@@ -19,11 +20,11 @@ export function validateProjectRevision(original:readonly ShowcaseTask[],steps:r
  }
  return null;
 }
-export function confirmStartedProjectRevision(org:string,member:string,projectId:string,steps:readonly EditableProjectStep[],candidateLinks?:ProjectResourceLink[]):{ok:boolean;message:string}{
+export function confirmStartedProjectRevision(org:string,member:string,projectId:string,steps:readonly EditableProjectStep[],candidateLinks?:ProjectResourceLink[],observedTasks?:readonly ShowcaseUploadTask[]):{ok:boolean;message:string}{
  const project=readPreviewProjects(org,member).find(p=>p.id===projectId);
  if(!project||!project.started||project.status==="已归档"||project.status==="已完成"||(project.lifecycle==="stopped"||project.lifecycle==="paused"))
   return {ok:false,message:"只有未结束的已启动项目可以修改后续任务"};
- const all=readShowcaseTaskCenterTasks(org,member);
+ const all=readShowcaseTaskCenterTasks(org,member,observedTasks);
  const ordered=editableProjectTasks(all,projectId);
  const reason=validateProjectRevision(ordered,steps);
  if(reason)return {ok:false,message:reason};
