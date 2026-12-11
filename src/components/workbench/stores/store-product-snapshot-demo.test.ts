@@ -118,6 +118,23 @@ describe("repository-derived simulated listing state",()=>{
   expect(risks([{...listed,memberId:"other"}])).toEqual(["p-1"]);
   expect(readStoreProductSnapshot("org-1","store-1","SIM-SHEIN-01")).toEqual(initial);
  });
+ it("does not generate new sales from stale snapshots but retains already saved historical orders",async()=>{
+  const {readDemoOrders}=await import("./showcase-order-demo");
+  const org="SM-ENT-000001",storeId="SIM-ADMIN-01",platformStoreId="SIM-SHEIN-ADMIN-01";
+  const initial=snapshot();
+  const stored:StoreProductSnapshot={...initial,organizationId:org,storeId,platformStoreId,rows:[
+   {...initial.rows[0],platformProductId:platformStoreId+"-MERCHANT-0001"},
+   {...initial.rows[1],platformProductId:platformStoreId+"-B0CFPJYX7P"}
+  ]};
+  saveVerifiedStoreProductSnapshot(stored);
+  const stores=[{id:storeId,platformStoreId,name:"Demo store",ownerMemberId:"admin",region:"美国站",type:"全托管"} as DemoStoreBinding];
+  const listed:ShowcaseUploadTask={...task,organizationId:org,storeId,demoSubmission:{...task.demoSubmission!,storeId,listingStatus:"已上架",simulatedPlatformProductId:stored.rows[1].platformProductId}};
+  expect(readDemoOrders(org,stores,[])).toEqual([]);
+  const orders=readDemoOrders(org,stores,[listed]);
+  expect(orders).toHaveLength(4);
+  expect(readDemoOrders(org,stores,[{...listed,demoSubmission:{...listed.demoSubmission!,listingStatus:"已下架"}}])).toEqual(orders);
+  expect(readDemoOrders(org,stores,[])).toEqual(orders);
+ });
  it("never projects browser-demo state onto a real platform snapshot",()=>{
   const initial={...snapshot(),simulated:undefined};
   expect(projectStoreListingStatus(initial,[task])).toEqual(initial);
