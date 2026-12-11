@@ -64,6 +64,75 @@ test("project draft exposes a user-correctable store requirement without claimin
  await expect(projectLink).toHaveAttribute("href",href!);
 });
 
+for(const scenario of [
+ {name:"store-independent research",goal:"调研美国站收纳盒市场，比较竞品并交付清单",scope:"none"},
+ {name:"store-dependent listing",goal:"将现有商品资料刊登到目标店铺，核对提交回执",scope:"required"},
+] as const){
+ test(scenario.name+" requires explicit plan confirmation and keeps the exact Chat project",async({page})=>{
+  const writes:string[]=[];
+  page.on("request",request=>{if(!["GET","HEAD","OPTIONS"].includes(request.method()))writes.push(request.url())});
+  await page.goto(chat);
+  await page.getByLabel("描述你的业务目标").fill(scenario.goal);
+  await page.getByRole("button",{name:"发送消息",exact:true}).click();
+  await page.getByRole("button",{name:"规划多任务项目"}).click();
+  const dependency=page.getByRole("combobox",{name:"项目店铺依赖"});
+  await expect(dependency).toHaveValue("");
+  await dependency.selectOption(scenario.scope);
+  await page.getByRole("button",{name:"确认创建项目",exact:true}).click();
+  const link=page.getByRole("link",{name:"查看项目",exact:true});
+  await expect(link).toBeVisible();
+  const href=(await link.getAttribute("href"))!;
+  const projectId=new URLSearchParams(href.split("?")[1]).get("projectId")!;
+  expect(projectId).toBeTruthy();
+  const snapshot=()=>page.evaluate(id=>{
+   const rows=JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:SM-ENT-000001:admin")??"[]");
+   const tasks=JSON.parse(sessionStorage.getItem("shuomi-task-center-clean-v1:SM-ENT-000001:admin")??"[]");
+   return {project:rows.find((row:{id:string})=>row.id===id),tasks:tasks.filter((row:{projectId?:string})=>row.projectId===id)};
+  },projectId);
+  const initial=await snapshot();
+  expect(initial.project).toMatchObject({goal:scenario.goal,storeScope:scenario.scope,started:false});
+  expect(initial.tasks).toHaveLength(0);
+  await page.reload();
+  await expect(link).toHaveAttribute("href",href);
+  await link.click();
+  const detail=page.getByRole("dialog",{name:"项目详情"});
+  await expect(detail).toBeVisible();
+  const reevaluate=detail.getByRole("button",{name:"重新评估",exact:true});
+  const confirm=detail.getByRole("button",{name:"确认执行方案",exact:true});
+  await reevaluate.click();
+  if(scenario.scope==="required"){
+   await expect(detail.getByRole("strong").filter({hasText:/^尚未关联目标店铺$/})).toBeVisible();
+   await expect(confirm).toHaveCount(0);
+   expect((await snapshot()).tasks).toHaveLength(0);
+   await detail.getByRole("button",{name:"选择店铺",exact:true}).first().click();
+   const picker=page.locator('[data-shared-chat-reference-picker="stores"]');
+   await picker.getByRole("checkbox",{name:"管理员演示店铺01",exact:true}).check();
+   await picker.getByRole("button",{name:"确认关联",exact:true}).click();
+   // Automatic reevaluation is allowed; authorization to start is not.
+   await expect.poll(async()=> (await snapshot()).project.evaluationHistory?.at(-1)?.outcome).toBe("passed");
+   const checked=await snapshot();
+   expect(checked.project.evaluationAwaitingConfirmation).toBe(true);
+   expect(checked.project.evaluationConfirmedAt).toBeFalsy();
+   expect(checked.project.started).toBe(false);
+   expect(checked.tasks).toHaveLength(0);
+  }
+  await expect(confirm).toBeVisible();
+  expect((await snapshot()).project.started).toBe(false);
+  expect((await snapshot()).tasks).toHaveLength(0);
+  await confirm.click();
+  await expect.poll(async()=> (await snapshot()).project.started).toBe(true);
+  const started=await snapshot();
+  expect(started.tasks.length).toBeGreaterThan(0);
+  expect(started.tasks.every((task:{projectId:string;state:string;storeIds?:string[]})=>
+   task.projectId===projectId&&task.state==="pending"&&JSON.stringify(task.storeIds??[])===JSON.stringify(scenario.scope==="required"?["SIM-ADMIN-01"]:[])
+  )).toBe(true);
+  await page.reload();
+  await expect(detail).toBeVisible();
+  expect((await snapshot()).tasks.map((task:{id:string})=>task.id)).toEqual(started.tasks.map((task:{id:string})=>task.id));
+  expect(writes).toEqual([]);
+ });
+}
+
 test("explicit local product handoff saves the exact typed stages, then launches a scoped plan",async({page})=>{
  const platformWrites:string[]=[];
  page.on("request",request=>{if(!["GET","HEAD","OPTIONS"].includes(request.method()))platformWrites.push(request.url());});
