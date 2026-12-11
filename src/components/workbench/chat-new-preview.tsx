@@ -18,6 +18,7 @@ import {readBusinessSourceRecords} from "./project-business-source";
 import {configuredEvaluationOutcomeApi,evaluationGenerationMode,type EvaluationGenerationTarget} from "./evaluation-generation";
 import {startChatJobPolling,type ChatJobRef,type ChatJobResponse} from "./chat-job-polling";
 import {createChatMessageIdAllocator} from "./chat-message-id";
+import {prepareChatSubmission,settleChatSubmission,recoverChatSubmissionMessages,chatSubmissionChanged,unknownSubmissionText,acceptedSubmissionText,type ChatSubmissionRef} from "./chat-submission-receipt";
 import {bindEvaluationResource} from "./evaluation-resource-repair";
 import {projectEvaluationNeeds,attachProjectEvaluationResource} from "./project-evaluation-gate";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
@@ -68,12 +69,12 @@ const modeGuides:Partial<Record<number,ModeGuide>>={
 type Props = { organizationId?:string;memberId?:string };
 type ApprovalKind = "knowledge" | "skill" | "report";
 type OutcomeSection={heading:string;content:string};
-type OutcomeJobStatus="waiting"|"running"|"ready"|"blocked"|"failed";
-type PreviewMessage = { cockpitAdvice?:CockpitAdviceSource; resourceEdit?:ResourceEditTarget; evaluationTarget?:EvaluationGenerationTarget; automaticEvaluation?:boolean; id: number; role: "user" | "assistant"; text: string; approval?: ApprovalKind; jobId?:string; jobStatus?:OutcomeJobStatus; outcomeSections?:OutcomeSection[]; artifactTitle?:string; projectId?:string; request?:string; createdProjectId?:string; createdTaskId?:string; createdPlanId?:string; sourceMessageId?:number; suggestedPlanMode?:2|6 };
+type OutcomeJobStatus="waiting"|"running"|"ready"|"blocked"|"failed"|"unknown";
+type PreviewMessage = { cockpitAdvice?:CockpitAdviceSource; resourceEdit?:ResourceEditTarget; evaluationTarget?:EvaluationGenerationTarget; automaticEvaluation?:boolean; id: number; role: "user" | "assistant"; text: string; approval?: ApprovalKind; jobId?:string; submissionId?:string; jobStatus?:OutcomeJobStatus; outcomeSections?:OutcomeSection[]; artifactTitle?:string; projectId?:string; request?:string; createdProjectId?:string; createdTaskId?:string; createdPlanId?:string; sourceMessageId?:number; suggestedPlanMode?:2|6 };
 type SavedChat=Omit<import("./showcase-chat-history").ChatSnapshot,"messages"> & {messages:PreviewMessage[];planningGoal?:string;resourceEdit?:ResourceEditTarget|null};
 const outcomeApi=configuredEvaluationOutcomeApi();
 const chatStorageKey=activeChatKey;
-function readChatState(key:string):SavedChat|null{if(typeof window==="undefined")return null;try{const raw=localStorage.getItem(key);if(!raw)return null;const value=JSON.parse(raw) as import("./showcase-chat-history").ChatSnapshot;if(!value||!Array.isArray(value.messages))return null;return {...value,messages:value.messages.filter((m):m is PreviewMessage=>{if(!m||typeof m!=="object")return false;const item=m as Partial<PreviewMessage>;return typeof item.id==="number"&&(item.role==="user"||item.role==="assistant")&&typeof item.text==="string"}),chatActive:Boolean(value.chatActive)}}catch{return null}}
+function readChatState(key:string,org:string,member:string):SavedChat|null{if(typeof window==="undefined")return null;try{const raw=localStorage.getItem(key);if(!raw)return null;const value=JSON.parse(raw) as import("./showcase-chat-history").ChatSnapshot;if(!value||!Array.isArray(value.messages))return null;return {...value,messages:recoverChatSubmissionMessages(org,member,value.id??"",value.messages,true).filter((m):m is PreviewMessage=>{if(!m||typeof m!=="object")return false;const item=m as Partial<PreviewMessage>;return typeof item.id==="number"&&(item.role==="user"||item.role==="assistant")&&typeof item.text==="string"}),chatActive:Boolean(value.chatActive)}}catch{return null}}
 function chatHashParams(){return new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));}
 function exactDemoPlanMode(input:string):2|6|undefined{
  // Match only published showcase example fixtures, not unrestricted language semantics.
@@ -286,7 +287,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const snapshot=conversationId&&(!q.has("messageId")||messageId!==undefined)&&readChatHistorySnapshot(organizationId,memberId,conversationId,messageId);
     return {snapshot:snapshot||undefined,messageId};
   });
-  const [initialChat]=useState(()=>{const key=chatStorageKey(organizationId,memberId);if(!chatSourceEntry)return readChatState(key);return chatSourceEntry.snapshot as SavedChat|undefined;});
+  const [initialChat]=useState(()=>{const key=chatStorageKey(organizationId,memberId);if(!chatSourceEntry)return readChatState(key,organizationId,memberId);return chatSourceEntry.snapshot as SavedChat|undefined;});
   const [cockpitToken]=useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("cockpitAdvice")||"");
   const [cockpitSource]=useState(()=>cockpitToken?readCockpitAdvice(organizationId,memberId,cockpitToken):null);
   const cockpitFresh=!!cockpitToken&&initialChat?.id!==cockpitToken;
@@ -396,9 +397,19 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const mode = modes[modeIndex];
   const modeGuide=guideFor===null?null:modeGuides[guideFor];
   const jobMessages=messages.filter(message=>message.jobId&&message.jobStatus!=="ready"&&message.jobStatus!=="failed"&&message.jobStatus!=="blocked");
+  const makeChatSnapshot=(rows:PreviewMessage[])=>({id:conversationId,resourceEdit,messages:recoverChatSubmissionMessages(organizationId,memberId,conversationId,rows.slice(-100)),chatActive,projectId:linkedProjectId||undefined,stores:selectedStores,resources:selectedResources,modeIndex,draft,planningGoal,planningSourceMessageId,naturalIntentPlan,projectStoreScope,productHandoffPlan,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday});
+  useEffect(()=>{
+    const changed=(event:Event)=>{
+      const ref=(event as CustomEvent<ChatSubmissionRef>).detail;
+      if(ref?.organizationId!==organizationId||ref.memberId!==memberId||ref.conversationId!==conversationId)return;
+      setMessages(rows=>recoverChatSubmissionMessages(organizationId,memberId,conversationId,rows));
+    };
+    window.addEventListener(chatSubmissionChanged,changed);
+    return()=>window.removeEventListener(chatSubmissionChanged,changed);
+  },[organizationId,memberId,conversationId]);
   useEffect(()=>{try{
     if(chatSourceEntry&&!chatSourceEntry.snapshot&&!messages.length)return;
-    const snapshot={id:conversationId,resourceEdit,messages:messages.slice(-100),chatActive,projectId:linkedProjectId||undefined,stores:selectedStores,resources:selectedResources,modeIndex,draft,planningGoal,planningSourceMessageId,naturalIntentPlan,projectStoreScope,productHandoffPlan,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday};
+    const snapshot=makeChatSnapshot(messages);
     localStorage.setItem(storageKey,JSON.stringify(snapshot));
     const first=messages.find(m=>m.role==="user");
     if(first)recordChatHistory(organizationId,memberId,conversationId,snapshot,first.text.split("\n")[0].slice(0,60),messages.filter(m=>m.role==="user").at(-1)?.text.slice(0,160)||first.text.slice(0,160));
@@ -434,12 +445,14 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   },[pollingKey,conversationId,organizationId,memberId]);
   const requestOutcome=async(index:number,request:string,auto=false)=>{
     const kind:ApprovalKind=resourceEdit?.kind??(index===3?"knowledge":index===4?"skill":"report");
+    if(messages.some(m=>m.request===request&&m.approval===kind&&(m.jobStatus==="waiting"||m.jobStatus==="unknown")&&!m.jobId)){onAction("同一请求接收状态尚未确认，请先核对原任务，不重复提交。");return;}
     const id=allocateMessageId(2)+1;
     const title=kind==="skill"?"技能":kind==="report"?"报告":"知识条目";
     const input:PreviewMessage={id:id-1,role:"user",text:request};
     const placeholder:PreviewMessage={id,role:"assistant",resourceEdit:resourceEdit??undefined,artifactTitle:resourceEdit?.draft.title,evaluationTarget,automaticEvaluation:auto,approval:kind,projectId:linkedProjectId||undefined,request,jobStatus:"waiting",text:"已收到"+title+"生成请求，准备提交生成服务。"};
     const preceding=resourceEdit?messages.filter(m=>m.resourceEdit?.id===resourceEdit.id&&m.jobStatus==="ready"&&m.outcomeSections?.length).at(-1):undefined;
     const baseDraft=preceding?.outcomeSections?decodeResourceSections(kind,preceding.artifactTitle||resourceEdit!.draft.title,preceding.outcomeSections):resourceEdit?.draft;
+    const pendingRows=[...messages.map(m=>resourceEdit&&m.resourceEdit?.id===resourceEdit.id?{...m,approval:undefined}:m),input,placeholder];
     setMessages(current=>[...current.map(m=>resourceEdit&&m.resourceEdit?.id===resourceEdit.id?{...m,approval:undefined}:m),input,placeholder]);
     setChatActive(true);setDraft("");
     if(resourceEdit&&!outcomeApi){
@@ -453,15 +466,39 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
          : "本次预览生成失败，可以修改描述后重新试一次。"}:m));
       return;
     }
+    const submissionId=crypto.randomUUID();
+    const ref:ChatSubmissionRef={organizationId,memberId,conversationId,messageId:id,submissionId};
+    const pending={...placeholder,submissionId};
+    const tracked=pendingRows.map(m=>m.id===id?pending:m);
+    try{
+      prepareChatSubmission(ref);
+      const snapshot={...makeChatSnapshot(tracked),chatActive:true,draft:""};
+      const first=tracked.find(m=>m.role==="user");
+      recordChatHistory(organizationId,memberId,conversationId,snapshot,first?.text.split("\n")[0].slice(0,60)||request.slice(0,60),request.slice(0,160));
+      const saved=readChatHistorySnapshot(organizationId,memberId,conversationId);
+      if(!saved?.messages.some(m=>Boolean(m&&typeof m==="object"&&"submissionId" in m&&m.submissionId===submissionId)))throw Error("原会话请求无法保存");
+      localStorage.setItem(storageKey,JSON.stringify(snapshot));
+    }catch{
+      setMessages(rows=>rows.map(m=>m.id===id?{...m,jobStatus:"blocked",text:"无法保存原会话请求，本次未提交生成服务。"}:m));
+      return;
+    }
+    setMessages(rows=>rows.map(m=>m.id===id?pending:m));
+    let result:{state:"accepted";jobId:string}|{state:"unknown"}={state:"unknown"};
     try{
       const response=await fetch(outcomeApi,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,prompt:resourceEdit?"修订原"+resourceEditLabel(kind)+" V"+resourceEdit.version+"，保留未要求修改的字段、来源和事实。返回完整章节，不另建资源。\n原始内容：\n"+encodeResourceDefinition(resourceEdit.original)+"\n当前草稿：\n"+encodeResourceDefinition(baseDraft!)+"\n修改要求：\n"+request:request,organizationId,memberId,stores:selectedStores,resources:selectedResourceNames})});
-      if(!response.ok)throw new Error("HTTP "+response.status);
+      if(!response.ok)throw Error("HTTP "+response.status);
       const data=await response.json() as {jobId?:string};
-      if(!data.jobId)throw new Error("未返回任务编号");
-      setMessages(current=>current.map(m=>m.id===id?{...m,jobId:data.jobId,jobStatus:"running",text:"服务端已接收生成任务。可关闭弹窗或切换页面，完成后在此查看具体内容。"}:m));
-    }catch(error){
-      setMessages(current=>current.map(m=>m.id===id?{...m,jobStatus:"failed",text:"未能启动后台生成："+String(error instanceof Error?error.message:error)+"。请检查生成服务。"}:m));
+      if(typeof data.jobId!=="string"||!data.jobId.trim())throw Error("未返回任务编号");
+      result={state:"accepted",jobId:data.jobId};
+    }catch{/* Without a server receipt, acceptance is UNKNOWN. Never resend automatically. */}
+    try{
+      settleChatSubmission(ref,result);
+    }catch{
+      // A remote job may exist. Do not retry POST or claim the receipt was saved.
+      setMessages(rows=>rows.map(m=>m.id===id&&m.submissionId===submissionId?{...m,jobStatus:"unknown",text:result.state==="accepted"?"服务端已返回任务编号 "+result.jobId+"，但本地回执保存失败；请先核对该任务，不重复提交。":unknownSubmissionText}:m));
+      return;
     }
+    setMessages(rows=>rows.map(m=>m.id===id&&m.submissionId===submissionId?result.state==="accepted"?{...m,jobId:result.jobId,jobStatus:"running",text:acceptedSubmissionText}:{...m,jobStatus:"unknown",text:unknownSubmissionText}:m));
   };
 
   useEffect(() => {
