@@ -35,3 +35,22 @@ export function readShowcaseAgentTemplates(organizationId:string,memberId:string
   return Array.isArray(value)?value.filter((x):x is {id:string;name:string}=>Boolean(x&&typeof x==="object"&&"id"in x&&typeof x.id==="string"&&"name"in x&&typeof x.name==="string")):[];
  }catch{return []}
 }
+
+export type ShowcaseAgentModelPreference = "official" | "custom";
+// Use the same member scope as personal agent templates. The old shared key
+// has no owner, so never attribute it to a different identity or delete it.
+const modelPreferenceKey=(organizationId:string,memberId:string,agent:string)=>
+ "shuomi:demo-agent-model-v2:"+JSON.stringify([organizationId,memberId,showcaseAgentId(agent)]);
+export function readShowcaseAgentModelPreference(organizationId:string,memberId:string,agent:string):ShowcaseAgentModelPreference{
+ if(typeof window==="undefined")return "official";
+ try{
+  return window.sessionStorage.getItem(modelPreferenceKey(organizationId,memberId,agent))==="custom"?"custom":"official";
+ }catch{return "official"}
+}
+export function saveShowcaseAgentModelPreference(organizationId:string,memberId:string,agent:string,model:ShowcaseAgentModelPreference):boolean{
+ if(typeof window==="undefined")return false;
+ try{
+  window.sessionStorage.setItem(modelPreferenceKey(organizationId,memberId,agent),model);
+  return true;
+ }catch{return false}
+}
