@@ -1,10 +1,11 @@
 import type {ShowcaseUploadTask} from "./showcase-upload-tasks";
+import {upgradeLegacyListingTask} from "./listing-legacy-upgrade";
 
 /** Candidate repository, not yet wired to the synchronous showcase ledger.
  * No dual writes or deletion of original browser data during migration.
  */
 export type ListingScope={organizationId:string;memberId:string};
-export type ListingRecord={key:[string,string,string];version:number;task:ShowcaseUploadTask};
+export type ListingRecord={key:[string,string,string];version:number;task:ShowcaseUploadTask;legacySource?:ShowcaseUploadTask};
 export type ListingConflict={key:[string,string,string];candidates:ShowcaseUploadTask[];resolution?:{selectedIndex:number;recordVersion:1;resolvedAt:string}};
 export type ListingChange={task:ShowcaseUploadTask;expectedVersion:number|null};
 const dbName="shuomi-listing-transaction-v1";
@@ -94,6 +95,11 @@ function canonical(value:unknown):string{
  if(value&&typeof value==="object")return "{"+Object.keys(value).sort().filter(key=>(value as Record<string,unknown>)[key]!==undefined).map(key=>JSON.stringify(key)+":"+canonical((value as Record<string,unknown>)[key])).join(",")+"}";
  return JSON.stringify(value)??"null";
 }
+/** Keep the raw historical evidence if normalization changes the record. */
+function migratedRecord(key:ListingRecord["key"],original:ShowcaseUploadTask):ListingRecord{
+ const task=upgradeLegacyListingTask(original);
+ return {key,version:1,task,...(canonical(task)!==canonical(original)?{legacySource:original}:{})};
+}
 /** Import only explicitly provided complete legacy snapshots. Invalid records
  * abort import; divergent IDs are preserved in a separate conflict store.
  * This is a one-time, offline cutover primitive; callers must stop legacy writers
@@ -114,7 +120,7 @@ export async function importLegacyListingRecords(db:IDBDatabase,scope:ListingSco
   for(const [id,candidates] of grouped){
    const key=taskKey(scope,id);
    if(await request(records.get(key))||await request(conflicts.get(key)))throw Error("账本存在未完成迁移的记录");
-   if(candidates.length===1)await request(records.add({key,version:1,task:candidates[0]} satisfies ListingRecord));
+   if(candidates.length===1)await request(records.add(migratedRecord(key,candidates[0])));
    else await request(conflicts.add({key,candidates} satisfies ListingConflict));
   }
   await request(migrations.add({key:scopeKey(scope),completed:true}));
@@ -156,7 +162,7 @@ export async function commitListingChanges(db:IDBDatabase,scope:ListingScope,cha
    if((prior?.version??null)!==change.expectedVersion)throw Error("刊登任务版本冲突，请重新读取");
    const version=(prior?.version??0)+1;
    if(!Number.isSafeInteger(version))throw Error("任务版本超出安全范围");
-   next.push({key,version,task:change.task});
+   next.push({key,version,task:change.task,...(prior?.legacySource?{legacySource:prior.legacySource}:{})});
   }
   for(const row of next)await request(records.put(row));
   return next;
@@ -187,7 +193,7 @@ export async function resolveListingConflict(
   const task=current.candidates[selectedIndex];
   assertTask({organizationId:key[0],memberId:key[1]},task);
   if(task.id!==key[2])throw Error("历史冲突任务身份不一致");
-  const record:ListingRecord={key,version:1,task};
+  const record=migratedRecord(key,task);
   await request(records.add(record));
   await request(conflicts.put({...current,resolution:{selectedIndex,recordVersion:1,resolvedAt}} satisfies ListingConflict));
   return record;
