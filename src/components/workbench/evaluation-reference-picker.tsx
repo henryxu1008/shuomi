@@ -1,5 +1,5 @@
-import type {ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 "use client";
+import type {ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {ChatReferencePicker} from "./chat-reference-picker";
 import {readChatResourceCatalog,chatResourceToken,type ChatResource} from "./chat-resource-catalog";
 import {readDemoStoreBindings,demoStoreServiceActive,type DemoStoreBinding} from "./store-binding-demo";
