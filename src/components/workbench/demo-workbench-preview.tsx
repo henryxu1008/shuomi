@@ -146,7 +146,7 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
   const {purchases:resourcePurchases,totals:resourceTotals,usage:metered,gross:resourceGross}=useDemoPurchases(organizationId);
   const organizationAdmin=memberId==="admin"||getDemoMembership({organizationId,memberId})?.role==="管理员";
   const bindingSummary=useDemoStoreBindings(organizationId,memberId,organizationAdmin);
-  useAdminOperationsProjection(organizationId,memberId,pathname,href=>router.push(href));
+  useAdminOperationsProjection(organizationId,memberId,pathname,href=>router.push(href),observedTasks);
   useAdminCommercialProjection(organizationId,memberId,JSON.stringify([pathname,accountSuite.storeAllocations,accountSuite.pointAllocations,accountSuite.dataAllocations,accountSuite.allocations,bindingSummary.all.map(s=>[s.id,s.serviceExpiresAt,s.servicePeriods,s.serviceEvents,s.archived])]));
   const scopedBoundCount=organizationAdmin?bindingSummary.organizationCount:bindingSummary.visibleCount;
   const scopedBindingLabel=organizationAdmin?"本组织":"本人";
