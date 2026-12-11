@@ -382,7 +382,13 @@ export type VariantBundleImportResult={imported:number;skipped:number;tasks:numb
 /** One ZIP binds 36 images into the existing two Amazon showcase tasks, never creating a real platform upload. */
 export async function importAmazonVariantBundle(organizationId:string,memberId:string,file:File,edit?:ListingPhotoBatchEdit):Promise<VariantBundleImportResult>{
  const observed=edit?structuredClone([...edit.observed]):undefined;
+ // Repository mode uses the editor's captured versions; legacy mode must
+ // not capture its mutable whole-ledger snapshot until ZIP extraction ends.
+ const contents=await readZip(file);
  const tasks=observed?observed.map(row=>row.task):readShowcaseUploadTasks(organizationId,memberId);
+ const legacyKey="shuomi:listing-upload-tasks-v1:"+organizationId+":"+memberId;
+ const legacySnapshot=()=>JSON.stringify([sessionStorage.getItem(legacyKey),localStorage.getItem(legacyKey)]);
+ const before=edit?undefined:legacySnapshot();
  const identified=mappings.map(m=>{
   const matches=tasks.filter(t=>t.productIds.includes(m.product));
   if(edit&&matches.length!==1)throw Error("演示图片包对应多个或缺少原任务，请先核对");
@@ -391,7 +397,6 @@ export async function importAmazonVariantBundle(organizationId:string,memberId:s
   return {...m,task};
  });
  if(identified[0].task.id===identified[1].task.id)throw Error("两个商品必须对应独立刊登任务");
- const contents=await readZip(file);
  const sourceManifest=contents.get("manifest.json");
  if(!sourceManifest)throw new Error("图片包没有 manifest.json，无法核实素材来源");
  let parsed:{count?:number;images?:Array<{path:string;method:string}>};
@@ -415,8 +420,8 @@ export async function importAmazonVariantBundle(organizationId:string,memberId:s
     const old=optimizedImages.find(p=>p.role===role);
     // Do not replace previously verified or manually approved work.
     if(old&&old.source!=="demo-import"){skipped++;continue;}
-    const digest=edit?Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(content)))).map(x=>x.toString(16).padStart(2,"0")).join(""):"";
-    const key=[organizationId,memberId,item.task.id,group.id,String(i)].join("|")+(edit?"|demo-"+digest:"");
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(content)))).map(x=>x.toString(16).padStart(2,"0")).join("");
+    const key=[organizationId,memberId,item.task.id,group.id,String(i)].join("|")+"|demo-"+digest;
     blobs.push({key,blob:new Blob([content as BlobPart],{type:"image/jpeg"})});
     const image:ListingVariantImage={role,url:scheme+key,version:group.version,source:"demo-import",provenance:methods.get(filePath)};
     const existing=optimizedImages.findIndex(x=>x.role===role);
@@ -432,7 +437,12 @@ export async function importAmazonVariantBundle(organizationId:string,memberId:s
  if(edit&&observed){
   if(imported)await edit.commit(identified.map(({task})=>({task:next.get(task.id)!,expectedVersion:observed.find(row=>row.task.id===task.id)!.version})));
  }else{
-  persistShowcaseUploadTaskRecords(organizationId,memberId,tasks.map(t=>next.get(t.id)??t));
+  // No await between the final comparison and legacy persistence. A change
+  // in either raw snapshot during hashing or blob storage invalidates this import.
+  // Full-hash photo keys also prevent a rejected import replacing referenced bytes.
+  if(legacySnapshot()!==before||JSON.stringify(readShowcaseUploadTasks(organizationId,memberId))!==JSON.stringify(tasks)||legacySnapshot()!==before)
+   throw Error("图片导入期间刊登账本已变化，请重新打开任务后重试");
+  if(imported)persistShowcaseUploadTaskRecords(organizationId,memberId,tasks.map(t=>next.get(t.id)??t));
   window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId,memberId}}));
  }
  return {imported,skipped,tasks:2,colors:6};
