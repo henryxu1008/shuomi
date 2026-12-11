@@ -32,6 +32,12 @@ export function projectEvaluationIssues(project:PreviewProject,tasks:readonly Ev
  for(const link of links.filter(link=>link.status!=="演示可引用"&&(!project.started||link.kind==="store")))
   issues.push({key:"link:"+link.kind+":"+link.id,kind:link.kind==="store"?"store":"resource",title:link.label,detail:"项目引用尚未完成配置，请在原项目中核对。"});
  if(!project.started){
+  // Use the same stage-level store binding semantics as project execution.
+  // A store linked to another stage must not make this stage evaluable.
+  for(const [index,stage] of (project.stages??[]).entries()){
+   if(stage.storeScope==="required"&&storeIds.length&&!storeIds.some(id=>!stage.resourceIds||stage.resourceIds.includes(id)))
+    issues.push({key:"store:stage:"+index,kind:"store",title:stage.title+" · 尚未关联目标店铺",detail:"本步骤需要店铺，请在原项目中为该步骤关联有权限的店铺。"});
+  }
   if(!project.stages?.length||project.stages.some(stage=>!stage.title.trim()||!stage.detail.trim()))
    issues.push({key:"plan:required",kind:"source",title:"项目计划尚未完整",detail:"请补齐任务名称与执行要求。"});
   issues.push(...taskEvaluationIssues({id:project.id,name:project.name,state:"pending",storeIds,resourceRefs:linked.map(link=>({id:link.id,kind:link.kind})),evaluationNeeds:project.evaluationNeeds,evaluationRequired:Boolean(project.evaluationRequired||project.evaluationCheckedAt)},resources,stores,sources,now));

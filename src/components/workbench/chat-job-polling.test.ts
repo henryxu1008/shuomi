@@ -51,3 +51,21 @@ describe("Chat serial polling",()=>{
   }finally{stop()}
  });
 });
+
+it("releases the request deadline immediately on conversation cleanup even if the transport ignores abort",async()=>{
+ vi.useFakeTimers();
+ let finish!:(result:ChatJobResponse)=>void;
+ const read=vi.fn(()=>new Promise<ChatJobResponse>(resolve=>{finish=resolve}));
+ const onResult=vi.fn(),onUnavailable=vi.fn();
+ try{
+  const stop=startChatJobPolling([job],{read,onResult,onUnavailable,requestTimeoutMs:30000});
+  expect(vi.getTimerCount()).toBe(1);
+  stop();
+  expect(vi.getTimerCount()).toBe(0);
+  finish({status:"completed"});
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(onResult).not.toHaveBeenCalled();
+  expect(onUnavailable).not.toHaveBeenCalled();
+  expect(read).toHaveBeenCalledTimes(1);
+ }finally{vi.useRealTimers()}
+});

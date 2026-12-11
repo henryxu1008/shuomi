@@ -141,8 +141,8 @@ test("listing remains a second-level sidebar link and stages switch via page but
     const tab=tabs.getByRole("button",{name:label,exact:true});
     await expect(tab).toBeVisible();
     await tab.click();
-    // Approved behavior: keep the top navigation fixed and switch content in place.
-    await expect(page).toHaveURL(/#\/workbench\/listing\/waiting(?:[?]|$)/);
+    // The navigation remains fixed while the selected stage has its own URL.
+    await expect(page).toHaveURL(new RegExp("#/workbench/listing/"+route+"(?:\\?.*)?$"));
     await expect(tab).toHaveAttribute("aria-current","page");
     await expect(route==="uploaded"?page.locator("[data-showcase-uploaded]"):page.locator('[data-listing-stage="'+route+'"]')).toBeVisible();
     await expect(nav.getByRole("link",{name:label,exact:true})).toHaveCount(0);
@@ -180,7 +180,7 @@ test("listing management overview follows Figma entry and conditional flow", asy
   ["查看已上传","已上传","uploaded"],
  ] as const){
   await overview.getByRole("button",{name:button}).click();
-  await expect(page).toHaveURL(/#\/workbench\/listing(?:[?]|$)/);
+  await expect(page).toHaveURL(new RegExp("#/workbench/listing/"+expected+"(?:\\?.*)?$"));
   await expect(topTabs.getByRole("button",{name:tab,exact:true})).toHaveAttribute("aria-current","page");
   await expect(expected==="uploaded"?page.locator("[data-showcase-uploaded]"):page.locator('[data-listing-stage="'+expected+'"]')).toBeVisible();
   await topTabs.getByRole("button",{name:"刊登总览",exact:true}).click();
@@ -214,7 +214,7 @@ test("listing four-stage Figma flow has distinct functional screens",async({page
  }
  const stageTabs=page.getByRole("navigation",{name:"刊登管理分类"});
  await stageTabs.getByRole("button",{name:"待审核",exact:true}).click();
- await expect(page).toHaveURL(/#\/workbench\/listing\/missing(?:[?]|$)/);
+ await expect(page).toHaveURL(/#\/workbench\/listing\/review(?:\?.*)?$/);
  await expect(stageTabs.getByRole("button",{name:"待审核",exact:true})).toHaveAttribute("aria-current","page");
  const review=page.locator('[data-listing-stage="review"]');
  await expect(review.getByRole("heading",{name:"为什么需要人工审核 AI 建议？"})).toBeVisible();
