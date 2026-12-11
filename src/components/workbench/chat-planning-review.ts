@@ -30,7 +30,7 @@ export function reviewChatScheduledPlan({schedulePlannedSteps,scheduleTime,sched
     const steps=schedulePlannedSteps.map(step=>step.trim());
     if(steps.some(step=>!step||step==="新执行步骤"))issues.push("有执行步骤尚未填写");
     if(new Set(steps.filter(Boolean)).size<steps.filter(Boolean).length)issues.push("存在重复执行步骤");
-    if(!/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(scheduleTime))issues.push("执行时间无效");
+    if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(scheduleTime))issues.push("执行时间无效");
     if(scheduleFrequency==="weekly"&&(!Number.isInteger(Number(scheduleWeekday))||Number(scheduleWeekday)<0||Number(scheduleWeekday)>6))issues.push("每周执行日期无效");
     if(scheduleFrequency==="monthly"&&(!Number.isInteger(Number(scheduleMonthday))||Number(scheduleMonthday)<1||Number(scheduleMonthday)>28))issues.push("每月执行日期无效");
     const unresolved=matchedTaskNeeds.filter(row=>!row.matched&&!row.storeReady);
