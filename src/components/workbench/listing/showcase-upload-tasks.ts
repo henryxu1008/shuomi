@@ -453,12 +453,17 @@ export function simulateApprovedKindleListing(org:string,member:string,storeId:s
 
 /** Explicit local submit for the approved, isolated v13 project demo. No platform ID,
  * external receipt or real upload; the saved ledger owns completion. */
-export function submitWorkBenchDemoListing(org:string,member:string,taskId:string):ShowcaseUploadTask{
- if(org!=="SM-ENT-000001"||member!=="admin"||!taskId.startsWith("WB13-LIST-"))throw Error("仅支持已批准的管理员项目演示记录");
- const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
- if(!task||task.status!=="待平台提交"||!task.demoProduct?.reviewedAt||task.missingCount||task.demoProduct.missingFields.length||task.textEdits?.categoryRulePending||task.textEdits?.variantStructurePending)throw Error("商品资料或审核条件尚未通过");
+export function transitionWorkBenchDemoSubmission(org:string,member:string,task:ShowcaseUploadTask|undefined):ShowcaseUploadTask{
+ if(org!=="SM-ENT-000001"||member!=="admin"||!task?.id.startsWith("WB13-LIST-"))throw Error("仅支持已批准的管理员项目演示记录");
+ if(!task||task.organizationId!==org||task.memberId!==member||task.status!=="待平台提交"||!task.demoProduct?.reviewedAt||task.missingCount||task.demoProduct.missingFields.length||task.textEdits?.categoryRulePending||task.textEdits?.variantStructurePending)throw Error("商品资料或审核条件尚未通过");
  const now=new Date().toISOString();
  const next:ShowcaseUploadTask={...task,status:"模拟已提交",demoSubmission:{reviewedAt:task.demoProduct.reviewedAt,submittedAt:now,platform:"SHEIN",site:task.region,storeId:task.storeId,storeName:task.storeName,result:"模拟提交成功",externalReceiptId:null,listingStatus:"未上架",simulatedReceiptId:"SIM-RECEIPT-"+task.id}};
+ return next;
+}
+
+export function submitWorkBenchDemoListing(org:string,member:string,taskId:string):ShowcaseUploadTask{
+ const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+ const next=transitionWorkBenchDemoSubmission(org,member,task);
  persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===taskId?next:t));
  window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
