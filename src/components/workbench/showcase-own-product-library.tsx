@@ -1,4 +1,6 @@
 "use client";
+import {ListingRepositoryReadBoundary} from "./listing/listing-repository-boundary";
+import {showcaseUploadTasksEvent,type ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {Fragment,useEffect,useMemo,useState,type MouseEvent} from "react";
 import {readOwnProductBatches,readOwnProducts,recoverOwnProductShowcaseFixtures,createOwnProductBatch,renameOwnProductBatch,moveOwnProducts,ownProductUpdated,type OwnProductRecord} from "./showcase-own-product-data";
 import {readReusableOptimizedDatasets,optimizedDatasetsChanged} from "./showcase-optimized-datasets";
@@ -22,7 +24,10 @@ const downloadBatch=(name:string,records:OwnProductRecord[])=>{
  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 
-export function ShowcaseOwnProductLibrary({organizationId,memberId}:{organizationId:string;memberId:string}){
+export function ShowcaseOwnProductLibrary(props:{organizationId:string;memberId:string}){
+ return <ListingRepositoryReadBoundary {...props}>{observedTasks=><ShowcaseOwnProductLibraryContent key={JSON.stringify([props.organizationId,props.memberId])} {...props} observedTasks={observedTasks}/>}</ListingRepositoryReadBoundary>;
+}
+function ShowcaseOwnProductLibraryContent({organizationId,memberId,observedTasks}:{organizationId:string;memberId:string;observedTasks?:readonly ShowcaseUploadTask[]}){
  const [revision,setRevision]=useState(0),[versionRevision,setVersionRevision]=useState(0);
  const [query,setQuery]=useState(""),[search,setSearch]=useState(""),[status,setStatus]=useState("全部状态"),[appliedStatus,setAppliedStatus]=useState("全部状态");
  const [archivedIds,setArchivedIds]=useState<string[]>(()=>readArchived(organizationId,memberId));
@@ -51,7 +56,7 @@ export function ShowcaseOwnProductLibrary({organizationId,memberId}:{organizatio
  useEffect(()=>{
   const refresh=(e:Event)=>{const d=(e as CustomEvent<{organizationId:string;memberId:string}>).detail;if(d?.organizationId===organizationId&&d.memberId===memberId)setRevision(v=>v+1)};
   const refreshVersions=(e:Event)=>{const d=(e as CustomEvent<{organizationId:string;memberId:string}>).detail;if(d?.organizationId===organizationId&&d.memberId===memberId)setVersionRevision(v=>v+1)};
-  window.addEventListener(ownProductUpdated,refresh);window.addEventListener(optimizedDatasetsChanged,refreshVersions);
+  window.addEventListener(ownProductUpdated,refresh);window.addEventListener(optimizedDatasetsChanged,refreshVersions);window.addEventListener(showcaseUploadTasksEvent,refreshVersions);
   setArchivedIds(readArchived(organizationId,memberId));setPage(1);setChecked([]);setSelectedBatch(null);
   return()=>{window.removeEventListener(ownProductUpdated,refresh);window.removeEventListener(optimizedDatasetsChanged,refreshVersions)};
  },[organizationId,memberId]);
@@ -64,7 +69,7 @@ export function ShowcaseOwnProductLibrary({organizationId,memberId}:{organizatio
  },[menu]);
  const batches=useMemo(()=>readOwnProductBatches(organizationId,memberId),[organizationId,memberId,revision]);
  const allProducts=useMemo(()=>readOwnProducts(organizationId,memberId),[organizationId,memberId,revision]);
- const versions=useMemo(()=>readReusableOptimizedDatasets(organizationId,memberId),[organizationId,memberId,versionRevision]);
+ const versions=useMemo(()=>readReusableOptimizedDatasets(organizationId,memberId,observedTasks),[organizationId,memberId,versionRevision,observedTasks]);
  const archivedVersions=useMemo(()=>new Set(readArchivedOptimizedVersions(organizationId,memberId)),[organizationId,memberId,versionRevision]);
  const archived=new Set(archivedIds);
  const counts=(id:string)=>{const rows=allProducts.filter(p=>p.batchId===id);return {ready:rows.filter(p=>p.status==="已入库").length,pending:rows.filter(p=>p.status==="入库待完善").length,review:rows.filter(p=>p.status==="待审核").length,total:rows.length}};
