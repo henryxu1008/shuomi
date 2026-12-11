@@ -1,5 +1,6 @@
 "use client";
 import css from "./showcase-listing-stage-header.module.css";
+import {useListingMigrationAction} from "./listing-cutover-entry";
 
 export type ShowcaseListingStageKey="waiting"|"missing"|"review"|"uploaded";
 const stageEntries=[
@@ -10,10 +11,11 @@ const stageEntries=[
 ] as const;
 export function ShowcaseListingStageHeader({stage}:{stage:ShowcaseListingStageKey}){
  const current=stageEntries.find(item=>item.key===stage)!;
+ const migrate=useListingMigrationAction();
  return <>
   <header className={css.heading}>
    <small>店铺中心 / 刊登管理 / {current.label}</small>
-   <h1>{current.label}</h1>
+   <div className={css.titleRow}><h1>{current.label}</h1>{migrate&&<button type="button" className={css.migrationAction} onClick={migrate} title="新版账本支持跨标签页同步和历史冲突核对">切换新版刊登账本</button>}</div>
    <p>{current.description}</p>
   </header>
 
