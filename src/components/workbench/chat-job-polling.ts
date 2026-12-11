@@ -15,6 +15,7 @@ export function startChatJobPolling(
  let stopped=false;
  let next:ReturnType<typeof setTimeout>|undefined;
  let active:AbortController|undefined;
+ let activeTimeout:ReturnType<typeof setTimeout>|undefined;
  const pending=new Map(jobs.map(job=>[JSON.stringify([job.messageId,job.jobId]),job]));
  const cycle=async()=>{
   for(const [key,job] of pending){
@@ -22,6 +23,7 @@ export function startChatJobPolling(
    const controller=new AbortController();
    active=controller;
    const timeout=setTimeout(()=>controller.abort(),options.requestTimeoutMs??30000);
+   activeTimeout=timeout;
    try{
     const result=await options.read(job,controller.signal);
     if(stopped)return;
@@ -29,7 +31,7 @@ export function startChatJobPolling(
     options.onResult(job,result);
     if(result.status==="completed"||result.status==="failed")pending.delete(key);
    }catch{if(!stopped)options.onUnavailable(job);}
-   finally{clearTimeout(timeout);if(active===controller)active=undefined;}
+   finally{clearTimeout(timeout);if(active===controller){active=undefined;activeTimeout=undefined;}}
   }
   if(!stopped&&pending.size)next=setTimeout(()=>{void cycle()},options.intervalMs??10000);
  };
@@ -37,6 +39,7 @@ export function startChatJobPolling(
  return ()=>{
   stopped=true;
   if(next!==undefined)clearTimeout(next);
+  if(activeTimeout!==undefined)clearTimeout(activeTimeout);
   active?.abort();
  };
 }

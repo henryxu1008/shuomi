@@ -54,3 +54,25 @@ test("Pages section tabs update the shell route and preserve browser history",as
  await expect(page.locator('main[data-route="/workbench/listing/missing"]')).toBeVisible();
  await expect(tabs.getByRole("button",{name:"待补全",exact:true})).toHaveAttribute("aria-current","page");
 });
+
+test("mobile listing tabs and shell navigation follow the same route through history",async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(base+"/workbench/listing/waiting");
+ const tabs=page.getByRole("navigation",{name:"刊登管理分类"});
+ await expect(tabs.getByRole("button",{name:"待上传",exact:true})).toHaveAttribute("aria-current","page");
+ await tabs.getByRole("button",{name:"待补全",exact:true}).click();
+ await expect(page).toHaveURL(/#\/workbench\/listing\/missing$/);
+ await expect(page.locator('main[data-route="/workbench/listing/missing"]')).toBeVisible();
+ await page.goBack();
+ await expect(tabs.getByRole("button",{name:"待上传",exact:true})).toHaveAttribute("aria-current","page");
+ await page.goForward();
+ await page.reload();
+ await expect(tabs.getByRole("button",{name:"待补全",exact:true})).toHaveAttribute("aria-current","page");
+ await page.getByRole("button",{name:"打开侧边栏"}).click();
+ const nav=page.getByRole("navigation",{name:"工作台导航"});
+ await nav.getByRole("button",{name:"展开AI工作台"}).click();
+ await nav.getByRole("link",{name:"任务中心",exact:true}).click();
+ await expect(page).toHaveURL(/#\/workbench\/ai\/tasks$/);
+ await expect(page.locator("main[data-route='/workbench/ai/tasks']")).toBeVisible();
+ await expect(page.locator(".showcase-sidebar")).not.toHaveAttribute("data-mobile-open","true");
+});
