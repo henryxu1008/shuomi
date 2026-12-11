@@ -1,9 +1,10 @@
 "use client";
 import type {ReactNode} from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {useListingRepositoryBoundary,type ListingPageRepository} from "./listing/listing-repository-boundary";
 import styles from "./showcase-uploaded-preview.module.css";
 import {ShowcaseListingStageHeader} from "./listing/showcase-listing-stage-header";
-import {showcaseUploadBatchPreferenceKey,showcaseUploadTasksEvent,simulateApprovedKindleListing,readShowcaseUploadTasks} from "./listing/showcase-upload-tasks";
+import {showcaseUploadBatchPreferenceKey,showcaseUploadTasksEvent,simulateApprovedKindleListing,readShowcaseUploadTasks,type ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {selectedCatalogFixtures} from "./showcase-selected-catalog-fixtures";
 import {readReusableOptimizedDatasets,optimizedDatasetsChanged} from "./showcase-optimized-datasets";
 import {ShowcaseBatchVersionPicker,type PickBatch,type PickSource} from "./listing/showcase-batch-version-picker";
@@ -22,20 +23,40 @@ function ProductThumb({src,name}:{src?:string;name:string}){
  return <img className={styles.productThumb} src={src} alt={name+"商品图"} loading="lazy"/>;
 }
 
-export function ShowcaseUploadedPreview({organizationId,memberId,tabNavigation}:{organizationId:string;memberId:string;tabNavigation?:ReactNode}){
+type UploadedProps={organizationId:string;memberId:string;tabNavigation?:ReactNode};
+export function ShowcaseUploadedPreview(props:UploadedProps){
+ const boundary=useListingRepositoryBoundary();
+ const key=JSON.stringify([props.organizationId,props.memberId]);
+ if(!boundary)return <UploadedContent key={key} {...props}/>;
+ if(boundary.status==="loading")return <p role="status">正在读取刊登账本…</p>;
+ if(boundary.status==="error")return <p role="alert">{boundary.message}</p>;
+ const scope=boundary.session.getScope();
+ if(scope.organizationId!==props.organizationId||scope.memberId!==props.memberId)return <p role="alert">刊登账本身份不一致。</p>;
+ return <RepositoryUploaded key={key} {...props} session={boundary.session}/>;
+}
+function RepositoryUploaded({session,...props}:UploadedProps&{session:ListingPageRepository}){
+ const state=useSyncExternalStore(session.subscribe,session.getSnapshot,session.getSnapshot);
+ const tasks=useMemo(()=>state.status==="ready"?state.data.records.map(row=>row.task):[],[state]);
+ if(state.status==="loading")return <p role="status">正在读取刊登账本…</p>;
+ if(state.status==="unmigrated")return <p role="alert">刊登账本尚未迁移，不能读取已上传记录。</p>;
+ if(state.status==="error")return <p role="alert">{state.message}</p>;
+ return <>{state.data.conflicts.some(row=>!row.resolution)?<p role="alert">存在待处理的历史刊登冲突，冲突记录不参与已上传统计。</p>:null}<UploadedContent {...props} observedTasks={tasks}/></>;
+}
+function UploadedContent({organizationId,memberId,tabNavigation,observedTasks}:UploadedProps&{observedTasks?:readonly ShowcaseUploadTask[]}){
  const readPreferredBatch=()=>typeof window==="undefined"?"":sessionStorage.getItem(showcaseUploadBatchPreferenceKey(organizationId,memberId))||"";
  const [batch,setBatch]=useState(readPreferredBatch),[appliedBatch,setAppliedBatch]=useState(readPreferredBatch);
  const [batchDialog,setBatchDialog]=useState(false),[pickSource,setPickSource]=useState<PickSource>("采集批次");
  const [query,setQuery]=useState(""),[appliedQuery,setAppliedQuery]=useState("");
  const [revision,setRevision]=useState(0),[page,setPage]=useState(1),[selected,setSelected]=useState<Item|null>(null);
  useEffect(()=>{const refresh=(event:Event)=>{const d=(event as CustomEvent<{organizationId:string;memberId:string}>).detail;if(d?.organizationId===organizationId&&d.memberId===memberId)setRevision(v=>v+1)};window.addEventListener(optimizedDatasetsChanged,refresh);window.addEventListener(showcaseUploadTasksEvent,refresh);return()=>{window.removeEventListener(optimizedDatasetsChanged,refresh);window.removeEventListener(showcaseUploadTasksEvent,refresh)}},[organizationId,memberId]);
- useEffect(()=>{simulateApprovedKindleListing(organizationId,memberId,"SIM-ADMIN-01")},[organizationId,memberId]);
- const allDatasets=useMemo(()=>readReusableOptimizedDatasets(organizationId,memberId),[organizationId,memberId,revision]);
+ const repositoryMode=observedTasks!==undefined;
+ useEffect(()=>{if(!repositoryMode)simulateApprovedKindleListing(organizationId,memberId,"SIM-ADMIN-01")},[organizationId,memberId,repositoryMode]);
+ const allDatasets=useMemo(()=>readReusableOptimizedDatasets(organizationId,memberId,observedTasks),[organizationId,memberId,revision,observedTasks]);
  const datasets=allDatasets.filter(d=>!d.demo);
  // Keep verified platform receipts separate from browser-only demo acceptances.
  const batches=datasets.map(d=>({key:JSON.stringify([d.sourceKind,d.sourceBatchId,d.id]),label:d.sourceBatchName+" · V"+d.version+" · "+d.platform+" "+d.site,name:d.sourceBatchName,source:d.sourceKind,version:d.id}));
  const demoBatches=allDatasets.filter(d=>d.demo).map(d=>({key:JSON.stringify([d.sourceKind,d.sourceBatchId,d.id]),label:d.sourceBatchName+" · V"+(d.version+1)+" · 演示",name:d.sourceBatchName,source:d.sourceKind,version:d.id}));
- const directTasks=useMemo(()=>readShowcaseUploadTasks(organizationId,memberId).filter(t=>t.id.startsWith("SIM-LIST-APPAREL-")&&t.status==="模拟已提交"&&!t.agentId&&t.demoSubmission),[organizationId,memberId,revision]);
+ const directTasks=useMemo(()=>(observedTasks??readShowcaseUploadTasks(organizationId,memberId)).filter(t=>t.id.startsWith("SIM-LIST-APPAREL-")&&t.status==="模拟已提交"&&!t.agentId&&t.demoSubmission),[organizationId,memberId,revision,observedTasks]);
  const directBatches=Array.from(new Map(directTasks.map(t=>[t.batchId,{key:JSON.stringify([t.source,t.batchId,"original"]),label:t.batchName+" · 原始版本",name:t.batchName,source:t.source,version:"original"}])).values());
  const allBatches=[...batches,...demoBatches,...directBatches];
  const activeBatch=allBatches.find(option=>option.key===appliedBatch);
@@ -60,7 +81,7 @@ export function ShowcaseUploadedPreview({organizationId,memberId,tabNavigation}:
  const demoRecords:Item[]=allDatasets.filter(d=>d.demo).flatMap(d=>d.products.map(p=>({
   sku:p.sourceProductId,name:p.name,batch:d.sourceBatchName,batchVersion:"V"+(d.version+1)+" · 优化版本（演示）",
   batchKey:JSON.stringify([d.sourceKind,d.sourceBatchId,d.id]),platform:d.platform,site:d.site,time:d.acceptedAt||d.createdAt,
-  productId:d.simulatedPlatformProductId||"无平台商品ID（演示）",reviewStatus:"审核通过（演示）",listingStatus:d.listingStatus||"未上架",datasetId:d.id,receiptId:d.simulatedReceiptId||"",
+  productId:d.simulatedPlatformProductId||"无平台商品ID（演示）",reviewStatus:"审核通过（演示）",listingStatus:p.demoListingStatus??d.listingStatus??"未上架",datasetId:d.id,receiptId:d.simulatedReceiptId||"",
   demo:true,storeName:d.storeName,storeType:d.storeType,image:p.images[0],acceptanceStatus:"平台已接收（演示）"
  })));
  const directRecords:Item[]=directTasks.flatMap(t=>{
