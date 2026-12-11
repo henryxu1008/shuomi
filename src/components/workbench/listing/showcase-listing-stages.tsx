@@ -974,7 +974,8 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
      if(!repository&&!await persistText())return;
      try{
       if(repository)await edit([{kind:"text",updates:textUpdates()},{kind:"approve"}]);else approveShowcaseUploadTask(organizationId,memberId,selectedItem.taskId);
-      setSelected(null);setNotice("审核通过，已进入待平台提交；本次没有执行真实平台上传。");
+      if(!selectedTask?.id.startsWith("WB13-LIST-"))setSelected(null);
+      setNotice("审核通过，已进入待平台提交；本次没有执行真实平台上传。");
      }catch(e){setNotice(e instanceof Error?e.message:"审核失败，请核对必填资料和图片")}
     }}>{stage==="missing"?"提交检查":"审核通过"}</button></>}</div>
   </footer>
