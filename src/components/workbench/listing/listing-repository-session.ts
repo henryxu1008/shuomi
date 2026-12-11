@@ -59,6 +59,7 @@ export async function createListingRepositorySession(scope:ListingScope,database
   }
  }
  const session={
+  getScope:()=>({...identity}),
   getSnapshot:()=>state,
   subscribe(listener:()=>void){if(disposed)return ()=>{};listeners.add(listener);return ()=>{listeners.delete(listener)}},
   refresh,
@@ -76,3 +77,5 @@ export async function createListingRepositorySession(scope:ListingScope,database
  await refresh();
  return session;
 }
+
+export type ListingRepositorySession=Awaited<ReturnType<typeof createListingRepositorySession>>;
