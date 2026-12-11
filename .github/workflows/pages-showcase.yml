@@ -36,6 +36,8 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
+      - name: Check TypeScript before building
+        run: pnpm run typecheck
       - name: Build interactive static showcase
         run: pnpm run build:pages
       - name: Verify linked business project states
