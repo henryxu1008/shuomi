@@ -210,9 +210,9 @@ export async function recoverLocalListingPhotos(org:string,member:string,taskId:
  * Probe all 18 static assets before changing anything; a missing GitHub Pages
  * deploy must never overwrite local AI reconstructions or original photos.
  */
-export async function linkHostedCrocsDemoPhotos(org:string,member:string):Promise<number>{
- const tasks=readShowcaseUploadTasks(org,member);
- const task=tasks.find(t=>t.id.startsWith("SHUOMI-AMZ-AI-MULTI:")&&t.productIds.includes("SIM-AMZ-US-CROCS-10001"));
+export async function linkHostedCrocsDemoPhotos(org:string,member:string,edit?:ListingPhotoEdit):Promise<number>{
+ const task=edit?observedPhotoTask(org,member,edit.observed.task.id,edit):readShowcaseUploadTasks(org,member).find(t=>t.id.startsWith("SHUOMI-AMZ-AI-MULTI:")&&t.productIds.includes("SIM-AMZ-US-CROCS-10001"));
+ if(!task?.id.startsWith("SHUOMI-AMZ-AI-MULTI:")||!task.productIds.includes("SIM-AMZ-US-CROCS-10001"))return 0;
  if(!task?.demoProduct?.variantImageGroups)return 0;
  const base=typeof window!=="undefined"&&window.location.pathname.startsWith("/shuomi")?"/shuomi":"";
  const colors=["black","white","navy"] as const;
@@ -227,8 +227,8 @@ export async function linkHostedCrocsDemoPhotos(org:string,member:string):Promis
   }catch{return false;}
  }));
  if(available.some(v=>!v))return 0;
- const latest=readShowcaseUploadTasks(org,member);
- const current=latest.find(t=>t.id===task.id);
+ const latest=edit?[]:readShowcaseUploadTasks(org,member);
+ const current=edit?task:latest.find(t=>t.id===task.id);
  if(!current?.demoProduct?.variantImageGroups)return 0;
  let attached=0;
  const groups=current.demoProduct.variantImageGroups.map(group=>{
@@ -248,8 +248,9 @@ export async function linkHostedCrocsDemoPhotos(org:string,member:string):Promis
  });
  if(attached){
   const next={...current,demoProduct:{...current.demoProduct,variantImageGroups:groups}};
-  persistShowcaseUploadTaskRecords(org,member,latest.map(t=>t.id===task.id?next:t));
-  window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
+  if(edit)await commitPhotoEdit(edit,next);
+  else{persistShowcaseUploadTaskRecords(org,member,latest.map(t=>t.id===task.id?next:t));
+  window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));}
  }
  return attached;
 }
