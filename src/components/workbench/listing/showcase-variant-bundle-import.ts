@@ -7,6 +7,7 @@ import {listingVariantPhotoRoles,readShowcaseUploadTasks,persistShowcaseUploadTa
 import type {ListingRecord,ListingChange} from "./listing-transaction-repository";
 
 export type ListingPhotoEdit={observed:ListingRecord;commit:(changes:readonly ListingChange[])=>Promise<ListingRecord[]>};
+export type ListingPhotoBatchEdit={observed:readonly ListingRecord[];commit:ListingPhotoEdit["commit"]};
 /** The editor must pass the record captured before opening the file picker.
  * A conflict may leave unreferenced, content-addressed blobs, but cannot
  * overwrite any already referenced image or advance the listing record.
@@ -110,8 +111,8 @@ async function readZip(file:File):Promise<Map<string,Uint8Array>>{
 /** Recover actual browser-held historical images whose session-scoped gallery links were lost.
  * Only reads the current org/member/task and known variant role; never labels imports as AI-generated.
  */
-export async function recoverLocalListingPhotos(org:string,member:string,taskId:string):Promise<{found:number;restored:number}>{
- const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+export async function recoverLocalListingPhotos(org:string,member:string,taskId:string,edit?:ListingPhotoEdit):Promise<{found:number;restored:number}>{
+ const task=edit?observedPhotoTask(org,member,taskId,edit):readShowcaseUploadTasks(org,member).find(t=>t.id===taskId);
  if(!task?.demoProduct?.variantImageGroups?.length)throw new Error("当前商品没有可恢复的多变体图片记录");
  const db=await openDatabase();
  let entries:Array<{key:string;blob:Blob}>=[];
@@ -135,23 +136,31 @@ export async function recoverLocalListingPhotos(org:string,member:string,taskId:
  // New AI ZIP imports use `|generated-<sha256 prefix>`; older imports used a bare index.
  // Validate the content hash before restoring AI provenance; never classify legacy imports as AI.
  const validGenerated=new Map<string,string>();
+ const ambiguousGenerated=new Set<string>();
  const legacy=new Set<string>();
  for(const {key,blob} of entries){
   const suffix=key.slice(base.length);
-  const match=/^([^|]+)\|(\d+)\|generated-([a-f0-9]{16}|[a-f0-9]{64})$/.exec(suffix);
+  // Full-hash repository blobs may be orphaned after a rejected transaction.
+  // Do not promote them to historical evidence without a committed reference.
+  const match=/^([^|]+)\|(\d+)\|generated-([a-f0-9]{16})$/.exec(suffix);
   if(match){
    if(blob.type!=="image/jpeg"||blob.size<1024)continue;
    const bytes=await blob.arrayBuffer();
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)))
     .map(b=>b.toString(16).padStart(2,"0")).join("");
-   if(hash.startsWith(match[3]))validGenerated.set(match[1]+"|"+match[2],key);
+   if(hash.startsWith(match[3])){
+    const slot=match[1]+"|"+match[2];
+    if(validGenerated.has(slot))ambiguousGenerated.add(slot);
+    validGenerated.set(slot,key);
+   }
   }else if(/^([^|]+)\|(\d+)$/.test(suffix))legacy.add(key);
  }
  const groups=task.demoProduct.variantImageGroups.map(group=>{
   const recovered:ListingVariantImage[]=[];
   for(let i=0;i<listingVariantPhotoRoles.length;i++){
    const role=listingVariantPhotoRoles[i],legacyKey=base+group.id+"|"+i;
-   const generatedKey=validGenerated.get(group.id+"|"+i);
+   const slot=group.id+"|"+i;
+   const generatedKey=ambiguousGenerated.has(slot)?undefined:validGenerated.get(slot);
    const prior=group.optimizedImages.find(img=>img.role===role);
    // Protect previously saved AI or user-reviewed images; only replace absent or demo links.
    if(prior&&prior.source!=="demo-import")continue;
@@ -171,7 +180,9 @@ export async function recoverLocalListingPhotos(org:string,member:string,taskId:
   const previous=task.demoProduct!.variantImageGroups![i].optimizedImages.find(old=>old.role===img.role);
   return !previous||previous.url!==img.url;
  }).length,0);
- if(restored){
+ if(restored&&edit){
+  await commitPhotoEdit(edit,{...task,demoProduct:{...task.demoProduct,variantImageGroups:groups}});
+ }else if(restored){
   const latest=readShowcaseUploadTasks(org,member),current=latest.find(t=>t.id===taskId);
   if(!current?.demoProduct?.variantImageGroups)throw new Error("恢复时任务发生变化，请重试");
   // Reconcile against the latest task metadata rather than overwriting concurrent edits.
@@ -368,13 +379,18 @@ export async function importThreeColorAIReconstruction(
 
 export type VariantBundleImportResult={imported:number;skipped:number;tasks:number;colors:number};
 /** One ZIP binds 36 images into the existing two Amazon showcase tasks, never creating a real platform upload. */
-export async function importAmazonVariantBundle(organizationId:string,memberId:string,file:File):Promise<VariantBundleImportResult>{
- const contents=await readZip(file),tasks=readShowcaseUploadTasks(organizationId,memberId);
+export async function importAmazonVariantBundle(organizationId:string,memberId:string,file:File,edit?:ListingPhotoBatchEdit):Promise<VariantBundleImportResult>{
+ const observed=edit?structuredClone([...edit.observed]):undefined;
+ const tasks=observed?observed.map(row=>row.task):readShowcaseUploadTasks(organizationId,memberId);
  const identified=mappings.map(m=>{
-  const task=tasks.find(t=>t.productIds.includes(m.product));
+  const matches=tasks.filter(t=>t.productIds.includes(m.product));
+  if(edit&&matches.length!==1)throw Error("演示图片包对应多个或缺少原任务，请先核对");
+  const task=edit&&observed?observedPhotoTask(organizationId,memberId,matches[0].id,{observed:observed.find(row=>row.task.id===matches[0].id)!,commit:edit.commit}):matches[0];
   if(!task?.demoProduct?.variantImageGroups?.length)throw new Error("未找到 "+m.folder+" 对应的演示刊登任务，请先在刊登管理打开该批次");
   return {...m,task};
  });
+ if(identified[0].task.id===identified[1].task.id)throw Error("两个商品必须对应独立刊登任务");
+ const contents=await readZip(file);
  const sourceManifest=contents.get("manifest.json");
  if(!sourceManifest)throw new Error("图片包没有 manifest.json，无法核实素材来源");
  let parsed:{count?:number;images?:Array<{path:string;method:string}>};
@@ -386,9 +402,10 @@ export async function importAmazonVariantBundle(organizationId:string,memberId:s
  for(const item of identified){
   if(!["待补全","待审核"].includes(item.task.status))throw new Error("商品已离开补全/审核阶段，不自动覆盖其图片");
   const data=item.task.demoProduct!;
-  const groups=data.variantImageGroups!.map(group=>{
+  const groups=[];
+  for(const group of data.variantImageGroups!){
    const mapped=item.colors.find(([id])=>id===group.id);
-   if(!mapped)return group;
+   if(!mapped){groups.push(group);continue;}
    const [,folder]=mapped,optimizedImages:ListingVariantImage[]=[...group.optimizedImages];
    for(let i=0;i<6;i++){
     const role=listingVariantPhotoRoles[i],filePath=item.folder+"/"+folder+"/"+expectedRoles[i],content=contents.get(filePath);
@@ -397,20 +414,25 @@ export async function importAmazonVariantBundle(organizationId:string,memberId:s
     const old=optimizedImages.find(p=>p.role===role);
     // Do not replace previously verified or manually approved work.
     if(old&&old.source!=="demo-import"){skipped++;continue;}
-    const key=[organizationId,memberId,item.task.id,group.id,String(i)].join("|");
+    const digest=edit?Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(content)))).map(x=>x.toString(16).padStart(2,"0")).join(""):"";
+    const key=[organizationId,memberId,item.task.id,group.id,String(i)].join("|")+(edit?"|demo-"+digest:"");
     blobs.push({key,blob:new Blob([content as BlobPart],{type:"image/jpeg"})});
     const image:ListingVariantImage={role,url:scheme+key,version:group.version,source:"demo-import",provenance:methods.get(filePath)};
     const existing=optimizedImages.findIndex(x=>x.role===role);
     if(existing<0)optimizedImages.push(image);else optimizedImages[existing]=image;
     imported++;
    }
-   return {...group,optimizedImages};
-  });
+   groups.push({...group,optimizedImages});
+  }
   next.set(item.task.id,{...item.task,demoProduct:{...data,variantImageGroups:groups}});
  }
  if(imported+skipped!==36)throw new Error("图片与六个颜色组不完整，未保存");
  await storePhotos(blobs);
- persistShowcaseUploadTaskRecords(organizationId,memberId,tasks.map(t=>next.get(t.id)??t));
- window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId,memberId}}));
+ if(edit&&observed){
+  if(imported)await edit.commit(identified.map(({task})=>({task:next.get(task.id)!,expectedVersion:observed.find(row=>row.task.id===task.id)!.version})));
+ }else{
+  persistShowcaseUploadTaskRecords(organizationId,memberId,tasks.map(t=>next.get(t.id)??t));
+  window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId,memberId}}));
+ }
  return {imported,skipped,tasks:2,colors:6};
 }
