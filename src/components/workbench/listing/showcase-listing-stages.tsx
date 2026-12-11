@@ -1,6 +1,10 @@
 "use client";
 import type {ReactNode} from "react";
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from "react";
+import {useListingRepositoryBoundary,type ListingPageRepository} from "./listing-repository-boundary";
+import {executeListingEdit,type ListingEditCommand} from "./listing-repository-commands";
+import type {ListingRecord} from "./listing-transaction-repository";
+import type {ListingSessionState} from "./listing-repository-session";
 import {readOwnProductBatches,listOwnReadyProducts,ownProductUpdated} from "../showcase-own-product-data";
 import {readReusableOptimizedDatasets,optimizedDatasetsChanged,readOriginalPricingBaseline} from "../showcase-optimized-datasets";
 import {readDemoCollectionBatches} from "../showcase-collection-batches";
@@ -33,7 +37,49 @@ function ListingProductPhoto({src,alt,size}:{src:string;alt:string;size:number})
  }}/>;
 }
 
-export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigation}:{stage:Stage;organizationId:string;memberId:string;tabNavigation?:ReactNode}){
+type StageProps={stage:Stage;organizationId:string;memberId:string;tabNavigation?:ReactNode};
+type ReadyListingState=Extract<ListingSessionState,{status:"ready"}>;
+export function ShowcaseListingStage(props:StageProps){
+ const boundary=useListingRepositoryBoundary();
+ const key=JSON.stringify([props.organizationId,props.memberId,props.stage]);
+ if(!boundary)return <ListingStageContent key={key} {...props}/>;
+ if(boundary.status==="loading")return <p role="status">正在读取刊登账本…</p>;
+ if(boundary.status==="error")return <p role="alert">{boundary.message}</p>;
+ const scope=boundary.session.getScope();
+ if(scope.organizationId!==props.organizationId||scope.memberId!==props.memberId)return <p role="alert">刊登账本身份不一致。</p>;
+ return <RepositoryListingStage key={key} {...props} session={boundary.session}/>;
+}
+function RepositoryListingStage({session,...props}:StageProps&{session:ListingPageRepository}){
+ const state=useSyncExternalStore(session.subscribe,session.getSnapshot,session.getSnapshot);
+ if(state.status==="loading")return <p role="status">正在读取刊登账本…</p>;
+ if(state.status==="unmigrated")return <p role="alert">刊登账本尚未迁移，不能操作。</p>;
+ if(state.status==="error")return <p role="alert">{state.message}</p>;
+ return <ListingStageContent {...props} repository={{session,state}}/>;
+}
+function ListingStageContent({stage,organizationId,memberId,tabNavigation,repository}:StageProps&{repository?:{session:ListingPageRepository;state:ReadyListingState}}){
+ const scope={organizationId,memberId};
+ const capturedEdit=useRef<ListingRecord|undefined>(undefined);
+ const [ownEdit,setOwnEdit]=useState<ListingRecord|undefined>(undefined);
+ const commandBusy=useRef(false);
+ const [writing,setWriting]=useState(false);
+ const runCommand=async<T,>(work:()=>Promise<T>):Promise<T>=>{
+  if(commandBusy.current||repository?.state.writing)throw Error("已有刊登操作正在保存");
+  commandBusy.current=true;setWriting(true);
+  try{return await work()}finally{commandBusy.current=false;setWriting(false)}
+ };
+ const captureEdit=(id:string|undefined)=>{
+  const row=repository?.state.data.records.find(row=>row.task.id===id);
+  capturedEdit.current=row?structuredClone(row):undefined;
+  setOwnEdit(capturedEdit.current);
+ };
+ const edit=async(commands:readonly ListingEditCommand[],observed=capturedEdit.current)=>{
+  if(!repository||!observed)throw Error("缺少原编辑版本，请重新打开商品");
+  return runCommand(async()=>{
+   const result=await executeListingEdit(repository.session,scope,observed,commands);
+   if(capturedEdit.current===observed){capturedEdit.current=result;setOwnEdit(result);}
+   return result.task;
+  });
+ };
  const router=useRouter();
  const [source,setSource]=useState<PickSource>("采集批次"),[batch,setBatch]=useState(""),[selectedVersionId,setSelectedVersionId]=useState("original"),[batchDialog,setBatchDialog]=useState(false),[store,setStore]=useState(""),[agent,setAgent]=useState(false),[agentId,setAgentId]=useState(""),[templateId,setTemplateId]=useState(""),[rules,setRules]=useState(true),[mode,setMode]=useState<"平台草稿"|"直接上传到平台"|"定时上传">("平台草稿");
  const [scheduledDate,setScheduledDate]=useState(""),[scheduledTime,setScheduledTime]=useState("");
@@ -76,7 +122,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
  useEffect(()=>{const onChange=(event:Event)=>{const d=(event as CustomEvent<{organizationId:string;memberId:string}>).detail;if(d?.organizationId===organizationId&&d.memberId===memberId)setTaskVersion(v=>v+1)};window.addEventListener(showcaseUploadTasksEvent,onChange);return()=>window.removeEventListener(showcaseUploadTasksEvent,onChange)},[organizationId,memberId]);
  useEffect(()=>{const handle=(e:Event)=>{const d=(e as CustomEvent<{organizationId:string;memberId:string}>).detail;if(d?.organizationId===organizationId&&d?.memberId===memberId)setDataVersion(n=>n+1)};window.addEventListener(ownProductUpdated,handle);return()=>window.removeEventListener(ownProductUpdated,handle)},[organizationId,memberId]);
  useEffect(()=>{const handle=(e:Event)=>{const d=(e as CustomEvent<{organizationId:string;memberId:string}>).detail;if(d?.organizationId===organizationId&&d.memberId===memberId)setDataVersion(v=>v+1)};window.addEventListener(optimizedDatasetsChanged,handle);return()=>window.removeEventListener(optimizedDatasetsChanged,handle)},[organizationId,memberId]);
- const optimizedSets=useMemo(()=>readReusableOptimizedDatasets(organizationId,memberId),[organizationId,memberId,dataVersion,taskVersion]);
+ const optimizedSets=useMemo(()=>readReusableOptimizedDatasets(organizationId,memberId,repository?.state.data.records.map(row=>row.task)),[organizationId,memberId,dataVersion,taskVersion,repository?.state.data.records]);
  useEffect(()=>{
   const key="shuomi:listing-dataset-prefill:"+organizationId+":"+memberId;
   const id=sessionStorage.getItem(key);
@@ -104,20 +150,20 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
  const selectedCount=selectedProductIds.length;
  // First-stage intake is already complete; third-party missing fields are evaluated separately by the platform adapter.
  const missingCount=0;
- const savedTasks=useMemo(()=>readShowcaseUploadTasks(organizationId,memberId),[organizationId,memberId,taskVersion]);
+ const savedTasks=useMemo(()=>repository?repository.state.data.records.map(row=>row.task):readShowcaseUploadTasks(organizationId,memberId),[organizationId,memberId,taskVersion,repository?.state.data.records]);
  useEffect(()=>{
   // One-time safe migration for people who already ran the 8-SVG preview.
-  refreshAmazonFiveDemoPhotos(organizationId,memberId);
+  if(!repository)refreshAmazonFiveDemoPhotos(organizationId,memberId);
  },[organizationId,memberId]);
 
  // Existing and freshly seeded demo tasks auto-link only after all public images load.
  useEffect(()=>{
-  if(organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
+  if(repository||organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
   void linkHostedCrocsDemoPhotos(organizationId,memberId).catch(()=>{/* A partial deploy must not affect the demo task. */});
  },[organizationId,memberId,taskVersion]);
  const demoTaskInitialized=useRef(false);
  useEffect(()=>{
-  if(demoTaskInitialized.current||organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
+  if(repository||demoTaskInitialized.current||organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
   const selectedAmazon=collectedBatches.find(b=>b.id==="SIM-AMAZON-US-5-20261124");
   const target=boundStores.find(b=>b.id==="SIM-ADMIN-01"&&b.platform==="SHEIN"&&b.region==="美国站");
   const template=readShowcaseAgentTemplates(organizationId,memberId,"商品优化智能体").find(t=>t.name==="测试模板");
@@ -193,7 +239,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
   const task=savedTasks.find(row=>row.id===id);
   openedProjectTask.current=id;
   setApplied("");setAppliedBatch("");setListPage(1);
-  setSelected(item);setPhotoIndex(0);setVariantColorId("");setVariantPreviewIndex(null);
+  captureEdit(item.taskId);setSelected(item);setPhotoIndex(0);setVariantColorId("");setVariantPreviewIndex(null);
   setPhotoMode(task?.demoProduct?.variantImageGroups?.[0]&&!task.demoProduct.variantImageGroups[0].optimizedImages.length?"original":"optimized");
   setEditingPhotoRole(null);setPhotoDraft("");setPictureTab("main");setFieldTab("common");setActiveSkuId("");
   setTextDraft({title:task?.textEdits?.title??item.name,description:task?.textEdits?.description??item.optimizedDescription??"",
@@ -201,7 +247,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
     skuNames:{...task?.textEdits?.skuNames},merchantSkuCodes:{...task?.textEdits?.merchantSkuCodes},
     fieldValues:{...task?.textEdits?.fieldValues},legacyMissingValues:{...task?.textEdits?.legacyMissingValues}});
   setForm({...task?.textEdits?.legacyMissingValues});
- },[stage,organizationId,memberId,taskVersion]);
+ },[stage,organizationId,memberId,taskVersion,savedTasks]);
  const [textDraft,setTextDraft]=useState<{title:string;description:string;colorDescriptions:Record<string,string>;skuDescriptions:Record<string,string>;skuNames:Record<string,string>;merchantSkuCodes:Record<string,string>;fieldValues:Record<string,string>;legacyMissingValues:Record<string,string>}>({title:"",description:"",colorDescriptions:{},skuDescriptions:{},skuNames:{},merchantSkuCodes:{},fieldValues:{},legacyMissingValues:{}});
  const [batchAiOpen,setBatchAiOpen]=useState(false),[batchAiScope,setBatchAiScope]=useState<"current"|"all">("current");
  const [batchAiRequired,setBatchAiRequired]=useState(true),[batchAiOptional,setBatchAiOptional]=useState(false);
@@ -233,7 +279,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
  const currentPage=Math.min(listPage,totalPages);
  const pageItems=filtered.slice((currentPage-1)*15,currentPage*15);
  const selectedItem=selected?items.find(x=>x.sku===selected.sku)??selected:null;
- const selectedTask=selectedItem?.taskId?savedTasks.find(task=>task.id===selectedItem.taskId):undefined;
+ const selectedTask=selectedItem?.taskId?(repository?(ownEdit?.task.id===selectedItem.taskId?ownEdit.task:undefined):savedTasks.find(task=>task.id===selectedItem.taskId)):undefined;
  const variantDetails=selectedTask?.demoProduct?.variantDetails??[];
  const selectedSkuCount=variantDetails.length||(selectedTask?.productIds.length??1);
  const variantImageGroups=selectedTask?.demoProduct?.variantImageGroups??[];
@@ -264,10 +310,11 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
    })).then(pairs=>{if(!cancelled)setBundlePhotoUrls(Object.fromEntries(pairs));}).catch(()=>{if(!cancelled)setNotice("导入的图片无法从本浏览器读取，请重新导入 ZIP");});
   }
   return ()=>{cancelled=true;urls.forEach(src=>URL.revokeObjectURL(src));};
- },[selectedTask?.id,selectedVariantGroup?.id,taskVersion]);
+ },[selectedTask?.id,selectedVariantGroup?.id,taskVersion,ownEdit?.version]);
  const mediaUrl=(src:string|null|undefined):string|undefined=>src?(isVariantBundleUrl(src)?bundlePhotoUrls[src]:src.startsWith("/assets/")&&typeof window!=="undefined"&&window.location.pathname.startsWith("/shuomi")?"/shuomi"+src:src):undefined;
  const importBundle=async(file:File|undefined)=>{
   if(!file)return;
+  if(repository){setNotice("图片包事务导入尚未接入，未修改账本。");return;}
   setBundleImporting(true);
   try{
    const result=await importAmazonVariantBundle(organizationId,memberId,file);
@@ -279,6 +326,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
 
  const uploadAllAIImages=async(file:File|undefined)=>{
   if(!file||!selectedTask)return;
+  if(repository){setNotice("图片包事务导入尚未接入，未修改账本。");return;}
   setAiSixImporting(true);
   try{
    const result=await importThreeColorAIReconstruction(organizationId,memberId,selectedTask.id,file);
@@ -289,6 +337,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
  };
  const uploadSixAIImages=async(file:File|undefined)=>{
   if(!file||!selectedTask||!selectedVariantGroup)return;
+  if(repository){setNotice("图片包事务导入尚未接入，未修改账本。");return;}
   setAiSixImporting(true);
   try{
    const imported=await importSingleColorAIReconstruction(organizationId,memberId,selectedTask.id,selectedVariantGroup.id,file);
@@ -299,6 +348,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
  };
   const restoreHistoricalPhotos=async()=>{
   if(!selectedTask)return;
+  if(repository){setNotice("历史图片事务恢复尚未接入，未修改账本。");return;}
   setRecoveringPhotos(true);
   try{
    const found=await recoverLocalListingPhotos(organizationId,memberId,selectedTask.id);
@@ -311,7 +361,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
   finally{setRecoveringPhotos(false);}
  };
  useEffect(()=>{
-  if(!selectedTask?.id.startsWith("SHUOMI-AMZ-AI-MULTI:")||!selectedTask.demoProduct?.variantImageGroups?.length)return;
+  if(repository||!selectedTask?.id.startsWith("SHUOMI-AMZ-AI-MULTI:")||!selectedTask.demoProduct?.variantImageGroups?.length)return;
   const key=organizationId+"|"+memberId+"|"+selectedTask.id;
   if(autoRecoveryAttempted.current.has(key))return;
   autoRecoveryAttempted.current.add(key);
@@ -336,38 +386,40 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
  const photoSelected=Math.min(photoIndex,Math.max(rawGalleryImages.length-1,0));
  const aiPhotoSource=rawGalleryImages[photoSelected]??selectedColorOriginalImages[0]??selectedItem?.originalImages?.[0];
  const aiPhotoDisplay=mediaUrl(aiPhotoSource);
- const updateGallery=(next:string[])=>{
-  if(!selectedTask){setNotice("此商品尚无可编辑的刊登任务。");return}
-  try{saveShowcaseGalleryEdits(organizationId,memberId,selectedTask.id,galleryEditKey,pictureTab,next);setPhotoIndex(i=>Math.min(i,Math.max(next.length-1,0)));}
-  catch(e){setNotice(e instanceof Error?e.message:"保存图片变更失败");}
+ const updateGallery=async(next:string[],observed=capturedEdit.current)=>{
+  if(!selectedTask){setNotice("此商品尚无可编辑的刊登任务。");return false}
+  try{if(repository)await edit([{kind:"gallery",colorId:galleryEditKey,gallery:pictureTab,urls:next}],observed);else saveShowcaseGalleryEdits(organizationId,memberId,selectedTask.id,galleryEditKey,pictureTab,next);setPhotoIndex(i=>Math.min(i,Math.max(next.length-1,0)));return true;}
+  catch(e){setNotice(e instanceof Error?e.message:"保存图片变更失败");return false;}
  };
  const handlePhotoUpload=async(file:File|undefined)=>{
   if(!file||!selectedTask)return;
+  const observed=capturedEdit.current;
   setPhotoBusy(true);
   try{
    const url=await saveListingLocalPhoto(organizationId,memberId,selectedTask.id,galleryEditKey,file);
    const current=[...rawGalleryImages];
    if(photoFileAction==="replace"&&current.length)current[photoSelected]=url;
    else{if(current.length>=24)throw new Error("当前图片区最多 24 张图片");current.push(url);}
-   updateGallery(current);
+   if(repository&&capturedEdit.current!==observed)throw Error("编辑记录已变化，请重新打开商品");
+   if(!await updateGallery(current,observed))return;
    setPhotoIndex(photoFileAction==="replace"?photoSelected:current.length-1);
    setNotice("图片已保存至当前浏览器的本地图库；未执行 AI 生成，也未上传到第三方平台。");
   }catch(e){setNotice(e instanceof Error?e.message:"图片保存失败");}
   finally{setPhotoBusy(false);}
  };
- const moveCurrentPhoto=(by:number)=>{
+ const moveCurrentPhoto=async(by:number)=>{
   const next=[...rawGalleryImages],j=photoSelected+by;
   if(j<0||j>=next.length)return;
   [next[photoSelected],next[j]]=[next[j],next[photoSelected]];
-  updateGallery(next);setPhotoIndex(j);
+  if(await updateGallery(next))setPhotoIndex(j);
  };
  const removeCurrentPhoto=()=>{
   if(!rawGalleryImages.length)return;
   updateGallery(rawGalleryImages.filter((_,i)=>i!==photoSelected));
  };
- const saveColorPhoto=(role:ListingVariantPhotoRole)=>{
+ const saveColorPhoto=async(role:ListingVariantPhotoRole)=>{
   if(!selectedTask||!selectedVariantGroup)return;
-  try{saveListingVariantPhoto(organizationId,memberId,selectedTask.id,selectedVariantGroup.id,role,photoDraft);setEditingPhotoRole(null);setPhotoDraft("");setNotice("已保存 "+selectedVariantGroup.color+" 的「"+role+"」图片链接；其同色不同尺码 SKU 自动继承。");}
+  try{if(repository)await edit([{kind:"variant-photo",colorGroupId:selectedVariantGroup.id,role,url:photoDraft}]);else saveListingVariantPhoto(organizationId,memberId,selectedTask.id,selectedVariantGroup.id,role,photoDraft);setEditingPhotoRole(null);setPhotoDraft("");setNotice("已保存 "+selectedVariantGroup.color+" 的「"+role+"」图片链接；其同色不同尺码 SKU 自动继承。");}
   catch(error){setNotice(error instanceof Error?error.message:"保存变体图片失败");}
  };
  const savedCategory=selectedTask?.textEdits?.categoryPath??"";
@@ -490,7 +542,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
   setNotice("已预览应用 "+variantDetails.length+" 个SKU名称；点击保存补全资料后写入编辑版本。");
  };
  const action=(next:string)=>{setNotice(next);setSubmitted(true)};
- const submitUpload=(uploadMode:"平台草稿"|"直接上传到平台"|"定时上传")=>{
+ const submitUpload=async(uploadMode:"平台草稿"|"直接上传到平台"|"定时上传")=>{
   if(!chosenBatch||!selectedVersion||!selectedCount||selectedVersion.count!==selectedCount||!chosenStore||!rules){setNotice("请先选择有效商品批次及版本、目标店铺和适配规则。");return}
   if(agent&&(!chosenAgent||!chosenTemplate)){setNotice("请先选择当前企业已启用的智能体及执行模板。");return}
   if(uploadMode==="定时上传"){setNotice("定时上传尚未连接正式调度服务，已保留时间配置，但未创建自动执行任务。");return}
@@ -499,10 +551,13 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
   // The pre-seeded Amazon demonstration is initialized separately, never triggered by a user template name.
   const status:ShowcaseUploadTask["status"]=missingCount?"待补全":agent?"待执行智能体":"待平台提交";
   const record:ShowcaseUploadTask={id:"LIST-"+crypto.randomUUID(),organizationId,memberId,source:source,batchId:batch,batchName:chosenBatch?.name??batch,sourceVersionId:selectedVersionId,sourceVersionLabel:selectedVersion?.label??"原始版本",productIds:selectedProductIds,productCount:selectedCount,missingCount,originalPricingBaseline:readOriginalPricingBaseline(organizationId,memberId,source,batch,selectedProductIds),reusedProducts:selectedOptimizedSet?.products.map(p=>({sourceProductId:p.sourceProductId,name:p.name,description:p.description,images:[...p.images],skuCodes:[...p.skuCodes],detailImages:p.detailImages,category:p.category,attributes:p.attributes})),storeId:chosenStore.id,storeName:chosenStore.name,platform:"SHEIN",region:chosenStore.region,storeType:chosenStore.type,rule:currentRule.name,ruleConfig:{...currentRule},agentId:agent?agentId:null,agentName:agent?chosenAgent?.name??null:null,templateId:agent?templateId:null,mode:uploadMode,status,createdAt:new Date().toISOString(),demo:true};
-  if(addShowcaseUploadTask(record)){const picked=showcaseUploadBatchKey(record);let remembered=true;try{sessionStorage.setItem(showcaseUploadBatchPreferenceKey(organizationId,memberId),picked)}catch{remembered=false}setBatchFilter(picked);setAppliedBatch(picked);setSubmitted(true);setNotice("已保存本次演示刊登任务（"+selectedCount+" 件，"+chosenStore.name+"，"+status+"）。"+(remembered?"已记住本次来源、批次与版本。":"当前筛选已更新，但本地筛选偏好保存失败。")+"未执行真实平台上传。")}else setNotice("演示任务保存失败，请检查会话存储。");
+  let saved=false;
+  try{if(repository){await runCommand(()=>repository.session.commit([{task:record,expectedVersion:null}]));saved=true;}else saved=addShowcaseUploadTask(record);}catch(e){setNotice(e instanceof Error?e.message:"演示任务保存失败");return;}
+  if(saved){const picked=showcaseUploadBatchKey(record);let remembered=true;try{sessionStorage.setItem(showcaseUploadBatchPreferenceKey(organizationId,memberId),picked)}catch{remembered=false}setBatchFilter(picked);setAppliedBatch(picked);setSubmitted(true);setNotice("已保存本次演示刊登任务（"+selectedCount+" 件，"+chosenStore.name+"，"+status+"）。"+(remembered?"已记住本次来源、批次与版本。":"当前筛选已更新，但本地筛选偏好保存失败。")+"未执行真实平台上传。")}else setNotice("演示任务保存失败，请检查会话存储。");
  };
- const persistText=()=>{if(!selectedTask)return false;try{saveShowcaseListingTextEdits(organizationId,memberId,selectedTask.id,{...textDraft,categoryPath:categoryDraft.trim(),categoryRulePending:classChanged?true:selectedTask.textEdits?.categoryRulePending??false,legacyMissingValues:{...textDraft.legacyMissingValues,...form},variantStructure:variantDetails.length?variantDraft:undefined});return true}catch(e){setNotice(e instanceof Error?e.message:"保存文本资料失败");return false}};
- const saveTextOnly=()=>{if(structureBlocked){setNotice(structureIssues[0]??"请确认变体结构变更及受影响的SKU后再保存");return}if(invalidSkuCode||!skuDisplayName.trim()){setNotice("请先检查SKU显示名称和商家SKU编码，编码不可重复。");return}if(categoryNeedsReview&&!categoryImpactConfirmed){setNotice("请先确认分类变更影响。");return}if(persistText())setNotice(categoryNeedsReview?"已保存分类变更和SKU编辑的新草稿版本；原资料完整保留，等待平台分类规则复核。":"已保存商品、颜色及SKU名称和编码修改；原始数据保持不变。")};
+ const textUpdates=()=>({...textDraft,categoryPath:categoryDraft.trim(),categoryRulePending:classChanged?true:selectedTask.textEdits?.categoryRulePending??false,legacyMissingValues:{...textDraft.legacyMissingValues,...form},variantStructure:variantDetails.length?variantDraft:undefined});
+ const persistText=async()=>{if(!selectedTask)return false;try{if(repository)await edit([{kind:"text",updates:textUpdates()}]);else saveShowcaseListingTextEdits(organizationId,memberId,selectedTask.id,textUpdates());return true}catch(e){setNotice(e instanceof Error?e.message:"保存文本资料失败");return false}};
+ const saveTextOnly=async()=>{if(structureBlocked){setNotice(structureIssues[0]??"请确认变体结构变更及受影响的SKU后再保存");return}if(invalidSkuCode||!skuDisplayName.trim()){setNotice("请先检查SKU显示名称和商家SKU编码，编码不可重复。");return}if(categoryNeedsReview&&!categoryImpactConfirmed){setNotice("请先确认分类变更影响。");return}if(await persistText())setNotice(categoryNeedsReview?"已保存分类变更和SKU编辑的新草稿版本；原资料完整保留，等待平台分类规则复核。":"已保存商品、颜色及SKU名称和编码修改；原始数据保持不变。")};
  const requestAiSuggestions=()=>{
   if(aiGroupTarget&&!aiGroupTarget.fields.length){setAiFeedback("当前分组没有经平台规则确认可由AI处理的字段，不会修改任何资料。");return}
   if(!aiGroupTarget&&!selectedAiFields.length&&!aiTargetField){setAiFeedback("当前分组没有可重构的字段。");return}
@@ -520,22 +575,23 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
   }
   setAiFeedback("已筛选可由AI处理的文本及平台许可的下拉字段；尚未接入真实AI服务，未生成或覆盖内容。资质、图片、价格、库存等真实资料不会猜测。");
  };
- const save=()=>{
+ const save=async()=>{
   if(!selectedItem)return;
   if(structureBlocked){setNotice(structureIssues[0]??"请先确认变体结构调整影响");return}
   if(invalidSkuCode){setNotice("商家SKU编码不能为空，且同一商品内不能重复。");return}
   if(!skuDisplayName.trim()){setNotice("SKU显示名称不能为空。");return}
-  if(categoryNeedsReview){if(!categoryImpactConfirmed){setNotice("请确认分类变更影响，然后保存草稿。");return}persistText();setNotice("分类变更保存为新草稿。目标平台类目规则未接入，原数据保留，必须完成规则校验才能提交审核。");return}
-  if(selectedTask&&!persistText())return;
+  if(categoryNeedsReview){if(!categoryImpactConfirmed){setNotice("请确认分类变更影响，然后保存草稿。");return}if(await persistText())setNotice("分类变更保存为新草稿。目标平台类目规则未接入，原数据保留，必须完成规则校验才能提交审核。");return}
+  if(!repository&&selectedTask&&!await persistText())return;
   const allFilled=selectedItem.missing.every(field=>(form[field]??textDraft.legacyMissingValues[field]??"").trim().length>0);
   if(!allFilled){setNotice("请补齐所有必填字段后保存。");return}
-  if(selectedItem.taskId){try{const completed=completeShowcaseUploadTask(organizationId,memberId,selectedItem.taskId,{...textDraft.legacyMissingValues,...form});setSelected(null);setForm({});setNotice(completed.agentId?"资料已补齐，进入待审核；必须审核智能体结果后才能提交目标店铺。":"资料已补齐，进入待平台提交；不启用智能体，无需内部审核。");}catch(e){setNotice(e instanceof Error?e.message:"保存失败");}return;}
+  if(selectedItem.taskId){try{const fields={...textDraft.legacyMissingValues,...form};const completed=repository?await edit([{kind:"text",updates:textUpdates()},{kind:"complete",fields}]):completeShowcaseUploadTask(organizationId,memberId,selectedItem.taskId,fields);setSelected(null);setForm({});setNotice(completed.agentId?"资料已补齐，进入待审核；必须审核智能体结果后才能提交目标店铺。":"资料已补齐，进入待平台提交；不启用智能体，无需内部审核。");}catch(e){setNotice(e instanceof Error?e.message:"保存失败");}return;}
   setItems(arr=>arr.map(x=>x.sku===selectedItem.sku?{...x,missing:[],status:"手动已补全"}:x));
   setSelected(null);setForm({});action("资料已保存到演示记录。请核对原任务，确认继续上传；启用智能体时先进入待审核。");
  };
  return <div className={styles.page} data-listing-stage={stage}>
   <ShowcaseListingStageHeader stage={stage}/>
   {tabNavigation}
+  {repository&&repository.state.data.conflicts.some(row=>!row.resolution)?<p role="alert">存在待处理的历史刊登冲突，冲突任务不会显示为可编辑记录。</p>:null}
   {notice?<div className={styles.notice} role="status">{notice}<button type="button" onClick={()=>setNotice("")} aria-label="关闭提示">×</button></div>:null}
   {stage==="waiting"?<>
    <section className={styles.flowHeader}><div><h2>商品上传流程</h2><p>商品 · 规则必选 · 智能体按需 · 平台上传</p></div><div className={styles.flowSteps}>{[["选择商品","待选择"],["平台与店铺","当前"],["启用智能体","按需"],["启用规则","必选"]].map(([name,state],i)=><span key={name}><b>{i+1}</b><strong>{name}</strong><small>{state}</small></span>)}</div></section>
@@ -599,7 +655,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
       <span className={styles.compactStoreType}>{item.targetStoreType||"—"}</span>
       <span className={styles.compactPlainCell} title={item.store}>{item.store||"—"}</span>
       <span className={styles.compactStatus}>{item.status}</span>
-      <button type="button" className={styles.compactAction} onClick={()=>{const handoff=savedTasks.find(t=>t.id===item.taskId)?.projectHandoff;if(handoff){router.push("/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(handoff.projectId));return;}setSelected(item);setPhotoIndex(0);setVariantColorId("");setVariantPreviewIndex(null);setPhotoMode((()=>{const t=savedTasks.find(x=>x.id===item.taskId);const g=t?.demoProduct?.variantImageGroups?.[0];return g&&!g.optimizedImages.length?"original":"optimized"})());setEditingPhotoRole(null);setPhotoDraft("");setPictureTab("main");setFieldTab("common");setActiveSkuId("");setTextDraft((()=>{const record=savedTasks.find(t=>t.id===item.taskId);return {title:record?.textEdits?.title??item.name,description:record?.textEdits?.description??item.optimizedDescription??"",colorDescriptions:{...record?.textEdits?.colorDescriptions},skuDescriptions:{...record?.textEdits?.skuDescriptions},skuNames:{...record?.textEdits?.skuNames},merchantSkuCodes:{...record?.textEdits?.merchantSkuCodes},fieldValues:{...record?.textEdits?.fieldValues},legacyMissingValues:{...record?.textEdits?.legacyMissingValues}}})());setBatchAiOpen(false);setAiGroupTarget(null);setBatchAiScope("current");setBatchAiRequired(true);setBatchAiOptional(false);setBatchAiInstructions("");setAiTargetField(null);setAiFeedback("");setSelectedQualification({});setDemoPackaging("");setDemoSellingPoint("");setDemoUploadedName("");setDemoSharedRequired("");setDemoSharedFilled("演示已填资料");setDemoSharedOptional("");setFieldSectionsOpen({});setCategoryEdit(false);setCategoryDraft(savedTasks.find(t=>t.id===item.taskId)?.textEdits?.categoryPath??"");setCategoryImpactConfirmed(false);setBatchSkuPattern("");setBulkSkuOpen(false);setVariantDraft((()=>{const record=savedTasks.find(t=>t.id===item.taskId);return record?.textEdits?.variantStructure??initialVariantStructure(record?.demoProduct?.variantDetails??[])})());setConfirmVariantChange(false);setImagePreview(false);setForm({...savedTasks.find(t=>t.id===item.taskId)?.textEdits?.legacyMissingValues});}}>{savedTasks.find(t=>t.id===item.taskId)?.projectHandoff?"返回原项目":stage==="missing"?(item.missing.length?"查看并补全":"查看结果"):"审核"}</button>
+      <button type="button" className={styles.compactAction} onClick={()=>{const handoff=savedTasks.find(t=>t.id===item.taskId)?.projectHandoff;if(handoff){router.push("/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(handoff.projectId));return;}captureEdit(item.taskId);setSelected(item);setPhotoIndex(0);setVariantColorId("");setVariantPreviewIndex(null);setPhotoMode((()=>{const t=savedTasks.find(x=>x.id===item.taskId);const g=t?.demoProduct?.variantImageGroups?.[0];return g&&!g.optimizedImages.length?"original":"optimized"})());setEditingPhotoRole(null);setPhotoDraft("");setPictureTab("main");setFieldTab("common");setActiveSkuId("");setTextDraft((()=>{const record=savedTasks.find(t=>t.id===item.taskId);return {title:record?.textEdits?.title??item.name,description:record?.textEdits?.description??item.optimizedDescription??"",colorDescriptions:{...record?.textEdits?.colorDescriptions},skuDescriptions:{...record?.textEdits?.skuDescriptions},skuNames:{...record?.textEdits?.skuNames},merchantSkuCodes:{...record?.textEdits?.merchantSkuCodes},fieldValues:{...record?.textEdits?.fieldValues},legacyMissingValues:{...record?.textEdits?.legacyMissingValues}}})());setBatchAiOpen(false);setAiGroupTarget(null);setBatchAiScope("current");setBatchAiRequired(true);setBatchAiOptional(false);setBatchAiInstructions("");setAiTargetField(null);setAiFeedback("");setSelectedQualification({});setDemoPackaging("");setDemoSellingPoint("");setDemoUploadedName("");setDemoSharedRequired("");setDemoSharedFilled("演示已填资料");setDemoSharedOptional("");setFieldSectionsOpen({});setCategoryEdit(false);setCategoryDraft(savedTasks.find(t=>t.id===item.taskId)?.textEdits?.categoryPath??"");setCategoryImpactConfirmed(false);setBatchSkuPattern("");setBulkSkuOpen(false);setVariantDraft((()=>{const record=savedTasks.find(t=>t.id===item.taskId);return record?.textEdits?.variantStructure??initialVariantStructure(record?.demoProduct?.variantDetails??[])})());setConfirmVariantChange(false);setImagePreview(false);setForm({...savedTasks.find(t=>t.id===item.taskId)?.textEdits?.legacyMissingValues});}}>{savedTasks.find(t=>t.id===item.taskId)?.projectHandoff?"返回原项目":stage==="missing"?(item.missing.length?"查看并补全":"查看结果"):"审核"}</button>
      </div>})}</div></div>{filtered.length>15?<nav className={styles.listPagination} aria-label="商品分页"><span>共 {filtered.length} 条 · 每页 15 条 · 第 {currentPage} / {totalPages} 页</span><div><button type="button" disabled={currentPage===1} onClick={()=>setListPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={currentPage===totalPages} onClick={()=>setListPage(p=>Math.min(totalPages,p+1))}>下一页</button></div></nav>:null}
     <footer className={styles.foot}>演示记录 · 按原任务与目标店铺继续处理，不自动执行上传</footer>
    </section>
@@ -823,16 +879,16 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
    </div>:null}
   <footer className={styles.productDetailFooter}>
    <span>{stage==="missing"?"补齐必填资料后提交检查":"核对优化结果；需要调整可直接修改或使用分组AI重构"}</span>
-   <div><button type="button" onClick={()=>setSelected(null)}>取消</button>{selectedTask?.status==="待平台提交"&&selectedTask.id.startsWith("WB13-LIST-")?<button type="button" className={styles.primary} onClick={()=>{try{submitWorkBenchDemoListing(organizationId,memberId,selectedTask.id);setSelected(null);setNotice("已保存本地模拟刊登提交记录，未发送SHEIN请求。")}catch(e){setNotice(e instanceof Error?e.message:"模拟提交失败")}}}>确认模拟提交</button>:<><button type="button" onClick={saveTextOnly}>保存修改</button>
-    <button type="button" className={styles.primary} onClick={()=>{
-     if(stage==="missing"){save();return}
+   <div><button type="button" onClick={()=>setSelected(null)}>取消</button>{selectedTask?.status==="待平台提交"&&selectedTask.id.startsWith("WB13-LIST-")?<button type="button" className={styles.primary} disabled={writing||repository?.state.writing} onClick={async()=>{try{if(repository)await edit([{kind:"submit-workbench-demo"}]);else submitWorkBenchDemoListing(organizationId,memberId,selectedTask.id);setSelected(null);setNotice("已保存本地模拟刊登提交记录，未发送SHEIN请求。")}catch(e){setNotice(e instanceof Error?e.message:"模拟提交失败")}}}>确认模拟提交</button>:<><button type="button" disabled={writing||repository?.state.writing} onClick={saveTextOnly}>保存修改</button>
+    <button type="button" className={styles.primary} disabled={writing||repository?.state.writing} onClick={async()=>{
+     if(stage==="missing"){await save();return}
      if(!selectedItem?.taskId){setNotice("当前任务缺少可审核的记录");return}
      if(structureBlocked){setNotice(structureIssues[0]??"请先确认变体结构的变更影响");return}
      if(invalidSkuCode||!skuDisplayName.trim()){setNotice("请检查SKU编码及名称，不能留空或重复");return}
      if(categoryNeedsReview&&!categoryImpactConfirmed){setNotice("请先确认分类变更影响");return}
-     if(!persistText())return;
+     if(!repository&&!await persistText())return;
      try{
-      approveShowcaseUploadTask(organizationId,memberId,selectedItem.taskId);
+      if(repository)await edit([{kind:"text",updates:textUpdates()},{kind:"approve"}]);else approveShowcaseUploadTask(organizationId,memberId,selectedItem.taskId);
       setSelected(null);setNotice("审核通过，已进入待平台提交；本次没有执行真实平台上传。");
      }catch(e){setNotice(e instanceof Error?e.message:"审核失败，请核对必填资料和图片")}
     }}>{stage==="missing"?"提交检查":"审核通过"}</button></>}</div>
