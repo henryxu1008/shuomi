@@ -129,21 +129,23 @@ const amazonRules:Record<string,{missing:string[];title:string;summary:string;ar
  "B0CFPJYX7P":{missing:[],title:"Kindle Paperwhite 16GB E-Reader, Black, 2024 Release",summary:"Black Kindle Paperwhite e-reader, 16GB, 2024 release. Review trademarks and platform listing permissions before approval.",art:"ereader"},
  "B00NTCHCU2":{missing:["电池运输与危险品属性","包装和电池合规资料"],title:"Amazon Basics AAA Alkaline Batteries, 1.5V, 20 Count",summary:"AAA alkaline batteries, 1.5V, pack of 20. Shipping and battery compliance documents remain to be supplied.",art:"battery"}
 };
-export function simulateAmazonFiveListingWorkflow(args:{
+export type AmazonDemoListingArgs={
  organizationId:string;memberId:string;batchId:string;batchName:string;products:AmazonDemoListingProduct[];
  storeId:string;storeName:string;region:string;storeType:string;rule:string;agentName:string;templateId:string;
-}):{created:number;missing:number;review:number;alreadyInstalled:boolean}{
+};
+export type AmazonDemoListingResult={created:number;missing:number;review:number;alreadyInstalled:boolean};
+export type AmazonDemoListingPlan={result:AmazonDemoListingResult;created:ShowcaseUploadTask[];updated:ShowcaseUploadTask[]};
+export function planAmazonFiveListingWorkflow(args:AmazonDemoListingArgs,existing:readonly ShowcaseUploadTask[]):AmazonDemoListingPlan{
  const {organizationId:org,memberId:member}=args;
  const expected=Object.keys(amazonRules);
  const fiveProducts=args.products.filter(p=>expected.includes(p.sku));
- if(typeof window==="undefined"||!org||!member||args.batchId!==amazonDemoBatchId||
+ if(!org||!member||args.batchId!==amazonDemoBatchId||
  fiveProducts.length!==5||args.agentName!=="商品优化智能体"||!args.templateId||
  !args.storeId||!args.storeName||!args.rule.trim())throw Error("演示配置不完整，不能执行");
  if(new Set(fiveProducts.map(p=>p.sku)).size!==5)throw Error("仅支持选定的 Amazon 美国站五款商品批次");
- const existing=readShowcaseUploadTasks(org,member);
  const scopeKey="SHUOMI-AMZ-AI-5:"+args.batchId+":"+args.storeId;
- const previous=existing.filter(task=>task.id.startsWith(scopeKey));
- if(previous.length===5){refreshAmazonFiveDemoPhotos(org,member);return {created:0,missing:previous.filter(t=>t.status==="待补全").length,review:previous.filter(t=>t.status==="待审核").length,alreadyInstalled:true};}
+ const previous=existing.filter(task=>task.id.startsWith(scopeKey+":"));
+ if(previous.length===5)return {created:[],updated:planAmazonFiveDemoPhotoUpdates(existing),result:{created:0,missing:previous.filter(t=>t.status==="待补全").length,review:previous.filter(t=>t.status==="待审核").length,alreadyInstalled:true}};
  if(previous.length)throw Error("已存在部分演示任务，请先检查任务记录，避免重复覆盖");
  const now=new Date().toISOString();
  const created:ShowcaseUploadTask[]=fiveProducts.map(product=>{
@@ -163,27 +165,31 @@ export function simulateAmazonFiveListingWorkflow(args:{
   };
  });
  if(created.filter(t=>t.status==="待补全").length!==3||created.filter(t=>t.status==="待审核").length!==2)throw Error("演示商品分流异常");
+ return {created,updated:[],result:{created:5,missing:3,review:2,alreadyInstalled:false}};
+}
+export function simulateAmazonFiveListingWorkflow(args:AmazonDemoListingArgs):AmazonDemoListingResult{
+ if(typeof window==="undefined")throw Error("演示配置不完整，不能执行");
+ const {organizationId:org,memberId:member}=args;
+ const existing=readShowcaseUploadTasks(org,member);
+ const plan=planAmazonFiveListingWorkflow(args,existing);
+ if(plan.result.alreadyInstalled){refreshAmazonFiveDemoPhotos(org,member);return plan.result;}
  try{
-  persistShowcaseUploadTaskRecords(org,member,[...created,...existing]);
+  persistShowcaseUploadTaskRecords(org,member,[...plan.created,...existing]);
   window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
-  return {created:5,missing:3,review:2,alreadyInstalled:false};
+  return plan.result;
  }catch{throw Error("当前浏览器无法保存智能体演示任务");}
 }
 /** Two photographed product families are appended to the *same* Amazon demo batch.
  * Never replaces the five original tasks, makes Amazon API claims or uploads to SHEIN.
  */
-export function simulateAmazonMultiVariantListingWorkflow(args:{
- organizationId:string;memberId:string;batchId:string;batchName:string;products:AmazonDemoListingProduct[];
- storeId:string;storeName:string;region:string;storeType:string;rule:string;agentName:string;templateId:string;
-}):{created:number;missing:number;review:number;alreadyInstalled:boolean}{
- if(typeof window==="undefined"||!args.organizationId||!args.memberId||args.batchId!==amazonDemoBatchId||
+export function planAmazonMultiVariantListingWorkflow(args:AmazonDemoListingArgs,current:readonly ShowcaseUploadTask[]):AmazonDemoListingPlan{
+ if(!args.organizationId||!args.memberId||args.batchId!==amazonDemoBatchId||
   !args.storeId||!args.storeName||!args.rule.trim()||args.agentName!=="商品优化智能体"||!args.templateId)throw Error("新增多变体演示配置不完整");
  const selected=args.products.filter(p=>p.sku==="AMZ-US-CROCS-10001"||p.sku==="AMZ-US-STANLEY-QUENCHER40");
- if(selected.length!==2||selected.some(p=>!p.variantDetails||p.variantDetails.length<2||!p.images?.length))throw Error("需要两件带完整变体结构及真实商品图片的商品");
- const current=readShowcaseUploadTasks(args.organizationId,args.memberId);
+ if(selected.length!==2||new Set(selected.map(p=>p.sku)).size!==2||selected.some(p=>!p.variantDetails||p.variantDetails.length<2||!p.images?.length))throw Error("需要两件带完整变体结构及真实商品图片的商品");
  const scope="SHUOMI-AMZ-AI-MULTI:"+args.batchId+":"+args.storeId+":";
  const previous=current.filter(t=>t.id.startsWith(scope));
- if(previous.length===2)return {created:0,missing:previous.filter(t=>t.status==="待补全").length,review:previous.filter(t=>t.status==="待审核").length,alreadyInstalled:true};
+ if(previous.length===2)return {created:[],updated:[],result:{created:0,missing:previous.filter(t=>t.status==="待补全").length,review:previous.filter(t=>t.status==="待审核").length,alreadyInstalled:true}};
  if(previous.length)throw Error("已有部分多变体任务，请检查后再运行，避免覆盖原处理记录");
  const now=new Date().toISOString();
  const created:ShowcaseUploadTask[]=selected.map(p=>{
@@ -210,10 +216,17 @@ export function simulateAmazonMultiVariantListingWorkflow(args:{
   };
  });
  if(created.filter(t=>t.status==="待补全").length!==1||created.filter(t=>t.status==="待审核").length!==1)throw Error("两款商品的分流不正确");
+ return {created,updated:[],result:{created:2,missing:1,review:1,alreadyInstalled:false}};
+}
+export function simulateAmazonMultiVariantListingWorkflow(args:AmazonDemoListingArgs):AmazonDemoListingResult{
+ if(typeof window==="undefined")throw Error("新增多变体演示配置不完整");
+ const current=readShowcaseUploadTasks(args.organizationId,args.memberId);
+ const plan=planAmazonMultiVariantListingWorkflow(args,current);
+ if(plan.result.alreadyInstalled)return plan.result;
  try{
-  persistShowcaseUploadTaskRecords(args.organizationId,args.memberId,[...created,...current]);
+  persistShowcaseUploadTaskRecords(args.organizationId,args.memberId,[...plan.created,...current]);
   window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:args.organizationId,memberId:args.memberId}}));
-  return {created:2,missing:1,review:1,alreadyInstalled:false};
+  return plan.result;
  }catch{throw Error("无法保存多变体演示数据");}
 }
 /** Pure task transformations: no ledger reads/writes, notifications or platform calls.
@@ -415,27 +428,29 @@ export function simulateApprovedLodgeSubmission(org:string,member:string,storeId
 /** Migrate only old generated SVG previews in this user's five-product demo.
  * Never reset review status, custom field values, source images, or other batches.
  */
-export function refreshAmazonFiveDemoPhotos(org:string,member:string):number{
- if(typeof window==="undefined")return 0;
- const records=readShowcaseUploadTasks(org,member);
- let count=0;
- const updated=records.map(task=>{
+export function planAmazonFiveDemoPhotoUpdates(records:readonly ShowcaseUploadTask[]):ShowcaseUploadTask[]{
+ return records.flatMap(task=>{
   const src=task.demoProduct?.optimizedImages;
   const sku=task.productIds[0]?.replace(/^SIM-AMZ-US-/,"");
   const plan=sku?amazonRules[sku]:undefined;
-  if(!plan||!task.id.startsWith("SHUOMI-AMZ-AI-5:")||!src?.length)return task;
+  if(!plan||!task.id.startsWith("SHUOMI-AMZ-AI-5:")||!src?.length)return [];
   const generated=src.every(x=>x.startsWith("data:image/svg+xml")||x.startsWith("shuomi-photo:"));
-  if(!generated)return task; // preserve any manually attached photography
+  if(!generated)return []; // preserve any manually attached photography
   const replacement=listingDemoArtSet(plan.art as ListingArtKind);
-  if(src.length===replacement.length&&src.every((x,i)=>x===replacement[i]))return task;
-  count++;
-  return {...task,demoProduct:{...task.demoProduct!,optimizedImages:replacement}};
+  if(src.length===replacement.length&&src.every((x,i)=>x===replacement[i]))return [];
+  return [{...task,demoProduct:{...task.demoProduct!,optimizedImages:replacement}}];
  });
- if(count){
-  persistShowcaseUploadTaskRecords(org,member,updated);
+}
+export function refreshAmazonFiveDemoPhotos(org:string,member:string):number{
+ if(typeof window==="undefined")return 0;
+ const records=readShowcaseUploadTasks(org,member);
+ const updated=planAmazonFiveDemoPhotoUpdates(records);
+ if(updated.length){
+  const byId=new Map(updated.map(task=>[task.id,task]));
+  persistShowcaseUploadTaskRecords(org,member,records.map(task=>byId.get(task.id)??task));
   window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  }
- return count;
+ return updated.length;
 }
 
 /** One additional approved demo item, never alter the previously received Lodge item. */
