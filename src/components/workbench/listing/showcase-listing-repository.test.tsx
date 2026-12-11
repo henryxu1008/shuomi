@@ -3,6 +3,10 @@ import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import {act,cleanup,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {ShowcaseListingStage} from "./showcase-listing-stages";
 import {ShowcaseUploadedPreview} from "../showcase-uploaded-preview";
+import {ShowcaseMyDataBatches} from "../showcase-my-data-batches";
+import {ShowcaseOwnProductLibrary} from "../showcase-own-product-library";
+import {createDemoCollectionBatch,readDemoCollectionBatches} from "../showcase-collection-batches";
+import {createOwnProductBatch} from "../showcase-own-product-data";
 import {ListingRepositoryBoundary,type ListingPageRepository} from "./listing-repository-boundary";
 import type {ListingSessionState} from "./listing-repository-session";
 import type {ListingRecord,ListingChange} from "./listing-transaction-repository";
@@ -16,7 +20,7 @@ const scope={organizationId:"repo-ui-org",memberId:"repo-ui-member"};
 const task:ShowcaseUploadTask={id:"repo-task",...scope,source:"采集批次",batchId:"batch",batchName:"Batch",productIds:["SKU-1"],productCount:1,missingCount:0,storeId:"store",storeName:"Store",platform:"SHEIN",region:"US",storeType:"全托管",rule:"demo",agentId:null,agentName:null,templateId:null,mode:"平台草稿",status:"待审核",createdAt:"2026-12-11T00:00:00Z",demo:true,demoProduct:{sourceName:"Original",sourceDescription:"Original description",sourceImages:[],optimizedName:"Repository draft",optimizedDescription:"Draft description",optimizedImages:[],missingFields:[],agentRun:"模拟已优化"}};
 const row=(version:number,value=task):ListingRecord=>({key:[scope.organizationId,scope.memberId,value.id],version,task:value});
 const ready=(records:ListingRecord[]):ListingSessionState=>({status:"ready",writing:false,data:{migrated:true,records,conflicts:[]}});
-function setup(initial=ready([row(7)]),uploaded=false){
+function setup(initial=ready([row(7)]),viewMode:boolean|"collection"|"own"=false){
  let state=initial;
  const listeners=new Set<()=>void>();
  const publish=(next:ListingSessionState)=>{state=next;for(const f of listeners)f()};
@@ -27,7 +31,7 @@ function setup(initial=ready([row(7)]),uploaded=false){
   publish(ready(result));return result;
  });
  const session:ListingPageRepository={getScope:()=>scope,getSnapshot:()=>state,subscribe(listener){listeners.add(listener);return ()=>{listeners.delete(listener)}},refresh:vi.fn(async()=>{}),commit,resolve:vi.fn(async()=>{throw Error("not expected")})};
- const view=render(<ListingRepositoryBoundary value={{status:"active",session}}>{uploaded?<ShowcaseUploadedPreview {...scope}/>:<ShowcaseListingStage stage="review" {...scope}/>}</ListingRepositoryBoundary>);
+ const view=render(<ListingRepositoryBoundary value={{status:"active",session}}>{viewMode==="collection"?<ShowcaseMyDataBatches {...scope}/>:viewMode==="own"?<ShowcaseOwnProductLibrary {...scope}/>:viewMode?<ShowcaseUploadedPreview {...scope}/>:<ShowcaseListingStage stage="review" {...scope}/>}</ListingRepositoryBoundary>);
  return {session,publish,commit,view};
 }
 describe("real listing editor in repository mode",()=>{
@@ -42,6 +46,19 @@ describe("real listing editor in repository mode",()=>{
   expect(screen.getByText("Repository draft",{exact:true})).toBeTruthy();
   expect(screen.getByText("已下架（演示）",{exact:true})).toBeTruthy();
   expect(screen.queryByText("已上架（演示）",{exact:true})).toBeNull();
+  expect(commit).not.toHaveBeenCalled();
+  expect(mocks.legacyRead).not.toHaveBeenCalled();
+  expect(mocks.legacyWrite).not.toHaveBeenCalled();
+ });
+ it.each(["collection","own"] as const)("shows repository-derived versions in the %s library without legacy fallback",async(mode)=>{
+  const batchName="Repository test batch";
+  const batch=mode==="collection"?(createDemoCollectionBatch(scope.organizationId,scope.memberId,batchName),readDemoCollectionBatches(scope.organizationId,scope.memberId).find(item=>item.name===batchName)!):createOwnProductBatch(scope.organizationId,scope.memberId,batchName);
+  const submitted:ShowcaseUploadTask={...task,batchId:batch.id,batchName,source:mode==="collection"?"采集批次":"自有商品库",status:"模拟已提交",demoSubmission:{reviewedAt:task.createdAt,submittedAt:task.createdAt,platform:"SHEIN",site:task.region,storeId:task.storeId,storeName:task.storeName,result:"模拟提交成功",externalReceiptId:null,listingStatus:"已上架"}};
+  const {publish,commit}=setup(ready([row(7,submitted)]),mode);
+  fireEvent.click(screen.getByRole("button",{name:/展开批次版本/}));
+  expect(screen.getByText(/平台已接收（演示） · 已上架/)).toBeTruthy();
+  act(()=>publish(ready([row(8,{...submitted,demoSubmission:{...submitted.demoSubmission!,listingStatus:"已下架"}})])));
+  expect(screen.getByText(/平台已接收（演示） · 已下架/)).toBeTruthy();
   expect(commit).not.toHaveBeenCalled();
   expect(mocks.legacyRead).not.toHaveBeenCalled();
   expect(mocks.legacyWrite).not.toHaveBeenCalled();
