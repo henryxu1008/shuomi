@@ -404,3 +404,35 @@ test("36-image demo ZIP commits both original tasks or neither on version confli
  expect(result).toMatchObject({rejected:true,afterVersions:[1,2],afterCount:0,saved:{imported:36,skipped:0,tasks:2,colors:6},finalVersions:[2,3],rule:"concurrent edit"});
  expect(result.images).toEqual(Array.from({length:36},()=>({source:"demo-import",contentAddressed:true})));
 });
+
+test("hosted demo photos require all assets and an exact version, preserving reviewed images",async({page})=>{
+ await page.goto(origin);
+ const initial=task("SHUOMI-AMZ-AI-MULTI:hosted",{
+  productIds:["SIM-AMZ-US-CROCS-10001"],
+  demoProduct:{sourceName:"Crocs",sourceDescription:"Original",sourceImages:[],optimizedName:"Draft",optimizedDescription:"Draft",optimizedImages:[],missingFields:[],agentRun:"模拟已优化",
+   variantImageGroups:["black","white","navy"].map(color=>({id:color,color,skuIds:[color],originalImages:["/assets/original.jpg"],version:1,optimizedImages:color==="black"?[{role:"商品识别主图" as const,url:"/assets/reviewed.jpg",version:1,source:"manual-review" as const}]:[]}))}
+ });
+ const result=await page.evaluate(async({scope,initial})=>{
+  const url="/repository.js",photoUrl="/photo-import.js";const repo=await import(url) as Repository;const photos=await import(photoUrl) as PhotoModule;
+  const db=await repo.openListingRepository();
+  const originalFetch=window.fetch;
+  const commit=(changes:Parameters<Repository["commitListingChanges"]>[2])=>repo.commitListingChanges(db,scope,changes);
+  try{
+   await repo.importLegacyListingRecords(db,scope,[[initial]]);
+   const observed=(await repo.readListingRecords(db,scope)).records[0];
+   window.fetch=async input=>new Response(null,{status:String(input).includes("navy/06_")?404:200,headers:{"content-type":"image/jpeg"}});
+   const missing=await photos.linkHostedCrocsDemoPhotos(scope.organizationId,scope.memberId,{observed,commit});
+   const afterMissing=(await repo.readListingRecords(db,scope)).records[0];
+   await commit([{task:{...initial,rule:"concurrent change"},expectedVersion:1}]);
+   window.fetch=async()=>new Response(null,{status:200,headers:{"content-type":"image/jpeg"}});
+   let rejected=false;
+   try{await photos.linkHostedCrocsDemoPhotos(scope.organizationId,scope.memberId,{observed,commit})}catch(error){rejected=String(error).includes("版本冲突")}
+   const fresh=(await repo.readListingRecords(db,scope)).records[0];
+   const linked=await photos.linkHostedCrocsDemoPhotos(scope.organizationId,scope.memberId,{observed:fresh,commit});
+   const final=(await repo.readListingRecords(db,scope)).records[0];
+   const images=final.task.demoProduct!.variantImageGroups!.flatMap(g=>g.optimizedImages);
+   return {missing,afterMissingVersion:afterMissing.version,rejected,linked,version:final.version,rule:final.task.rule,manual:images.filter(x=>x.source==="manual-review").map(x=>x.url),demo:images.filter(x=>x.source==="demo-import").length};
+  }finally{window.fetch=originalFetch;db.close()}
+ },{scope,initial});
+ expect(result).toEqual({missing:0,afterMissingVersion:1,rejected:true,linked:17,version:3,rule:"concurrent change",manual:["/assets/reviewed.jpg"],demo:17});
+});
