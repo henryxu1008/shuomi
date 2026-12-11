@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import {beforeEach,describe,expect,it} from "vitest";
 import {readOptimizedDatasets,saveVerifiedOptimizedDataset,updateOptimizedDatasetPlatformState,readReusableOptimizedDatasets} from "./showcase-optimized-datasets";
-import {persistShowcaseUploadTaskRecords,type ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
+import {persistShowcaseUploadTaskRecords,readShowcaseUploadTasks,type ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 
 describe("optimized dataset provenance and reusable batch selection",()=>{
  beforeEach(()=>sessionStorage.clear());
@@ -56,8 +56,8 @@ describe("optimized dataset provenance and reusable batch selection",()=>{
 });
 
 describe("demo uploaded product versions are not upload-count versions",()=>{
- beforeEach(()=>{sessionStorage.clear();localStorage.clear()});
  const org="test-version-org",member="test-version-member";
+ beforeEach(()=>{sessionStorage.clear();localStorage.clear();readShowcaseUploadTasks(org,member)});
  const make=(id:string,productId:string,submittedAt:string,optimizationVersionKey?:string):ShowcaseUploadTask=>({
   id,organizationId:org,memberId:member,source:"采集批次",batchId:"batch-1",
   batchName:"源批次",sourceVersionId:"original",productIds:[productId],productCount:1,missingCount:0,
