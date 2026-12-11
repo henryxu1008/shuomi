@@ -20,9 +20,15 @@ export function projectListingStores(org:string,member:string){
 
 /** An optional, manual follow-up to the three-stage local demo. The original
  * listing ledger owns the draft, review and receipt; this never calls SHEIN. */
-export function changeProjectListing(org:string,member:string,projectId:string,storeId:string,action:"create"|"review"|"submit"){
- const records=readShowcaseUploadTasks(org,member);
- const prior=records.find(task=>task.id===listingId(projectId));
+export type ProjectListingAction="create"|"review"|"submit";
+
+/** Validate the original project evidence against the caller's observed record.
+ * This prepares a change but never writes to either ledger. The repository
+ * caller must commit with the observed record version (or create-only null).
+ */
+export function prepareProjectListingChange(org:string,member:string,projectId:string,storeId:string,action:ProjectListingAction,prior:ShowcaseUploadTask|undefined):ShowcaseUploadTask{
+ if(prior&&(prior.id!==listingId(projectId)||prior.organizationId!==org||prior.memberId!==member||prior.projectHandoff?.projectId!==projectId))
+  throw Error("原刊登记录身份或项目不一致。");
  const project=readPreviewProjects(org,member).find(row=>row.id===projectId);
  const stages=project?.stages??[];
  if(!project?.started||project.status==="已归档"||project.lifecycle==="paused"||project.lifecycle==="stopped"||
@@ -62,27 +68,32 @@ export function changeProjectListing(org:string,member:string,projectId:string,s
  }
  if(action==="create"){
   if(prior)return prior;
-  return save({
+  return {
    id:listingId(projectId),organizationId:org,memberId:member,projectHandoff:handoff,createdAt:new Date().toISOString(),
    source:"采集批次",batchId:batch.id,batchName:batch.name,productIds:[product.id],productCount:1,missingCount:0,
    storeId:store.id,storeName:store.name,platform:"SHEIN",region:store.region,storeType:store.type,mode:"平台草稿",
    status:"待审核",rule:"本地资料核对 · 原报价 "+product.price,agentId:null,agentName:null,templateId:null,demo:true,demoProduct,
-  });
+  };
  }
  if(!prior?.demoProduct)throw Error("请先建立本地刊登草稿。");
  if(action==="review"){
   if(prior.status==="待平台提交"&&prior.demoProduct.reviewedAt)return prior;
   if(prior.status!=="待审核")throw Error("没有待审核的本地刊登。");
-  return save({...prior,status:"待平台提交",demoProduct:{...prior.demoProduct,reviewedAt:new Date().toISOString()}});
+  return {...prior,status:"待平台提交",demoProduct:{...prior.demoProduct,reviewedAt:new Date().toISOString()}};
  }
  if(!prior.demoProduct.reviewedAt||prior.status!=="待平台提交")throw Error("请先审核同一原商品的刊登资料。");
- return save({...prior,status:"模拟已提交",demoSubmission:{
+ return {...prior,status:"模拟已提交",demoSubmission:{
   reviewedAt:prior.demoProduct.reviewedAt,submittedAt:new Date().toISOString(),platform:prior.platform,site:prior.region,storeId:prior.storeId,
   storeName:prior.storeName,result:"模拟提交成功",externalReceiptId:null,listingStatus:"未上架",simulatedReceiptId:"SIM-RECEIPT-"+prior.id,
- }});
- function save(task:ShowcaseUploadTask){
-  persistShowcaseUploadTaskRecords(org,member,prior?records.map(row=>row.id===task.id?task:row):[task,...records]);
-  window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
-  return task;
- }
+ }};
+}
+
+export function changeProjectListing(org:string,member:string,projectId:string,storeId:string,action:ProjectListingAction){
+ const records=readShowcaseUploadTasks(org,member);
+ const prior=records.find(task=>task.id===listingId(projectId));
+ const next=prepareProjectListingChange(org,member,projectId,storeId,action,prior);
+ if(next===prior)return prior;
+ persistShowcaseUploadTaskRecords(org,member,prior?records.map(row=>row.id===next.id?next:row):[next,...records]);
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
+ return next;
 }
