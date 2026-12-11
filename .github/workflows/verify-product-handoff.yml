@@ -29,7 +29,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
-      - run: pnpm exec vitest run src/components/workbench/task-local-outcome.test.ts src/components/workbench/project-output-contract.test.ts src/components/workbench/project-execution-plan.test.ts src/components/workbench/project-step-order.test.ts
+      - run: pnpm exec vitest run src/components/workbench/task-local-outcome.test.ts src/components/workbench/project-output-contract.test.ts src/components/workbench/project-execution-plan.test.ts src/components/workbench/project-step-order.test.ts src/components/workbench/listing/project-listing-intake.test.ts
       - run: pnpm run build:pages
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test --config playwright.showcase-interactions.config.ts showcase-chat-natural-intent showcase-task-local-artifact
