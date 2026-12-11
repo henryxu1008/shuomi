@@ -79,6 +79,7 @@ describe("demo uploaded product versions are not upload-count versions",()=>{
   const versions=readReusableOptimizedDatasets(org,member);
   expect(versions).toHaveLength(1);
   expect(versions[0].products).toHaveLength(1);
+  expect(versions[0].demoSubmissionTaskIds).toEqual(["task-a","task-b"]);
  });
  it("uses the explicitly provided repository snapshot, including an empty one, and rejects foreign scopes",()=>{
   const legacy=make("legacy","legacy-product","2026-11-27T05:00:00Z");
