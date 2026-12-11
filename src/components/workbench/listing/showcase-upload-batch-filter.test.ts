@@ -1,5 +1,5 @@
 import {beforeEach,expect,it,vi} from "vitest";
-import {addShowcaseUploadTask,readShowcaseUploadTasks,showcaseUploadBatchKey,showcaseUploadBatchLabel,showcaseUploadBatchPreferenceKey,type ShowcaseUploadTask} from "./showcase-upload-tasks";
+import {addShowcaseUploadTask,persistShowcaseUploadTaskRecords,readShowcaseUploadTasks,showcaseUploadBatchKey,showcaseUploadBatchLabel,showcaseUploadBatchPreferenceKey,type ShowcaseUploadTask} from "./showcase-upload-tasks";
 const sample=(overrides:Partial<ShowcaseUploadTask>={}):ShowcaseUploadTask=>({
  id:"TASK-01",organizationId:"org-one",memberId:"user-one",source:"自有商品库",
  batchId:"batch-5",batchName:"自有商品测试批次",sourceVersionId:"original",
@@ -59,4 +59,65 @@ it("recovers durable data after closing a tab without exposing another member's 
  sessionStorage.clear();
  expect(readShowcaseUploadTasks("org-one","user-two")).toEqual([]);
  expect(readShowcaseUploadTasks("org-one","user-one")).toEqual([first]);
+});
+
+it("refreshes a clean stale tab from the latest durable records before adding a task",()=>{
+ const first=sample(),second=sample({id:"TASK-02"}),third=sample({id:"TASK-03"});
+ expect(addShowcaseUploadTask(first)).toBe(true);
+ const key="shuomi:listing-upload-tasks-v1:org-one:user-one";
+ // A different tab has committed another task; this tab's session is unchanged.
+ localStorage.setItem(key,JSON.stringify([second,first]));
+ expect(readShowcaseUploadTasks("org-one","user-one")).toEqual([second,first]);
+ expect(addShowcaseUploadTask(third)).toBe(true);
+ expect(JSON.parse(localStorage.getItem(key)!)).toEqual([third,second,first]);
+});
+
+it("rejects a write based on an earlier durable observation",()=>{
+ const first=sample(),second=sample({id:"TASK-02"});
+ expect(addShowcaseUploadTask(first)).toBe(true);
+ const key="shuomi:listing-upload-tasks-v1:org-one:user-one";
+ const before=readShowcaseUploadTasks("org-one","user-one");
+ localStorage.setItem(key,JSON.stringify([second,first]));
+ expect(()=>persistShowcaseUploadTaskRecords("org-one","user-one",before.map(t=>({...t,status:"待审核"})))).toThrow(/其他页面更新/);
+ expect(JSON.parse(localStorage.getItem(key)!)).toEqual([second,first]);
+ expect(readShowcaseUploadTasks("org-one","user-one")).toEqual([second,first]);
+});
+
+it("does not overwrite divergent session and durable edits",()=>{
+ const first=sample(),sessionEdit=sample({status:"待审核"}),durableEdit=sample({status:"待平台提交"});
+ expect(addShowcaseUploadTask(first)).toBe(true);
+ const key="shuomi:listing-upload-tasks-v1:org-one:user-one";
+ sessionStorage.setItem(key,JSON.stringify([sessionEdit]));
+ localStorage.setItem(key,JSON.stringify([durableEdit]));
+ expect(readShowcaseUploadTasks("org-one","user-one")).toEqual([sessionEdit]);
+ expect(addShowcaseUploadTask(sample({id:"TASK-02"}))).toBe(false);
+ expect(JSON.parse(sessionStorage.getItem(key)!)).toEqual([sessionEdit]);
+ expect(JSON.parse(localStorage.getItem(key)!)).toEqual([durableEdit]);
+});
+
+it("preserves legacy session-only changes when the durable copy is unchanged",()=>{
+ const first=sample(),edited=sample({status:"待审核"});
+ expect(addShowcaseUploadTask(first)).toBe(true);
+ const key="shuomi:listing-upload-tasks-v1:org-one:user-one";
+ sessionStorage.setItem(key,JSON.stringify([edited]));
+ const observed=readShowcaseUploadTasks("org-one","user-one");
+ expect(observed).toEqual([edited]);
+ persistShowcaseUploadTaskRecords("org-one","user-one",observed);
+ expect(JSON.parse(localStorage.getItem(key)!)).toEqual([edited]);
+});
+
+it("reports durable quota failure without changing the session ledger",()=>{
+ const first=sample();
+ expect(addShowcaseUploadTask(first)).toBe(true);
+ const key="shuomi:listing-upload-tasks-v1:org-one:user-one";
+ const write=Storage.prototype.setItem;
+ const spy=vi.spyOn(Storage.prototype,"setItem").mockImplementation(function(this:Storage,k:string,v:string){
+  if(this===localStorage)throw new Error("quota exhausted");
+  write.call(this,k,v);
+ });
+ try{
+  expect(addShowcaseUploadTask(sample({id:"TASK-02"}))).toBe(false);
+  expect(JSON.parse(sessionStorage.getItem(key)!)).toEqual([first]);
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual([first]);
+ }finally{spy.mockRestore()}
 });
