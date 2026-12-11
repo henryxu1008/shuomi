@@ -36,10 +36,12 @@ describe("real listing editor in repository mode",()=>{
  it("projects accepted receipts and listing state from repository records without legacy reads",async()=>{
   const submitted:ShowcaseUploadTask={...task,status:"模拟已提交",demoSubmission:{reviewedAt:task.createdAt,submittedAt:task.createdAt,platform:"SHEIN",site:task.region,storeId:task.storeId,storeName:task.storeName,result:"模拟提交成功",externalReceiptId:null,listingStatus:"已上架",simulatedPlatformProductId:"SIM-PRODUCT-1",simulatedReceiptId:"SIM-RECEIPT-1"}};
   const {publish,commit}=setup(ready([row(7,submitted)]),true);
-  const receiptRow=()=>screen.getByRole("row",{name:/Repository draft/});
-  expect(within(receiptRow()).getByText("已上架（演示）")).toBeTruthy();
+  expect(screen.getByText("Repository draft",{exact:true})).toBeTruthy();
+  expect(screen.getByText("已上架（演示）",{exact:true})).toBeTruthy();
   act(()=>publish(ready([row(8,{...submitted,demoSubmission:{...submitted.demoSubmission!,listingStatus:"已下架"}})])));
-  expect(within(receiptRow()).getByText("已下架（演示）")).toBeTruthy();
+  expect(screen.getByText("Repository draft",{exact:true})).toBeTruthy();
+  expect(screen.getByText("已下架（演示）",{exact:true})).toBeTruthy();
+  expect(screen.queryByText("已上架（演示）",{exact:true})).toBeNull();
   expect(commit).not.toHaveBeenCalled();
   expect(mocks.legacyRead).not.toHaveBeenCalled();
   expect(mocks.legacyWrite).not.toHaveBeenCalled();
