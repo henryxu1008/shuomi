@@ -182,3 +182,43 @@ it("retains cache recovery evidence across a temporary durable read failure",()=
  expect(addShowcaseUploadTask(sample({id:"TASK-02"}))).toBe(true);
  expect(JSON.parse(localStorage.getItem(key)!)).toEqual([sample({id:"TASK-02"}),next]);
 });
+
+it("recovers a committed legacy edit after reloading the ledger module",async()=>{
+ const first=sample(),edited=sample({status:"待审核"}),next=sample({status:"待平台提交"});
+ expect(addShowcaseUploadTask(first)).toBe(true);
+ const key="shuomi:listing-upload-tasks-v1:org-one:user-one";
+ sessionStorage.setItem(key,JSON.stringify([edited]));
+ expect(readShowcaseUploadTasks("org-one","user-one")).toEqual([edited]);
+ const write=Storage.prototype.setItem;
+ const spy=vi.spyOn(Storage.prototype,"setItem").mockImplementation(function(this:Storage,k:string,v:string){
+  if(this===sessionStorage)throw Error("session quota exhausted");
+  write.call(this,k,v);
+ });
+ try{persistShowcaseUploadTaskRecords("org-one","user-one",[next])}finally{spy.mockRestore()}
+ expect(JSON.parse(sessionStorage.getItem(key)!)).toEqual([edited]);
+ vi.resetModules();
+ const reloaded=await import("./showcase-upload-tasks");
+ expect(reloaded.readShowcaseUploadTasks("org-one","user-one")).toEqual([next]);
+ expect(reloaded.addShowcaseUploadTask(sample({id:"TASK-02"}))).toBe(true);
+ expect(JSON.parse(localStorage.getItem(key)!)).toEqual([sample({id:"TASK-02"}),next]);
+});
+
+it("does not use a recovery receipt to discard a subsequent independent session edit",async()=>{
+ const first=sample(),edited=sample({status:"待审核"}),next=sample({status:"待平台提交"}),independent=sample({status:"待审核",rule:"独立修改"});
+ expect(addShowcaseUploadTask(first)).toBe(true);
+ const key="shuomi:listing-upload-tasks-v1:org-one:user-one";
+ sessionStorage.setItem(key,JSON.stringify([edited]));
+ readShowcaseUploadTasks("org-one","user-one");
+ const write=Storage.prototype.setItem;
+ const spy=vi.spyOn(Storage.prototype,"setItem").mockImplementation(function(this:Storage,k:string,v:string){
+  if(this===sessionStorage)throw Error("session quota exhausted");
+  write.call(this,k,v);
+ });
+ try{persistShowcaseUploadTaskRecords("org-one","user-one",[next])}finally{spy.mockRestore()}
+ sessionStorage.setItem(key,JSON.stringify([independent]));
+ vi.resetModules();
+ const reloaded=await import("./showcase-upload-tasks");
+ expect(reloaded.readShowcaseUploadTasks("org-one","user-one")).toEqual([independent]);
+ expect(reloaded.addShowcaseUploadTask(sample({id:"TASK-02"}))).toBe(false);
+ expect(JSON.parse(localStorage.getItem(key)!)).toEqual([next]);
+});
