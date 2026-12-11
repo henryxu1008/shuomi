@@ -2,7 +2,7 @@
 import type {ReactNode} from "react";
 import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from "react";
 import {useListingRepositoryBoundary,type ListingPageRepository} from "./listing-repository-boundary";
-import {executeListingEdit,type ListingEditCommand} from "./listing-repository-commands";
+import {executeListingEdit,prepareListingDemoPhotoRefresh,type ListingEditCommand} from "./listing-repository-commands";
 import type {ListingRecord} from "./listing-transaction-repository";
 import type {ListingSessionState} from "./listing-repository-session";
 import {readOwnProductBatches,listOwnReadyProducts,ownProductUpdated} from "../showcase-own-product-data";
@@ -153,10 +153,24 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
  // First-stage intake is already complete; third-party missing fields are evaluated separately by the platform adapter.
  const missingCount=0;
  const savedTasks=useMemo(()=>repository?repository.state.data.records.map(row=>row.task):readShowcaseUploadTasks(organizationId,memberId),[organizationId,memberId,taskVersion,repository?.state.data.records]);
+ const photoUpgradeAttempt=useRef("");
  useEffect(()=>{
   // One-time safe migration for people who already ran the 8-SVG preview.
-  if(!repository)refreshAmazonFiveDemoPhotos(organizationId,memberId);
- },[organizationId,memberId]);
+  if(!repository){refreshAmazonFiveDemoPhotos(organizationId,memberId);return;}
+  // Never change the version captured by an open editor or race an active write.
+  if(selected||repository.state.writing||commandBusy.current)return;
+  if(repository.state.data.conflicts.some(row=>!row.resolution))return;
+  try{
+   const changes=prepareListingDemoPhotoRefresh(scope,repository.state.data);
+   if(!changes.length)return;
+   const attempt=JSON.stringify(changes.map(change=>[change.task.id,change.expectedVersion]));
+   if(photoUpgradeAttempt.current===attempt)return;
+   photoUpgradeAttempt.current=attempt;
+   void runCommand(()=>repository.session.commit(changes)).catch(error=>{
+    setNotice(error instanceof Error?error.message:"历史演示图片升级失败，原记录未被覆盖。");
+   });
+  }catch(error){setNotice(error instanceof Error?error.message:"历史演示图片升级失败。");}
+ },[organizationId,memberId,repository?.session,repository?.state.data,repository?.state.writing,selected,writing]);
 
  // Existing and freshly seeded demo tasks auto-link only after all public images load.
  const hostedAttempt=useRef("");
