@@ -70,6 +70,19 @@ describe("business source project task projection",()=>{
   expect(readBusinessSourceRecords("org","admin",[]).filter(r=>r.kind==="listing")).toEqual([]);
   expect(withBusinessSourceState([linked],"org","admin",[])[0].state).toBe("errors");
  });
+ it("task-center reads recompute a saved task against the supplied repository rather than legacy receipts",async()=>{
+  const {readShowcaseTaskCenterTasks}=await import("./showcase-task-center");
+  const legacy={id:"listing-a",storeId:"store-a",status:"模拟已提交",productCount:1,batchName:"Batch",storeName:"Store",demoSubmission:{result:"模拟提交成功",externalReceiptId:null,storeId:"store-a",reviewedAt:"2026-12-10T00:00:00Z",submittedAt:"2026-12-10T00:01:00Z"}};
+  fixtures.listings=[legacy];
+  const completed=readBusinessSourceRecords("org","admin").find(row=>row.kind==="listing")!;
+  const linked=projectBusinessSourceTask(completed,"project-a");
+  sessionStorage.setItem("shuomi-task-center-clean-v1:org:admin",JSON.stringify([linked]));
+  const current={...legacy,organizationId:"org",memberId:"admin",status:"待审核",demoSubmission:undefined} as unknown as import("./listing/showcase-upload-tasks").ShowcaseUploadTask;
+  expect(readShowcaseTaskCenterTasks("org","admin")[0]).toMatchObject({id:linked.id,state:"completed",progress:100});
+  expect(readShowcaseTaskCenterTasks("org","admin",[current])[0]).toMatchObject({id:linked.id,state:"pending"});
+  expect(readShowcaseTaskCenterTasks("org","admin",[])[0]).toMatchObject({id:linked.id,state:"errors",progress:0});
+  expect(readShowcaseTaskCenterTasks("org","admin",[{...current,status:"模拟已提交",demoSubmission:legacy.demoSubmission} as typeof current])[0]).toMatchObject({id:linked.id,state:"completed",progress:100});
+ });
  it("uses the actual listing review status, not a project-side approval",()=>{
   fixtures.listings=[{id:"listing-a",storeId:"store-a",status:"待审核",productCount:2,batchName:"真实批次",storeName:"A店"}];
   const sources=readBusinessSourceRecords("org","admin");
