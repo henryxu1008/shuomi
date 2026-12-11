@@ -170,14 +170,12 @@
 @media (max-width: 1100px) { .supplyDetailPreview { width: calc(100% - 32px); } .supplyDetailPreview .warehouses { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .supplyDetailPreview { width: calc(100% - 24px); padding-top: 14px; gap: 12px; } .supplyDetailPreview > .header { padding: 16px; } .supplyDetailPreview > .header h1 { font-size: 24px; } .supplyDetailPreview .metrics,.supplyDetailPreview .split,.supplyDetailPreview .twoCards { grid-template-columns: 1fr; } .supplyDetailPreview .twoCards > article { min-height: 0; } .supplyDetailPreview .toolbar { flex-wrap: wrap; } .supplyDetailPreview .toolbar input { flex-basis: 100%; } .supplyDetailPreview .noticeBar { align-items: flex-start; flex-direction: column; } .supplyDetailPreview .table { overflow-x: auto; } .supplyDetailPreview .table > div:not(header):not(.tableHead) { min-width: 720px; } .supplyDetailPreview .table > header { align-items: flex-start; flex-wrap: wrap; } }
 
-.referralRules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.referralRules article{background:#14243a;border:1px solid #304965;border-radius:12px;padding:17px 19px;min-height:108px}.referralRules h3{font-size:17px;margin:0 0 8px;color:#e6edf8}.referralRules p{font-size:14px;line-height:1.55;color:#c0ccdb;margin:0}.noticeBar>div{display:grid;gap:7px}.noticeBar>div b{color:#8dc8ff}@media(max-width:700px){.referralRules{grid-template-columns:1fr}}
-.productMetrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.productMetrics article{display:grid;grid-template-columns:1fr;align-content:center;gap:4px;padding:12px 16px;background:#14243a;border:1px solid #304965;border-radius:12px;min-height:86px;position:relative}.productMetrics article:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;background:#75b4ff}.productMetrics article[data-step="1"]:before{background:#4fd1bd}.productMetrics article[data-step="2"]:before{background:#f4bf64}.productMetrics article[data-step="3"]:before{background:#ad8aff}.productMetrics article[data-step="4"]:before{background:#f38eb3}.productMetrics article>div{display:flex;justify-content:space-between;gap:8px;color:#b6c5d6}.productMetrics article small{font-size:12px;color:#9eafc2}.productMetrics strong{font-size:25px;color:#79c2ff}.productTabs{display:flex;align-items:center;gap:12px;padding:8px;background:#14243a;border:1px solid #304965;border-radius:12px}.productTabs button{background:transparent;border:0;color:#c6d3e2;padding:8px 15px;border-radius:8px;cursor:pointer}.productTabs small{margin-left:auto;color:#9eafc2}.productFilters{display:flex;align-items:center;gap:8px;background:#14243a;border:1px solid #304965;border-radius:12px;padding:10px}.productFilters input{flex:1;min-width:140px;background:#0d1a2a;border:1px solid #38516c;color:#eaf1fa;border-radius:8px;padding:11px 14px}.productFilters button,.productTableRow button{background:#1c314a;border:1px solid #3b5676;color:#dbe7f6;border-radius:8px;padding:9px 13px;white-space:nowrap;cursor:pointer}.productTable{background:#14243a;border:1px solid #304965;border-radius:12px;padding:12px;overflow-x:auto}.productTable>header{display:flex;align-items:center;justify-content:space-between;padding:0 4px 10px}.productTable h2{margin:3px 0;font-size:18px}.productTable h2 small,.productTable>header>small{color:#9eafc2;font-size:13px;font-weight:400}.productTableHead,.productTableRow{display:grid;grid-template-columns:28px minmax(205px,1.9fr) minmax(115px,1.2fr) minmax(74px,.8fr) minmax(68px,.65fr) minmax(58px,.55fr) minmax(78px,.8fr) minmax(78px,.8fr) minmax(78px,.7fr);align-items:center;gap:8px;min-width:980px;padding:10px 8px}.productTableHead{background:#1b3049;color:#c7d4e3;border-radius:8px;font-size:13px;font-weight:600}.productTableRow{border-bottom:1px solid #2b4058;color:#d6e0ed;min-height:65px}.productTableRow>input{accent-color:#35c5a2}.productName{display:flex;align-items:center;gap:10px}.productName i{display:block;width:40px;height:40px;border-radius:8px;box-shadow:inset 0 0 0 7px #ffffff20}.productName span{display:grid;gap:3px}.productName small{color:#98aabe;font-size:12px}.platformTag{background:#203852;color:#93b8dd;border-radius:20px;padding:5px 9px;font-size:12px}.statusTag{display:inline-block;background:#12493f;color:#66dbb4;border-radius:14px;padding:4px 10px;font-size:12px}.statusTag[data-state="审核中"],.statusTag[data-state="同步中"]{background:#153d5a;color:#76caff}.statusTag[data-state="已下架"]{background:#27394b;color:#acbbcb}.danger{color:#f08d9a}.productTableRow button{padding:7px 10px}
-@media(max-width:1100px){.productMetrics{grid-template-columns:repeat(5,minmax(125px,1fr))}.productFilters{flex-wrap:wrap}.productFilters input{flex-basis:100%}.productTable{overflow:auto}}
-@media(max-width:700px){.productMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.productTabs{overflow:auto}.productTabs small{display:none}.productFilters{display:grid;grid-template-columns:1fr 1fr}.productFilters input{grid-column:1/-1}}
+.referralRules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.referralRules article{background:#14243a;border:1px solid #304965;border-radius:12px;padding:17px 19px;min-height:108px}.referralRules h3{font-size:17px;margin:0 0 8px;color:#e6edf8}.referralRules p{font-size:14px;line-height:1.55;color:#c0ccdb;margin:0}.noticeBar>div{display:grid;gap:7px}.noticeBar>div b{color:#8dc8ff}@media(max-width:700px){.referralRules{grid-template-columns:1fr}}.productTable{background:#14243a;border:1px solid #304965;border-radius:12px;padding:12px;overflow-x:auto}.productTable>header{display:flex;align-items:center;justify-content:space-between;padding:0 4px 10px}.productTable h2{margin:3px 0;font-size:18px}.productTable h2 small,.productTable>header>small{color:#9eafc2;font-size:13px;font-weight:400}.productName{display:flex;align-items:center;gap:10px}.productName i{display:block;width:40px;height:40px;border-radius:8px;box-shadow:inset 0 0 0 7px #ffffff20}.productName span{display:grid;gap:3px}.productName small{color:#98aabe;font-size:12px}.statusTag{display:inline-block;background:#12493f;color:#66dbb4;border-radius:14px;padding:4px 10px;font-size:12px}.statusTag[data-state="审核中"],.statusTag[data-state="同步中"]{background:#153d5a;color:#76caff}.statusTag[data-state="已下架"]{background:#27394b;color:#acbbcb}.danger{color:#f08d9a}
+@media(max-width:1100px){.productTable{overflow:auto}}
 
-.orderMetrics{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}.orderMetrics article{display:grid;align-content:center;gap:6px;padding:11px 12px;background:#14243a;border:1px solid #304965;border-radius:12px;min-height:88px;position:relative}.orderMetrics article:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;background:#75b4ff}.orderMetrics article[data-step="1"]:before{background:#f4bf64}.orderMetrics article[data-step="2"]:before{background:#4fd1bd}.orderMetrics article[data-step="3"]:before{background:#f4bf64}.orderMetrics article[data-step="4"]:before{background:#4fd1bd}.orderMetrics article[data-step="5"]:before{background:#ad8aff}.orderMetrics article[data-step="6"]:before{background:#f38eb3}.orderMetrics article>div{display:flex;justify-content:space-between;gap:5px;color:#b6c5d6;font-size:13px}.orderMetrics article small{font-size:11px;color:#9eafc2}.orderMetrics strong{font-size:23px;color:#79c2ff}.orderTabs{display:flex;align-items:center;gap:8px;padding:8px;background:#14243a;border:1px solid #304965;border-radius:12px;white-space:nowrap;overflow:auto}.orderTabs button{background:transparent;border:0;color:#c6d3e2;padding:8px 13px;border-radius:8px;cursor:pointer}.orderTabs small{margin-left:auto;color:#8dc8ff}.orderTable{background:#14243a;border:1px solid #304965;border-radius:12px;padding:12px;overflow-x:auto}.orderTable>header{display:flex;align-items:center;justify-content:space-between;padding:0 4px 10px}.orderTable h2{margin:3px 0;font-size:18px}.orderTable h2 small,.orderTable>header>small{font-size:13px;color:#9eafc2;font-weight:400}.orderTableHead,.orderTableRow{display:grid;grid-template-columns:28px minmax(180px,1.7fr) minmax(110px,1fr) minmax(65px,.65fr) minmax(70px,.7fr) minmax(90px,.85fr) minmax(75px,.75fr) minmax(75px,.75fr) minmax(70px,.65fr) minmax(64px,.6fr);align-items:center;gap:8px;min-width:930px;padding:10px 8px}.orderTableHead{background:#1b3049;color:#c7d4e3;border-radius:8px;font-size:12px;font-weight:600}.orderTableRow{border-bottom:1px solid #2b4058;color:#d6e0ed;min-height:65px;font-size:13px}.orderTableRow input{accent-color:#35c5a2}.orderTableRow>span:nth-child(2){display:grid;gap:3px}.orderTableRow>span:nth-child(2) small{font-size:12px;color:#9eafc2}.orderTableRow>small{color:#f4bf64}.orderTableRow button{background:#1c314a;border:1px solid #3b5676;color:#dbe7f6;border-radius:8px;padding:7px 8px;cursor:pointer}.orderTableRow .statusTag[data-state="待发货"],.orderTableRow .statusTag[data-state="待揽收"]{background:#51402b;color:#f3c672}.orderTableRow .statusTag[data-state="运输中"]{background:#153d5a;color:#76caff}.orderTableRow .statusTag[data-state="已完成"],.orderTableRow .statusTag[data-state="已签收"]{background:#12493f;color:#66dbb4}.orderTableRow .statusTag[data-state="异常订单"],.orderTableRow .statusTag[data-state="地址异常"]{background:#4b2935;color:#f397aa}
+.orderMetrics{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}.orderMetrics article{display:grid;align-content:center;gap:6px;padding:11px 12px;background:#14243a;border:1px solid #304965;border-radius:12px;min-height:88px;position:relative}.orderMetrics article:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;background:#75b4ff}.orderMetrics article[data-step="1"]:before{background:#f4bf64}.orderMetrics article[data-step="2"]:before{background:#4fd1bd}.orderMetrics article[data-step="3"]:before{background:#f4bf64}.orderMetrics article[data-step="4"]:before{background:#4fd1bd}.orderMetrics article[data-step="5"]:before{background:#ad8aff}.orderMetrics article[data-step="6"]:before{background:#f38eb3}.orderMetrics article>div{display:flex;justify-content:space-between;gap:5px;color:#b6c5d6;font-size:13px}.orderMetrics article small{font-size:11px;color:#9eafc2}.orderMetrics strong{font-size:23px;color:#79c2ff}.orderTable{background:#14243a;border:1px solid #304965;border-radius:12px;padding:12px;overflow-x:auto}.orderTable>header{display:flex;align-items:center;justify-content:space-between;padding:0 4px 10px}.orderTable h2{margin:3px 0;font-size:18px}.orderTable h2 small,.orderTable>header>small{font-size:13px;color:#9eafc2;font-weight:400}
 @media(max-width:1050px){.orderMetrics{grid-template-columns:repeat(7,minmax(110px,1fr))}.orderTable{overflow:auto}}
-@media(max-width:700px){.orderMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.orderTabs small{display:none}}
+@media(max-width:700px){.orderMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Shared Vuexy treatment for project, knowledge, skill, and report subpages. */
 .libraryDetailPreview {
@@ -469,8 +467,7 @@
 .page[data-commerce-unified] *{box-sizing:border-box}
 .page[data-commerce-unified] :is(.header,.sectionTitle,.category,.filterBox,.table,
 .split>article,.twoCards>article,.stepbar,.tabs,.toolbar,.metrics>article,
-.card,.noticeBar,.searchRow,.productMetrics article,.productTabs,.productFilters,
-.productTable,.orderMetrics article,.orderTabs,.orderTable,.formGrid,
+.card,.noticeBar,.searchRow,.productTable,.orderMetrics article,.orderTable,.formGrid,
 .referralRules>article){
   background:#2f3349;border:1px solid #44485e;border-radius:6px;box-shadow:none;
 }
@@ -489,8 +486,7 @@
 }
 .page[data-commerce-unified] :is(.sectionTitle h2,.category h2,.filterBox h2,
 .table h2,.split h2,.split h3,.twoCards h2){color:#e6e4f1}
-.page[data-commerce-unified] :is(.cards,.split,.metrics,.twoCards,.fourCards,
-.productMetrics,.orderMetrics){gap:14px}
+.page[data-commerce-unified] :is(.cards,.split,.metrics,.twoCards,.fourCards,.orderMetrics){gap:14px}
 .page[data-commerce-unified] :is(.card,.split>article,.twoCards>article){
   min-height:0;padding:18px
 }
@@ -512,26 +508,23 @@
   padding:10px 12px;gap:9px;min-height:57px;flex-wrap:nowrap
 }
 .page[data-commerce-unified] .tabs b{color:#ada7f9;font-size:13px}
-.page[data-commerce-unified] :is(.toolbar,.category,.productFilters){
+.page[data-commerce-unified] :is(.toolbar,.category){
   min-height:59px;padding:10px 12px;gap:9px
 }
 .page[data-commerce-unified] .category{justify-content:space-between}
 .page[data-commerce-unified] .category>div{margin-right:auto}
-.page[data-commerce-unified] :is(.toolbar input,.searchRow input,.productFilters input,
-.formGrid input,.formGrid select,.card input,.card select,.toolbar select){
+.page[data-commerce-unified] :is(.toolbar input,.searchRow input,.formGrid input,.formGrid select,.card input,.card select,.toolbar select){
   min-height:41px;padding:9px 12px;color:#e6e4f1;background:#393d55;
   border:1px solid #555a73;border-radius:6px;font-size:14px
 }
 .page[data-commerce-unified] input::placeholder{color:#acabc1}
 .page[data-commerce-unified] :is(.headerActions button,.toolbar button,.category button,
 .tabs button,.table button,.split button,.card button,.twoCards button,
-.searchRow button,.noticeBar button,.productFilters button,.productTableRow button,
-.productTabs button,.orderTabs button,.orderTableRow button){
+.searchRow button,.noticeBar button){
   min-height:38px;padding:0 13px;border:1px solid #555a73;border-radius:6px;
   background:#393d55;color:#cfcde4;font-size:14px;font-weight:550;cursor:pointer;
 }
-.page[data-commerce-unified] :is(.headerActions .primary,.toolbar .primary,.card .primary,
-.productFilters .primary,.noticeBar .primary,.productTable .primary,.orderTable .primary,
+.page[data-commerce-unified] :is(.headerActions .primary,.toolbar .primary,.card .primary,.noticeBar .primary,.productTable .primary,.orderTable .primary,
 .table .primary,.split .primary,.twoCards .primary,.category .primary){
   background:#7367f0!important;border-color:#7367f0!important;color:#fff!important;
 }
@@ -544,34 +537,28 @@
   outline:2px solid #a89fff;outline-offset:2px
 }
 .page[data-commerce-unified] button:hover{border-color:#988cff}
-.page[data-commerce-unified] :is(.metrics>article,.productMetrics article,
-.orderMetrics article){
+.page[data-commerce-unified] :is(.metrics>article,.orderMetrics article){
   min-height:87px;padding:13px 15px;align-content:center
 }
-.page[data-commerce-unified] :is(.metrics span,.productMetrics article>div,
-.orderMetrics article>div,.metrics small,.productMetrics small,.orderMetrics small){
+.page[data-commerce-unified] :is(.metrics span,.orderMetrics article>div,.metrics small,.orderMetrics small){
   color:#bdbacf;font-size:13px
 }
-.page[data-commerce-unified] :is(.metrics strong,.productMetrics strong,
-.orderMetrics strong){font-size:23px;color:#a9bcff}
-.page[data-commerce-unified] :is(.productTabs,.orderTabs){
-  gap:9px;padding:8px 11px;min-height:55px
-}
-.page[data-commerce-unified] :is(.productTabs button,.orderTabs button,.tabs button){
+.page[data-commerce-unified] :is(.metrics strong,.orderMetrics strong){font-size:23px;color:#a9bcff}
+.page[data-commerce-unified] :is(.tabs button){
   min-width:85px;white-space:nowrap;background:transparent;border-color:transparent
 }
 .page[data-commerce-unified] :is(.productTable,.orderTable,.table){
   padding:14px 16px;overflow-x:auto
 }
-.page[data-commerce-unified] :is(.productTableHead,.orderTableHead,.tableHead){
+.page[data-commerce-unified] :is(.tableHead){
   background:#393d55;border:1px solid #44485e;border-radius:6px;
   color:#d0cee0;font-size:13px;font-weight:650
 }
-.page[data-commerce-unified] :is(.productTableRow,.orderTableRow,.table .serviceRow,
+.page[data-commerce-unified] :is(.table .serviceRow,
 .keyRow){
   color:#cfcde4;border-bottom:1px solid #44485e;font-size:14px
 }
-.page[data-commerce-unified] :is(.table>div:not(header),.productTableRow,.orderTableRow){
+.page[data-commerce-unified] :is(.table>div:not(header)){
   min-height:58px;align-items:center
 }
 .page[data-commerce-unified] .table>div:not(header){border-color:#44485e}
@@ -598,7 +585,6 @@
 }
 @media(max-width:1350px){
   .page[data-commerce-unified] .orderMetrics{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .page[data-commerce-unified] .productMetrics{grid-template-columns:repeat(5,minmax(0,1fr))}
   .page[data-commerce-unified] .header h1{white-space:normal}
 }
 @media(max-width:950px){
@@ -610,14 +596,13 @@
   .page[data-commerce-unified] .header{padding:16px}
   .page[data-commerce-unified] .header h1{font-size:23px}
   .page[data-commerce-unified] :is(.cards,.fourCards,.split,.twoCards){grid-template-columns:1fr}
-  .page[data-commerce-unified] :is(.metrics,.productMetrics,.orderMetrics){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .page[data-commerce-unified] :is(.metrics,.orderMetrics){grid-template-columns:repeat(2,minmax(0,1fr))}
   .page[data-commerce-unified] .toolbar input{flex-basis:100%}
 }
 :global(.light) .page[data-commerce-unified]{color:#444050}
 :global(.light) .page[data-commerce-unified] :is(.header,.category,.filterBox,.table,
 .split>article,.twoCards>article,.stepbar,.tabs,.toolbar,.metrics>article,
-.card,.noticeBar,.searchRow,.productMetrics article,.productTabs,.productFilters,
-.productTable,.orderMetrics article,.orderTabs,.orderTable){
+.card,.noticeBar,.searchRow,.productTable,.orderMetrics article,.orderTable){
   background:#fff;border-color:#ddd9e9
 }
 :global(.light) .page[data-commerce-unified] :is(.header h1,.card h3,
@@ -626,17 +611,16 @@
 .metrics span,.metrics small,.table>div:not(header),.noticeBar span){
   color:#6f6b7d
 }
-:global(.light) .page[data-commerce-unified] :is(.toolbar input,.searchRow input,
-.productFilters input,.formGrid input,.formGrid select,.card input,.card select){
+:global(.light) .page[data-commerce-unified] :is(.toolbar input,.searchRow input,.formGrid input,.formGrid select,.card input,.card select){
   color:#444050;background:#f8f7fb;border-color:#ddd9e9
 }
-:global(.light) .page[data-commerce-unified] :is(.productTableHead,.orderTableHead,.tableHead,
+:global(.light) .page[data-commerce-unified] :is(.tableHead,
 .serviceLine,.sourceTiles span,.split aside,.cardTitle span,.tags small,.serviceTags span){
   background:#f8f7fb;border-color:#ddd9e9;color:#555061
 }
 :global(.light) .page[data-commerce-unified] :is(.toolbar button,.category button,
-.tabs button,.productTabs button,.orderTabs button,.table button,.split button,
-.headerActions button,.noticeBar button,.productFilters button,.card button){
+.tabs button,.table button,.split button,
+.headerActions button,.noticeBar button,.card button){
   color:#555061;background:#f8f7fb;border-color:#ddd9e9
 }
 :global(.light) .page[data-commerce-unified] .selected{
@@ -653,7 +637,7 @@
 .page[data-commerce-unified] .header{min-height:130px;padding:21px 26px;border-color:#494e67}
 .page[data-commerce-unified] .header h1{font-size:clamp(24px,1.35vw,30px);letter-spacing:-.025em}
 .page[data-commerce-unified] .header p{font-size:14px;line-height:1.65}
-.page[data-commerce-unified] :is(.card,.table,.split>article,.twoCards>article,.metrics>article,.productMetrics article,.orderMetrics article,.noticeBar){border-color:#484d66}
+.page[data-commerce-unified] :is(.card,.table,.split>article,.twoCards>article,.metrics>article,.orderMetrics article,.noticeBar){border-color:#484d66}
 .page[data-commerce-unified] :is(.card,.split>article,.twoCards>article){padding:22px;min-height:170px}
 .page[data-commerce-unified] .card{display:flex;flex-direction:column;gap:12px;min-height:226px;position:relative;overflow:hidden}
 .page[data-commerce-unified] .card::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:3px;border-radius:4px;background:#8bbaff}
@@ -667,23 +651,17 @@
 .page[data-commerce-unified] .card small{font-size:13px;color:#aeb0c7;line-height:1.5}
 .page[data-commerce-unified] .card .cardActions{margin-top:auto}
 .page[data-commerce-unified] .card:hover{border-color:#6a658b;box-shadow:0 9px 28px #10132627}
-.page[data-commerce-unified] :is(.metrics strong,.productMetrics strong,.orderMetrics strong){font-size:clamp(22px,1.12vw,28px);font-weight:750}
-.page[data-commerce-unified] :is(.metrics>article,.productMetrics article,.orderMetrics article){min-height:103px;gap:9px;padding:18px 20px}
-.page[data-commerce-unified] :is(.productTabs,.orderTabs,.tabs){min-height:63px;padding:10px 13px}
-.page[data-commerce-unified] :is(.productTabs button,.orderTabs button,.tabs button){font-size:14px;font-weight:600;min-height:38px}
-.page[data-commerce-unified] :is(.productTabs .selected,.orderTabs .selected,.tabs .selected){background:#45416f!important;border-color:#7367f0!important;color:#d7ceff!important;box-shadow:inset 0 0 0 1px #7367f066}
-.page[data-commerce-unified] .productFilters{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px;padding:13px 15px;flex-wrap:wrap}
-.page[data-commerce-unified] .commerceFilterSelects{display:flex;align-items:center;gap:9px;flex:0 1 auto;min-width:0}
-.page[data-commerce-unified] :is(.filterSelect,.toolbar select){height:40px;min-width:125px;width:auto;max-width:166px;padding:0 12px;border:1px solid #555b75;border-radius:6px;background:#393d55;color:#dcd8ea;font-size:14px;cursor:pointer}
-.page[data-commerce-unified] .filterSelect:focus-visible{outline:2px solid #b1a6ff;outline-offset:2px}
-.page[data-commerce-unified] .commerceFilterActions{display:flex;flex:1 1 270px;justify-content:flex-end;align-items:center;gap:9px;min-width:0}
-.page[data-commerce-unified] .commerceFilterActions input{flex:1 1 auto;min-width:145px;max-width:420px}
-.page[data-commerce-unified] .commerceFilterActions button{height:40px;min-width:70px;white-space:nowrap}
+.page[data-commerce-unified] :is(.metrics strong,.orderMetrics strong){font-size:clamp(22px,1.12vw,28px);font-weight:750}
+.page[data-commerce-unified] :is(.metrics>article,.orderMetrics article){min-height:103px;gap:9px;padding:18px 20px}
+.page[data-commerce-unified] :is(.tabs){min-height:63px;padding:10px 13px}
+.page[data-commerce-unified] :is(.tabs button){font-size:14px;font-weight:600;min-height:38px}
+.page[data-commerce-unified] :is(.tabs .selected){background:#45416f!important;border-color:#7367f0!important;color:#d7ceff!important;box-shadow:inset 0 0 0 1px #7367f066}
+.page[data-commerce-unified] :is(.toolbar select){height:40px;min-width:125px;width:auto;max-width:166px;padding:0 12px;border:1px solid #555b75;border-radius:6px;background:#393d55;color:#dcd8ea;font-size:14px;cursor:pointer}
 .page[data-commerce-unified] :is(.productTable,.orderTable,.table){padding:17px 18px}
-.page[data-commerce-unified] :is(.productTableHead,.orderTableHead,.tableHead){min-height:43px;padding-top:12px;padding-bottom:12px}
-.page[data-commerce-unified] :is(.productTableRow,.orderTableRow,.serviceRow){min-height:73px;border-bottom:1px solid #444a62}
-.page[data-commerce-unified] :is(.productTableRow:hover,.orderTableRow:hover,.serviceRow:hover){background:#393e5440}
-.page[data-commerce-unified] :is(.productTableRow button,.orderTableRow button,.serviceRow button){min-height:34px;border-radius:6px}
+.page[data-commerce-unified] :is(.tableHead){min-height:43px;padding-top:12px;padding-bottom:12px}
+.page[data-commerce-unified] :is(.serviceRow){min-height:73px;border-bottom:1px solid #444a62}
+.page[data-commerce-unified] :is(.serviceRow:hover){background:#393e5440}
+.page[data-commerce-unified] :is(.serviceRow button){min-height:34px;border-radius:6px}
 .page[data-commerce-unified] :is(.table h2,.split h2,.twoCards h2){font-size:19px;line-height:1.4;color:#e8e5f4}
 .page[data-commerce-unified] .noticeBar{padding:18px 21px}
 .page[data-commerce-unified] :is(.toolbar,.searchRow){gap:9px;min-height:70px;padding:12px 15px}
@@ -703,11 +681,11 @@
 .page[data-commerce-unified] .operationSummary span{color:#e1deef}
 .page[data-commerce-unified] .operationDialog footer{display:flex;justify-content:flex-end;padding:18px 22px}
 .page[data-commerce-unified] .operationDialog footer button{min-height:40px;padding:0 18px;border:1px solid #7367f0;border-radius:6px;background:#7367f0;color:#fff;cursor:pointer}
-:global(.light) .page[data-commerce-unified] :is(.filterSelect,.toolbar select){background:#faf9fd;color:#514d60;border-color:#d8d5e6}
-:global(.light) .page[data-commerce-unified] :is(.card,.table,.split>article,.twoCards>article,.metrics>article,.productMetrics article,.orderMetrics article){background:#fff;border-color:#dcd9e9}
+:global(.light) .page[data-commerce-unified] :is(.toolbar select){background:#faf9fd;color:#514d60;border-color:#d8d5e6}
+:global(.light) .page[data-commerce-unified] :is(.card,.table,.split>article,.twoCards>article,.metrics>article,.orderMetrics article){background:#fff;border-color:#dcd9e9}
 :global(.light) .page[data-commerce-unified] .card h2{color:#454151}
 :global(.light) .page[data-commerce-unified] .card p{color:#6f6b7d}
-:global(.light) .page[data-commerce-unified] :is(.productTabs .selected,.orderTabs .selected,.tabs .selected){background:#edeaff!important;color:#6756d5!important;border-color:#7367f0!important}
+:global(.light) .page[data-commerce-unified] :is(.tabs .selected){background:#edeaff!important;color:#6756d5!important;border-color:#7367f0!important}
 :global(.light) .page[data-commerce-unified] .operationDialog{background:#fff;border-color:#ddd8eb;color:#454050}
 :global(.light) .page[data-commerce-unified] .operationHead{border-color:#dedbe7}
 :global(.light) .page[data-commerce-unified] .operationHead h2{color:#454050}
@@ -718,23 +696,12 @@
  .page[data-commerce-unified]{gap:21px;padding-top:29px}
  .page[data-commerce-unified] .header{min-height:147px;padding:24px 28px}
  .page[data-commerce-unified] .card{min-height:250px}
- .page[data-commerce-unified] :is(.metrics>article,.productMetrics article,.orderMetrics article){min-height:116px}
- .page[data-commerce-unified] .productFilters{min-height:78px}
+ .page[data-commerce-unified] :is(.metrics>article,.orderMetrics article){min-height:116px}
  .page[data-commerce-unified] :is(.table,.productTable,.orderTable){padding:21px 22px}
- .page[data-commerce-unified] :is(.productTableRow,.orderTableRow,.serviceRow){min-height:82px}
-}
-@media(max-width:1350px){
- .page[data-commerce-unified] .productFilters{align-items:stretch}
- .page[data-commerce-unified] .commerceFilterSelects{flex-wrap:wrap;flex:1 1 100%}
- .page[data-commerce-unified] .commerceFilterActions{flex:1 1 100%}
- .page[data-commerce-unified] .commerceFilterActions input{max-width:none}
+ .page[data-commerce-unified] :is(.serviceRow){min-height:82px}
 }
 @media(max-width:700px){
  .page[data-commerce-unified] .header{min-height:0;padding:17px}
- .page[data-commerce-unified] .commerceFilterSelects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
- .page[data-commerce-unified] .commerceFilterSelects select{max-width:none;width:100%;min-width:0}
- .page[data-commerce-unified] .commerceFilterActions{flex-wrap:wrap}
- .page[data-commerce-unified] .commerceFilterActions input{flex:1 1 100%}
  .page[data-commerce-unified] .operationSummary{grid-template-columns:1fr}
 }
 
@@ -762,15 +729,15 @@
 }
 :global(.light) .page[data-commerce-unified] :is(.header h1,.card h2,.card h3,.table h2,.split h2,.split h3,.twoCards h2) {color:#444050;}
 :global(.light) .page[data-commerce-unified] :is(.header p,.card p,.card small,.table p,.split p,.twoCards p) {color:#6f6b7d;}
-:global(.light) .page[data-commerce-unified] :is(.productTableRow,.orderTableRow,.serviceRow) {border-bottom-color:#e6e6f1;}
-:global(.light) .page[data-commerce-unified] :is(.productTableRow:hover,.orderTableRow:hover,.serviceRow:hover) {background:#f8f7fa;}
+:global(.light) .page[data-commerce-unified] :is(.serviceRow) {border-bottom-color:#e6e6f1;}
+:global(.light) .page[data-commerce-unified] :is(.serviceRow:hover) {background:#f8f7fa;}
 :global(.light) .page[data-commerce-unified] :is(.disabledStatus,.operationHead button) {color:#6f6b7d;border-color:#ddd9e9;background:#f8f7fa;}
 :global(.light) .page[data-commerce-unified] .operationHead button {color:#444050;}
 :global(.light) .page[data-commerce-unified] .operationDialog {color:#444050;background:#fff;border-color:#ddd9e9;}
 :global(.light) .page[data-commerce-unified] :is(.operationSummary,.rolePermissions article) {color:#444050;background:#f8f7fa;border-color:#ddd9e9;}
 :global(.light) .page[data-commerce-unified] :is(.operationHead h2,.rolePermissions header strong,.rolePermissions article span) {color:#444050;}
-:global(.light) .page[data-commerce-unified] :is(.toolbar input,.toolbar select,.filterSelect,.formGrid input,.formGrid select) {color:#444050;border-color:#dbdade;background:#fff;}
-:global(.light) .page[data-commerce-unified] :is(.productTabs .selected,.orderTabs .selected,.tabs .selected) {color:#6658ce!important;background:#eeebff!important;border-color:#7367f0!important;}
+:global(.light) .page[data-commerce-unified] :is(.toolbar input,.toolbar select,.formGrid input,.formGrid select) {color:#444050;border-color:#dbdade;background:#fff;}
+:global(.light) .page[data-commerce-unified] :is(.tabs .selected) {color:#6658ce!important;background:#eeebff!important;border-color:#7367f0!important;}
 
 
 /* Page-title standard, based on the supplied 硕米Chat screenshot.
@@ -857,28 +824,20 @@
 :global(.light) .page[data-commerce-unified] .operationHead small {color:#6254c8;}
 :global(.light) .page[data-commerce-unified] .operationSummary b {color:#5d596c;}
 :global(.light) .page[data-commerce-unified] .operationSummary span {color:#444050;}
-:global(.light) .page[data-commerce-unified] :is(.tableHead,.productTableHead,.orderTableHead) {color:#6f6b7d;background:#f4f3f8;border-color:#e6e6f1;}
+:global(.light) .page[data-commerce-unified] :is(.tableHead) {color:#6f6b7d;background:#f4f3f8;border-color:#e6e6f1;}
 
 
 /* Detail pages: restore dark metadata on light product/order statistic cards and tables. */
 :global(.light) .page :is(.productMetrics article>div,.orderMetrics article>div,.productMetrics article small,.orderMetrics article small,.productTable h2 small,.productTable>header>small,.orderTable h2 small,.orderTable>header>small,.productTableRow>span small,.orderTableRow>span small,.orderTableRow>span:nth-child(2) small,.orderTableRow>small,.productTable>footer,.orderTable>footer) {color:#625d70;}
-:global(.light) .page :is(.productMetrics strong,.orderMetrics strong,.productTableRow strong,.orderTableRow strong) {color:#444050;}
-:global(.light) .page :is(.productTableRow,.orderTableRow,.serviceRow,.keyRow) {color:#444050;border-color:#e6e6f1;}
-:global(.light) .page :is(.productTableHead,.orderTableHead,.tableHead) {color:#625d70;background:#f4f3f8;}
-:global(.light) .page .orderTableRow .statusTag[data-state="待发货"],
-:global(.light) .page .orderTableRow .statusTag[data-state="待揽收"] {color:#9e5f17;background:#fff2df;}
-:global(.light) .page .orderTableRow .statusTag[data-state="运输中"] {color:#176990;background:#e4f5fc;}
-:global(.light) .page .orderTableRow .statusTag[data-state="已完成"],
-:global(.light) .page .orderTableRow .statusTag[data-state="已签收"] {color:#14764d;background:#e3f6e9;}
-:global(.light) .page .orderTableRow .statusTag[data-state="异常订单"],
-:global(.light) .page .orderTableRow .statusTag[data-state="地址异常"] {color:#b52d3a;background:#ffecef;}
-:global(.light) .page .orderTableRow>small {color:#9e5f17;}
-:global(.light) .page[data-commerce-unified] :is(.metrics span,.metrics small,.productMetrics article>div,.orderMetrics article>div) {color:#625d70;}
-:global(.light) .page[data-commerce-unified] :is(.metrics strong,.productMetrics strong,.orderMetrics strong) {color:#444050;}
+:global(.light) .page :is(.orderMetrics strong) {color:#444050;}
+:global(.light) .page :is(.serviceRow,.keyRow) {color:#444050;border-color:#e6e6f1;}
+:global(.light) .page :is(.tableHead) {color:#625d70;background:#f4f3f8;}
+:global(.light) .page[data-commerce-unified] :is(.metrics span,.metrics small,.orderMetrics article>div) {color:#625d70;}
+:global(.light) .page[data-commerce-unified] :is(.metrics strong,.orderMetrics strong) {color:#444050;}
 
 
 /* Product listing and order tab subtitle text. */
-:global(.light) .page :is(.productTabs small,.orderTabs small,.productTable > header small,.productFilters small,.orderTable > header small) {color:#625d70;}
+:global(.light) .page :is(.productTable > header small,.orderTable > header small) {color:#625d70;}
 
 
 /* Task center deep pages: the .taskDetailPreview selectors below are intentionally
@@ -1264,7 +1223,7 @@
  .header p,.header>div:first-child>div,.filterBox p,.category p,.table h2 small,.table header small
 ) {color:#625d70;}
 :global(.light) .page:not(.libraryDetailPreview):not(.chatNewPage):not(.chatCollectionPage):not(.taskDetailPreview) :is(
- .tableHead,.productTableHead,.orderTableHead,.projectTableHead,.reportTableHead
+ .tableHead,.projectTableHead,.reportTableHead
 ) {background:#f4f3f8;border-color:#e3dfed;color:#5d596c;}
 :global(.light) .page:not(.libraryDetailPreview):not(.chatNewPage):not(.chatCollectionPage):not(.taskDetailPreview) :is(
  .table input:not([type="checkbox"]),.toolbar input,.filterBox input,.toolbar select,.filterBox select
@@ -1404,8 +1363,7 @@
 }
 .page[data-commerce-unified="account"] :is(
  .header,.metrics>article,.split>article,.table,.toolbar,.tabs,.noticeBar,
- .category,.referralRules>article,.rolePermissions,.accountOrgIdentity,
- .accountOrgManagement,.accountOrgManagement>div>article
+ .category,.referralRules>article,.rolePermissions,.accountOrgManagement,.accountOrgManagement>div>article
 ) {
   border:1px solid var(--account-line);
   border-radius:7px;
@@ -1531,23 +1489,6 @@
 }
 .page[data-commerce-unified="account"] .serviceRow span {font-size:14px;line-height:1.5;}
 .page[data-commerce-unified="account"] .serviceRow button {min-height:36px;}
-.page[data-commerce-unified="account"] .accountOrgIdentity {
-  display:flex;align-items:center;gap:18px;padding:22px 24px;
-}
-.page[data-commerce-unified="account"] .accountOrgAvatar {
-  display:grid;place-items:center;
-  width:64px;height:64px;flex:0 0 64px;
-  border:1px solid color-mix(in srgb,var(--account-purple) 55%,var(--account-line));
-  border-radius:9px;background:color-mix(in srgb,var(--account-purple) 16%,var(--account-card));
-  color:#aaa3ff;font-size:25px;font-weight:700;
-}
-.page[data-commerce-unified="account"] .accountOrgIdentity h2 {margin:0;color:var(--account-text);font-size:21px;}
-.page[data-commerce-unified="account"] .accountOrgIdentity p {margin:5px 0 0;color:var(--account-muted);font-size:14px;}
-.page[data-commerce-unified="account"] .accountOrgIdentity>span {
-  margin-left:auto;padding:7px 12px;flex:0 0 auto;
-  border-radius:6px;background:color-mix(in srgb,var(--account-green) 13%,var(--account-card));
-  color:var(--account-green);font-size:13px;
-}
 .page[data-commerce-unified="account"] .accountOrgManagement {padding:22px 24px;display:grid;gap:18px;}
 .page[data-commerce-unified="account"] .accountOrgManagement>header h2 {margin:0;color:var(--account-text);font-size:20px;}
 .page[data-commerce-unified="account"] .accountOrgManagement>header p {margin:3px 0 0;color:var(--account-muted);font-size:14px;}
@@ -1577,12 +1518,11 @@
   --account-card:#fff;--account-sub:#f7f7fb;--account-text:#444050;
   --account-muted:#6d6878;--account-line:#e5e1ef;
 }
-:global(.light) .page[data-commerce-unified="account"] :is(.header,.metrics>article,.table,.toolbar,.rolePermissions,.accountOrgIdentity,.accountOrgManagement,.accountOrgManagement>div>article) {
+:global(.light) .page[data-commerce-unified="account"] :is(.header,.metrics>article,.table,.toolbar,.rolePermissions,.accountOrgManagement,.accountOrgManagement>div>article) {
   color:var(--account-text);
 }
 :global(.light) .page[data-commerce-unified="account"] .header h1,
 :global(.light) .page[data-commerce-unified="account"] .accountOrgManagement h3 {color:var(--account-text);}
-:global(.light) .page[data-commerce-unified="account"] .accountOrgAvatar {color:#6254c8;}
 @media(max-width:1250px) {
   .page[data-commerce-unified="account"] .accountOrgManagement>div {grid-template-columns:repeat(2,minmax(0,1fr));}
   .page[data-commerce-unified="account"] .metrics {gap:14px;}
@@ -1599,52 +1539,10 @@
   .page[data-commerce-unified="account"] .rolePermissions>div,
   .page[data-commerce-unified="account"] .accountOrgManagement>div {grid-template-columns:minmax(0,1fr);}
   .page[data-commerce-unified="account"] :is(.table,.accountOrgManagement,.rolePermissions) {padding:16px;}
-  .page[data-commerce-unified="account"] .accountOrgIdentity {padding:16px;flex-wrap:wrap;}
-  .page[data-commerce-unified="account"] .accountOrgIdentity>span {margin-left:0;}
 }
 
 
 /* Figma account data tables, referrals controls and verification form. */
-.page[data-commerce-unified="account"] .accountTableColumns,
-.page[data-commerce-unified="account"] .accountTableRow {
-  display:grid;grid-template-columns:1.05fr 1fr 1.3fr 1fr 1fr .9fr;
-  align-items:center;gap:12px;min-width:780px;
-  padding:13px 18px;
-  border-bottom:1px solid var(--account-line);
-}
-.page[data-commerce-unified="account"] .accountTableColumns {
-  min-height:48px;background:var(--account-sub);
-  font-size:14px;font-weight:600;color:var(--account-text);
-}
-.page[data-commerce-unified="account"] .accountTableRow {
-  min-height:70px;font-size:14px;color:var(--account-text);
-}
-.page[data-commerce-unified="account"] .accountTableRow span {min-width:0;overflow-wrap:anywhere;}
-.page[data-commerce-unified="account"] .accountEmpty {
-  padding:20px;color:var(--account-muted);font-size:14px;
-}
-.page[data-commerce-unified="account"] .accountReferralLink {
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;
-}
-.page[data-commerce-unified="account"] .accountReferralLink article {
-  min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:12px;
-  min-height:172px;padding:22px;
-  border:1px solid var(--account-line);
-  border-radius:7px;background:var(--account-card);
-}
-.page[data-commerce-unified="account"] .accountReferralLink h2 {
-  margin:0;font-size:18px;color:var(--account-text);
-}
-.page[data-commerce-unified="account"] .accountReferralLink p {
-  margin:0;color:var(--account-muted);overflow-wrap:anywhere;
-  font-size:14px;line-height:1.5;
-}
-.page[data-commerce-unified="account"] .accountReferralLink button {
-  min-height:40px;margin-top:auto;padding:0 16px;
-  border:1px solid var(--account-line);border-radius:6px;
-  background:var(--account-sub);color:var(--account-text);
-  font-size:14px;font-weight:600;cursor:pointer;
-}
 .page[data-commerce-unified="account"] .accountVerificationForm {
   display:grid;gap:16px;margin-top:18px;
 }
@@ -1671,80 +1569,19 @@
 .page[data-commerce-unified="account"] .accountVerificationForm small {
   color:var(--account-muted);font-size:13px;line-height:1.6;
 }
-.page[data-commerce-unified="account"] :is(.referralRules>article,.accountReferralLink article) {
+.page[data-commerce-unified="account"] :is(.referralRules>article) {
   border-color:var(--account-line);
   background:var(--account-card);
 }
 .page[data-commerce-unified="account"] .referralRules h3 {color:var(--account-text);}
 .page[data-commerce-unified="account"] .referralRules p {color:var(--account-muted);}
 .page[data-commerce-unified="account"] .table {overflow-x:auto;}
-@media(max-width:900px){
- .page[data-commerce-unified="account"] .accountReferralLink {grid-template-columns:repeat(2,minmax(0,1fr));}
-}
-@media(max-width:620px){
- .page[data-commerce-unified="account"] .accountReferralLink {grid-template-columns:minmax(0,1fr);}
-}
 
 
 /* Account enterprise storage and audit timeline details. */
-.page[data-commerce-unified="account"] :is(.accountResourceInfo,.accountAuditRecent) {
-  display:grid;gap:12px;min-width:0;
-  padding:22px 24px;border:1px solid var(--account-line);
-  border-radius:7px;background:var(--account-card);
-}
-.page[data-commerce-unified="account"] :is(.accountResourceInfo,.accountAuditRecent)>header {
-  display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;
-}
-.page[data-commerce-unified="account"] :is(.accountResourceInfo,.accountAuditRecent) h2 {
-  margin:0;color:var(--account-text);font-size:20px;font-weight:600;
-}
-.page[data-commerce-unified="account"] :is(.accountResourceInfo,.accountAuditRecent) :is(p,small) {
-  margin:0;color:var(--account-muted);font-size:14px;line-height:1.6;
-}
-.page[data-commerce-unified="account"] .accountResourceInfo p {
-  padding:12px 15px;border:1px solid var(--account-line);
-  border-radius:6px;background:var(--account-sub);color:var(--account-text);
-}
-.page[data-commerce-unified="account"] .accountAuditRecent article {
-  display:flex;align-items:center;gap:18px;min-height:52px;
-  padding:12px 16px;border-bottom:1px solid var(--account-line);
-}
-.page[data-commerce-unified="account"] .accountAuditRecent article:last-child {border-bottom:0;}
-.page[data-commerce-unified="account"] .accountAuditRecent article b {
-  min-width:165px;color:var(--account-text);font-size:14px;font-weight:600;
-}
-.page[data-commerce-unified="account"] .accountAuditRecent article span {
-  color:var(--account-muted);font-size:14px;line-height:1.5;
-}
-@media(max-width:620px){
- .page[data-commerce-unified="account"] :is(.accountResourceInfo,.accountAuditRecent){padding:16px;}
- .page[data-commerce-unified="account"] .accountAuditRecent article{display:grid;gap:3px;}
-}
 
 
 /* Figma account tables: matching header and row columns. */
-.page[data-commerce-unified="account"] :is(.accountMembersGrid,.accountResourcesGrid,.accountAuditGrid) {
-  display:grid;
-  align-items:center;
-  gap:12px;
-  padding:13px 18px;
-  min-width:840px;
-}
-.page[data-commerce-unified="account"] .accountMembersGrid {
-  grid-template-columns:minmax(120px,1.2fr) minmax(115px,1fr) minmax(112px,1fr) minmax(140px,1.3fr) minmax(84px,.7fr) minmax(100px,.9fr) minmax(85px,.7fr);
-}
-.page[data-commerce-unified="account"] .accountResourcesGrid {
-  grid-template-columns:minmax(120px,1.1fr) minmax(110px,.9fr) minmax(90px,.9fr) minmax(108px,.9fr) minmax(136px,1fr) minmax(115px,1fr) minmax(82px,.7fr);
-}
-.page[data-commerce-unified="account"] .accountAuditGrid {
-  grid-template-columns:minmax(120px,1.1fr) minmax(105px,.85fr) minmax(200px,2fr) minmax(120px,1.1fr) minmax(98px,.8fr) minmax(85px,.7fr);
-}
-.page[data-commerce-unified="account"] :is(.accountMembersGrid,.accountResourcesGrid,.accountAuditGrid)>span {
-  min-width:0;overflow-wrap:anywhere;line-height:1.5;
-}
-.page[data-commerce-unified="account"] :is(.accountMembersGrid,.accountResourcesGrid,.accountAuditGrid) button {
-  justify-self:start;
-}
 
 /* 套餐与权益：Figma defines content/workflows; the approved Vuexy palette defines visuals.
    Scope all rules to plans leaves so other previously approved workbench pages stay unchanged. */
@@ -2713,7 +2550,7 @@
  background:var(--ds-surface);border:1px solid var(--ds-line);
  border-radius:10px;box-shadow:var(--ds-shadow);
 }
-.page[data-commerce-unified="data"] :is(.toolbar input,.toolbar select,.filterSelect){
+.page[data-commerce-unified="data"] :is(.toolbar input,.toolbar select){
  min-height:40px;border:1px solid var(--ds-line);border-radius:8px;
  background:var(--ds-quiet);color:var(--ds-ink);
 }
