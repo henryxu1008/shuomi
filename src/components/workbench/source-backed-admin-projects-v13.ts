@@ -210,7 +210,7 @@ export function initializeSourceBackedAdminProjects(org:string,member:string,obs
   sessionStorage.setItem(keys.knowledge,JSON.stringify({...oldKnowledge,items:merge(oldKnowledge.items,knowledge)}));
   sessionStorage.setItem(keys.skills,JSON.stringify(merge(read<PersonalPreviewSkill[]>(keys.skills,[]),skills)));
   sessionStorage.setItem(keys.reports,JSON.stringify({...oldReports,reports:merge(oldReports.reports,reports)}));
-  const catalog=readChatResourceCatalog(org,member);
+  const catalog=readChatResourceCatalog(org,member,[],observedTasks);
   const checked=projects.map(p=>p.started?p:{...p,...evaluationRevision(p,projectEvaluationIssues(p,tasks.filter(t=>t.projectId===p.id),catalog,stores,sources),"automatic",iso)});
   sessionStorage.setItem(keys.tasks,JSON.stringify(merge(read<ShowcaseTask[]>(keys.tasks,[]),tasks)));
   sessionStorage.setItem(keys.projects,JSON.stringify(merge(read<PreviewProject[]>(keys.projects,[]),checked)));
