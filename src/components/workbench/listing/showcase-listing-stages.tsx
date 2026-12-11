@@ -20,6 +20,7 @@ import {ShowcaseBatchVersionPicker,type PickBatch,type PickSource} from "./showc
 import styles from "./showcase-listing-stages.module.css";
 import {importAmazonVariantBundle,importSingleColorAIReconstruction,importThreeColorAIReconstruction,recoverLocalListingPhotos,linkHostedCrocsDemoPhotos,readVariantBundlePhoto,saveListingLocalPhoto,isVariantBundleUrl,type ListingPhotoEdit} from "./showcase-variant-bundle-import";
 import {useListingEditorTransaction} from "./use-listing-editor-transaction";
+import {listingReviewValidation} from "./listing-review-validation";
 import {ListingTargetDialog} from "./listing-target-dialog";
 import {ShowcaseListingStageHeader} from "./showcase-listing-stage-header";
 import {parseListingPhoto,listingPhotoAtlasUrl} from "./showcase-listing-ai-images";
@@ -612,7 +613,8 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
  };
  const textUpdates=()=>({...textDraft,categoryPath:categoryDraft.trim(),categoryRulePending:classChanged?true:selectedTask?.textEdits?.categoryRulePending??false,legacyMissingValues:{...textDraft.legacyMissingValues,...form},variantStructure:variantDetails.length?variantDraft:undefined});
  const persistText=async()=>{if(!selectedTask)return false;try{if(repository)await edit([{kind:"text",updates:textUpdates()}]);else saveShowcaseListingTextEdits(organizationId,memberId,selectedTask.id,textUpdates());return true}catch(e){setNotice(e instanceof Error?e.message:"保存文本资料失败");return false}};
- const saveTextOnly=async()=>{if(structureBlocked){setNotice(structureIssues[0]??"请确认变体结构变更及受影响的SKU后再保存");return}if(invalidSkuCode||!skuDisplayName.trim()){setNotice("请先检查SKU显示名称和商家SKU编码，编码不可重复。");return}if(categoryNeedsReview&&!categoryImpactConfirmed){setNotice("请先确认分类变更影响。");return}if(await persistText())setNotice(categoryNeedsReview?"已保存分类变更和SKU编辑的新草稿版本；原资料完整保留，等待平台分类规则复核。":"已保存商品、颜色及SKU名称和编码修改；原始数据保持不变。")};
+ const reviewValidation=(action:Parameters<typeof listingReviewValidation>[0])=>listingReviewValidation(action,{structureBlocked,structureIssues,invalidSkuCode,skuDisplayName,categoryNeedsReview,categoryImpactConfirmed});
+ const saveTextOnly=async()=>{const issue=reviewValidation("save");if(issue){setNotice(issue);return}if(await persistText())setNotice(categoryNeedsReview?"已保存分类变更和SKU编辑的新草稿版本；原资料完整保留，等待平台分类规则复核。":"已保存商品、颜色及SKU名称和编码修改；原始数据保持不变。")};
  const requestAiSuggestions=()=>{
   if(aiGroupTarget&&!aiGroupTarget.fields.length){setAiFeedback("当前分组没有经平台规则确认可由AI处理的字段，不会修改任何资料。");return}
   if(!aiGroupTarget&&!selectedAiFields.length&&!aiTargetField){setAiFeedback("当前分组没有可重构的字段。");return}
@@ -632,10 +634,8 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
  };
  const save=async()=>{
   if(!selectedItem)return;
-  if(structureBlocked){setNotice(structureIssues[0]??"请先确认变体结构调整影响");return}
-  if(invalidSkuCode){setNotice("商家SKU编码不能为空，且同一商品内不能重复。");return}
-  if(!skuDisplayName.trim()){setNotice("SKU显示名称不能为空。");return}
-  if(categoryNeedsReview){if(!categoryImpactConfirmed){setNotice("请确认分类变更影响，然后保存草稿。");return}if(await persistText())setNotice("分类变更保存为新草稿。目标平台类目规则未接入，原数据保留，必须完成规则校验才能提交审核。");return}
+  const issue=reviewValidation("complete");if(issue){setNotice(issue);return}
+  if(categoryNeedsReview){if(await persistText())setNotice("分类变更保存为新草稿。目标平台类目规则未接入，原数据保留，必须完成规则校验才能提交审核。");return}
   if(!repository&&selectedTask&&!await persistText())return;
   const allFilled=selectedItem.missing.every(field=>(form[field]??textDraft.legacyMissingValues[field]??"").trim().length>0);
   if(!allFilled){setNotice("请补齐所有必填字段后保存。");return}
@@ -930,9 +930,7 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
     <button type="button" className={styles.primary} disabled={writing||repository?.state.writing} onClick={async()=>{
      if(stage==="missing"){await save();return}
      if(!selectedItem?.taskId){setNotice("当前任务缺少可审核的记录");return}
-     if(structureBlocked){setNotice(structureIssues[0]??"请先确认变体结构的变更影响");return}
-     if(invalidSkuCode||!skuDisplayName.trim()){setNotice("请检查SKU编码及名称，不能留空或重复");return}
-     if(categoryNeedsReview&&!categoryImpactConfirmed){setNotice("请先确认分类变更影响");return}
+     const issue=reviewValidation("approve");if(issue){setNotice(issue);return}
      if(!repository&&!await persistText())return;
      try{
       if(repository)await edit([{kind:"text",updates:textUpdates()},{kind:"approve"}]);else approveShowcaseUploadTask(organizationId,memberId,selectedItem.taskId);
