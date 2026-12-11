@@ -37,7 +37,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
-      - run: pnpm exec vitest run src/components/workbench/chat-job-polling.test.ts src/components/workbench/chat-outcome-state.test.ts src/components/workbench/use-chat-resources.test.tsx src/components/workbench/task-local-outcome.test.ts src/components/workbench/project-output-contract.test.ts src/components/workbench/project-execution-plan.test.ts src/components/workbench/project-step-order.test.ts src/components/workbench/listing/project-listing-intake.test.ts src/components/workbench/listing/project-listing-handoff.test.ts src/components/workbench/project-listing-handoff-panel.test.tsx
+      - run: pnpm exec vitest run src/components/workbench/chat-job-polling.test.ts src/components/workbench/chat-outcome-state.test.ts src/components/workbench/use-chat-resources.test.tsx src/components/workbench/chat-planning-review.test.ts src/components/workbench/task-local-outcome.test.ts src/components/workbench/project-output-contract.test.ts src/components/workbench/project-execution-plan.test.ts src/components/workbench/project-step-order.test.ts src/components/workbench/listing/project-listing-intake.test.ts src/components/workbench/listing/project-listing-handoff.test.ts src/components/workbench/project-listing-handoff-panel.test.tsx
       - run: pnpm run build:pages
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test --config playwright.showcase-interactions.config.ts showcase-chat-natural-intent showcase-task-local-artifact
