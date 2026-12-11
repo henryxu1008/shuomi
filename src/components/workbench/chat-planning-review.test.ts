@@ -28,6 +28,14 @@ describe("Chat advisory plan reviews",()=>{
   expect(result.fingerprint).toBe("revision");
   expect(reviewChatScheduledPlan({...schedule,scheduleFrequency:"monthly",scheduleMonthday:"29"}).issues).toContain("每月执行日期无效");
  });
+ it("accepts only valid HH:mm times including day boundaries",()=>{
+  for(const scheduleTime of ["00:00","09:00","19:59","23:59"]){
+   expect(reviewChatScheduledPlan({...schedule,scheduleTime}).issues).not.toContain("执行时间无效");
+  }
+  for(const scheduleTime of ["24:00","12:60","9:00","09:0","09:00:00","","12:ab"]){
+   expect(reviewChatScheduledPlan({...schedule,scheduleTime}).issues).toContain("执行时间无效");
+  }
+ });
  it("does not duplicate existing result recording or notification steps",()=>{
   expect(reviewChatScheduledPlan({...schedule,schedulePlannedSteps:["检查价格","保存检查结果并通知用户"]})).toEqual({fingerprint:"revision",issues:[],suggestion:null});
  });
