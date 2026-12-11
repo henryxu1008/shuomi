@@ -41,6 +41,20 @@ export function prepareProjectListingIntake(
  const title=exact(image?.previousOutputTaskId,"title-drafts");
  const facts=exact(title?.previousOutputTaskId,"product-facts");
  if(!image||!title||!facts)return denied("无法核对原计划中的商品资料、标题采用与图片策划任务。");
+ // Progress only counts existing rows. Verify each planned prerequisite against
+ // its original task before treating the completed prefix as sufficient.
+ const imageIndex=stages.findIndex(stage=>stage.taskId===image.id);
+ const prerequisites=stages.slice(0,imageIndex+1);
+ const ids=new Set<string>();
+ for(const stage of prerequisites){
+  const id=stage.taskId;
+  if(!id||ids.has(id))return denied("原计划前置任务缺失或重复。");
+  ids.add(id);
+  const matches=rows.filter(task=>task.id===id);
+  if(matches.length!==1||matches[0].projectRole==="reference"||matches[0].archivedAt||
+     !isProjectStepComplete(matches[0],rows))
+   return denied("原计划前置任务尚未完成或无法核对。");
+ }
  const progress=projectSequentialProgress(rows);
  if(!progress.ordered.slice(0,progress.completed).some(task=>task.id===image.id)||
     ![facts,title,image].every(task=>isProjectStepComplete(task,rows)))
