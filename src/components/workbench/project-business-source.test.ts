@@ -67,7 +67,7 @@ describe("business source project task projection",()=>{
   expect(updated.state).toBe("pending");
   expect(updated.progress).toBe(85);
   fixtures.listings[0].status="模拟已提交";
-  fixtures.listings[0].demoSubmission={result:"模拟提交成功"};
+  fixtures.listings[0].demoSubmission={result:"模拟提交成功",externalReceiptId:null,storeId:"store-a",reviewedAt:"2026-12-10T00:00:00Z",submittedAt:"2026-12-10T00:01:00Z"};
   expect(withBusinessSourceState([task],"org","admin")[0].state).toBe("completed");
  });
  it("keeps shipping and final delivery distinct for fulfillment tasks",()=>{
@@ -167,7 +167,7 @@ describe("business source project task projection",()=>{
   const summary=()=>summarizeProjectWorkflow(p,withBusinessSourceState(tasks,"org","admin"));
   expect(summary().status).toBe("待确认");
   fixtures.listings[0].status="模拟已提交";
-  fixtures.listings[0].demoSubmission={result:"模拟提交成功"};
+  fixtures.listings[0].demoSubmission={result:"模拟提交成功",externalReceiptId:null,storeId:"store-a",reviewedAt:"2026-12-10T00:00:00Z",submittedAt:"2026-12-10T00:01:00Z"};
   expect(summary().status).toBe("进行中");
   expect(summary().progress).toBe(50);
   fixtures.orders[0].stage=4;

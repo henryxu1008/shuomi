@@ -1,0 +1,36 @@
+name: Verify prototype listing modes
+on:
+  push:
+    branches: ["codex/prototype-listing-mode-guard"]
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/components/workbench/listing/showcase-listing-stages.tsx"
+      - "e2e/showcase-amazon-us-collection.spec.ts"
+      - ".github/workflows/verify-listing-mode-guard.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: listing-mode-guard-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.19.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm run build:pages
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test --config playwright.showcase-interactions.config.ts showcase-amazon-us-collection

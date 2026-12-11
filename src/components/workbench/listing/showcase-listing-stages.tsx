@@ -119,7 +119,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
  useEffect(()=>{
   if(demoTaskInitialized.current||organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
   const selectedAmazon=collectedBatches.find(b=>b.id==="SIM-AMAZON-US-5-20261124");
-  const target=boundStores.find(b=>b.platform==="SHEIN"&&b.name==="管理员演示店铺01"&&b.region==="美国站");
+  const target=boundStores.find(b=>b.id==="SIM-ADMIN-01"&&b.platform==="SHEIN"&&b.region==="美国站");
   const template=readShowcaseAgentTemplates(organizationId,memberId,"商品优化智能体").find(t=>t.name==="测试模板");
   if(!selectedAmazon||!target||!template||!readShowcaseEnabledAgents(organizationId).includes("商品优化智能体"))return;
   try{
@@ -137,8 +137,10 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
    const kindleSimulated=simulateApprovedKindleListing(organizationId,memberId,target.id);
    demoTaskInitialized.current=true;
    const preference=JSON.stringify(["采集批次",selectedAmazon.id,"original"]);
-   sessionStorage.setItem(showcaseUploadBatchPreferenceKey(organizationId,memberId),preference);
-   setBatchFilter(preference);setAppliedBatch(preference);
+   // Do not replace a user-selected batch filter when seeding example records.
+   // The empty string explicitly means all batches and is also a valid preference.
+   const preferenceKey=showcaseUploadBatchPreferenceKey(organizationId,memberId);
+   try{if(sessionStorage.getItem(preferenceKey)===null){sessionStorage.setItem(preferenceKey,preference);setBatchFilter(preference);setAppliedBatch(preference);}}catch{/* Fixture records were already saved; filter persistence is optional. */}
    if(kindleSimulated)setNotice("Kindle 阅读器已模拟审核通过、平台接收及上架；Lodge 煎锅维持未上架。仅本地演示。");
    else if(lodgeSimulated)setNotice("Lodge 铸铁煎锅已模拟审核并提交至 SHEIN 美国站 · 管理员演示店铺01。仅本地演示，没有实际平台上传或回执。");
    else if(result.created||extra.created)setNotice("已新增两款真实图片多变体商品到原批次：Crocs 待补全、Stanley 待审核；仅保存模拟任务，未上传 SHEIN。");
@@ -489,35 +491,15 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
  };
  const action=(next:string)=>{setNotice(next);setSubmitted(true)};
  const submitUpload=(uploadMode:"平台草稿"|"直接上传到平台"|"定时上传")=>{
-  if(!selectedCount||!chosenStore||!rules){setNotice("请先选择商品、有效目标店铺及适配规则。");return}
+  if(!chosenBatch||!selectedVersion||!selectedCount||selectedVersion.count!==selectedCount||!chosenStore||!rules){setNotice("请先选择有效商品批次及版本、目标店铺和适配规则。");return}
   if(agent&&(!chosenAgent||!chosenTemplate)){setNotice("请先选择当前企业已启用的智能体及执行模板。");return}
   if(uploadMode==="定时上传"){setNotice("定时上传尚未连接正式调度服务，已保留时间配置，但未创建自动执行任务。");return}
   if(selectedOptimizedSet&&selectedOptimizedSet.platform!==chosenStore.platform){setNotice("提示：优化版本源自 "+selectedOptimizedSet.platform+"，目标店铺为 "+chosenStore.platform+"。本演示未接入跨平台字段映射，不能把旧版内容直接提交为新平台数据。");return}
-  if(!selectedOptimizedSet&&source==="采集批次"&&selectedCollectedBatch?.id==="SIM-AMAZON-US-5-20261124"&&agent&&chosenAgent?.name==="商品优化智能体"&&chosenTemplate?.name==="测试模板"){
-   try{
-    const report=simulateAmazonFiveListingWorkflow({
-     organizationId,memberId,batchId:selectedCollectedBatch.id,batchName:selectedCollectedBatch.name,
-     products:selectedCollectedBatch.products,storeId:chosenStore.id,storeName:chosenStore.name,
-     region:chosenStore.region,storeType:chosenStore.type,
-     rule:currentRule.name,agentName:chosenAgent.name,templateId:chosenTemplate.id
-    });
-    const extra=simulateAmazonMultiVariantListingWorkflow({
-     organizationId,memberId,batchId:selectedCollectedBatch.id,batchName:selectedCollectedBatch.name,
-     products:selectedCollectedBatch.products,storeId:chosenStore.id,storeName:chosenStore.name,
-     region:chosenStore.region,storeType:chosenStore.type,
-     rule:currentRule.name,agentName:chosenAgent.name,templateId:chosenTemplate.id
-    });
-    const picked=JSON.stringify(["采集批次",selectedCollectedBatch.id,"original"]);
-    setBatchFilter(picked);setAppliedBatch(picked);
-    sessionStorage.setItem(showcaseUploadBatchPreferenceKey(organizationId,memberId),picked);
-    setSubmitted(true);
-    setNotice(report.alreadyInstalled&&extra.alreadyInstalled?"演示任务已存在，保留已完成的补全与审核记录。":"原五款任务按原状态保留，新增 Crocs 一件待补全、Stanley 一件待审核；未真实执行 SHEIN 上传。");
-   }catch(e){setNotice(e instanceof Error?e.message:"智能体模拟执行失败");}
-   return;
-  }
+  // Normal submissions always preserve the user-selected source, version, template and mode.
+  // The pre-seeded Amazon demonstration is initialized separately, never triggered by a user template name.
   const status:ShowcaseUploadTask["status"]=missingCount?"待补全":agent?"待执行智能体":"待平台提交";
   const record:ShowcaseUploadTask={id:"LIST-"+crypto.randomUUID(),organizationId,memberId,source:source,batchId:batch,batchName:chosenBatch?.name??batch,sourceVersionId:selectedVersionId,sourceVersionLabel:selectedVersion?.label??"原始版本",productIds:selectedProductIds,productCount:selectedCount,missingCount,originalPricingBaseline:readOriginalPricingBaseline(organizationId,memberId,source,batch,selectedProductIds),reusedProducts:selectedOptimizedSet?.products.map(p=>({sourceProductId:p.sourceProductId,name:p.name,description:p.description,images:[...p.images],skuCodes:[...p.skuCodes],detailImages:p.detailImages,category:p.category,attributes:p.attributes})),storeId:chosenStore.id,storeName:chosenStore.name,platform:"SHEIN",region:chosenStore.region,storeType:chosenStore.type,rule:currentRule.name,ruleConfig:{...currentRule},agentId:agent?agentId:null,agentName:agent?chosenAgent?.name??null:null,templateId:agent?templateId:null,mode:uploadMode,status,createdAt:new Date().toISOString(),demo:true};
-  if(addShowcaseUploadTask(record)){sessionStorage.setItem(showcaseUploadBatchPreferenceKey(organizationId,memberId),showcaseUploadBatchKey(record));setBatchFilter(showcaseUploadBatchKey(record));setAppliedBatch(showcaseUploadBatchKey(record));setSubmitted(true);setNotice("已保存本次演示刊登任务（"+selectedCount+" 件，"+chosenStore.name+"，"+status+"）。已记住本次来源、批次与版本，后续阶段按同一批次筛选；未执行真实平台上传。")}else setNotice("演示任务保存失败，请检查会话存储。");
+  if(addShowcaseUploadTask(record)){const picked=showcaseUploadBatchKey(record);let remembered=true;try{sessionStorage.setItem(showcaseUploadBatchPreferenceKey(organizationId,memberId),picked)}catch{remembered=false}setBatchFilter(picked);setAppliedBatch(picked);setSubmitted(true);setNotice("已保存本次演示刊登任务（"+selectedCount+" 件，"+chosenStore.name+"，"+status+"）。"+(remembered?"已记住本次来源、批次与版本。":"当前筛选已更新，但本地筛选偏好保存失败。")+"未执行真实平台上传。")}else setNotice("演示任务保存失败，请检查会话存储。");
  };
  const persistText=()=>{if(!selectedTask)return false;try{saveShowcaseListingTextEdits(organizationId,memberId,selectedTask.id,{...textDraft,categoryPath:categoryDraft.trim(),categoryRulePending:classChanged?true:selectedTask.textEdits?.categoryRulePending??false,legacyMissingValues:{...textDraft.legacyMissingValues,...form},variantStructure:variantDetails.length?variantDraft:undefined});return true}catch(e){setNotice(e instanceof Error?e.message:"保存文本资料失败");return false}};
  const saveTextOnly=()=>{if(structureBlocked){setNotice(structureIssues[0]??"请确认变体结构变更及受影响的SKU后再保存");return}if(invalidSkuCode||!skuDisplayName.trim()){setNotice("请先检查SKU显示名称和商家SKU编码，编码不可重复。");return}if(categoryNeedsReview&&!categoryImpactConfirmed){setNotice("请先确认分类变更影响。");return}if(persistText())setNotice(categoryNeedsReview?"已保存分类变更和SKU编辑的新草稿版本；原资料完整保留，等待平台分类规则复核。":"已保存商品、颜色及SKU名称和编码修改；原始数据保持不变。")};
@@ -617,7 +599,7 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
       <span className={styles.compactStoreType}>{item.targetStoreType||"—"}</span>
       <span className={styles.compactPlainCell} title={item.store}>{item.store||"—"}</span>
       <span className={styles.compactStatus}>{item.status}</span>
-      <button type="button" className={styles.compactAction} onClick={()=>{setSelected(item);setPhotoIndex(0);setVariantColorId("");setVariantPreviewIndex(null);setPhotoMode((()=>{const t=savedTasks.find(x=>x.id===item.taskId);const g=t?.demoProduct?.variantImageGroups?.[0];return g&&!g.optimizedImages.length?"original":"optimized"})());setEditingPhotoRole(null);setPhotoDraft("");setPictureTab("main");setFieldTab("common");setActiveSkuId("");setTextDraft((()=>{const record=savedTasks.find(t=>t.id===item.taskId);return {title:record?.textEdits?.title??item.name,description:record?.textEdits?.description??item.optimizedDescription??"",colorDescriptions:{...record?.textEdits?.colorDescriptions},skuDescriptions:{...record?.textEdits?.skuDescriptions},skuNames:{...record?.textEdits?.skuNames},merchantSkuCodes:{...record?.textEdits?.merchantSkuCodes},fieldValues:{...record?.textEdits?.fieldValues},legacyMissingValues:{...record?.textEdits?.legacyMissingValues}}})());setBatchAiOpen(false);setAiGroupTarget(null);setBatchAiScope("current");setBatchAiRequired(true);setBatchAiOptional(false);setBatchAiInstructions("");setAiTargetField(null);setAiFeedback("");setSelectedQualification({});setDemoPackaging("");setDemoSellingPoint("");setDemoUploadedName("");setDemoSharedRequired("");setDemoSharedFilled("演示已填资料");setDemoSharedOptional("");setFieldSectionsOpen({});setCategoryEdit(false);setCategoryDraft(savedTasks.find(t=>t.id===item.taskId)?.textEdits?.categoryPath??"");setCategoryImpactConfirmed(false);setBatchSkuPattern("");setBulkSkuOpen(false);setVariantDraft((()=>{const record=savedTasks.find(t=>t.id===item.taskId);return record?.textEdits?.variantStructure??initialVariantStructure(record?.demoProduct?.variantDetails??[])})());setConfirmVariantChange(false);setImagePreview(false);setForm({...savedTasks.find(t=>t.id===item.taskId)?.textEdits?.legacyMissingValues});}}>{stage==="missing"?(item.missing.length?"查看并补全":"查看结果"):"审核"}</button>
+      <button type="button" className={styles.compactAction} onClick={()=>{const handoff=savedTasks.find(t=>t.id===item.taskId)?.projectHandoff;if(handoff){router.push("/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(handoff.projectId));return;}setSelected(item);setPhotoIndex(0);setVariantColorId("");setVariantPreviewIndex(null);setPhotoMode((()=>{const t=savedTasks.find(x=>x.id===item.taskId);const g=t?.demoProduct?.variantImageGroups?.[0];return g&&!g.optimizedImages.length?"original":"optimized"})());setEditingPhotoRole(null);setPhotoDraft("");setPictureTab("main");setFieldTab("common");setActiveSkuId("");setTextDraft((()=>{const record=savedTasks.find(t=>t.id===item.taskId);return {title:record?.textEdits?.title??item.name,description:record?.textEdits?.description??item.optimizedDescription??"",colorDescriptions:{...record?.textEdits?.colorDescriptions},skuDescriptions:{...record?.textEdits?.skuDescriptions},skuNames:{...record?.textEdits?.skuNames},merchantSkuCodes:{...record?.textEdits?.merchantSkuCodes},fieldValues:{...record?.textEdits?.fieldValues},legacyMissingValues:{...record?.textEdits?.legacyMissingValues}}})());setBatchAiOpen(false);setAiGroupTarget(null);setBatchAiScope("current");setBatchAiRequired(true);setBatchAiOptional(false);setBatchAiInstructions("");setAiTargetField(null);setAiFeedback("");setSelectedQualification({});setDemoPackaging("");setDemoSellingPoint("");setDemoUploadedName("");setDemoSharedRequired("");setDemoSharedFilled("演示已填资料");setDemoSharedOptional("");setFieldSectionsOpen({});setCategoryEdit(false);setCategoryDraft(savedTasks.find(t=>t.id===item.taskId)?.textEdits?.categoryPath??"");setCategoryImpactConfirmed(false);setBatchSkuPattern("");setBulkSkuOpen(false);setVariantDraft((()=>{const record=savedTasks.find(t=>t.id===item.taskId);return record?.textEdits?.variantStructure??initialVariantStructure(record?.demoProduct?.variantDetails??[])})());setConfirmVariantChange(false);setImagePreview(false);setForm({...savedTasks.find(t=>t.id===item.taskId)?.textEdits?.legacyMissingValues});}}>{savedTasks.find(t=>t.id===item.taskId)?.projectHandoff?"返回原项目":stage==="missing"?(item.missing.length?"查看并补全":"查看结果"):"审核"}</button>
      </div>})}</div></div>{filtered.length>15?<nav className={styles.listPagination} aria-label="商品分页"><span>共 {filtered.length} 条 · 每页 15 条 · 第 {currentPage} / {totalPages} 页</span><div><button type="button" disabled={currentPage===1} onClick={()=>setListPage(p=>Math.max(1,p-1))}>上一页</button><button type="button" disabled={currentPage===totalPages} onClick={()=>setListPage(p=>Math.min(totalPages,p+1))}>下一页</button></div></nav>:null}
     <footer className={styles.foot}>演示记录 · 按原任务与目标店铺继续处理，不自动执行上传</footer>
    </section>
@@ -635,7 +617,8 @@ export function ShowcaseListingStage({stage,organizationId,memberId,tabNavigatio
    <footer><button type="button" onClick={()=>setTargetDialog(false)}>取消</button><button type="button" className={styles.primary} disabled={!draftPlatform||!draftRegion||!draftType||!filteredTargetStores.some(s=>s.id===draftStore)} onClick={()=>{setPlatformSite(draftPlatform+" · "+draftRegion);setStore(draftStore);setTargetDialog(false);setNotice("已确认本次上传的目标平台、站点、店铺类型和店铺。")}}>确认目标店铺</button></footer>
   </section></div>:null}
    {ruleDialog?<AdaptationRulesDialog organizationId={organizationId} memberId={memberId} site={platformSite} storeName={chosenStore?.name??""} onClose={()=>setRuleDialog(false)} onSave={next=>{setCurrentRule(next);setRuleDialog(false);setNotice("适配规则已保存；将在本次上传任务中使用「"+next.name+"」，不会改动原始商品。")}}/>:null}
-   {selectedItem?<div className={styles.overlay} role="presentation" onMouseDown={e=>e.target===e.currentTarget&&setSelected(null)}>
+   {selectedItem&&selectedTask?.projectHandoff?<div className={styles.overlay} role="presentation" onMouseDown={e=>e.target===e.currentTarget&&setSelected(null)}><section className={styles.dialog} role="dialog" aria-modal="true" aria-label="原项目刊登记录"><h2>原项目刊登记录</h2><p>该记录的审核和提交由原项目管理，不能通过通用刊登编辑器修改。</p><footer><button type="button" onClick={()=>setSelected(null)}>关闭</button><button type="button" className={styles.primary} onClick={()=>router.push("/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(selectedTask.projectHandoff!.projectId))}>返回原项目</button></footer></section></div>:null}
+   {selectedItem&&!selectedTask?.projectHandoff?<div className={styles.overlay} role="presentation" onMouseDown={e=>e.target===e.currentTarget&&setSelected(null)}>
  <section role="dialog" aria-modal="true" aria-label={stage==="missing"?"查看并补全":"审核智能体建议"} className={`${styles.dialog} ${styles.productDetailDialog}`}>
   <header className={styles.productDetailHeader}>
    <div><h2>{stage==="missing"?"查看并补全商品资料":"审核智能体优化结果"}</h2><p>商品原始信息与 AI 优化版本独立保留，补全完成后进入审核。</p></div>

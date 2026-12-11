@@ -8,13 +8,27 @@ import {taskEvaluationIssues,isTaskEvaluating,evaluationNeedAccepts} from "./tas
 import type {ExecutionResource,ExecutionStore} from "./task-execution-preflight";
 import type {ProjectSource} from "./project-operation-router";
 
+const storeSources=new Set(["listing","order","goal","analysis","inventory","store"]);
+const storeModules=new Set(["listing","cockpit","store-products","store-orders","orders","fulfillment"]);
+export function projectRequiresStore(project:PreviewProject,tasks:readonly EvaluatableTask[]=[]){
+ const knownRequired=(project.links??[]).some(link=>link.kind==="store"||
+  link.kind==="module"&&storeModules.has(link.id))||
+  tasks.some(task=>(task as EvaluatableTask&{projectRole?:string}).projectRole!=="reference"&&(Boolean(task.storeIds?.length)||storeSources.has(task.sourceKind??"")||
+   (task.executionSteps??[]).some(step=>storeSources.has(step.sourceKind??""))))||
+  (project.evaluationNeeds??[]).some(need=>need.kind==="store")||
+  project.stages?.some(stage=>stage.storeScope==="required");
+ if(knownRequired||project.storeScope==="required")return true;
+ if(project.storeScope==="none")return false;
+ return !project.stages?.length||project.stages.some(stage=>stage.storeScope!=="none");
+}
+
 export function projectEvaluationIssues(project:PreviewProject,tasks:readonly EvaluatableTask[],resources:readonly ExecutionResource[],stores:readonly ExecutionStore[],sources:readonly ProjectSource[],now=Date.now()):EvaluationIssue[]{
  if(project.status==="已归档"||project.status==="已完成"||project.lifecycle==="stopped")return [];
  const links=project.links??[];
  const linked=links.filter(link=>link.kind!=="store");
  const storeIds=links.filter(link=>link.kind==="store").map(link=>link.id);
  const issues:EvaluationIssue[]=[];
- if(!storeIds.length)issues.push({key:"store:required",kind:"store",title:"尚未关联目标店铺",detail:"项目必须选择店铺中心已绑定且可访问的店铺。"});
+ if(!storeIds.length&&projectRequiresStore(project,tasks))issues.push({key:"store:required",kind:"store",title:"尚未关联目标店铺",detail:"此计划需要目标店铺或尚未明确是否可脱离店铺执行。请核对范围；涉及店铺的工作必须选择已绑定、可访问的店铺。"});
  for(const link of links.filter(link=>link.status!=="演示可引用"&&(!project.started||link.kind==="store")))
   issues.push({key:"link:"+link.kind+":"+link.id,kind:link.kind==="store"?"store":"resource",title:link.label,detail:"项目引用尚未完成配置，请在原项目中核对。"});
  if(!project.started){
@@ -26,6 +40,7 @@ export function projectEvaluationIssues(project:PreviewProject,tasks:readonly Ev
   // Once started, the individual unfinished tasks own their live input references.
   // The project plan remains a historical record; completed task dependencies do not block continuation.
   for(const task of tasks){
+   if((task as EvaluatableTask&{projectRole?:string}).projectRole==="reference")continue;
    const own=taskEvaluationIssues(task,resources,stores,sources,now);
    issues.push(...own.map(issue=>({...issue,key:task.id+":"+issue.key,title:task.name+" · "+issue.title})));
    if(isTaskEvaluating(task,own)&&!own.length)issues.push({key:task.id+":review",kind:"source",title:task.name+" · 等待重新评估",detail:"请打开该任务详情完成条件复核。"});
@@ -67,7 +82,7 @@ export function attachProjectEvaluationResource(project:PreviewProject,key:strin
 
 /** Attach verified existing stores before project start, never rewrite execution history. */
 export function attachProjectEvaluationStores(project:PreviewProject,ids:string[],stores:readonly DemoStoreBinding[]):PreviewProject|null{
- if(project.started||project.status==="已完成"||project.status==="已归档"||project.lifecycle==="stopped"||!ids.length)return null;
+ if(project.started||project.status==="已完成"||project.status==="已归档"||project.lifecycle==="stopped"||project.lifecycle==="paused"||!ids.length)return null;
  const unique=[...new Set(ids)],picked=unique.map(id=>stores.find(s=>s.id===id));
  if(picked.some(s=>!s)||!inspectExecutionRequest({storeIds:unique},[],stores,{executorAvailable:true}).allowed)return null;
  const oldStoreIds=(project.links??[]).filter(l=>l.kind==="store").map(l=>l.id);

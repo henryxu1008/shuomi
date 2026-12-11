@@ -49,9 +49,10 @@ export type ShowcaseUploadTask={
  rule:string;ruleConfig?:{id:string;name:string;skuMode:string;prefix:string;suffix:string;priceMode:string;priceValue:string;currencyConversion:boolean;aiFill:boolean};agentId:string|null;agentName:string|null;
  templateId:string|null;mode:"平台草稿"|"直接上传到平台"|"定时上传";
  status:"待补全"|"待执行智能体"|"待审核"|"待平台提交"|"模拟已提交";
+ projectHandoff?:{projectId:string;imageTaskId:string;sourceVersion:string;titleApproval:import("../task-local-outcome").LocalTitleApproval;skuImages:{sku:string;url:string}[];sourcePrice:string};
  /** Local demonstration only; not evidence of external API submission. */
  demoSubmission?:{reviewedAt:string;submittedAt:string;platform:"SHEIN";site:string;storeId:string;storeName:string;result:"模拟提交成功";externalReceiptId:null;listingStatus?:"未上架"|"已上架"|"已下架";publishedAt?:string;simulatedPlatformProductId?:string;simulatedReceiptId?:string};
- demoProduct?:{sourceName:string;sourceDescription:string;sourceImages:string[];optimizedName:string;optimizedDescription:string;optimizedImages:string[];missingFields:string[];agentRun:"模拟已优化";reviewedAt?:string;variantDetails?:ListingVariantDetail[];variantImageGroups?:ListingVariantImageGroup[];imageProvenance?:"品牌/零售商真实商品照片（未进行图片 AI 重绘）"};
+ demoProduct?:{sourceName:string;sourceDescription:string;sourceImages:string[];optimizedName:string;optimizedDescription:string;optimizedImages:string[];missingFields:string[];agentRun:"模拟已优化"|"沿用项目已采用成果";reviewedAt?:string;variantDetails?:ListingVariantDetail[];variantImageGroups?:ListingVariantImageGroup[];imageProvenance?:"品牌/零售商真实商品照片（未进行图片 AI 重绘）"};
  textEdits?:{title?:string;description?:string;colorDescriptions?:Record<string,string>;skuDescriptions?:Record<string,string>;skuNames?:Record<string,string>;merchantSkuCodes?:Record<string,string>;categoryPath?:string;categoryRulePending?:boolean;revision?:number;updatedAt?:string;fieldValues?:ScopedFieldValues;legacyMissingValues?:Record<string,string>;variantStructure?:VariantStructureDraft;variantStructurePending?:boolean};
  /** Authoritative schema only; no guessed marketplace categories. */
  platformFieldSchema?:PlatformFieldSchema;
@@ -225,6 +226,7 @@ export function saveListingVariantPhoto(org:string,member:string,taskId:string,c
  if(path&&!(/^(https:\/\/[^\s]+|\/assets\/[^\s]+)$/.test(path)))throw Error("请输入可访问的 HTTPS 图片链接或本站静态资源路径");
  const tasks=readShowcaseUploadTasks(org,member);
  const task=tasks.find(t=>t.id===taskId);
+ if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task?.demoProduct?.variantImageGroups?.length||!["待补全","待审核"].includes(task.status))throw Error("该商品当前不可修改变体优化图片");
  if(!task.demoProduct.variantImageGroups.some(g=>g.id===colorGroupId))throw Error("所选颜色组不存在");
  if(path&&task.demoProduct.variantImageGroups.some(g=>g.originalImages.includes(path)))throw Error("原始采集图片不能作为 AI 优化图片使用");
@@ -242,6 +244,7 @@ export function saveListingVariantPhoto(org:string,member:string,taskId:string,c
 /** Store only a local gallery arrangement. Source images and independently verified AI results remain untouched. */
 export function saveShowcaseGalleryEdits(org:string,member:string,taskId:string,colorId:string,kind:"main"|"detail",urls:string[]):ShowcaseUploadTask{
  const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+ if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task?.demoProduct||!["待补全","待审核"].includes(task.status))throw new Error("当前任务不可编辑图片");
  if(task.demoProduct.variantImageGroups?.length&&!task.demoProduct.variantImageGroups.some(g=>colorId===g.id||colorId===g.id+":optimized"||colorId===g.id+":original"||colorId===g.id+":detail"))throw new Error("颜色组不存在");
  if(urls.length>24||urls.some(u=>typeof u!=="string"||u.length>2048||!(u.startsWith("https://")||u.startsWith("/assets/")||u.startsWith("shuomi-bundle:"))))throw new Error("图片地址无效或数量超限");
@@ -257,6 +260,7 @@ export function saveShowcaseListingTextEdits(
  updates:NonNullable<ShowcaseUploadTask["textEdits"]>
 ):ShowcaseUploadTask{
  const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+ if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task?.demoProduct||!["待补全","待审核"].includes(task.status))throw Error("当前任务不可保存资料修改");
  const safe=(value:string|undefined,max:number)=>typeof value==="string"?value.trim().slice(0,max):undefined;
  const existing=task.textEdits??{};
@@ -305,6 +309,7 @@ export function saveShowcaseListingTextEdits(
  * trail; they never silently transfer to the new category. */
 export function applyVerifiedListingFieldSchema(org:string,member:string,taskId:string,schema:PlatformFieldSchema):ShowcaseUploadTask{
  const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+ if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task?.demoProduct||!["待补全","待审核"].includes(task.status))throw Error("该任务不允许替换平台字段规则");
  if(schema.source!=="official"&&schema.source!=="verified-import")throw Error("字段规则必须来自经过验证的数据源");
  if(!schema.fields.length||!schema.ruleVersion.trim())throw Error("平台字段规则不完整");
@@ -328,6 +333,7 @@ export function applyVerifiedListingFieldSchema(org:string,member:string,taskId:
 }
 export function completeShowcaseUploadTask(org:string,member:string,taskId:string,fields:Record<string,string>):ShowcaseUploadTask{
  const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+ if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task||task.status!=="待补全")throw Error("没有可补全的演示任务");
  if(!task.demoProduct&&task.agentId)throw Error("缺少智能体任务资料");
  if(task.textEdits?.categoryRulePending)throw Error("目标分类变更后尚未核对平台规则，不允许提交审核");
@@ -347,7 +353,7 @@ export function completeShowcaseUploadTask(org:string,member:string,taskId:strin
 }
 export function approveShowcaseUploadTask(org:string,member:string,taskId:string):ShowcaseUploadTask{
  const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
- if(!task||task.status!=="待审核"||!task.demoProduct||task.demoProduct.missingFields.length)throw Error("智能体优化结果尚未完成资料检查与人工审核");
+ if(!task||task.projectHandoff||task.status!=="待审核"||!task.demoProduct||task.demoProduct.missingFields.length)throw Error("智能体优化结果尚未完成资料检查与人工审核");
  if(task.textEdits?.categoryRulePending)throw Error("目标分类规则尚未重新验证，不能审核通过");
  if(task.textEdits?.variantStructurePending)throw Error("变体结构变更尚未完成SKU关联核验，不能审核通过");
  if(task.textEdits?.categoryPath){

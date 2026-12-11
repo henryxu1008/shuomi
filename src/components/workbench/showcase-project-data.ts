@@ -1,18 +1,19 @@
 import {readAdminDemoReleases,adminDemoManaged,adminDemoVersionName} from "./admin-demo-catalog";
-import {projectSequentialProgress} from "./project-step-order";
+import {projectStepArtifact,projectSequentialProgress,type ProjectStepProof,type ProjectOutputKind} from "./project-step-order";
 import {ensureCleanProjectTaskWorkspace,ensureRebuiltDemoSuite,rebuiltSuiteKey} from "./showcase-suite-reset-2026";
 export type ProjectStatus="进行中"|"待确认"|"已完成"|"已归档";
 export type ProjectFinalAcceptance={
  confirmedAt:number;confirmedBy:string;conclusion:string;
  taskFingerprint:string;reportIds:string[];
 };
-export type PreviewProject={lifecycleChangedAt?:number;lifecycleReason?:string;evaluationAwaitingConfirmation?:boolean;evaluationConfirmedAt?:string;evaluationNeeds?:import("./task-evaluation-gate").EvaluationNeed[];evaluationHistory?:import("./evaluation-journal").EvaluationJournalEntry[];evaluationRequired?:boolean;evaluationCheckedAt?:string;lifecycle?:"active"|"paused"|"stopped";finalAcceptance?:ProjectFinalAcceptance;id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;templateRelease?:{id:string;version:number;name:string;description:string;milestones:readonly string[]};group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[];started?:boolean;startedAt?:number;sourceProjectId?:string;reuseMode?:"rerun"|"copy";executionRound?:number;duration?:string;expectedOutcomes?:string[]};
+export type ProjectStoreScope="none"|"required";
+export type PreviewProject={storeScope?:ProjectStoreScope;chatSource?:import("./showcase-chat-history").PreviewChatSource;lifecycleChangedAt?:number;lifecycleReason?:string;evaluationAwaitingConfirmation?:boolean;evaluationConfirmedAt?:string;evaluationNeeds?:import("./task-evaluation-gate").EvaluationNeed[];evaluationHistory?:import("./evaluation-journal").EvaluationJournalEntry[];evaluationRequired?:boolean;evaluationCheckedAt?:string;lifecycle?:"active"|"paused"|"stopped";finalAcceptance?:ProjectFinalAcceptance;id:string;name:string;goal:string;scope:string;category:string;milestone:string;progress:number;status:ProjectStatus;updated:number;visited:number;archivedAt?:number;previousStatus?:Exclude<ProjectStatus,"已归档">;reports:string[];resources:string[];template?:string;templateRelease?:{id:string;version:number;name:string;description:string;milestones:readonly string[]};group?:string;links?:ProjectResourceLink[];stages?:ProjectStage[];started?:boolean;startedAt?:number;sourceProjectId?:string;reuseMode?:"rerun"|"copy";executionRound?:number;duration?:string;expectedOutcomes?:string[]};
 export const PROJECT_ROOT="/workbench/ai/projects";
 const KEY="shuomi-preview-projects-clean-v1";
 const RETIRED_DEMO_IDS=new Set(["demo-project-supplier","demo-project-shein-sync"]);
 const LEGACY_PREVIEW_PROJECT_NAMES=new Set(["美国站夏季女装开发","二号店商品内容优化","OPC跨境创业计划","一号店经营提升","硕米优选供应商培育项目","硕米优选供应商入驻演示","SHEIN 刊登异常恢复演示"]);
 export type ProjectResourceLink={kind:"store"|"batch"|"product"|"agent"|"tool"|"module"|"data"|"report"|"skill"|"knowledge";id:string;label:string;status:"演示可引用"|"待选择"|"待配置";path?:string;note?:string;resourceType?:string;version?:string};
-export type ProjectStage={title:string;state:"已完成"|"进行中"|"待确认"|"异常"|"待开始";detail:string;resourceIds?:string[]};
+export type ProjectStage={taskId?:string;storeScope?:ProjectStoreScope;output?:ProjectOutputKind;expectedOutcome?:string;title:string;state:"已完成"|"进行中"|"待确认"|"异常"|"待开始";detail:string;resourceIds?:string[]};
 const R=(kind:ProjectResourceLink["kind"],id:string,label:string,status:ProjectResourceLink["status"],path?:string,note?:string):ProjectResourceLink=>({kind,id,label,status,path,note});
 const stages=(...parts:ProjectStage[]):ProjectStage[]=>parts;
 export const demoProjectScenarios:PreviewProject[]=[
@@ -94,17 +95,17 @@ export const completedProjectScenario:PreviewProject={
  {title:"内容优化建议",state:"已完成",detail:"演示完成图片与标题建议整理"},
  {title:"审核与验收记录",state:"已完成",detail:"保存演示验收记录；未提交真实平台"})
 };
-export type DemoProjectTask={evaluationAwaitingConfirmation?:boolean;evaluationConfirmedAt?:string;evaluationHistory?:import("./evaluation-journal").EvaluationJournalEntry[];evaluationRequired?:boolean;evaluationCheckedAt?:string;resourceSnapshots?:import("./showcase-task-center").ProjectResourceSnapshot[];executionSteps?:import("./task-execution-steps").ExecutionStepRecord[];id:string;name:string;description:string;scope:string;state:"pending"|"running"|"completed"|"errors"|"scheduled"|"revision";sequence?:number;time:string;progress?:number;frequency?:string;paused?:boolean;history?:{time:string;event:string}[];conversation?:{role:"user"|"assistant";text:string}[];result?:string;planId?:string;projectId?:string;resourceIds?:string[];storeIds?:string[];businessPath?:string;businessLabel?:string;sourceKind?:"listing"|"order"|"goal"|"analysis"|"inventory"|"store"|"podPrint";sourceId?:string;sourceStoreId?:string;sourceMilestone?:import("./project-business-source").BusinessMilestone};
+export type DemoProjectTask=ProjectStepProof&{projectRole?:"planned"|"reference"|"remediation";expectedOutcome?:string;evaluationAwaitingConfirmation?:boolean;evaluationConfirmedAt?:string;evaluationHistory?:import("./evaluation-journal").EvaluationJournalEntry[];evaluationRequired?:boolean;evaluationCheckedAt?:string;resourceSnapshots?:import("./showcase-task-center").ProjectResourceSnapshot[];executionSteps?:import("./task-execution-steps").ExecutionStepRecord[];id:string;name:string;description:string;scope:string;state:"pending"|"running"|"completed"|"errors"|"scheduled"|"revision";sequence?:number;time:string;progress?:number;frequency?:string;paused?:boolean;history?:{time:string;event:string}[];conversation?:{role:"user"|"assistant";text:string}[];result?:string;planId?:string;projectId?:string;resourceIds?:string[];storeIds?:string[];businessPath?:string;businessLabel?:string;sourceKind?:"listing"|"order"|"goal"|"analysis"|"inventory"|"store"|"podPrint";sourceId?:string;sourceStoreId?:string;sourceMilestone?:import("./project-business-source").BusinessMilestone};
 /**
  * Universal project state rule. Business modules own source records, the task
  * center owns execution state, and project screens only summarize those tasks.
  * Scheduled plans are not counted as completed one-off work.
  */
-export function projectTaskFingerprint(tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId"|"result"|"description"|"planId"|"sequence">[]):string{
- return tasks.filter(task=>task.state!=="scheduled"&&!task.planId&&!(task.sequence===undefined&&(task.sourceKind==="goal"||task.sourceKind==="analysis")))
-  .map(task=>[task.id,task.sourceKind??"",task.sourceId??"",task.state,task.sourceKind?(task.result??task.description??""):""].join(":")).sort().join("|");
+export function projectTaskFingerprint(tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId"|"result"|"description"|"planId"|"sequence"|"projectRole"|"sourceEvidence">[]):string{
+ return tasks.filter(task=>task.projectRole!=="reference"&&task.state!=="scheduled"&&!task.planId&&!(task.sequence===undefined&&(task.sourceKind==="goal"||task.sourceKind==="analysis")))
+  .map(task=>[task.id,task.sourceKind??"",task.sourceId??"",task.state,task.sourceKind?(task.result??task.description??""):"",task.sourceEvidence?.version??""].join(":")).sort().join("|");
 }
-export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId"|"result"|"description"|"planId"|"sequence"|"evaluationRequired"|"evaluationAwaitingConfirmation">[]){
+export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly (Pick<DemoProjectTask,"id"|"state"|"sourceKind"|"sourceId"|"result"|"description"|"planId"|"sequence"|"evaluationRequired"|"evaluationAwaitingConfirmation"|"expectedOutcome"|"projectRole"|"projectId">&ProjectStepProof)[]){
  const sequential=projectSequentialProgress(tasks);
  const executable=sequential.ordered;
  const total=executable.length;
@@ -114,14 +115,24 @@ export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly P
  const currentNeedsConfirmation=Boolean(current&&["pending","revision","errors"].includes(current.state));
  const fingerprint=projectTaskFingerprint(tasks);
  // Completion is derived from actual task/business records. No project-level acceptance.
- const allTasksCompleted=total>0&&completed===total&&!project.evaluationRequired&&!project.evaluationAwaitingConfirmation;
+ const expected=[...new Set((project.expectedOutcomes??[]).map(value=>value.trim()).filter(Boolean))];
+ const achieved=expected.filter(outcome=>executable.slice(0,completed).some(task=>task.expectedOutcome===outcome&&Boolean(projectStepArtifact(task))));
+ // Legacy and ordinary Chat plans contain descriptive goals, not proof bindings.
+ // Once any stage/task opts into a typed output contract, all declared outcomes remain mandatory.
+ const strictOutcomeContract=(project.stages??[]).some(stage=>Boolean(stage.output||stage.expectedOutcome))||executable.some(task=>Boolean(task.projectOutput||task.expectedOutcome));
+ const missingOutcomes=strictOutcomeContract?expected.filter(outcome=>!achieved.includes(outcome)):[];
+ const unverifiedExpectedOutcomes=strictOutcomeContract?[]:expected;
+ const missingPlannedSteps=(project.started?project.stages??[]:[]).filter(stage=>stage.taskId&&executable.filter(task=>task.id===stage.taskId).length!==1).map(stage=>stage.title);
+ const executionEnded=total>0&&executable.every(task=>["completed","errors"].includes(task.state));
+ const partialSuccess=!missingOutcomes.length?executionEnded&&completed>0&&completed<total:completed>0&&executionEnded;
+ const allTasksCompleted=total>0&&completed===total&&!missingOutcomes.length&&!missingPlannedSteps.length&&!project.evaluationRequired&&!project.evaluationAwaitingConfirmation;
  const readyForAcceptance=allTasksCompleted; // Compatibility for remaining consumers.
  const acceptanceValid=allTasksCompleted;
  const status:ProjectStatus=project.status==="已归档"?"已归档":
   project.lifecycle==="paused"||project.lifecycle==="stopped"?project.status:
-  allTasksCompleted?"已完成":project.evaluationAwaitingConfirmation||currentNeedsConfirmation?"待确认":
+  allTasksCompleted?"已完成":project.evaluationAwaitingConfirmation||currentNeedsConfirmation||executionEnded||missingPlannedSteps.length?"待确认":
   total?"进行中":project.status==="已完成"?"待确认":project.status;
- return {status,total,completed,needsAttention,progress:total?Math.round(completed/total*100):null,readyForAcceptance,acceptanceValid,fingerprint};
+ return {status,total,completed,needsAttention,progress:total?Math.min(allTasksCompleted?100:99,Math.round(completed/total*100)):null,readyForAcceptance,acceptanceValid,fingerprint,missingOutcomes,unverifiedExpectedOutcomes,missingPlannedSteps,executionEnded,partialSuccess};
 }
 export const demoProjectTasks:DemoProjectTask[]=[
  {id:"demo-task-growth-scope",resourceIds:["demo-knowledge-profit","demo-skill-profit","demo-report-growth"],projectId:"demo-project-shein-growth",name:"核对一号店与经营数据授权",description:"待确认当前登录账号是否有一号店及经营指标权限，未调用真实数据",scope:"SHEIN美国站 一号店",state:"running",time:"模拟准备中",progress:30,history:[{time:"演示",event:"创建权限与数据核对任务"}]},
