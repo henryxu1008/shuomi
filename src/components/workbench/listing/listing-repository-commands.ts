@@ -1,7 +1,7 @@
 import {
  transitionListingVariantPhoto,transitionListingGallery,transitionListingText,transitionListingSchema,
  transitionListingCompletion,transitionListingApproval,transitionWorkBenchDemoSubmission,
- planAmazonFiveListingWorkflow,planAmazonMultiVariantListingWorkflow,planAmazonFiveDemoPhotoUpdates,planApprovedLodgeSubmission,planApprovedKindleListing,
+ planApparelDemoListingTasks,planAmazonFiveListingWorkflow,planAmazonMultiVariantListingWorkflow,planAmazonFiveDemoPhotoUpdates,planApprovedLodgeSubmission,planApprovedKindleListing,
  type AmazonDemoListingArgs,type AmazonDemoListingResult,type ShowcaseUploadTask,type ListingVariantPhotoRole
 } from "./showcase-upload-tasks";
 import type {PlatformFieldSchema} from "./showcase-platform-field-schema";
@@ -135,4 +135,19 @@ export async function executeListingDemoInitialization(session:CommandSession,sc
  const {changes,...result}=prepareListingDemoInitialization(scope,observed,args);
  if(changes.length)await session.commit(changes);
  return result;
+}
+
+/** Repository initialization replaces the old implicit write during reads.
+ * Never overwrite an existing task or interpret unresolved conflicts as absence. */
+export function prepareApparelDemoInitialization(scope:ListingScope,observed:ObservedLedger):ListingChange[]{
+ const {rows,tasks}=fixtureSnapshot(scope,observed);
+ return planApparelDemoListingTasks(scope.organizationId,scope.memberId,tasks).map(task=>{
+  if(rows.has(task.id))throw Error("服装演示刊登记录已存在");
+  return {task,expectedVersion:null};
+ });
+}
+export async function executeApparelDemoInitialization(session:CommandSession,scope:ListingScope,observed:ObservedLedger){
+ const changes=prepareApparelDemoInitialization(scope,observed);
+ if(changes.length)await session.commit(changes);
+ return changes.length;
 }
