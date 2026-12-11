@@ -124,8 +124,9 @@ export function summarizeProjectWorkflow(project:PreviewProject,tasks:readonly (
  const unverifiedExpectedOutcomes=strictOutcomeContract?[]:expected;
  const missingPlannedSteps=(project.started?project.stages??[]:[]).filter(stage=>stage.taskId&&executable.filter(task=>task.id===stage.taskId).length!==1).map(stage=>stage.title);
  const executionEnded=total>0&&executable.every(task=>["completed","errors"].includes(task.state));
- const partialSuccess=!missingOutcomes.length?executionEnded&&completed>0&&completed<total:completed>0&&executionEnded;
- const allTasksCompleted=total>0&&completed===total&&!missingOutcomes.length&&!missingPlannedSteps.length&&!project.evaluationRequired&&!project.evaluationAwaitingConfirmation;
+ const partialSuccess=executionEnded&&completed>0&&(completed<total||missingOutcomes.length>0||unverifiedExpectedOutcomes.length>0);
+ // Descriptive outcomes are not proof of achievement, even when execution has ended.
+ const allTasksCompleted=total>0&&completed===total&&!missingOutcomes.length&&!unverifiedExpectedOutcomes.length&&!missingPlannedSteps.length&&!project.evaluationRequired&&!project.evaluationAwaitingConfirmation;
  const readyForAcceptance=allTasksCompleted; // Compatibility for remaining consumers.
  const acceptanceValid=allTasksCompleted;
  const status:ProjectStatus=project.status==="已归档"?"已归档":
