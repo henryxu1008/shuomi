@@ -134,8 +134,9 @@ test("migrated missing-field listing requires completion and manual review befor
  expect(approved.version).toBe(3);
  expect(approved.task.demoProduct?.reviewedAt).toBeTruthy();
  expect(approved.task.demoSubmission).toBeUndefined();
- await page.goto(path("listing/review")+"?taskId="+taskId);
+ // The same editor must remain open after approval for a distinct user confirmation.
  await expect(review).toBeVisible();
+ await expect(review.getByRole("button",{name:"确认模拟提交",exact:true})).toBeVisible();
  await review.getByRole("button",{name:"确认模拟提交",exact:true}).click();
  await expect.poll(async()=> (await current())?.task.status).toBe("模拟已提交");
  const submitted=(await current())!;
@@ -203,4 +204,9 @@ test("source-backed project milestones and reusable data version follow the actu
  const version=page.getByRole("dialog",{name:"优化版本商品详情"});
  await expect(version.getByText("Project reviewed listing product",{exact:true}).first()).toBeVisible();
  await expect(version.getByRole("row").filter({hasText:"Project reviewed listing product"})).toContainText("未上架（演示）");
+ await page.goto(path("ai/chat/new"));
+ await expect(page.getByLabel("描述你的业务目标")).toBeVisible();
+ await page.getByLabel("描述你的业务目标").fill("核对已保存的商品资料");
+ await page.getByRole("button",{name:"发送消息",exact:true}).click();
+ await expect(page.getByLabel("聊天记录")).toContainText("核对已保存的商品资料");
 });
