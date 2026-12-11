@@ -38,3 +38,20 @@ describe("versioned listing commands",()=>{
   expect(()=>prepareListingEdit(scope,{...observed,task:projectTask},[{kind:"approve"}])).toThrow("原项目");
  });
 });
+
+describe("approved workbench demo submission",()=>{
+ const admin={organizationId:"SM-ENT-000001",memberId:"admin"};
+ const approvedTask:ShowcaseUploadTask={...task,...admin,id:"WB13-LIST-test",status:"待平台提交",demoProduct:{...task.demoProduct!,reviewedAt:"2026-12-11T00:00:00Z"}};
+ const record:ListingRecord={key:[admin.organizationId,admin.memberId,approvedTask.id],version:3,task:approvedTask};
+ it("keeps the original review and produces only a simulated receipt",()=>{
+  const change=prepareListingEdit(admin,record,[{kind:"submit-workbench-demo"}]);
+  expect(change.expectedVersion).toBe(3);
+  expect(change.task).toMatchObject({status:"模拟已提交",demoSubmission:{reviewedAt:approvedTask.demoProduct!.reviewedAt,externalReceiptId:null,listingStatus:"未上架",simulatedReceiptId:"SIM-RECEIPT-"+approvedTask.id}});
+  expect(record.task.status).toBe("待平台提交");
+ });
+ it("rejects unapproved, already submitted, incomplete and ordinary tasks",()=>{
+  for(const invalid of [{...approvedTask,status:"待审核" as const},{...approvedTask,status:"模拟已提交" as const},{...approvedTask,missingCount:2},{...approvedTask,textEdits:{categoryRulePending:true}},{...approvedTask,id:"ordinary"}]){
+   expect(()=>prepareListingEdit(admin,{...record,key:[admin.organizationId,admin.memberId,invalid.id],task:invalid},[{kind:"submit-workbench-demo"}])).toThrow();
+  }
+ });
+});
