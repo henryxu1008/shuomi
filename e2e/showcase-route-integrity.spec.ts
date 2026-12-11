@@ -76,3 +76,18 @@ test("mobile listing tabs and shell navigation follow the same route through his
  await expect(page.locator("main[data-route='/workbench/ai/tasks']")).toBeVisible();
  await expect(page.locator(".showcase-sidebar")).not.toHaveAttribute("data-mobile-open","true");
 });
+
+test("store deep links resolve exclusively to the current store center",async({page})=>{
+ for(const [route,screen] of [["stores","stores"],["store-products","products"],["store-orders","orders"]]){
+  await page.goto(base+"/workbench/"+route);
+  await expect(page.locator('[data-store-center-showcase="'+screen+'"]')).toBeVisible();
+  await expect(page.locator("[data-invalid-showcase-route]")).toHaveCount(0);
+ }
+});
+test("enterprise and referral deep links resolve exclusively to the current account suite",async({page})=>{
+ for(const suffix of ["/organization","/organization/members","/organization/roles","/organization/resources","/organization/audit","/referrals","/referrals/center","/referrals/earnings","/referrals/withdrawals","/referrals/rules"]){
+  await page.goto(base+"/workbench/account"+suffix);
+  await expect(page.locator('[data-account-suite="'+suffix+'"]')).toBeVisible();
+  await expect(page.locator("[data-invalid-showcase-route]")).toHaveCount(0);
+ }
+});
