@@ -108,8 +108,13 @@ for(const scenario of [
    const picker=page.locator('[data-shared-chat-reference-picker="stores"]');
    await picker.getByRole("checkbox",{name:"管理员演示店铺01",exact:true}).check();
    await picker.getByRole("button",{name:"确认关联",exact:true}).click();
-   await expect(confirm).toHaveCount(0);
-   await reevaluate.click();
+   // Automatic reevaluation is allowed; authorization to start is not.
+   await expect.poll(async()=> (await snapshot()).project.evaluationHistory?.at(-1)?.outcome).toBe("passed");
+   const checked=await snapshot();
+   expect(checked.project.evaluationAwaitingConfirmation).toBe(true);
+   expect(checked.project.evaluationConfirmedAt).toBeFalsy();
+   expect(checked.project.started).toBe(false);
+   expect(checked.tasks).toHaveLength(0);
   }
   await expect(confirm).toBeVisible();
   expect((await snapshot()).project.started).toBe(false);
