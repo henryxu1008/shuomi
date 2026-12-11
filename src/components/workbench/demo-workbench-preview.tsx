@@ -1,5 +1,5 @@
 "use client";
-import {ListingRepositoryReadBoundary} from "./listing/listing-repository-boundary";
+import {ListingRepositoryReadBoundary,useListingRepositoryBoundary} from "./listing/listing-repository-boundary";
 import type {ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 
 import { useEffect, useMemo, useState } from "react";
@@ -20,7 +20,8 @@ import {ChatNewPreview} from "./chat-new-preview";
 import {cockpitAdvicePath} from "./cockpit-advice-chat-handoff";
 import {ensureRebuiltDemoSuite} from "./showcase-suite-reset-2026";
 import {wantsWorkbenchFixtures} from "./admin-eight-project-workspace";
-import {initializeSourceBackedAdminProjects} from "./source-backed-admin-projects-v13";
+import {initializeSourceBackedAdminProjects,initializeSourceBackedAdminProjectsWithRepository} from "./source-backed-admin-projects-v13";
+import {executeApparelDemoInitialization} from "./listing/listing-repository-commands";
 import {prepareAssessmentDemoWorkspace} from "./assessment-demo-persistence";
 import { ShowcaseActionDialog, type DemoGoal, type DemoDraft, type DemoDetail } from "./showcase-action-dialog";
 import { ShowcaseUploadedPreview } from "./showcase-uploaded-preview";
@@ -86,6 +87,10 @@ const pages: Record<string, PageSpec> = {
 type ShowcasePreviewProps={pathname:string;memberId?:string;organizationId?:string;organizationName?:string;routeDriven?:boolean};
 export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
  const router=useRouter();
+ const boundary=useListingRepositoryBoundary();
+ const repository=boundary?.status==="active"?boundary.session:undefined;
+ const [initializationError,setInitializationError]=useState("");
+ const [initializationAttempt,setInitializationAttempt]=useState(0);
  // One-time, browser-local AI Workbench data reset. Do not touch store, product,
  // billing or other modules' records. Run before demo children mount, so stale
  // task/conversation effects cannot write the old example data back.
@@ -94,6 +99,24 @@ export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
  const aiRoute=props.pathname.startsWith("/workbench/ai")||props.pathname.startsWith("/workbench/agents/skills");
  const readyScope=aiScope+":"+String(aiRoute);
  useEffect(()=>{
+  if(boundary){
+   if(!repository)return;
+   let cancelled=false;
+   setInitializationError("");
+   setAiReadyScope("");
+   const initialize=async()=>{
+    const scope=repository.getScope();
+    if(scope.organizationId!==org||scope.memberId!==member)throw Error("刊登账本身份不一致");
+    const state=repository.getSnapshot();
+    if(state.status!=="ready"||state.writing||state.data.conflicts.some(row=>!row.resolution))throw Error("刊登账本未就绪");
+    await executeApparelDemoInitialization(repository,scope,state.data);
+    if(cancelled)return;
+    if(aiRoute)await initializeSourceBackedAdminProjectsWithRepository(org,member,repository);
+    if(!cancelled)setAiReadyScope(readyScope);
+   };
+   void initialize().catch(error=>{if(!cancelled)setInitializationError(error instanceof Error?error.message:String(error))});
+   return()=>{cancelled=true};
+  }
   try{
    const marker="shuomi-ai-workbench-reset-20261125-v1";
    if(sessionStorage.getItem(marker)!=="done"){
@@ -126,7 +149,7 @@ export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
   }catch(error){console.error("AI 演示空间初始化失败",error)}
   setAiReadyScope(readyScope);
   return dispose;
- },[org,member,aiScope,aiRoute,readyScope]);
+ },[org,member,aiScope,aiRoute,readyScope,repository,Boolean(boundary),initializationAttempt]);
  // The static Pages shell owns URL, navigation permissions and selected menu.
  // Keep legacy Next preview behavior until those routes have been verified separately.
  const [inlinePath,setInlinePath]=useState(props.pathname);
@@ -136,7 +159,8 @@ export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
  // The header and tabs remain the same height on every selected view.
  const onSectionSelect=(href:string)=>{if(props.routeDriven)router.push(href);else setInlinePath(href.split("?")[0])};
  const tabNavigation=section?<SectionPageTabs section={section} activeHref={currentPath} onSelect={onSectionSelect}/>:null;
- if(aiReadyScope!==readyScope)return null;
+ if(initializationError)return <section role="alert"><p>{initializationError}</p><button type="button" onClick={()=>setInitializationAttempt(n=>n+1)}>重新初始化</button></section>;
+ if(aiReadyScope!==readyScope)return repository?<p role="status">正在初始化当前刊登业务…</p>:null;
  return <ListingRepositoryReadBoundary organizationId={org} memberId={member}>{observedTasks=><DemoWorkbenchPreviewContent {...props} pathname={currentPath} onSectionSelect={onSectionSelect} tabNavigation={tabNavigation} observedTasks={observedTasks}/>}</ListingRepositoryReadBoundary>;
 }
 function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId=accountTenant.id,organizationName=accountTenant.name,routeDriven,onSectionSelect,tabNavigation,observedTasks }: ShowcasePreviewProps & {onSectionSelect:(path:string)=>void;tabNavigation?:React.ReactNode;observedTasks?:readonly ShowcaseUploadTask[]}) {
