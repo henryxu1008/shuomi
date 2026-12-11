@@ -110,7 +110,7 @@ export function updateOptimizedDatasetPlatformState(
 export function readReusableOptimizedDatasets(org:string,member:string,observedTasks?:readonly ShowcaseUploadTask[]):OptimizedDataset[]{
  const verified=readOptimizedDatasets(org,member);
  const names=new Map(readDemoCollectionBatches(org,member).map(b=>[b.id,b.name]));
- const tasks=(observedTasks??readShowcaseUploadTasks(org,member)).filter(t=>t.status==="模拟已提交"&&t.demoSubmission?.result==="模拟提交成功"&&t.demoProduct&&t.source!=="数据集").sort((a,b)=>a.demoSubmission!.submittedAt.localeCompare(b.demoSubmission!.submittedAt)||a.id.localeCompare(b.id));
+ const tasks=(observedTasks??readShowcaseUploadTasks(org,member)).filter(t=>t.organizationId===org&&t.memberId===member&&t.status==="模拟已提交"&&t.demoSubmission?.result==="模拟提交成功"&&t.demoProduct&&t.source!=="数据集").sort((a,b)=>a.demoSubmission!.submittedAt.localeCompare(b.demoSubmission!.submittedAt)||a.id.localeCompare(b.id));
  const result:OptimizedDataset[]=[];
  const verifiedGroups=new Map<string,OptimizedDataset>();
  // Keep the original platform receipt records intact in storage. The data
@@ -152,7 +152,8 @@ export function readReusableOptimizedDatasets(org:string,member:string,observedT
    const known=new Set(grouped.products.map(item=>item.sourceProductId));
    grouped.products.push(...products.filter(item=>!known.has(item.sourceProductId)));
    const listed=grouped.products.filter(item=>item.demoListingStatus==="已上架").length;
-   grouped.demoListingSummary=listed===0?"未上架":listed===grouped.products.length?"已上架":"部分已上架（"+listed+"/"+grouped.products.length+"）";grouped.versionListingSummary=grouped.demoListingSummary;
+   const delisted=grouped.products.filter(item=>item.demoListingStatus==="已下架").length;
+    grouped.demoListingSummary=listed===0?(delisted===grouped.products.length?"已下架":delisted>0?"部分已下架（"+delisted+"/"+grouped.products.length+"）":"未上架"):listed===grouped.products.length?"已上架":"部分已上架（"+listed+"/"+grouped.products.length+"）";grouped.versionListingSummary=grouped.demoListingSummary;
    continue;
   }
   const version=result.filter(d=>d.sourceKind===t.source&&d.sourceBatchId===t.batchId&&d.platform===t.platform&&d.site===t.region&&d.language===language).reduce((n,d)=>Math.max(n,d.version),0)+1;
