@@ -1,5 +1,5 @@
 import {beforeEach,describe,expect,it,vi} from "vitest";
-import {readStoreProductSnapshot,saveVerifiedStoreProductSnapshot,saveSimulatedStorePriceStock,projectStoreListingStatus,type StoreProductSnapshot} from "./store-product-snapshot-demo";
+import {readStoreProductSnapshot,saveVerifiedStoreProductSnapshot,saveSimulatedStorePriceStock,projectStoreListingStatus,prepareRepositoryStoreDelisting,saveSimulatedMerchantDelisting,type StoreProductSnapshot} from "./store-product-snapshot-demo";
 import type {ShowcaseUploadTask} from "../listing/showcase-upload-tasks";
 
 vi.mock("../listing/showcase-upload-tasks",()=>({
@@ -69,6 +69,39 @@ describe("repository-derived simulated listing state",()=>{
    expect(next.rows[0]).toEqual(initial.rows[0]);
    expect(next.rows[1].platformStatus).toBe("模拟状态待核实");
   }
+ });
+ it("prepares an exact versioned delisting without changing the stored snapshot or receipt",()=>{
+  const initial=snapshot();
+  saveVerifiedStoreProductSnapshot(initial);
+  const listed:ShowcaseUploadTask={...task,demoSubmission:{...task.demoSubmission!,listingStatus:"已上架"}};
+  const record={key:["org-1","admin",listed.id] as [string,string,string],version:7,task:listed};
+  const scope={organizationId:"org-1",memberId:"admin"};
+  const changes=prepareRepositoryStoreDelisting(initial,["p-2","p-2"],scope,[record]);
+  expect(changes).toEqual([{expectedVersion:7,task:{...listed,demoSubmission:{...listed.demoSubmission!,listingStatus:"已下架"}}}]);
+  expect(listed.demoSubmission!.listingStatus).toBe("已上架");
+  expect(readStoreProductSnapshot("org-1","store-1","SIM-SHEIN-01")).toEqual(initial);
+ });
+ it("rejects missing, duplicate or wrong-scope receipts and mixed merchant selections",()=>{
+  const initial=snapshot();
+  const listed:ShowcaseUploadTask={...task,demoSubmission:{...task.demoSubmission!,listingStatus:"已上架"}};
+  const record={key:["org-1","admin",listed.id] as [string,string,string],version:7,task:listed};
+  const scope={organizationId:"org-1",memberId:"admin"};
+  for(const records of [[],[record,record],[{...record,version:0}],[{...record,task:{...listed,memberId:"other"}}],[{...record,task:{...listed,demoSubmission:{...listed.demoSubmission!,simulatedReceiptId:"other"}}}]]){
+   expect(()=>prepareRepositoryStoreDelisting(initial,["p-2"],scope,records)).toThrow();
+  }
+  expect(()=>prepareRepositoryStoreDelisting(initial,["p-1","p-2"],scope,[record])).toThrow();
+  expect(()=>prepareRepositoryStoreDelisting(initial,["p-2"],{...scope,memberId:"other"},[record])).toThrow();
+ });
+ it("keeps merchant-only local delisting separate and rejects mixed selections before writing",()=>{
+  const initial=snapshot();
+  saveVerifiedStoreProductSnapshot(initial);
+  expect(()=>saveSimulatedMerchantDelisting(initial,["p-1","p-2"])).toThrow();
+  expect(readStoreProductSnapshot("org-1","store-1","SIM-SHEIN-01")).toEqual(initial);
+  saveSimulatedMerchantDelisting(initial,["p-1"]);
+  const next=readStoreProductSnapshot("org-1","store-1","SIM-SHEIN-01")!;
+  expect(next.rows[0]).toEqual({...initial.rows[0],platformStatus:"模拟已下架"});
+  expect(next.rows[1]).toEqual(initial.rows[1]);
+  expect(next.syncedAt).toBe(initial.syncedAt);
  });
  it("never projects browser-demo state onto a real platform snapshot",()=>{
   const initial={...snapshot(),simulated:undefined};
