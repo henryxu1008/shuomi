@@ -443,8 +443,11 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       onUnavailable:job=>setMessages(current=>current.map(m=>matches(m,job)?{...m,text:"暂时无法查询生成任务，仍保留原任务编号，将继续尝试查询。"}:m)),
     });
   },[pollingKey,conversationId,organizationId,memberId]);
+  const submittingConversations=useRef(new Set<string>());
   const requestOutcome=async(index:number,request:string,auto=false)=>{
     const kind:ApprovalKind=resourceEdit?.kind??(index===3?"knowledge":index===4?"skill":"report");
+    const submissionScope=JSON.stringify([organizationId,memberId,conversationId]);
+    if(submittingConversations.current.has(submissionScope)){onAction("正在确认原生成请求是否被服务端接收，请勿重复提交。");return;}
     if(messages.some(m=>m.request===request&&m.approval===kind&&(m.jobStatus==="waiting"||m.jobStatus==="unknown")&&!m.jobId)){onAction("同一请求接收状态尚未确认，请先核对原任务，不重复提交。");return;}
     const id=allocateMessageId(2)+1;
     const title=kind==="skill"?"技能":kind==="report"?"报告":"知识条目";
@@ -466,6 +469,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
          : "本次预览生成失败，可以修改描述后重新试一次。"}:m));
       return;
     }
+    submittingConversations.current.add(submissionScope);
     const submissionId=crypto.randomUUID();
     const ref:ChatSubmissionRef={organizationId,memberId,conversationId,messageId:id,submissionId};
     const pending={...placeholder,submissionId};
@@ -479,6 +483,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       if(!saved?.messages.some(m=>Boolean(m&&typeof m==="object"&&"submissionId" in m&&m.submissionId===submissionId)))throw Error("原会话请求无法保存");
       localStorage.setItem(storageKey,JSON.stringify(snapshot));
     }catch{
+      submittingConversations.current.delete(submissionScope);
       setMessages(rows=>rows.map(m=>m.id===id?{...m,jobStatus:"blocked",text:"无法保存原会话请求，本次未提交生成服务。"}:m));
       return;
     }
@@ -491,6 +496,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       if(typeof data.jobId!=="string"||!data.jobId.trim())throw Error("未返回任务编号");
       result={state:"accepted",jobId:data.jobId};
     }catch{/* Without a server receipt, acceptance is UNKNOWN. Never resend automatically. */}
+    finally{submittingConversations.current.delete(submissionScope);}
     try{
       settleChatSubmission(ref,result);
     }catch{
