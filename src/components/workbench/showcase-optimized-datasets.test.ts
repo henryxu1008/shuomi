@@ -80,6 +80,28 @@ describe("demo uploaded product versions are not upload-count versions",()=>{
   expect(versions).toHaveLength(1);
   expect(versions[0].products).toHaveLength(1);
  });
+ it("uses the explicitly provided repository snapshot, including an empty one, and rejects foreign scopes",()=>{
+  const legacy=make("legacy","legacy-product","2026-11-27T05:00:00Z");
+  persistShowcaseUploadTaskRecords(org,member,[legacy]);
+  const own=make("current","current-product","2026-11-27T06:00:00Z");
+  expect(readReusableOptimizedDatasets(org,member,[])).toEqual([]);
+  const versions=readReusableOptimizedDatasets(org,member,[own,{...own,id:"foreign-org",organizationId:"other"},{...own,id:"foreign-member",memberId:"other"}]);
+  expect(versions).toHaveLength(1);
+  expect(versions[0].products.map(product=>product.sourceProductId)).toEqual(["current-product"]);
+  expect(readReusableOptimizedDatasets(org,member)[0].products[0].sourceProductId).toBe("legacy-product");
+ });
+ it("keeps content version identity while projecting delisting for every product",()=>{
+  const first=make("task-a","product-a","2026-11-27T05:00:00Z");
+  const second=make("task-b","product-b","2026-11-27T09:00:00Z");
+  const listed=[first,second].map(task=>({...task,demoSubmission:{...task.demoSubmission!,listingStatus:"已上架" as const}}));
+  const before=readReusableOptimizedDatasets(org,member,listed)[0];
+  const after=readReusableOptimizedDatasets(org,member,listed.map(task=>({...task,demoSubmission:{...task.demoSubmission,listingStatus:"已下架" as const}})))[0];
+  expect(after.id).toBe(before.id);
+  expect(after.version).toBe(before.version);
+  expect(before.versionListingSummary).toBe("已上架");
+  expect(after.versionListingSummary).toBe("已下架");
+  expect(after.products.map(product=>product.demoListingStatus)).toEqual(["已下架","已下架"]);
+ });
  it("only an explicitly identified new optimization snapshot advances to V3",()=>{
   persistShowcaseUploadTaskRecords(org,member,[make("task-a","product-a","2026-11-27T05:00:00Z"),make("task-c","product-a","2026-11-27T09:00:00Z","approved-revision-2")]);
   const versions=readReusableOptimizedDatasets(org,member);
