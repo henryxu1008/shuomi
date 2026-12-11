@@ -1,4 +1,5 @@
 "use client";
+import {assertLegacyListingAccess} from "./listing-cutover-guard";
 import {buildListingVariantGroups,upgradeLegacyListingTask} from "./listing-legacy-upgrade";
 export {buildListingVariantGroups} from "./listing-legacy-upgrade";
 import {apparelDemoEntries,apparelDemoBatchId,apparelDemoBatchName,apparelDemoTime} from "../showcase-apparel-sales-demo";
@@ -59,6 +60,7 @@ export const showcaseUploadTasksEvent="shuomi:listing-upload-tasks-updated";
 const key=(organizationId:string,memberId:string)=>"shuomi:listing-upload-tasks-v1:"+organizationId+":"+memberId;
 /** Keep task metadata beyond tab closure. IndexedDB holds image bytes separately. */
 export function persistShowcaseUploadTaskRecords(org:string,member:string,tasks:ShowcaseUploadTask[]):void{
+ assertLegacyListingAccess({organizationId:org,memberId:member});
  const k=key(org,member),serialized=JSON.stringify(tasks);
  sessionStorage.setItem(k,serialized);
  try{localStorage.setItem(k,serialized)}catch{/* Session remains usable if local quota is exhausted. */}
@@ -75,6 +77,7 @@ export function planApparelDemoListingTasks(organizationId:string,memberId:strin
 
 export function readShowcaseUploadTasks(organizationId:string,memberId:string):ShowcaseUploadTask[]{
  if(typeof window==="undefined")return [];
+ assertLegacyListingAccess({organizationId,memberId});
  try{
   const k=key(organizationId,memberId);
   const session=sessionStorage.getItem(k),durable=localStorage.getItem(k);
