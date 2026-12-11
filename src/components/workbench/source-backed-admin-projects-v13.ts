@@ -11,7 +11,8 @@ import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {readBusinessSourceRecords,type BusinessSourceRecord,type BusinessMilestone} from "./project-business-source";
 import {readPodPrintLineage,registerPodPrint} from "./pod-print-lineage";
 import {showcasePODReviewPrints} from "./pod-showcase-print-demo";
-import {addShowcaseUploadTask,readShowcaseUploadTasks} from "./listing/showcase-upload-tasks";
+import type {ListingPageRepository} from "./listing/listing-repository-boundary";
+import {addShowcaseUploadTask,readShowcaseUploadTasks,type ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {listingDemoArtSet} from "./listing/showcase-listing-ai-images";
 import {readShowcaseEnabledAgents} from "./showcase-agent-demo-state";
 import {readAgentPreviewTemplates,writeAgentPreviewTemplates} from "./showcase-agent-template-store";
@@ -33,7 +34,55 @@ const agent="商品优化智能体";
 const templateId="wb13-shein-demo-template";
 const listingId=(name:string)=>"WB13-LIST-"+name;
 
-export function initializeSourceBackedAdminProjects(org:string,member:string):boolean{
+
+/** Build only the missing fixture rows. The caller owns the storage transaction. */
+export function planSourceBackedProjectListings(org:string,member:string,existing:readonly ShowcaseUploadTask[],iso=new Date().toISOString()):ShowcaseUploadTask[]{
+ if(org!==orgId||member!==memberId||wantsWorkbenchFixtures(org,member))return [];
+ const stores=readDemoStoreBindings(org).filter(s=>s.ownerMemberId===member&&!s.archived&&!s.connectionIssue&&!!s.platformStoreId&&demoStoreServiceActive(s));
+ const us=stores.find(s=>s.id==="SIM-ADMIN-01"&&s.region==="美国站"),ca=stores.find(s=>s.id==="SIM-ADMIN-02"&&s.region==="加拿大站");
+ const amazon=readDemoCollectionBatches(org,member).find(b=>b.id==="SIM-AMAZON-US-5-20261124"&&b.demo);
+ const archivedBatches=JSON.parse(sessionStorage.getItem("shuomi:my-data-archived-v1:"+org+":"+member)||"[]") as string[];
+ const usableBatch=(b:typeof amazon)=>Boolean(b?.products.length&&!archivedBatches.includes(b.id));
+ const planned:ShowcaseUploadTask[]=[];
+ const addListing=(name:"US-REVIEW"|"CA-MISSING",store:DemoStoreBinding|undefined,sku:string)=>{
+   if(!store||!amazon||!usableBatch(amazon)||!readShowcaseEnabledAgents(org).includes(agent))return;
+   const product=amazon.products.find(p=>p.sku===sku&&p.images?.length);
+   if(!product)return;
+   const id=listingId(name);
+   if(existing.some(t=>t.id===id))return;
+   const missing=name==="CA-MISSING"?["加拿大站插头与电压规格","安全认证资料（须核实）"]:[];
+   planned.push({id,organizationId:org,memberId:member,source:"采集批次",batchId:amazon.id,batchName:amazon.name,sourceVersionId:"original",sourceVersionLabel:"原始版本",productIds:[product.id],productCount:1,missingCount:missing.length,storeId:store.id,storeName:store.name,platform:"SHEIN",region:store.region,storeType:store.type,rule:"项目演示 · 原始商品资料检查",agentId:"product.content.agent",agentName:agent,templateId,mode:"直接上传到平台",status:missing.length?"待补全":"待审核",createdAt:iso,demo:true,demoProduct:{sourceName:product.name,sourceDescription:product.description??"",sourceImages:product.images??[],optimizedName:product.name,optimizedDescription:product.description??"根据原始资料核对商品规格；仅用于内部演示。",optimizedImages:listingDemoArtSet(name==="US-REVIEW"?"skillet":"charger"),missingFields:missing,agentRun:"模拟已优化"}});
+  };
+  addListing("US-REVIEW",us,"B00008GKD3");addListing("CA-MISSING",ca,"B07WRKXQ8W");
+
+ return planned;
+}
+function ensureProjectListingTemplate(org:string,member:string,iso:string){
+ const templates=readAgentPreviewTemplates(org,member,agent);
+ if(!templates.some(t=>t.id===templateId))writeAgentPreviewTemplates(org,member,agent,[...templates,{id:templateId,name:"项目演示 · SHEIN 商品资料检查",createdAt:iso,config:{targetPlatform:"SHEIN",optimizationSource:"已有商品资料与已保存演示图库",imageOptimization:false,reviewRequired:true,simulationOnly:true}}]);
+}
+/** Explicit repository-mode initializer. Commit absent source rows first;
+ * a failed project workspace save leaves those rows available for safe retry. */
+export async function initializeSourceBackedAdminProjectsWithRepository(org:string,member:string,session:ListingPageRepository):Promise<boolean>{
+ if(typeof window==="undefined"||org!==orgId||member!==memberId||wantsWorkbenchFixtures(org,member))return false;
+ const scope=session.getScope();
+ if(scope.organizationId!==org||scope.memberId!==member)throw Error("项目初始化账本身份不一致");
+ if(!prepareAdminEmptyWorkspaceOnce(org,member))return false;
+ if(["done","building"].includes(sessionStorage.getItem(projectDemoV13Key)??""))return false;
+ const state=session.getSnapshot();
+ if(state.status!=="ready"||state.writing||state.data.conflicts.some(row=>!row.resolution))throw Error("刊登账本未就绪，不能初始化项目");
+ const observed=state.data.records.map(row=>row.task);
+ const iso=new Date().toISOString(),planned=planSourceBackedProjectListings(org,member,observed,iso);
+ if(planned.length){
+  ensureProjectListingTemplate(org,member,iso);
+  await session.commit(planned.map(task=>({task,expectedVersion:null})));
+ }
+ const latest=session.getSnapshot();
+ if(latest.status!=="ready"||latest.writing||latest.data.conflicts.some(row=>!row.resolution))throw Error("项目来源提交后无法核验账本，请重试");
+ return initializeSourceBackedAdminProjects(org,member,latest.data.records.map(row=>row.task));
+}
+
+export function initializeSourceBackedAdminProjects(org:string,member:string,observedTasks?:readonly ShowcaseUploadTask[]):boolean{
  if(typeof window==="undefined"||org!==orgId||member!==memberId||wantsWorkbenchFixtures(org,member))return false;
  if(!prepareAdminEmptyWorkspaceOnce(org,member))return false;
  if(sessionStorage.getItem(projectDemoV13Key)==="done"||sessionStorage.getItem(projectDemoV13Key)==="building")return false;
@@ -63,19 +112,12 @@ export function initializeSourceBackedAdminProjects(org:string,member:string):bo
   // Amazon batch, checked-in gallery assets and the actual listing ledger.
   // Existing listing records (including previously approved/submitted ones)
   // are never overwritten. No third-party API or paid operation is invoked.
-  const addListing=(name:"US-REVIEW"|"CA-MISSING",store:DemoStoreBinding|undefined,sku:string)=>{
-   if(!store||!amazon||!usableBatch(amazon)||!readShowcaseEnabledAgents(org).includes(agent))return;
-   const product=amazon.products.find(p=>p.sku===sku&&p.images?.length);
-   if(!product)return;
-   const id=listingId(name);
-   if(readShowcaseUploadTasks(org,member).some(t=>t.id===id))return;
-   const templates=readAgentPreviewTemplates(org,member,agent);
-   if(!templates.some(t=>t.id===templateId))writeAgentPreviewTemplates(org,member,agent,[...templates,{id:templateId,name:"项目演示 · SHEIN 商品资料检查",createdAt:iso,config:{targetPlatform:"SHEIN",optimizationSource:"已有商品资料与已保存演示图库",imageOptimization:false,reviewRequired:true,simulationOnly:true}}]);
-   const missing=name==="CA-MISSING"?["加拿大站插头与电压规格","安全认证资料（须核实）"]:[];
-   if(!addShowcaseUploadTask({id,organizationId:org,memberId:member,source:"采集批次",batchId:amazon.id,batchName:amazon.name,sourceVersionId:"original",sourceVersionLabel:"原始版本",productIds:[product.id],productCount:1,missingCount:missing.length,storeId:store.id,storeName:store.name,platform:"SHEIN",region:store.region,storeType:store.type,rule:"项目演示 · 原始商品资料检查",agentId:"product.content.agent",agentName:agent,templateId,mode:"直接上传到平台",status:missing.length?"待补全":"待审核",createdAt:iso,demo:true,demoProduct:{sourceName:product.name,sourceDescription:product.description??"",sourceImages:product.images??[],optimizedName:product.name,optimizedDescription:product.description??"根据原始资料核对商品规格；仅用于内部演示。",optimizedImages:listingDemoArtSet(name==="US-REVIEW"?"skillet":"charger"),missingFields:missing,agentRun:"模拟已优化"}}))throw Error("无法保存独立演示刊登记录 "+id);
-  };
-  addListing("US-REVIEW",us,"B00008GKD3");addListing("CA-MISSING",ca,"B07WRKXQ8W");
-  const sources=readBusinessSourceRecords(org,member);
+  if(observedTasks===undefined){
+   const planned=planSourceBackedProjectListings(org,member,readShowcaseUploadTasks(org,member),iso);
+   if(planned.length)ensureProjectListingTemplate(org,member,iso);
+   for(const task of planned)if(!addShowcaseUploadTask(task))throw Error("无法保存独立演示刊登记录 "+task.id);
+  }
+  const sources=readBusinessSourceRecords(org,member,observedTasks);
   const source=(kind:BusinessSourceRecord["kind"],store:DemoStoreBinding|undefined,predicate:(r:BusinessSourceRecord)=>boolean=()=>true)=>store?sources.find(r=>r.kind===kind&&r.storeId===store.id&&predicate(r)&&resolveProjectOperation({sourceKind:r.kind,sourceId:r.id,sourceStoreId:r.storeId},sources).mode==="business"):undefined;
   const listing=source("listing",us,r=>r.id===listingId("US-REVIEW")&&r.listingStage==="review");
   const missing=source("listing",ca,r=>r.id===listingId("CA-MISSING")&&r.listingStage==="missing");
@@ -168,7 +210,7 @@ export function initializeSourceBackedAdminProjects(org:string,member:string):bo
   sessionStorage.setItem(keys.knowledge,JSON.stringify({...oldKnowledge,items:merge(oldKnowledge.items,knowledge)}));
   sessionStorage.setItem(keys.skills,JSON.stringify(merge(read<PersonalPreviewSkill[]>(keys.skills,[]),skills)));
   sessionStorage.setItem(keys.reports,JSON.stringify({...oldReports,reports:merge(oldReports.reports,reports)}));
-  const catalog=readChatResourceCatalog(org,member);
+  const catalog=readChatResourceCatalog(org,member,[],observedTasks);
   const checked=projects.map(p=>p.started?p:{...p,...evaluationRevision(p,projectEvaluationIssues(p,tasks.filter(t=>t.projectId===p.id),catalog,stores,sources),"automatic",iso)});
   sessionStorage.setItem(keys.tasks,JSON.stringify(merge(read<ShowcaseTask[]>(keys.tasks,[]),tasks)));
   sessionStorage.setItem(keys.projects,JSON.stringify(merge(read<PreviewProject[]>(keys.projects,[]),checked)));

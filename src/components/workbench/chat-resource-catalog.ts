@@ -12,6 +12,7 @@ import {readShowcaseEnabledTools,tools,showcaseToolId} from "./showcase-tool-res
 import {readShowcaseEcologyCatalog} from "./showcase-ecology-services";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {readOwnProductBatches,readOwnProducts} from "./showcase-own-product-data";
+import type {ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {readReusableOptimizedDatasets} from "./showcase-optimized-datasets";
 import {readArchivedOptimizedVersions} from "./showcase-dataset-version-actions";
 import {canSeeCustomDelivery,customDeliveryDemo} from "./showcase-custom-delivery-demo";
@@ -22,7 +23,7 @@ export type ChatResource={type:string;id:string;name:string;tab:ChatResourceTab;
 type CustomSummary=z.infer<typeof customSummarySchema>;
 const readArray=(key:string):string[]=>{try{const v:unknown=JSON.parse(sessionStorage.getItem(key)||"[]");return Array.isArray(v)?v.filter((x):x is string=>typeof x==="string"):[]}catch{return []}};
 export async function loadChatDeliveredDatasets(org:string,member:string,signal:AbortSignal){return dataRequest({organizationId:org,userId:member},"custom",z.array(customSummarySchema).max(100),undefined,signal);}
-export function readChatResourceCatalog(org:string,member:string,delivered:CustomSummary[]=[]):ChatResource[]{
+export function readChatResourceCatalog(org:string,member:string,delivered:CustomSummary[]=[],observedTasks?:readonly ShowcaseUploadTask[]):ChatResource[]{
  if(typeof window==="undefined")return [];
  const rows:ChatResource[]=[];
  const add=(type:string,id:string,name:string,tab:ChatResourceTab,kind:ChatResource["kind"],path:string,description:string,capability:ChatResource["capability"]="read",extra:Partial<ChatResource>={})=>rows.push({type,id,name,tab,kind,path,description,capability,available:true,...extra});
@@ -41,7 +42,7 @@ export function readChatResourceCatalog(org:string,member:string,delivered:Custo
  for(const x of readDemoCollectionBatches(org,member))add("collection",x.id,x.name,"我的数据","batch","/workbench/data/mine",x.source+" · "+x.products.length+" 件商品 · V1 原始数据","read",{version:"V1",category:"采集批次",available:!archivedCollection.includes(x.id)});
  const products=readOwnProducts(org,member);
  for(const x of readOwnProductBatches(org,member))add("own-batch",x.id,x.name,"我的数据","data","/workbench/data/mine",products.filter(p=>p.batchId===x.id).length+" 件商品 · V1 原始数据","read",{version:"V1",category:"自有商品库",available:!archivedOwn.includes(x.id)});
- for(const x of readReusableOptimizedDatasets(org,member))add("optimized-version",x.id,x.sourceBatchName+" · V"+(x.version+1)+" · "+x.platform+" "+x.site,"我的数据","data","/workbench/data/mine",x.products.length+" 件商品 · "+x.language,"read",{version:"V"+(x.version+1),category:x.sourceKind,available:!archivedVersions.includes(x.id)&&!(x.sourceKind==="采集批次"?archivedCollection:archivedOwn).includes(x.sourceBatchId)});
+ for(const x of readReusableOptimizedDatasets(org,member,observedTasks))add("optimized-version",x.id,x.sourceBatchName+" · V"+(x.version+1)+" · "+x.platform+" "+x.site,"我的数据","data","/workbench/data/mine",x.products.length+" 件商品 · "+x.language,"read",{version:"V"+(x.version+1),category:x.sourceKind,available:!archivedVersions.includes(x.id)&&!(x.sourceKind==="采集批次"?archivedCollection:archivedOwn).includes(x.sourceBatchId)});
  let prefs:{archived?:string[];names?:Record<string,string>}={};try{prefs=JSON.parse(localStorage.getItem("shuomi:custom-dataset-library-v1:"+JSON.stringify([org,member]))||"{}")||{}}catch{}
  const datasets=delivered.filter(x=>x.state==="DELIVERED"&&x.id!==customDeliveryDemo.id);
  if(canSeeCustomDelivery(org,member)){const key=customDeliveryDemo.name.trim().toLocaleLowerCase()+"|us";add("dataset",customDeliveryDemo.id,(prefs.names?.[key]||customDeliveryDemo.name)+" · V1","我的数据","data","/workbench/data/mine","已交付 · "+customDeliveryDemo.quantity+" 条 · 演示","read",{version:"V1",category:"数据集",available:!prefs.archived?.includes(key)});}

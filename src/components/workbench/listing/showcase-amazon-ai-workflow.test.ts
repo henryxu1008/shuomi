@@ -88,7 +88,10 @@ it("migrates old generated SVG pictures, without changing source photos or appro
  const target=before.find(t=>t.batchId===args.batchId)!;
  const old={...target,demoProduct:{...target.demoProduct!,optimizedImages:Array.from({length:8},(_,i)=>"data:image/svg+xml;charset=utf-8,"+i)}};
  const key="shuomi:listing-upload-tasks-v1:"+org+":"+member;
- sessionStorage.setItem(key,JSON.stringify([old,...before.filter(t=>t.id!==target.id)]));
+ // Model a synchronized historical snapshot; divergent histories now require
+ // the explicit conflict review gate instead of an automatic overwrite.
+ const historical=JSON.stringify([old,...before.filter(t=>t.id!==target.id)]);
+ sessionStorage.setItem(key,historical);localStorage.setItem(key,historical);
  expect(refreshAmazonFiveDemoPhotos(org,member)).toBe(1);
  const updated=readShowcaseUploadTasks(org,member).find(t=>t.id===target.id)!;
  expect(updated.status).toBe(target.status);

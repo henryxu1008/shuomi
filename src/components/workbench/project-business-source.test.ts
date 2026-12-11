@@ -55,6 +55,34 @@ describe("business source project task projection",()=>{
   expect(unavailable).toMatchObject({state:"errors",progress:50});
   expect(unavailable.executionSteps?.[1].state).toBe("errors");
  });
+ it("uses the provided scoped ledger rather than stale legacy completion evidence",()=>{
+  const legacy={id:"listing-a",storeId:"store-a",status:"模拟已提交",productCount:1,batchName:"Batch",storeName:"Store",demoSubmission:{result:"模拟提交成功",externalReceiptId:null,storeId:"store-a",reviewedAt:"2026-12-10T00:00:00Z",submittedAt:"2026-12-10T00:01:00Z"}};
+  fixtures.listings=[legacy];
+  const old=readBusinessSourceRecords("org","admin").find(r=>r.kind==="listing")!;
+  expect(old.state).toBe("completed");
+  const current={...legacy,organizationId:"org",memberId:"admin",status:"待审核",demoSubmission:undefined} as unknown as import("./listing/showcase-upload-tasks").ShowcaseUploadTask;
+  const tasks=[current,{...current,id:"foreign",organizationId:"other"},{...current,id:"other-member",memberId:"other"}];
+  const listings=readBusinessSourceRecords("org","admin",tasks).filter(r=>r.kind==="listing");
+  expect(listings).toHaveLength(1);
+  expect(listings[0]).toMatchObject({id:"listing-a",state:"pending"});
+  const linked=projectBusinessSourceTask(old,"project-a");
+  expect(withBusinessSourceState([linked],"org","admin",tasks)[0].state).toBe("pending");
+  expect(readBusinessSourceRecords("org","admin",[]).filter(r=>r.kind==="listing")).toEqual([]);
+  expect(withBusinessSourceState([linked],"org","admin",[])[0].state).toBe("errors");
+ });
+ it("task-center reads recompute a saved task against the supplied repository rather than legacy receipts",async()=>{
+  const {readShowcaseTaskCenterTasks}=await import("./showcase-task-center");
+  const legacy={id:"listing-a",storeId:"store-a",status:"模拟已提交",productCount:1,batchName:"Batch",storeName:"Store",demoSubmission:{result:"模拟提交成功",externalReceiptId:null,storeId:"store-a",reviewedAt:"2026-12-10T00:00:00Z",submittedAt:"2026-12-10T00:01:00Z"}};
+  fixtures.listings=[legacy];
+  const completed=readBusinessSourceRecords("org","admin").find(row=>row.kind==="listing")!;
+  const linked=projectBusinessSourceTask(completed,"project-a");
+  sessionStorage.setItem("shuomi-task-center-clean-v1:org:admin",JSON.stringify([linked]));
+  const current={...legacy,organizationId:"org",memberId:"admin",status:"待审核",demoSubmission:undefined} as unknown as import("./listing/showcase-upload-tasks").ShowcaseUploadTask;
+  expect(readShowcaseTaskCenterTasks("org","admin")[0]).toMatchObject({id:linked.id,state:"completed",progress:100});
+  expect(readShowcaseTaskCenterTasks("org","admin",[current])[0]).toMatchObject({id:linked.id,state:"pending"});
+  expect(readShowcaseTaskCenterTasks("org","admin",[])[0]).toMatchObject({id:linked.id,state:"errors",progress:0});
+  expect(readShowcaseTaskCenterTasks("org","admin",[{...current,status:"模拟已提交",demoSubmission:legacy.demoSubmission} as typeof current])[0]).toMatchObject({id:linked.id,state:"completed",progress:100});
+ });
  it("uses the actual listing review status, not a project-side approval",()=>{
   fixtures.listings=[{id:"listing-a",storeId:"store-a",status:"待审核",productCount:2,batchName:"真实批次",storeName:"A店"}];
   const sources=readBusinessSourceRecords("org","admin");

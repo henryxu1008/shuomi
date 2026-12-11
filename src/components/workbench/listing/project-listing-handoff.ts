@@ -26,14 +26,14 @@ export type ProjectListingAction="create"|"review"|"submit";
  * This prepares a change but never writes to either ledger. The repository
  * caller must commit with the observed record version (or create-only null).
  */
-export function prepareProjectListingChange(org:string,member:string,projectId:string,storeId:string,action:ProjectListingAction,prior:ShowcaseUploadTask|undefined):ShowcaseUploadTask{
+export function prepareProjectListingChange(org:string,member:string,projectId:string,storeId:string,action:ProjectListingAction,prior:ShowcaseUploadTask|undefined,observedTasks?:readonly ShowcaseUploadTask[]):ShowcaseUploadTask{
  if(prior&&(prior.id!==listingId(projectId)||prior.organizationId!==org||prior.memberId!==member||prior.projectHandoff?.projectId!==projectId))
   throw Error("原刊登记录身份或项目不一致。");
  const project=readPreviewProjects(org,member).find(row=>row.id===projectId);
  const stages=project?.stages??[];
  if(!project?.started||project.status==="已归档"||project.lifecycle==="paused"||project.lifecycle==="stopped"||
     !isLocalProductHandoffPlan(stages.map(stage=>({...stage,period:"按顺序"}))))throw Error("尚无可继续的原商品资料项目。");
- const tasks=readShowcaseTaskCenterTasks(org,member).filter(task=>task.projectId===projectId&&!task.archivedAt);
+ const tasks=readShowcaseTaskCenterTasks(org,member,observedTasks).filter(task=>task.projectId===projectId&&!task.archivedAt);
  if(!summarizeProjectWorkflow(project,tasks).acceptanceValid)throw Error("先完成原项目的商品资料、标题采用和图片策划。");
  const batches=readDemoCollectionBatches(org,member);
  const intake=prepareProjectListingIntake({organizationId:org,memberId:member},project,stages[2]?.taskId??"",tasks,batches);

@@ -1,4 +1,6 @@
 "use client";
+import {ListingRepositoryReadBoundary} from "./listing/listing-repository-boundary";
+import {showcaseUploadTasksEvent,type ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {Fragment,useEffect,useMemo,useState,type MouseEvent} from "react";
 import {readOwnProductBatches,readOwnProducts,recoverOwnProductShowcaseFixtures,createOwnProductBatch,renameOwnProductBatch,moveOwnProducts,ownProductUpdated,type OwnProductRecord} from "./showcase-own-product-data";
 import {readReusableOptimizedDatasets,optimizedDatasetsChanged} from "./showcase-optimized-datasets";
@@ -22,7 +24,10 @@ const downloadBatch=(name:string,records:OwnProductRecord[])=>{
  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 
-export function ShowcaseOwnProductLibrary({organizationId,memberId}:{organizationId:string;memberId:string}){
+export function ShowcaseOwnProductLibrary(props:{organizationId:string;memberId:string}){
+ return <ListingRepositoryReadBoundary {...props}>{observedTasks=><ShowcaseOwnProductLibraryContent key={JSON.stringify([props.organizationId,props.memberId])} {...props} observedTasks={observedTasks}/>}</ListingRepositoryReadBoundary>;
+}
+function ShowcaseOwnProductLibraryContent({organizationId,memberId,observedTasks}:{organizationId:string;memberId:string;observedTasks?:readonly ShowcaseUploadTask[]}){
  const [revision,setRevision]=useState(0),[versionRevision,setVersionRevision]=useState(0);
  const [query,setQuery]=useState(""),[search,setSearch]=useState(""),[status,setStatus]=useState("全部状态"),[appliedStatus,setAppliedStatus]=useState("全部状态");
  const [archivedIds,setArchivedIds]=useState<string[]>(()=>readArchived(organizationId,memberId));
@@ -51,7 +56,7 @@ export function ShowcaseOwnProductLibrary({organizationId,memberId}:{organizatio
  useEffect(()=>{
   const refresh=(e:Event)=>{const d=(e as CustomEvent<{organizationId:string;memberId:string}>).detail;if(d?.organizationId===organizationId&&d.memberId===memberId)setRevision(v=>v+1)};
   const refreshVersions=(e:Event)=>{const d=(e as CustomEvent<{organizationId:string;memberId:string}>).detail;if(d?.organizationId===organizationId&&d.memberId===memberId)setVersionRevision(v=>v+1)};
-  window.addEventListener(ownProductUpdated,refresh);window.addEventListener(optimizedDatasetsChanged,refreshVersions);
+  window.addEventListener(ownProductUpdated,refresh);window.addEventListener(optimizedDatasetsChanged,refreshVersions);window.addEventListener(showcaseUploadTasksEvent,refreshVersions);
   setArchivedIds(readArchived(organizationId,memberId));setPage(1);setChecked([]);setSelectedBatch(null);
   return()=>{window.removeEventListener(ownProductUpdated,refresh);window.removeEventListener(optimizedDatasetsChanged,refreshVersions)};
  },[organizationId,memberId]);
@@ -64,7 +69,7 @@ export function ShowcaseOwnProductLibrary({organizationId,memberId}:{organizatio
  },[menu]);
  const batches=useMemo(()=>readOwnProductBatches(organizationId,memberId),[organizationId,memberId,revision]);
  const allProducts=useMemo(()=>readOwnProducts(organizationId,memberId),[organizationId,memberId,revision]);
- const versions=useMemo(()=>readReusableOptimizedDatasets(organizationId,memberId),[organizationId,memberId,versionRevision]);
+ const versions=useMemo(()=>readReusableOptimizedDatasets(organizationId,memberId,observedTasks),[organizationId,memberId,versionRevision,observedTasks]);
  const archivedVersions=useMemo(()=>new Set(readArchivedOptimizedVersions(organizationId,memberId)),[organizationId,memberId,versionRevision]);
  const archived=new Set(archivedIds);
  const counts=(id:string)=>{const rows=allProducts.filter(p=>p.batchId===id);return {ready:rows.filter(p=>p.status==="已入库").length,pending:rows.filter(p=>p.status==="入库待完善").length,review:rows.filter(p=>p.status==="待审核").length,total:rows.length}};
@@ -119,7 +124,7 @@ export function ShowcaseOwnProductLibrary({organizationId,memberId}:{organizatio
       <td><b className={css.metric}>{count.total}</b></td><td><b className={css.ready}>{count.ready}</b></td><td><b className={css.missing}>{count.pending}</b></td><td><b className={css.review}>{count.review}</b></td><td className={css.date}>{b.createdAt}</td>
       <td><div className={css.rowActions}><button type="button" className={css.expand} aria-expanded={open} aria-label={(open?"收起":"展开")+"批次版本 "+b.name} onClick={()=>toggleExpanded(b.id)}>{open?"收起":"展开"}</button><div data-own-batch-menu className={css.menuHost}><button type="button" aria-haspopup="true" aria-expanded={menu===b.id} onClick={e=>toggleMenu(e,b.id)}>更多</button>{menu===b.id?<div className={css.rowMenu} role="group" aria-label={"批次操作 "+b.name} style={menuPosition}><button type="button" onClick={()=>{setSelectedBatch(b.id);setMenu(null)}}>查看商品</button><button type="button" onClick={()=>{downloadBatch(b.name,allProducts.filter(p=>p.batchId===b.id&&p.status==="已入库"));setMenu(null)}}>下载文档（CSV）</button><button type="button" onClick={()=>archiveBatches([b.id],!archivedOnly)}>{archivedOnly?"恢复批次":"归档批次"}</button></div>:null}</div></div></td>
      </tr>
-     {open?<tr className={css.expandedRow}><td colSpan={7}><section className={css.versionExpanded} aria-label={"数据版本 "+b.name}><div className={css.versionExpandedHeader}><strong>后续优化版本</strong><span>共 {later.length} 个优化版本 · V1 原始数据已显示在上方批次行</span></div><div className={css.versionItems}>{later.length===0?<p className={css.noNextVersion}>当前只有 V1 原始数据，暂无后续优化版本。优化结果保存后会在这里显示，可查看、下载或归档。</p>:later.map(d=><div className={css.versionItem} key={d.id} data-version-archived={archivedVersions.has(d.id)}><div className={css.versionInfo}><strong>V{d.version+1} · {d.platform} {d.site}优化版</strong><small>{d.language} · {d.createdAt} · {d.products.length} 件商品</small></div><span className={css.versionTag}>{archivedVersions.has(d.id)?"已归档":d.demo?"平台已接收（演示） · 未上架":d.listingStatus??"已保存"}</span><div className={css.versionActions}><button type="button" onClick={()=>setVersionDetailId(d.id)}>查看商品</button><button type="button" onClick={()=>downloadOptimizedVersionCsv(d)}>下载 CSV</button><button type="button" onClick={()=>setOptimizedVersionArchived(organizationId,memberId,d.id,!archivedVersions.has(d.id))}>{archivedVersions.has(d.id)?"恢复":"归档"}</button></div></div>)}</div></section></td></tr>:null}
+     {open?<tr className={css.expandedRow}><td colSpan={7}><section className={css.versionExpanded} aria-label={"数据版本 "+b.name}><div className={css.versionExpandedHeader}><strong>后续优化版本</strong><span>共 {later.length} 个优化版本 · V1 原始数据已显示在上方批次行</span></div><div className={css.versionItems}>{later.length===0?<p className={css.noNextVersion}>当前只有 V1 原始数据，暂无后续优化版本。优化结果保存后会在这里显示，可查看、下载或归档。</p>:later.map(d=><div className={css.versionItem} key={d.id} data-version-archived={archivedVersions.has(d.id)}><div className={css.versionInfo}><strong>V{d.version+1} · {d.platform} {d.site}优化版</strong><small>{d.language} · {d.createdAt} · {d.products.length} 件商品</small></div><span className={css.versionTag}>{archivedVersions.has(d.id)?"已归档":d.demo?"平台已接收（演示） · "+(d.versionListingSummary??d.listingStatus??"未上架"):d.versionListingSummary??d.listingStatus??"已保存"}</span><div className={css.versionActions}><button type="button" onClick={()=>setVersionDetailId(d.id)}>查看商品</button><button type="button" onClick={()=>downloadOptimizedVersionCsv(d)}>下载 CSV</button><button type="button" onClick={()=>setOptimizedVersionArchived(organizationId,memberId,d.id,!archivedVersions.has(d.id))}>{archivedVersions.has(d.id)?"恢复":"归档"}</button></div></div>)}</div></section></td></tr>:null}
      </Fragment>;
     })}
    </tbody></table>{rows.length===0?<p role="status" className={css.empty}>{archivedOnly?"暂无符合条件的已归档批次":batches.length?"没有符合筛选条件的批次":"暂无自有商品批次。请先在「我的工具 → 自有商品刊登工具」创建批次。"}</p>:null}</div>

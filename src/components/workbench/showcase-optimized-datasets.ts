@@ -1,5 +1,5 @@
 "use client";
-import {readShowcaseUploadTasks} from "./listing/showcase-upload-tasks";
+import {readShowcaseUploadTasks,type ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {readOwnProducts} from "./showcase-own-product-data";
 
@@ -31,6 +31,8 @@ export type OptimizedDataset={
  optimizationVersionKey?:string;
  acceptedAt?:string;reviewStatus?:PlatformReviewStatus;listingStatus?:PlatformListingStatus;reviewUpdatedAt?:string;
  products:OptimizedDatasetProduct[];
+ /** All local submission IDs for this reusable content version, including repeat uploads. */
+ demoSubmissionTaskIds?:string[];
  demo?:true;storeType?:string;simulatedPlatformProductId?:string;simulatedReceiptId?:string;demoListingSummary?:string;versionListingSummary?:string;
 };
 const key=(org:string,member:string)=>"shuomi:optimized-datasets-v1:"+org+":"+member;
@@ -107,10 +109,10 @@ export function updateOptimizedDatasetPlatformState(
 
 /** Browser-only accepted snapshots. Never pass these to verified callback APIs. Stable task IDs
  * backfill previously accepted demo submissions without re-running listing or inventing receipts. */
-export function readReusableOptimizedDatasets(org:string,member:string):OptimizedDataset[]{
+export function readReusableOptimizedDatasets(org:string,member:string,observedTasks?:readonly ShowcaseUploadTask[]):OptimizedDataset[]{
  const verified=readOptimizedDatasets(org,member);
  const names=new Map(readDemoCollectionBatches(org,member).map(b=>[b.id,b.name]));
- const tasks=readShowcaseUploadTasks(org,member).filter(t=>t.status==="模拟已提交"&&t.demoSubmission?.result==="模拟提交成功"&&t.demoProduct&&t.source!=="数据集").sort((a,b)=>a.demoSubmission!.submittedAt.localeCompare(b.demoSubmission!.submittedAt)||a.id.localeCompare(b.id));
+ const tasks=(observedTasks??readShowcaseUploadTasks(org,member)).filter(t=>t.organizationId===org&&t.memberId===member&&t.status==="模拟已提交"&&t.demoSubmission?.result==="模拟提交成功"&&t.demoProduct&&t.source!=="数据集").sort((a,b)=>a.demoSubmission!.submittedAt.localeCompare(b.demoSubmission!.submittedAt)||a.id.localeCompare(b.id));
  const result:OptimizedDataset[]=[];
  const verifiedGroups=new Map<string,OptimizedDataset>();
  // Keep the original platform receipt records intact in storage. The data
@@ -147,16 +149,18 @@ export function readReusableOptimizedDatasets(org:string,member:string):Optimize
   const products:OptimizedDatasetProduct[]=t.productIds.map(id=>({demoListingStatus:t.demoSubmission!.listingStatus??"未上架",sourceProductId:id,name:t.textEdits?.title??p.optimizedName,description:t.textEdits?.description??p.optimizedDescription,images:[...images],skuCodes:[...skus],category:t.textEdits?.categoryPath,detailImages:Object.values(t.imageEdits??{}).flatMap(x=>x.detail??[]),skuSnapshots:(baseline.find(x=>x.sourceProductId===id)?.skus??[]).map(v=>({...v,merchantSku:t.textEdits?.merchantSkuCodes?.[v.sku]}))}));
   const grouped=groups.get(identity);
   if(grouped){
+   grouped.demoSubmissionTaskIds!.push(t.id);
    // Append only new source products. Repeated uploads of an already included
    // product are execution history, not changes to the version snapshot.
    const known=new Set(grouped.products.map(item=>item.sourceProductId));
    grouped.products.push(...products.filter(item=>!known.has(item.sourceProductId)));
    const listed=grouped.products.filter(item=>item.demoListingStatus==="已上架").length;
-   grouped.demoListingSummary=listed===0?"未上架":listed===grouped.products.length?"已上架":"部分已上架（"+listed+"/"+grouped.products.length+"）";grouped.versionListingSummary=grouped.demoListingSummary;
+   const delisted=grouped.products.filter(item=>item.demoListingStatus==="已下架").length;
+    grouped.demoListingSummary=listed===0?(delisted===grouped.products.length?"已下架":delisted>0?"部分已下架（"+delisted+"/"+grouped.products.length+"）":"未上架"):listed===grouped.products.length?"已上架":"部分已上架（"+listed+"/"+grouped.products.length+"）";grouped.versionListingSummary=grouped.demoListingSummary;
    continue;
   }
   const version=result.filter(d=>d.sourceKind===t.source&&d.sourceBatchId===t.batchId&&d.platform===t.platform&&d.site===t.region&&d.language===language).reduce((n,d)=>Math.max(n,d.version),0)+1;
-  const snapshot:OptimizedDataset={id:"DEMO-OPT-"+t.id,name:batchName+" · "+t.platform+" "+t.region+"优化版（演示）",createdAt:t.demoSubmission!.submittedAt,acceptedAt:t.demoSubmission!.submittedAt,version,sourceKind:t.source as OptimizedDataset["sourceKind"],sourceBatchId:t.batchId,sourceBatchName:batchName,platform:t.platform,site:t.region,language,storeName:t.storeName,storeType:t.storeType,uploadTaskId:t.id,externalReceiptId:"",reviewStatus:"审核通过",listingStatus:t.demoSubmission!.listingStatus??"未上架",simulatedPlatformProductId:t.demoSubmission!.simulatedPlatformProductId,simulatedReceiptId:t.demoSubmission!.simulatedReceiptId,demo:true,demoListingSummary:t.demoSubmission!.listingStatus??"未上架",versionListingSummary:t.demoSubmission!.listingStatus??"未上架",products};
+  const snapshot:OptimizedDataset={id:"DEMO-OPT-"+t.id,name:batchName+" · "+t.platform+" "+t.region+"优化版（演示）",createdAt:t.demoSubmission!.submittedAt,acceptedAt:t.demoSubmission!.submittedAt,version,sourceKind:t.source as OptimizedDataset["sourceKind"],sourceBatchId:t.batchId,sourceBatchName:batchName,platform:t.platform,site:t.region,language,storeName:t.storeName,storeType:t.storeType,uploadTaskId:t.id,externalReceiptId:"",reviewStatus:"审核通过",listingStatus:t.demoSubmission!.listingStatus??"未上架",simulatedPlatformProductId:t.demoSubmission!.simulatedPlatformProductId,simulatedReceiptId:t.demoSubmission!.simulatedReceiptId,demo:true,demoSubmissionTaskIds:[t.id],demoListingSummary:t.demoSubmission!.listingStatus??"未上架",versionListingSummary:t.demoSubmission!.listingStatus??"未上架",products};
   groups.set(identity,snapshot);
   result.push(snapshot);
  }
