@@ -19,6 +19,17 @@ describe("coordinated showcase entry",()=>{
   expect(screen.queryByTestId("provider")).toBeNull();
   expect(localStorage.getItem(listingCutoverKey(scope))).toBeNull();
  });
+ it("offers a discoverable migration action without starting import on navigation",()=>{
+  render(<ListingCutoverEntry {...scope} offerMigration><p>Business</p></ListingCutoverEntry>);
+  expect(screen.getByText("Business")).toBeTruthy();
+  expect(localStorage.getItem(listingCutoverKey(scope))).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"切换新版刊登账本"}));
+  expect(screen.queryByText("Business")).toBeNull();
+  expect(screen.queryByTestId("provider")).toBeNull();
+  expect(localStorage.getItem(listingCutoverKey(scope))).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"已关闭其他页面，确认迁移"}));
+  expect(screen.getByTestId("provider").getAttribute("data-confirmed")).toBe("true");
+ });
  it("unmounts business until an explicit first-import confirmation",()=>{
   url("?listingRepository=1");
   render(<ListingCutoverEntry {...scope}><p>Business</p></ListingCutoverEntry>);
