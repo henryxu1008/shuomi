@@ -184,6 +184,17 @@ test("explicit local product handoff saves the exact typed stages, then launches
  await expect(listing).toContainText("SKU-CHOSEN-M");
  await expect(listing).not.toContainText("SKU-NOT-CHOSEN");
  await expect(listing.getByRole("button",{name:"确认模拟提交（不发布）"})).toHaveCount(0);
+ // The generic review list must not mutate an original project draft.
+ const originalDraft=await page.evaluate(id=>JSON.parse(sessionStorage.getItem("shuomi:listing-upload-tasks-v1:SM-ENT-000001:admin")??"[]").find((row:{id:string})=>row.id==="PROJECT-LOCAL-LIST:"+id),projectId);
+ await page.goto("/shuomi/#/workbench/listing/review");
+ await page.reload();
+ const filters=page.locator("[data-listing-batch-filter]");
+ await filters.getByRole("button",{name:"重置",exact:true}).click();
+ await page.getByRole("textbox",{name:"搜索商品",exact:true}).fill("Chosen - exact item");
+ await filters.getByRole("button",{name:"确认",exact:true}).click();
+ await page.getByRole("button",{name:"返回原项目",exact:true}).click();
+ await expect(page.getByRole("dialog",{name:"项目详情"})).toBeVisible();
+ expect(await page.evaluate(id=>JSON.parse(sessionStorage.getItem("shuomi:listing-upload-tasks-v1:SM-ENT-000001:admin")??"[]").find((row:{id:string})=>row.id==="PROJECT-LOCAL-LIST:"+id),projectId)).toEqual(originalDraft);
  await listing.getByRole("button",{name:"确认本地刊登资料"}).click();
  const submit=listing.getByRole("button",{name:"确认模拟提交（不发布）"});
  const originalBatches=await page.evaluate(()=>sessionStorage.getItem("shuomi:demo-collection-batches-v1:SM-ENT-000001"));
