@@ -2,7 +2,7 @@
 import type {ReactNode} from "react";
 import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from "react";
 import {useListingRepositoryBoundary,type ListingPageRepository} from "./listing-repository-boundary";
-import {executeListingEdit,prepareListingDemoPhotoRefresh,type ListingEditCommand} from "./listing-repository-commands";
+import {executeListingEdit,prepareListingDemoPhotoRefresh,executeListingDemoInitialization,type ListingEditCommand} from "./listing-repository-commands";
 import type {ListingRecord} from "./listing-transaction-repository";
 import type {ListingSessionState} from "./listing-repository-session";
 import {readOwnProductBatches,listOwnReadyProducts,ownProductUpdated} from "../showcase-own-product-data";
@@ -223,6 +223,31 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
   }catch(e){setNotice(e instanceof Error?e.message:"五款商品演示初始化失败");}
  },[organizationId,memberId,dataVersion,agentDemoVersion,availableStoreBindings.length,collectedBatches]);
 
+ // Keep repository-mode seeding separate from ordinary user submissions.
+ const demoRepositoryAttempt=useRef(false);
+ useEffect(()=>{
+  if(!repository||demoRepositoryAttempt.current||selected||repository.state.writing||commandBusy.current||
+     organizationId!=="SM-ENT-000001"||memberId!=="admin")return;
+  if(repository.state.data.conflicts.some(row=>!row.resolution))return;
+  const selectedAmazon=collectedBatches.find(b=>b.id==="SIM-AMAZON-US-5-20261124");
+  const target=boundStores.find(b=>b.id==="SIM-ADMIN-01"&&b.platform==="SHEIN"&&b.region==="美国站");
+  const template=readShowcaseAgentTemplates(organizationId,memberId,"商品优化智能体").find(t=>t.name==="测试模板");
+  if(!selectedAmazon||!target||!template||!readShowcaseEnabledAgents(organizationId).includes("商品优化智能体"))return;
+  demoRepositoryAttempt.current=true;
+  void runCommand(()=>executeListingDemoInitialization(repository.session,scope,repository.state.data,{
+   organizationId,memberId,batchId:selectedAmazon.id,batchName:selectedAmazon.name,products:selectedAmazon.products,
+   storeId:target.id,storeName:target.name,region:target.region,storeType:target.type,
+   rule:"硕米规则",agentName:"商品优化智能体",templateId:template.id
+  })).then(({result,extra,lodgeSimulated,kindleSimulated})=>{
+   const preference=JSON.stringify(["采集批次",selectedAmazon.id,"original"]);
+   const preferenceKey=showcaseUploadBatchPreferenceKey(organizationId,memberId);
+   try{if(sessionStorage.getItem(preferenceKey)===null){sessionStorage.setItem(preferenceKey,preference);setBatchFilter(preference);setAppliedBatch(preference);}}catch{/* The transaction is already committed. */}
+   if(kindleSimulated)setNotice("Kindle 阅读器已模拟审核通过、平台接收及上架；Lodge 煎锅维持未上架。仅本地演示。");
+   else if(lodgeSimulated)setNotice("Lodge 铸铁煎锅已模拟审核并提交至 SHEIN 美国站 · 管理员演示店铺01。仅本地演示，没有实际平台上传或回执。");
+   else if(result.created||extra.created)setNotice("已新增两款真实图片多变体商品到原批次：Crocs 待补全、Stanley 待审核；仅保存模拟任务，未上传 SHEIN。");
+  }).catch(error=>setNotice(error instanceof Error?error.message:"预制刊登演示初始化失败，未完成事务。"));
+ },[organizationId,memberId,repository?.session,repository?.state.data,repository?.state.writing,selected,writing,dataVersion,agentDemoVersion,availableStoreBindings.length,collectedBatches]);
+ 
  const currentBatchName=(task:ShowcaseUploadTask)=>collectedBatches.find(b=>b.id===task.batchId)?.name??task.batchName;
  const batchOptions=Array.from(new Map(savedTasks.map(task=>[showcaseUploadBatchKey(task),{key:showcaseUploadBatchKey(task),label:showcaseUploadBatchLabel({...task,batchName:currentBatchName(task)}),source:task.source,name:currentBatchName(task),version:task.sourceVersionId||"original"}])).values());
  const activeBatch=batchOptions.find(option=>option.key===appliedBatch);
