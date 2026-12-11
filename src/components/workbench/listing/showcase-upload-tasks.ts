@@ -216,15 +216,13 @@ export function simulateAmazonMultiVariantListingWorkflow(args:{
   return {created:2,missing:1,review:1,alreadyInstalled:false};
  }catch{throw Error("无法保存多变体演示数据");}
 }
-/** Save the actual six-slot gallery for one color only; size SKUs inherit their color group.
- * This demo accepts an already hosted image URL and never claims to execute an image model.
+/** Pure task transformations: no ledger reads/writes, notifications or platform calls.
+ * Legacy wrappers and the versioned repository adapter use the same validation.
  */
-export function saveListingVariantPhoto(org:string,member:string,taskId:string,colorGroupId:string,role:ListingVariantPhotoRole,url:string):ShowcaseUploadTask{
+export function transitionListingVariantPhoto(task:ShowcaseUploadTask|undefined,colorGroupId:string,role:ListingVariantPhotoRole,url:string):ShowcaseUploadTask{
  if(!listingVariantPhotoRoles.includes(role))throw Error("未知图片任务类型");
  const path=url.trim();
  if(path&&!(/^(https:\/\/[^\s]+|\/assets\/[^\s]+)$/.test(path)))throw Error("请输入可访问的 HTTPS 图片链接或本站静态资源路径");
- const tasks=readShowcaseUploadTasks(org,member);
- const task=tasks.find(t=>t.id===taskId);
  if(!task?.demoProduct?.variantImageGroups?.length||!["待补全","待审核"].includes(task.status))throw Error("该商品当前不可修改变体优化图片");
  if(!task.demoProduct.variantImageGroups.some(g=>g.id===colorGroupId))throw Error("所选颜色组不存在");
  if(path&&task.demoProduct.variantImageGroups.some(g=>g.originalImages.includes(path)))throw Error("原始采集图片不能作为 AI 优化图片使用");
@@ -235,28 +233,19 @@ export function saveListingVariantPhoto(org:string,member:string,taskId:string,c
   return {...g,optimizedImages:next,reviewedAt:undefined};
  });
  const next={...task,demoProduct:{...task.demoProduct,variantImageGroups:groups}};
- persistShowcaseUploadTaskRecords(org,member,tasks.map(t=>t.id===taskId?next:t));
- window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
 }
-/** Store only a local gallery arrangement. Source images and independently verified AI results remain untouched. */
-export function saveShowcaseGalleryEdits(org:string,member:string,taskId:string,colorId:string,kind:"main"|"detail",urls:string[]):ShowcaseUploadTask{
- const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+
+export function transitionListingGallery(task:ShowcaseUploadTask|undefined,colorId:string,kind:"main"|"detail",urls:string[]):ShowcaseUploadTask{
  if(!task?.demoProduct||!["待补全","待审核"].includes(task.status))throw new Error("当前任务不可编辑图片");
  if(task.demoProduct.variantImageGroups?.length&&!task.demoProduct.variantImageGroups.some(g=>colorId===g.id||colorId===g.id+":optimized"||colorId===g.id+":original"||colorId===g.id+":detail"))throw new Error("颜色组不存在");
  if(urls.length>24||urls.some(u=>typeof u!=="string"||u.length>2048||!(u.startsWith("https://")||u.startsWith("/assets/")||u.startsWith("shuomi-bundle:"))))throw new Error("图片地址无效或数量超限");
  const existing=task.imageEdits??{};
  const next={...task,imageEdits:{...existing,[colorId]:{...existing[colorId],[kind]:[...urls]}}};
- persistShowcaseUploadTaskRecords(org,member,tasks.map(t=>t.id===taskId?next:t));
- window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
 }
-/** Explicit text edits preserve original product and prior AI output; never touch photos or platform attributes. */
-export function saveShowcaseListingTextEdits(
- org:string,member:string,taskId:string,
- updates:NonNullable<ShowcaseUploadTask["textEdits"]>
-):ShowcaseUploadTask{
- const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+
+export function transitionListingText(task:ShowcaseUploadTask|undefined,updates:NonNullable<ShowcaseUploadTask["textEdits"]>):ShowcaseUploadTask{
  if(!task?.demoProduct||!["待补全","待审核"].includes(task.status))throw Error("当前任务不可保存资料修改");
  const safe=(value:string|undefined,max:number)=>typeof value==="string"?value.trim().slice(0,max):undefined;
  const existing=task.textEdits??{};
@@ -296,15 +285,10 @@ export function saveShowcaseListingTextEdits(
  if(cleaned.categoryRulePending===false&&cleaned.categoryPath!==(existing.categoryPath??""))throw Error("分类变更须先完成目标平台规则复核");
  const record={revision:cleaned.revision,updatedAt:cleaned.updatedAt,categoryPath:cleaned.categoryPath??"",ruleVersion:task.platformFieldSchema?.ruleVersion??"unverified",changedFields:[...Object.keys(updates.fieldValues??{}),...Object.keys(updates.skuNames??{}),...Object.keys(updates.merchantSkuCodes??{}),...(updates.variantStructure?["variantStructure"]:[])]};
  const next={...task,textEdits:cleaned,editHistory:[...(task.editHistory??[]),record].slice(-60),editSnapshots:existing.revision?[...(task.editSnapshots??[]),{revision:existing.revision,updatedAt:existing.updatedAt??task.createdAt,previous:existing}].slice(-20):task.editSnapshots};
- persistShowcaseUploadTaskRecords(org,member,tasks.map(t=>t.id===taskId?next:t));
- window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
 }
-/** Apply a platform/category rule only when an authorized integration provides a
- * matching, versioned schema.  Incompatible historical values remain in the audit
- * trail; they never silently transfer to the new category. */
-export function applyVerifiedListingFieldSchema(org:string,member:string,taskId:string,schema:PlatformFieldSchema):ShowcaseUploadTask{
- const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+
+export function transitionListingSchema(task:ShowcaseUploadTask|undefined,schema:PlatformFieldSchema):ShowcaseUploadTask{
  if(!task?.demoProduct||!["待补全","待审核"].includes(task.status))throw Error("该任务不允许替换平台字段规则");
  if(schema.source!=="official"&&schema.source!=="verified-import")throw Error("字段规则必须来自经过验证的数据源");
  if(!schema.fields.length||!schema.ruleVersion.trim())throw Error("平台字段规则不完整");
@@ -322,12 +306,10 @@ export function applyVerifiedListingFieldSchema(org:string,member:string,taskId:
  const archiveKey=current?JSON.stringify([current.platform,current.region,current.storeType,current.categoryPath,current.ruleVersion]):"";
  const archive=archiveKey?{...task.fieldVersionArchive,[archiveKey]:{...(task.fieldVersionArchive?.[archiveKey]??{}),...oldValues}}:task.fieldVersionArchive;
  const next={...task,fieldVersionArchive:archive,editSnapshots:task.textEdits?.revision?[...(task.editSnapshots??[]),{revision:task.textEdits.revision,updatedAt:task.textEdits.updatedAt??task.createdAt,previous:task.textEdits}].slice(-20):task.editSnapshots,platformFieldSchema:schema,textEdits:{...task.textEdits,categoryRulePending:false,fieldValues:currentValues,revision:(task.textEdits?.revision??0)+1,updatedAt:new Date().toISOString()},editHistory:[...(task.editHistory??[]),{revision:(task.textEdits?.revision??0)+1,updatedAt:new Date().toISOString(),categoryPath:schema.categoryPath,ruleVersion:schema.ruleVersion,changedFields:impact.ready?impact.added: schema.fields.map(x=>x.id)}].slice(-60)};
- persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===taskId?next:t));
- window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
 }
-export function completeShowcaseUploadTask(org:string,member:string,taskId:string,fields:Record<string,string>):ShowcaseUploadTask{
- const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+
+export function transitionListingCompletion(task:ShowcaseUploadTask|undefined,fields:Record<string,string>):ShowcaseUploadTask{
  if(!task||task.status!=="待补全")throw Error("没有可补全的演示任务");
  if(!task.demoProduct&&task.agentId)throw Error("缺少智能体任务资料");
  if(task.textEdits?.categoryRulePending)throw Error("目标分类变更后尚未核对平台规则，不允许提交审核");
@@ -341,12 +323,10 @@ export function completeShowcaseUploadTask(org:string,member:string,taskId:strin
  }
  if((task.demoProduct?.missingFields??(task.missingCount?["商品必填资料"]:[])).some(f=>!(fields[f]??task.textEdits?.legacyMissingValues?.[f])?.trim()))throw Error("请先补齐所有缺失资料");
  const next:ShowcaseUploadTask={...task,status:task.agentId?"待审核":"待平台提交",missingCount:0,textEdits:{...task.textEdits,legacyMissingValues:{...task.textEdits?.legacyMissingValues,...fields}},demoProduct:task.demoProduct?{...task.demoProduct,missingFields:[]}:undefined};
- persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===taskId?next:t));
- window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
 }
-export function approveShowcaseUploadTask(org:string,member:string,taskId:string):ShowcaseUploadTask{
- const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+
+export function transitionListingApproval(task:ShowcaseUploadTask|undefined):ShowcaseUploadTask{
  if(!task||task.status!=="待审核"||!task.demoProduct||task.demoProduct.missingFields.length)throw Error("智能体优化结果尚未完成资料检查与人工审核");
  if(task.textEdits?.categoryRulePending)throw Error("目标分类规则尚未重新验证，不能审核通过");
  if(task.textEdits?.variantStructurePending)throw Error("变体结构变更尚未完成SKU关联核验，不能审核通过");
@@ -357,6 +337,58 @@ export function approveShowcaseUploadTask(org:string,member:string,taskId:string
  }
  if(task.demoProduct.variantImageGroups?.length&&!task.demoProduct.variantImageGroups.every(variantGroupReady))throw Error("每个颜色组需要六张不同用途的真实优化图后才能审核通过");
  const next={...task,status:"待平台提交" as const,demoProduct:{...task.demoProduct,reviewedAt:new Date().toISOString()}};
+ return next;
+}
+
+/** Save the actual six-slot gallery for one color only; size SKUs inherit their color group.
+ * This demo accepts an already hosted image URL and never claims to execute an image model.
+ */
+export function saveListingVariantPhoto(org:string,member:string,taskId:string,colorGroupId:string,role:ListingVariantPhotoRole,url:string):ShowcaseUploadTask{
+ const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+ const next=transitionListingVariantPhoto(task,colorGroupId,role,url);
+ persistShowcaseUploadTaskRecords(org,member,tasks.map(t=>t.id===taskId?next:t));
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
+ return next;
+}
+/** Store only a local gallery arrangement. Source images and independently verified AI results remain untouched. */
+export function saveShowcaseGalleryEdits(org:string,member:string,taskId:string,colorId:string,kind:"main"|"detail",urls:string[]):ShowcaseUploadTask{
+ const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+ const next=transitionListingGallery(task,colorId,kind,urls);
+ persistShowcaseUploadTaskRecords(org,member,tasks.map(t=>t.id===taskId?next:t));
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
+ return next;
+}
+/** Explicit text edits preserve original product and prior AI output; never touch photos or platform attributes. */
+export function saveShowcaseListingTextEdits(
+ org:string,member:string,taskId:string,
+ updates:NonNullable<ShowcaseUploadTask["textEdits"]>
+):ShowcaseUploadTask{
+ const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+ const next=transitionListingText(task,updates);
+ persistShowcaseUploadTaskRecords(org,member,tasks.map(t=>t.id===taskId?next:t));
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
+ return next;
+}
+/** Apply a platform/category rule only when an authorized integration provides a
+ * matching, versioned schema.  Incompatible historical values remain in the audit
+ * trail; they never silently transfer to the new category. */
+export function applyVerifiedListingFieldSchema(org:string,member:string,taskId:string,schema:PlatformFieldSchema):ShowcaseUploadTask{
+ const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+ const next=transitionListingSchema(task,schema);
+ persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===taskId?next:t));
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
+ return next;
+}
+export function completeShowcaseUploadTask(org:string,member:string,taskId:string,fields:Record<string,string>):ShowcaseUploadTask{
+ const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+ const next=transitionListingCompletion(task,fields);
+ persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===taskId?next:t));
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
+ return next;
+}
+export function approveShowcaseUploadTask(org:string,member:string,taskId:string):ShowcaseUploadTask{
+ const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+ const next=transitionListingApproval(task);
  persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===taskId?next:t));
  window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
