@@ -89,9 +89,13 @@ function selectCurrentLedger(k:string,session:string|null,durable:string|null,ma
  const pending=pendingCacheRefresh.get(k);
  const sessionSnapshot=parseLedgerSnapshot<ShowcaseUploadTask>(session);
  const durableSnapshot=parseLedgerSnapshot<ShowcaseUploadTask>(durable);
- if(pending&&pending.session===session&&pending.marker===marker&&durableSnapshot.rows&&durable!==null)
-  return {rows:durableSnapshot.rows,conflict:false,refreshSession:true};
- if(pending)pendingCacheRefresh.delete(k);
+ if(pending){
+  if(pending.session!==session||pending.marker!==marker)pendingCacheRefresh.delete(k);
+  else if(durableSnapshot.rows&&durable!==null)
+   return {rows:durableSnapshot.rows,conflict:false,refreshSession:true};
+  // A temporarily unavailable or malformed durable snapshot is not evidence
+  // that this session was independently edited. Retain the recovery record.
+ }
  return selectLedgerSnapshot(sessionSnapshot,durableSnapshot,marker);
 }
 /** Durable metadata is authoritative for successful new saves; never silently
