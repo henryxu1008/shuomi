@@ -2,7 +2,7 @@ name: Verify prototype product handoff
 
 on:
   push:
-    branches: ["codex/1945-local-listing-receipt"]
+    branches: ["codex/1945-local-listing-receipt", "codex/prototype-listing-integration"]
   workflow_dispatch:
 
 permissions:

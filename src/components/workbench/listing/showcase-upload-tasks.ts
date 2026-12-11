@@ -1,4 +1,6 @@
 "use client";
+import {buildListingVariantGroups,upgradeLegacyListingTask} from "./listing-legacy-upgrade";
+export {buildListingVariantGroups} from "./listing-legacy-upgrade";
 import {apparelDemoEntries,apparelDemoBatchId,apparelDemoBatchName,apparelDemoTime} from "../showcase-apparel-sales-demo";
 import {listingDemoArtSet,type ListingArtKind} from "./showcase-listing-ai-images";
 import {categoryFieldImpact,fieldSchemaMatches,validatePlatformFields,type PlatformFieldSchema,type ScopedFieldValues} from "./showcase-platform-field-schema";
@@ -15,17 +17,6 @@ export type ListingVariantImageGroup={
  optimizedImages:ListingVariantImage[];version:number;reviewedAt?:string;
 };
 export type ListingVariantDetail={sku:string;label:string;color:string;size:string;image:string};
-export function buildListingVariantGroups(details:ListingVariantDetail[]):ListingVariantImageGroup[]{
- const groups=new Map<string,ListingVariantImageGroup>();
- for(const variant of details){
-  const id=variant.color.trim().toLowerCase();
-  if(!groups.has(id))groups.set(id,{id,color:variant.color,skuIds:[],originalImages:[],optimizedImages:[],version:1});
-  const group=groups.get(id)!;
-  if(!group.skuIds.includes(variant.sku))group.skuIds.push(variant.sku);
-  if(variant.image&&!group.originalImages.includes(variant.image))group.originalImages.push(variant.image);
- }
- return [...groups.values()];
-}
 /** Read-only role previews for the current color. Source photographs are never saved as AI outputs. */
 export function listingVariantGalleryCards(group:ListingVariantImageGroup){
  return listingVariantPhotoRoles.map((role,index)=>{
@@ -87,19 +78,7 @@ export function readShowcaseUploadTasks(organizationId:string,memberId:string):S
   }));
   if(seed.length){raw=[...seed,...existing];persistShowcaseUploadTaskRecords(organizationId,memberId,raw as ShowcaseUploadTask[]);}
   if(!session&&durable)sessionStorage.setItem(k,durable);
-  return Array.isArray(raw)?raw.filter((value):value is ShowcaseUploadTask=>Boolean(value&&typeof value==="object"&&"id"in value&&"organizationId"in value&&value.organizationId===organizationId&&"memberId"in value&&value.memberId===memberId&&"productIds"in value&&Array.isArray(value.productIds)&&"status"in value)).map(task=>{
-   const data=task.demoProduct;
-   // Upgrade previous multi-variant sessions without resetting the original status or review fields.
-   if(!task.id.startsWith("SHUOMI-AMZ-AI-MULTI:")||!data?.variantDetails?.length)return task;
-   const groups=buildListingVariantGroups(data.variantDetails).map(base=>{
-    const prior=data.variantImageGroups?.find(item=>item.id===base.id);
-    if(!prior)return base;
-    return {...base,optimizedImages:prior.optimizedImages??[],version:prior.version??1,reviewedAt:prior.reviewedAt};
-   });
-   return {...task,demoProduct:{...data,variantImageGroups:groups,
-     // Old fixture mistakenly copied original photos into optimizedImages; never present them as generated output.
-     optimizedImages:[]}};
-  }):[];
+  return Array.isArray(raw)?raw.filter((value):value is ShowcaseUploadTask=>Boolean(value&&typeof value==="object"&&"id"in value&&"organizationId"in value&&value.organizationId===organizationId&&"memberId"in value&&value.memberId===memberId&&"productIds"in value&&Array.isArray(value.productIds)&&"status"in value)).map(upgradeLegacyListingTask):[];
  }catch{return [];}
 }
 export function addShowcaseUploadTask(task:ShowcaseUploadTask):boolean{
@@ -130,21 +109,23 @@ const amazonRules:Record<string,{missing:string[];title:string;summary:string;ar
  "B0CFPJYX7P":{missing:[],title:"Kindle Paperwhite 16GB E-Reader, Black, 2024 Release",summary:"Black Kindle Paperwhite e-reader, 16GB, 2024 release. Review trademarks and platform listing permissions before approval.",art:"ereader"},
  "B00NTCHCU2":{missing:["电池运输与危险品属性","包装和电池合规资料"],title:"Amazon Basics AAA Alkaline Batteries, 1.5V, 20 Count",summary:"AAA alkaline batteries, 1.5V, pack of 20. Shipping and battery compliance documents remain to be supplied.",art:"battery"}
 };
-export function simulateAmazonFiveListingWorkflow(args:{
+export type AmazonDemoListingArgs={
  organizationId:string;memberId:string;batchId:string;batchName:string;products:AmazonDemoListingProduct[];
  storeId:string;storeName:string;region:string;storeType:string;rule:string;agentName:string;templateId:string;
-}):{created:number;missing:number;review:number;alreadyInstalled:boolean}{
+};
+export type AmazonDemoListingResult={created:number;missing:number;review:number;alreadyInstalled:boolean};
+export type AmazonDemoListingPlan={result:AmazonDemoListingResult;created:ShowcaseUploadTask[];updated:ShowcaseUploadTask[]};
+export function planAmazonFiveListingWorkflow(args:AmazonDemoListingArgs,existing:readonly ShowcaseUploadTask[]):AmazonDemoListingPlan{
  const {organizationId:org,memberId:member}=args;
  const expected=Object.keys(amazonRules);
  const fiveProducts=args.products.filter(p=>expected.includes(p.sku));
- if(typeof window==="undefined"||!org||!member||args.batchId!==amazonDemoBatchId||
+ if(!org||!member||args.batchId!==amazonDemoBatchId||
  fiveProducts.length!==5||args.agentName!=="商品优化智能体"||!args.templateId||
  !args.storeId||!args.storeName||!args.rule.trim())throw Error("演示配置不完整，不能执行");
  if(new Set(fiveProducts.map(p=>p.sku)).size!==5)throw Error("仅支持选定的 Amazon 美国站五款商品批次");
- const existing=readShowcaseUploadTasks(org,member);
  const scopeKey="SHUOMI-AMZ-AI-5:"+args.batchId+":"+args.storeId;
- const previous=existing.filter(task=>task.id.startsWith(scopeKey));
- if(previous.length===5){refreshAmazonFiveDemoPhotos(org,member);return {created:0,missing:previous.filter(t=>t.status==="待补全").length,review:previous.filter(t=>t.status==="待审核").length,alreadyInstalled:true};}
+ const previous=existing.filter(task=>task.id.startsWith(scopeKey+":"));
+ if(previous.length===5)return {created:[],updated:planAmazonFiveDemoPhotoUpdates(existing),result:{created:0,missing:previous.filter(t=>t.status==="待补全").length,review:previous.filter(t=>t.status==="待审核").length,alreadyInstalled:true}};
  if(previous.length)throw Error("已存在部分演示任务，请先检查任务记录，避免重复覆盖");
  const now=new Date().toISOString();
  const created:ShowcaseUploadTask[]=fiveProducts.map(product=>{
@@ -164,27 +145,31 @@ export function simulateAmazonFiveListingWorkflow(args:{
   };
  });
  if(created.filter(t=>t.status==="待补全").length!==3||created.filter(t=>t.status==="待审核").length!==2)throw Error("演示商品分流异常");
+ return {created,updated:[],result:{created:5,missing:3,review:2,alreadyInstalled:false}};
+}
+export function simulateAmazonFiveListingWorkflow(args:AmazonDemoListingArgs):AmazonDemoListingResult{
+ if(typeof window==="undefined")throw Error("演示配置不完整，不能执行");
+ const {organizationId:org,memberId:member}=args;
+ const existing=readShowcaseUploadTasks(org,member);
+ const plan=planAmazonFiveListingWorkflow(args,existing);
+ if(plan.result.alreadyInstalled){refreshAmazonFiveDemoPhotos(org,member);return plan.result;}
  try{
-  persistShowcaseUploadTaskRecords(org,member,[...created,...existing]);
+  persistShowcaseUploadTaskRecords(org,member,[...plan.created,...existing]);
   window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
-  return {created:5,missing:3,review:2,alreadyInstalled:false};
+  return plan.result;
  }catch{throw Error("当前浏览器无法保存智能体演示任务");}
 }
 /** Two photographed product families are appended to the *same* Amazon demo batch.
  * Never replaces the five original tasks, makes Amazon API claims or uploads to SHEIN.
  */
-export function simulateAmazonMultiVariantListingWorkflow(args:{
- organizationId:string;memberId:string;batchId:string;batchName:string;products:AmazonDemoListingProduct[];
- storeId:string;storeName:string;region:string;storeType:string;rule:string;agentName:string;templateId:string;
-}):{created:number;missing:number;review:number;alreadyInstalled:boolean}{
- if(typeof window==="undefined"||!args.organizationId||!args.memberId||args.batchId!==amazonDemoBatchId||
+export function planAmazonMultiVariantListingWorkflow(args:AmazonDemoListingArgs,current:readonly ShowcaseUploadTask[]):AmazonDemoListingPlan{
+ if(!args.organizationId||!args.memberId||args.batchId!==amazonDemoBatchId||
   !args.storeId||!args.storeName||!args.rule.trim()||args.agentName!=="商品优化智能体"||!args.templateId)throw Error("新增多变体演示配置不完整");
  const selected=args.products.filter(p=>p.sku==="AMZ-US-CROCS-10001"||p.sku==="AMZ-US-STANLEY-QUENCHER40");
- if(selected.length!==2||selected.some(p=>!p.variantDetails||p.variantDetails.length<2||!p.images?.length))throw Error("需要两件带完整变体结构及真实商品图片的商品");
- const current=readShowcaseUploadTasks(args.organizationId,args.memberId);
+ if(selected.length!==2||new Set(selected.map(p=>p.sku)).size!==2||selected.some(p=>!p.variantDetails||p.variantDetails.length<2||!p.images?.length))throw Error("需要两件带完整变体结构及真实商品图片的商品");
  const scope="SHUOMI-AMZ-AI-MULTI:"+args.batchId+":"+args.storeId+":";
  const previous=current.filter(t=>t.id.startsWith(scope));
- if(previous.length===2)return {created:0,missing:previous.filter(t=>t.status==="待补全").length,review:previous.filter(t=>t.status==="待审核").length,alreadyInstalled:true};
+ if(previous.length===2)return {created:[],updated:[],result:{created:0,missing:previous.filter(t=>t.status==="待补全").length,review:previous.filter(t=>t.status==="待审核").length,alreadyInstalled:true}};
  if(previous.length)throw Error("已有部分多变体任务，请检查后再运行，避免覆盖原处理记录");
  const now=new Date().toISOString();
  const created:ShowcaseUploadTask[]=selected.map(p=>{
@@ -211,22 +196,27 @@ export function simulateAmazonMultiVariantListingWorkflow(args:{
   };
  });
  if(created.filter(t=>t.status==="待补全").length!==1||created.filter(t=>t.status==="待审核").length!==1)throw Error("两款商品的分流不正确");
+ return {created,updated:[],result:{created:2,missing:1,review:1,alreadyInstalled:false}};
+}
+export function simulateAmazonMultiVariantListingWorkflow(args:AmazonDemoListingArgs):AmazonDemoListingResult{
+ if(typeof window==="undefined")throw Error("新增多变体演示配置不完整");
+ const current=readShowcaseUploadTasks(args.organizationId,args.memberId);
+ const plan=planAmazonMultiVariantListingWorkflow(args,current);
+ if(plan.result.alreadyInstalled)return plan.result;
  try{
-  persistShowcaseUploadTaskRecords(args.organizationId,args.memberId,[...created,...current]);
+  persistShowcaseUploadTaskRecords(args.organizationId,args.memberId,[...plan.created,...current]);
   window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:args.organizationId,memberId:args.memberId}}));
-  return {created:2,missing:1,review:1,alreadyInstalled:false};
+  return plan.result;
  }catch{throw Error("无法保存多变体演示数据");}
 }
-/** Save the actual six-slot gallery for one color only; size SKUs inherit their color group.
- * This demo accepts an already hosted image URL and never claims to execute an image model.
+/** Pure task transformations: no ledger reads/writes, notifications or platform calls.
+ * Legacy wrappers and the versioned repository adapter use the same validation.
  */
-export function saveListingVariantPhoto(org:string,member:string,taskId:string,colorGroupId:string,role:ListingVariantPhotoRole,url:string):ShowcaseUploadTask{
+export function transitionListingVariantPhoto(task:ShowcaseUploadTask|undefined,colorGroupId:string,role:ListingVariantPhotoRole,url:string):ShowcaseUploadTask{
+ if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!listingVariantPhotoRoles.includes(role))throw Error("未知图片任务类型");
  const path=url.trim();
  if(path&&!(/^(https:\/\/[^\s]+|\/assets\/[^\s]+)$/.test(path)))throw Error("请输入可访问的 HTTPS 图片链接或本站静态资源路径");
- const tasks=readShowcaseUploadTasks(org,member);
- const task=tasks.find(t=>t.id===taskId);
- if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task?.demoProduct?.variantImageGroups?.length||!["待补全","待审核"].includes(task.status))throw Error("该商品当前不可修改变体优化图片");
  if(!task.demoProduct.variantImageGroups.some(g=>g.id===colorGroupId))throw Error("所选颜色组不存在");
  if(path&&task.demoProduct.variantImageGroups.some(g=>g.originalImages.includes(path)))throw Error("原始采集图片不能作为 AI 优化图片使用");
@@ -237,29 +227,20 @@ export function saveListingVariantPhoto(org:string,member:string,taskId:string,c
   return {...g,optimizedImages:next,reviewedAt:undefined};
  });
  const next={...task,demoProduct:{...task.demoProduct,variantImageGroups:groups}};
- persistShowcaseUploadTaskRecords(org,member,tasks.map(t=>t.id===taskId?next:t));
- window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
 }
-/** Store only a local gallery arrangement. Source images and independently verified AI results remain untouched. */
-export function saveShowcaseGalleryEdits(org:string,member:string,taskId:string,colorId:string,kind:"main"|"detail",urls:string[]):ShowcaseUploadTask{
- const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+
+export function transitionListingGallery(task:ShowcaseUploadTask|undefined,colorId:string,kind:"main"|"detail",urls:string[]):ShowcaseUploadTask{
  if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task?.demoProduct||!["待补全","待审核"].includes(task.status))throw new Error("当前任务不可编辑图片");
  if(task.demoProduct.variantImageGroups?.length&&!task.demoProduct.variantImageGroups.some(g=>colorId===g.id||colorId===g.id+":optimized"||colorId===g.id+":original"||colorId===g.id+":detail"))throw new Error("颜色组不存在");
  if(urls.length>24||urls.some(u=>typeof u!=="string"||u.length>2048||!(u.startsWith("https://")||u.startsWith("/assets/")||u.startsWith("shuomi-bundle:"))))throw new Error("图片地址无效或数量超限");
  const existing=task.imageEdits??{};
  const next={...task,imageEdits:{...existing,[colorId]:{...existing[colorId],[kind]:[...urls]}}};
- persistShowcaseUploadTaskRecords(org,member,tasks.map(t=>t.id===taskId?next:t));
- window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
 }
-/** Explicit text edits preserve original product and prior AI output; never touch photos or platform attributes. */
-export function saveShowcaseListingTextEdits(
- org:string,member:string,taskId:string,
- updates:NonNullable<ShowcaseUploadTask["textEdits"]>
-):ShowcaseUploadTask{
- const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+
+export function transitionListingText(task:ShowcaseUploadTask|undefined,updates:NonNullable<ShowcaseUploadTask["textEdits"]>):ShowcaseUploadTask{
  if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task?.demoProduct||!["待补全","待审核"].includes(task.status))throw Error("当前任务不可保存资料修改");
  const safe=(value:string|undefined,max:number)=>typeof value==="string"?value.trim().slice(0,max):undefined;
@@ -300,15 +281,10 @@ export function saveShowcaseListingTextEdits(
  if(cleaned.categoryRulePending===false&&cleaned.categoryPath!==(existing.categoryPath??""))throw Error("分类变更须先完成目标平台规则复核");
  const record={revision:cleaned.revision,updatedAt:cleaned.updatedAt,categoryPath:cleaned.categoryPath??"",ruleVersion:task.platformFieldSchema?.ruleVersion??"unverified",changedFields:[...Object.keys(updates.fieldValues??{}),...Object.keys(updates.skuNames??{}),...Object.keys(updates.merchantSkuCodes??{}),...(updates.variantStructure?["variantStructure"]:[])]};
  const next={...task,textEdits:cleaned,editHistory:[...(task.editHistory??[]),record].slice(-60),editSnapshots:existing.revision?[...(task.editSnapshots??[]),{revision:existing.revision,updatedAt:existing.updatedAt??task.createdAt,previous:existing}].slice(-20):task.editSnapshots};
- persistShowcaseUploadTaskRecords(org,member,tasks.map(t=>t.id===taskId?next:t));
- window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
 }
-/** Apply a platform/category rule only when an authorized integration provides a
- * matching, versioned schema.  Incompatible historical values remain in the audit
- * trail; they never silently transfer to the new category. */
-export function applyVerifiedListingFieldSchema(org:string,member:string,taskId:string,schema:PlatformFieldSchema):ShowcaseUploadTask{
- const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+
+export function transitionListingSchema(task:ShowcaseUploadTask|undefined,schema:PlatformFieldSchema):ShowcaseUploadTask{
  if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task?.demoProduct||!["待补全","待审核"].includes(task.status))throw Error("该任务不允许替换平台字段规则");
  if(schema.source!=="official"&&schema.source!=="verified-import")throw Error("字段规则必须来自经过验证的数据源");
@@ -327,12 +303,10 @@ export function applyVerifiedListingFieldSchema(org:string,member:string,taskId:
  const archiveKey=current?JSON.stringify([current.platform,current.region,current.storeType,current.categoryPath,current.ruleVersion]):"";
  const archive=archiveKey?{...task.fieldVersionArchive,[archiveKey]:{...(task.fieldVersionArchive?.[archiveKey]??{}),...oldValues}}:task.fieldVersionArchive;
  const next={...task,fieldVersionArchive:archive,editSnapshots:task.textEdits?.revision?[...(task.editSnapshots??[]),{revision:task.textEdits.revision,updatedAt:task.textEdits.updatedAt??task.createdAt,previous:task.textEdits}].slice(-20):task.editSnapshots,platformFieldSchema:schema,textEdits:{...task.textEdits,categoryRulePending:false,fieldValues:currentValues,revision:(task.textEdits?.revision??0)+1,updatedAt:new Date().toISOString()},editHistory:[...(task.editHistory??[]),{revision:(task.textEdits?.revision??0)+1,updatedAt:new Date().toISOString(),categoryPath:schema.categoryPath,ruleVersion:schema.ruleVersion,changedFields:impact.ready?impact.added: schema.fields.map(x=>x.id)}].slice(-60)};
- persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===taskId?next:t));
- window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
 }
-export function completeShowcaseUploadTask(org:string,member:string,taskId:string,fields:Record<string,string>):ShowcaseUploadTask{
- const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+
+export function transitionListingCompletion(task:ShowcaseUploadTask|undefined,fields:Record<string,string>):ShowcaseUploadTask{
  if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task||task.status!=="待补全")throw Error("没有可补全的演示任务");
  if(!task.demoProduct&&task.agentId)throw Error("缺少智能体任务资料");
@@ -347,13 +321,12 @@ export function completeShowcaseUploadTask(org:string,member:string,taskId:strin
  }
  if((task.demoProduct?.missingFields??(task.missingCount?["商品必填资料"]:[])).some(f=>!(fields[f]??task.textEdits?.legacyMissingValues?.[f])?.trim()))throw Error("请先补齐所有缺失资料");
  const next:ShowcaseUploadTask={...task,status:task.agentId?"待审核":"待平台提交",missingCount:0,textEdits:{...task.textEdits,legacyMissingValues:{...task.textEdits?.legacyMissingValues,...fields}},demoProduct:task.demoProduct?{...task.demoProduct,missingFields:[]}:undefined};
- persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===taskId?next:t));
- window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
 }
-export function approveShowcaseUploadTask(org:string,member:string,taskId:string):ShowcaseUploadTask{
- const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
- if(!task||task.projectHandoff||task.status!=="待审核"||!task.demoProduct||task.demoProduct.missingFields.length)throw Error("智能体优化结果尚未完成资料检查与人工审核");
+
+export function transitionListingApproval(task:ShowcaseUploadTask|undefined):ShowcaseUploadTask{
+ if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
+ if(!task||task.status!=="待审核"||!task.demoProduct||task.demoProduct.missingFields.length)throw Error("智能体优化结果尚未完成资料检查与人工审核");
  if(task.textEdits?.categoryRulePending)throw Error("目标分类规则尚未重新验证，不能审核通过");
  if(task.textEdits?.variantStructurePending)throw Error("变体结构变更尚未完成SKU关联核验，不能审核通过");
  if(task.textEdits?.categoryPath){
@@ -363,6 +336,58 @@ export function approveShowcaseUploadTask(org:string,member:string,taskId:string
  }
  if(task.demoProduct.variantImageGroups?.length&&!task.demoProduct.variantImageGroups.every(variantGroupReady))throw Error("每个颜色组需要六张不同用途的真实优化图后才能审核通过");
  const next={...task,status:"待平台提交" as const,demoProduct:{...task.demoProduct,reviewedAt:new Date().toISOString()}};
+ return next;
+}
+
+/** Save the actual six-slot gallery for one color only; size SKUs inherit their color group.
+ * This demo accepts an already hosted image URL and never claims to execute an image model.
+ */
+export function saveListingVariantPhoto(org:string,member:string,taskId:string,colorGroupId:string,role:ListingVariantPhotoRole,url:string):ShowcaseUploadTask{
+ const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+ const next=transitionListingVariantPhoto(task,colorGroupId,role,url);
+ persistShowcaseUploadTaskRecords(org,member,tasks.map(t=>t.id===taskId?next:t));
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
+ return next;
+}
+/** Store only a local gallery arrangement. Source images and independently verified AI results remain untouched. */
+export function saveShowcaseGalleryEdits(org:string,member:string,taskId:string,colorId:string,kind:"main"|"detail",urls:string[]):ShowcaseUploadTask{
+ const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+ const next=transitionListingGallery(task,colorId,kind,urls);
+ persistShowcaseUploadTaskRecords(org,member,tasks.map(t=>t.id===taskId?next:t));
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
+ return next;
+}
+/** Explicit text edits preserve original product and prior AI output; never touch photos or platform attributes. */
+export function saveShowcaseListingTextEdits(
+ org:string,member:string,taskId:string,
+ updates:NonNullable<ShowcaseUploadTask["textEdits"]>
+):ShowcaseUploadTask{
+ const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+ const next=transitionListingText(task,updates);
+ persistShowcaseUploadTaskRecords(org,member,tasks.map(t=>t.id===taskId?next:t));
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
+ return next;
+}
+/** Apply a platform/category rule only when an authorized integration provides a
+ * matching, versioned schema.  Incompatible historical values remain in the audit
+ * trail; they never silently transfer to the new category. */
+export function applyVerifiedListingFieldSchema(org:string,member:string,taskId:string,schema:PlatformFieldSchema):ShowcaseUploadTask{
+ const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+ const next=transitionListingSchema(task,schema);
+ persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===taskId?next:t));
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
+ return next;
+}
+export function completeShowcaseUploadTask(org:string,member:string,taskId:string,fields:Record<string,string>):ShowcaseUploadTask{
+ const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+ const next=transitionListingCompletion(task,fields);
+ persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===taskId?next:t));
+ window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
+ return next;
+}
+export function approveShowcaseUploadTask(org:string,member:string,taskId:string):ShowcaseUploadTask{
+ const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+ const next=transitionListingApproval(task);
  persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===taskId?next:t));
  window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
@@ -372,16 +397,22 @@ export function approveShowcaseUploadTask(org:string,member:string,taskId:string
  * This updates only the scoped browser demo ledger and NEVER calls SHEIN or
  * creates an external receipt. Existing manual results are left untouched.
  */
-export function simulateApprovedLodgeSubmission(org:string,member:string,storeId:string):boolean{
- if(typeof window==="undefined"||org!=="SM-ENT-000001"||member!=="admin"||!storeId)return false;
- const records=readShowcaseUploadTasks(org,member);
- const target=records.find(t=>t.id.startsWith("SHUOMI-AMZ-AI-5:")&&t.productIds.length===1&&t.id.endsWith(":B00008GKD3")&&t.storeId===storeId);
+export function planApprovedLodgeSubmission(org:string,member:string,storeId:string,records:readonly ShowcaseUploadTask[]):ShowcaseUploadTask|undefined{
+ if(org!=="SM-ENT-000001"||member!=="admin"||!storeId)return undefined;
+ const target=records.find(t=>t.organizationId===org&&t.memberId===member&&t.id.startsWith("SHUOMI-AMZ-AI-5:")&&t.productIds.length===1&&t.id.endsWith(":B00008GKD3")&&t.storeId===storeId);
  if(!target||target.status==="模拟已提交"||target.status!=="待审核"||target.demoProduct?.missingFields.length||target.demoProduct?.variantImageGroups?.length||
-  target.platform!=="SHEIN"||target.region!=="美国站"||target.storeName!=="管理员演示店铺01"||!target.demoProduct)return false;
+  target.platform!=="SHEIN"||target.region!=="美国站"||target.storeName!=="管理员演示店铺01"||!target.demoProduct)return undefined;
  const now=new Date().toISOString();
  const next:ShowcaseUploadTask={...target,status:"模拟已提交",demoProduct:{...target.demoProduct,reviewedAt:now},
   demoSubmission:{reviewedAt:now,submittedAt:now,platform:"SHEIN",site:target.region,storeId:target.storeId,storeName:target.storeName,result:"模拟提交成功",externalReceiptId:null}};
- persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===target.id?next:t));
+ return next;
+}
+export function simulateApprovedLodgeSubmission(org:string,member:string,storeId:string):boolean{
+ if(typeof window==="undefined")return false;
+ const records=readShowcaseUploadTasks(org,member);
+ const next=planApprovedLodgeSubmission(org,member,storeId,records);
+ if(!next)return false;
+ persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===next.id?next:t));
  window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return true;
 }
@@ -389,50 +420,64 @@ export function simulateApprovedLodgeSubmission(org:string,member:string,storeId
 /** Migrate only old generated SVG previews in this user's five-product demo.
  * Never reset review status, custom field values, source images, or other batches.
  */
-export function refreshAmazonFiveDemoPhotos(org:string,member:string):number{
- if(typeof window==="undefined")return 0;
- const records=readShowcaseUploadTasks(org,member);
- let count=0;
- const updated=records.map(task=>{
+export function planAmazonFiveDemoPhotoUpdates(records:readonly ShowcaseUploadTask[]):ShowcaseUploadTask[]{
+ return records.flatMap(task=>{
   const src=task.demoProduct?.optimizedImages;
   const sku=task.productIds[0]?.replace(/^SIM-AMZ-US-/,"");
   const plan=sku?amazonRules[sku]:undefined;
-  if(!plan||!task.id.startsWith("SHUOMI-AMZ-AI-5:")||!src?.length)return task;
+  if(!plan||!task.id.startsWith("SHUOMI-AMZ-AI-5:")||!src?.length)return [];
   const generated=src.every(x=>x.startsWith("data:image/svg+xml")||x.startsWith("shuomi-photo:"));
-  if(!generated)return task; // preserve any manually attached photography
+  if(!generated)return []; // preserve any manually attached photography
   const replacement=listingDemoArtSet(plan.art as ListingArtKind);
-  if(src.length===replacement.length&&src.every((x,i)=>x===replacement[i]))return task;
-  count++;
-  return {...task,demoProduct:{...task.demoProduct!,optimizedImages:replacement}};
+  if(src.length===replacement.length&&src.every((x,i)=>x===replacement[i]))return [];
+  return [{...task,demoProduct:{...task.demoProduct!,optimizedImages:replacement}}];
  });
- if(count){
-  persistShowcaseUploadTaskRecords(org,member,updated);
+}
+export function refreshAmazonFiveDemoPhotos(org:string,member:string):number{
+ if(typeof window==="undefined")return 0;
+ const records=readShowcaseUploadTasks(org,member);
+ const updated=planAmazonFiveDemoPhotoUpdates(records);
+ if(updated.length){
+  const byId=new Map(updated.map(task=>[task.id,task]));
+  persistShowcaseUploadTaskRecords(org,member,records.map(task=>byId.get(task.id)??task));
   window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  }
- return count;
+ return updated.length;
 }
 
 /** One additional approved demo item, never alter the previously received Lodge item. */
-export function simulateApprovedKindleListing(org:string,member:string,storeId:string):boolean{
- if(typeof window==="undefined"||org!=="SM-ENT-000001"||member!=="admin"||storeId!=="SIM-ADMIN-01")return false;
- const records=readShowcaseUploadTasks(org,member);
- const target=records.find(t=>t.id.startsWith("SHUOMI-AMZ-AI-5:")&&t.id.endsWith(":B0CFPJYX7P")&&t.productIds.length===1&&t.storeId===storeId);
- if(!target||target.status!=="待审核"||!target.demoProduct||target.demoProduct.missingFields.length||target.missingCount||target.demoProduct.variantImageGroups?.length||target.platform!=="SHEIN"||target.region!=="美国站"||target.storeName!=="管理员演示店铺01")return false;
+export function planApprovedKindleListing(org:string,member:string,storeId:string,records:readonly ShowcaseUploadTask[]):ShowcaseUploadTask|undefined{
+ if(org!=="SM-ENT-000001"||member!=="admin"||storeId!=="SIM-ADMIN-01")return undefined;
+ const target=records.find(t=>t.organizationId===org&&t.memberId===member&&t.id.startsWith("SHUOMI-AMZ-AI-5:")&&t.id.endsWith(":B0CFPJYX7P")&&t.productIds.length===1&&t.storeId===storeId);
+ if(!target||target.status!=="待审核"||!target.demoProduct||target.demoProduct.missingFields.length||target.missingCount||target.demoProduct.variantImageGroups?.length||target.platform!=="SHEIN"||target.region!=="美国站"||target.storeName!=="管理员演示店铺01")return undefined;
  const now=new Date().toISOString();
  const next:ShowcaseUploadTask={...target,status:"模拟已提交",demoProduct:{...target.demoProduct,reviewedAt:now},demoSubmission:{reviewedAt:now,submittedAt:now,platform:"SHEIN",site:target.region,storeId,storeName:target.storeName,result:"模拟提交成功",externalReceiptId:null,listingStatus:"已上架",publishedAt:now,simulatedPlatformProductId:"SIM-SHEIN-ADMIN-01-B0CFPJYX7P",simulatedReceiptId:"SIM-RECEIPT-"+target.id}};
- persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===target.id?next:t));
+ return next;
+}
+export function simulateApprovedKindleListing(org:string,member:string,storeId:string):boolean{
+ if(typeof window==="undefined")return false;
+ const records=readShowcaseUploadTasks(org,member);
+ const next=planApprovedKindleListing(org,member,storeId,records);
+ if(!next)return false;
+ persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===next.id?next:t));
  window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return true;
 }
 
 /** Explicit local submit for the approved, isolated v13 project demo. No platform ID,
  * external receipt or real upload; the saved ledger owns completion. */
-export function submitWorkBenchDemoListing(org:string,member:string,taskId:string):ShowcaseUploadTask{
- if(org!=="SM-ENT-000001"||member!=="admin"||!taskId.startsWith("WB13-LIST-"))throw Error("仅支持已批准的管理员项目演示记录");
- const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
- if(!task||task.status!=="待平台提交"||!task.demoProduct?.reviewedAt||task.missingCount||task.demoProduct.missingFields.length||task.textEdits?.categoryRulePending||task.textEdits?.variantStructurePending)throw Error("商品资料或审核条件尚未通过");
+export function transitionWorkBenchDemoSubmission(org:string,member:string,task:ShowcaseUploadTask|undefined):ShowcaseUploadTask{
+ if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
+ if(org!=="SM-ENT-000001"||member!=="admin"||!task?.id.startsWith("WB13-LIST-"))throw Error("仅支持已批准的管理员项目演示记录");
+ if(!task||task.organizationId!==org||task.memberId!==member||task.status!=="待平台提交"||!task.demoProduct?.reviewedAt||task.missingCount||task.demoProduct.missingFields.length||task.textEdits?.categoryRulePending||task.textEdits?.variantStructurePending)throw Error("商品资料或审核条件尚未通过");
  const now=new Date().toISOString();
  const next:ShowcaseUploadTask={...task,status:"模拟已提交",demoSubmission:{reviewedAt:task.demoProduct.reviewedAt,submittedAt:now,platform:"SHEIN",site:task.region,storeId:task.storeId,storeName:task.storeName,result:"模拟提交成功",externalReceiptId:null,listingStatus:"未上架",simulatedReceiptId:"SIM-RECEIPT-"+task.id}};
+ return next;
+}
+
+export function submitWorkBenchDemoListing(org:string,member:string,taskId:string):ShowcaseUploadTask{
+ const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+ const next=transitionWorkBenchDemoSubmission(org,member,task);
  persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===taskId?next:t));
  window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return next;
