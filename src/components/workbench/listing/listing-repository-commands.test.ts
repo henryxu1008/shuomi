@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import {describe,expect,it,vi} from "vitest";
-import {prepareListingEdit,executeListingEdit,prepareListingDemoBatch,executeListingDemoBatch,prepareListingDemoReceipt,prepareListingDemoInitialization,executeListingDemoInitialization} from "./listing-repository-commands";
+import {prepareListingEdit,executeListingEdit,prepareListingDemoBatch,executeListingDemoBatch,prepareListingDemoReceipt,prepareListingDemoInitialization,executeListingDemoInitialization,prepareApparelDemoInitialization,executeApparelDemoInitialization} from "./listing-repository-commands";
 import type {ListingRecord} from "./listing-transaction-repository";
 import type {ShowcaseUploadTask} from "./showcase-upload-tasks";
+
+vi.mock("../showcase-apparel-sales-demo",async importOriginal=>({...await importOriginal<typeof import("../showcase-apparel-sales-demo")>(),apparelDemoEntries:(org:string,member:string)=>org==="SM-ENT-000001"&&member==="admin"?[{taskId:"SIM-LIST-APPAREL-test",receiptId:"SIM-RECEIPT-test",platformProductId:"SIM-PRODUCT-test",product:{id:"test"},store:{id:"SIM-ADMIN-01",name:"Demo store",region:"美国站",type:"全托管"},plan:{price:"US$19.99"}}]:[]}));
 
 const scope={organizationId:"org",memberId:"member"};
 const task:ShowcaseUploadTask={
@@ -122,5 +124,35 @@ describe("versioned preconfigured listing batches",()=>{
   expect(()=>prepareListingDemoBatch(admin,empty,{kind:"multi",args:{...args,products:[product,product]}})).toThrow();
   const conflictTask=prepareListingDemoBatch(admin,empty,command).changes[0].task;
   expect(()=>prepareListingDemoBatch(admin,{records:[],conflicts:[{key:[admin.organizationId,admin.memberId,conflictTask.id],candidates:[conflictTask]}]},command)).toThrow("历史刊登冲突");
+ });
+});
+
+describe("explicit apparel listing seed",()=>{
+ const admin={organizationId:"SM-ENT-000001",memberId:"admin"};
+ const empty={records:[],conflicts:[]};
+ it("commits only absent rows and never touches legacy storage",async()=>{
+  const key="shuomi:listing-upload-tasks-v1:"+admin.organizationId+":"+admin.memberId;
+  sessionStorage.setItem(key,"legacy-session");
+  localStorage.setItem(key,"legacy-durable");
+  try{
+   const changes=prepareApparelDemoInitialization(admin,empty);
+   expect(changes).toHaveLength(1);
+   expect(changes[0]).toMatchObject({expectedVersion:null,task:{id:"SIM-LIST-APPAREL-test",status:"模拟已提交",demoSubmission:{externalReceiptId:null,listingStatus:"已上架"}}});
+   const commit=vi.fn(async(_changes:readonly import("./listing-transaction-repository").ListingChange[])=>[] as ListingRecord[]);
+   expect(await executeApparelDemoInitialization({commit},admin,empty)).toBe(1);
+   expect(commit).toHaveBeenCalledWith(changes);
+   const original={...changes[0].task,demoSubmission:{...changes[0].task.demoSubmission!,listingStatus:"已下架" as const}};
+   const record:ListingRecord={key:[admin.organizationId,admin.memberId,original.id],task:original,version:8};
+   expect(await executeApparelDemoInitialization({commit},admin,{records:[record],conflicts:[]})).toBe(0);
+   expect(commit).toHaveBeenCalledTimes(1);
+   expect(original.demoSubmission.listingStatus).toBe("已下架");
+   expect(sessionStorage.getItem(key)).toBe("legacy-session");
+   expect(localStorage.getItem(key)).toBe("legacy-durable");
+  }finally{sessionStorage.removeItem(key);localStorage.removeItem(key)}
+ });
+ it("refuses unresolved conflicts and unrelated scopes",()=>{
+  const task=prepareApparelDemoInitialization(admin,empty)[0].task;
+  expect(()=>prepareApparelDemoInitialization(admin,{records:[],conflicts:[{key:[admin.organizationId,admin.memberId,task.id],candidates:[task]}]})).toThrow("历史刊登冲突");
+  expect(prepareApparelDemoInitialization({...admin,memberId:"other"},empty)).toEqual([]);
  });
 });
