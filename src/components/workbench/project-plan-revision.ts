@@ -21,7 +21,7 @@ export function validateProjectRevision(original:readonly ShowcaseTask[],steps:r
 }
 export function confirmStartedProjectRevision(org:string,member:string,projectId:string,steps:readonly EditableProjectStep[],candidateLinks?:ProjectResourceLink[]):{ok:boolean;message:string}{
  const project=readPreviewProjects(org,member).find(p=>p.id===projectId);
- if(!project||!project.started||project.status==="已归档"||project.status==="已完成"||project.lifecycle==="stopped")
+ if(!project||!project.started||project.status==="已归档"||project.status==="已完成"||(project.lifecycle==="stopped"||project.lifecycle==="paused"))
   return {ok:false,message:"只有未结束的已启动项目可以修改后续任务"};
  const all=readShowcaseTaskCenterTasks(org,member);
  const ordered=editableProjectTasks(all,projectId);
@@ -55,7 +55,8 @@ export function confirmStartedProjectRevision(org:string,member:string,projectId
  });
  const additions=steps.slice(ordered.length).map<ShowcaseTask>((step,index)=>{
   const binding=bindings[ordered.length+index]!;
-  return {id:"project-revision:"+projectId+":"+Date.now()+":"+(index+1),projectId,name:step.title.trim(),description:normalizedDetail(step.detail),scope:project.scope,state:"pending",time:"等待前序任务完成",createdAt:now,sequence:ordered.length+index+1,progress:0,
+  const previous=ordered.at(-1);
+  return {projectRole:"remediation",previousOutputTaskId:index===0&&(previous&&("projectOutput" in previous&&previous.projectOutput||previous.sourceMilestone))?previous.id:undefined,id:"project-revision:"+projectId+":"+Date.now()+":"+(index+1),projectId,name:step.title.trim(),description:normalizedDetail(step.detail),scope:project.scope,state:"pending",time:"等待前序任务完成",createdAt:now,sequence:ordered.length+index+1,progress:0,
    resourceIds:binding.selected.filter(link=>link.kind!=="store").map(link=>link.id),
    resourceRefs:binding.selected.filter(link=>link.kind!=="store").map(link=>({id:link.id,kind:link.kind})),
    storeIds:binding.selected.filter(link=>link.kind==="store").map(link=>link.id),
@@ -63,7 +64,7 @@ export function confirmStartedProjectRevision(org:string,member:string,projectId
  });
  const replacements=new Map(updated.map(row=>[row.id,row]));
  const nextAll=all.map(task=>replacements.get(task.id)??task).concat(additions);
- const stages:ProjectStage[]=steps.map((step,index)=>({title:step.title.trim(),detail:normalizedDetail(step.detail),state:index<ordered.length?(ordered[index].state==="completed"?"已完成":ordered[index].state==="running"?"进行中":ordered[index].state==="errors"?"异常":"待确认"):"待开始",resourceIds:index<ordered.length&&lockedProjectTask(ordered[index])?[...(ordered[index].storeIds??[]),...(ordered[index].resourceIds??[])]:suggestStageResourceIds(step,links)}));
+ const stages:ProjectStage[]=steps.map((step,index)=>({...project.stages?.[index],taskId:updated[index]?.id??additions[index-updated.length]?.id,title:step.title.trim(),detail:normalizedDetail(step.detail),state:index<ordered.length?(ordered[index].state==="completed"?"已完成":ordered[index].state==="running"?"进行中":ordered[index].state==="errors"?"异常":"待确认"):"待开始",resourceIds:index<ordered.length&&lockedProjectTask(ordered[index])?[...(ordered[index].storeIds??[]),...(ordered[index].resourceIds??[])]:suggestStageResourceIds(step,links)}));
  try{
   saveShowcaseTaskCenterTasks(org,member,nextAll);
   savePreviewProject({...project,stages,links,resources:links.map(link=>link.label),updated:Date.now()},org,member);
