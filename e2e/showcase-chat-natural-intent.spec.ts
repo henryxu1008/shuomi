@@ -101,7 +101,7 @@ for(const scenario of [
   const confirm=detail.getByRole("button",{name:"确认执行方案",exact:true});
   await reevaluate.click();
   if(scenario.scope==="required"){
-   await expect(detail.getByText("尚未关联目标店铺",{exact:true})).toBeVisible();
+   await expect(detail.getByRole("strong").filter({hasText:/^尚未关联目标店铺$/})).toBeVisible();
    await expect(confirm).toHaveCount(0);
    expect((await snapshot()).tasks).toHaveLength(0);
    await detail.getByRole("button",{name:"选择店铺",exact:true}).first().click();
