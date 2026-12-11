@@ -1,7 +1,7 @@
 "use client";
 
 import {useState,useSyncExternalStore,useRef} from "react";
-import {changeProjectListing,projectListingRecord,projectListingStores,prepareProjectListingChange,type ProjectListingAction} from "./listing/project-listing-handoff";
+import {changeProjectListing,projectListingRecords,projectListingProducts,projectListingStores,prepareProjectListingChange,type ProjectListingAction} from "./listing/project-listing-handoff";
 import {useListingRepositoryBoundary,type ListingPageRepository} from "./listing/listing-repository-boundary";
 import type {ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 
@@ -19,9 +19,10 @@ export function ProjectListingHandoff(props:Props){
 
 function LegacyProjectListing(props:Props){
  const [,refresh]=useState(0);
- const record=projectListingRecord(props.org,props.member,props.projectId);
- return <ProjectListingControls {...props} record={record} run={async(action,storeId)=>{
-  changeProjectListing(props.org,props.member,props.projectId,storeId,action);
+ const records=projectListingRecords(props.org,props.member,props.projectId);
+ const products=projectListingProducts(props.org,props.member,props.projectId);
+ return <ProjectListingGroup {...props} records={records} products={products} run={async(action,storeId,productId)=>{
+  changeProjectListing(props.org,props.member,props.projectId,storeId,action,productId);
   refresh(n=>n+1);
  }}/>;
 }
@@ -30,21 +31,40 @@ function RepositoryProjectListing({session,...props}:Props&{session:ListingPageR
  if(state.status==="loading")return <p role="status">正在读取刊登账本…</p>;
  if(state.status==="unmigrated")return <p role="alert">刊登账本尚未迁移，不能创建任务。</p>;
  if(state.status==="error")return <p role="alert">{state.message}</p>;
- const id="PROJECT-LOCAL-LIST:"+props.projectId;
- const observed=state.data.records.find(row=>row.key[2]===id);
- if(state.data.conflicts.some(row=>row.key[2]===id&&!row.resolution))return <p role="alert">原项目刊登记录存在历史冲突，请先核对。</p>;
- if(observed&&(!observed.task.projectHandoff||observed.task.projectHandoff.projectId!==props.projectId))return <p role="alert">原项目刊登记录不一致，不能操作。</p>;
- return <ProjectListingControls {...props} record={observed?.task} disabled={state.writing} run={async(action,storeId)=>{
-  // Use the version rendered when the user chose the action. Do not rebase.
-  const prior=observed?.task;
-  const next=prepareProjectListingChange(props.org,props.member,props.projectId,storeId,action,prior,state.data.records.map(row=>row.task));
-  if(next!==prior)await session.commit([{task:next,expectedVersion:observed?.version??null}]);
+ const allTasks=state.data.records.map(row=>row.task);
+ const products=projectListingProducts(props.org,props.member,props.projectId,allTasks);
+ const observed=state.data.records.filter(row=>row.task.projectHandoff?.projectId===props.projectId);
+ const ids=new Set([...products.map(product=>product.id),...observed.map(row=>row.task.id)]);
+ if(state.data.conflicts.some(row=>!row.resolution&&(ids.has(row.key[2])||row.candidates.some(task=>task.projectHandoff?.projectId===props.projectId))))return <p role="alert">原项目刊登记录存在历史冲突，请先核对。</p>;
+ if(observed.some(row=>row.key[2]!==row.task.id||row.task.productIds.length!==1)||products.some(product=>state.data.records.some(row=>row.key[2]===product.id&&row.task.projectHandoff?.projectId!==props.projectId)))return <p role="alert">原项目刊登记录不一致，不能操作。</p>;
+ return <ProjectListingGroup {...props} records={observed.map(row=>row.task)} products={products} disabled={state.writing} run={async(action,storeId,productId)=>{
+  const product=products.find(item=>item.productId===productId);
+  if(!product)throw Error("原商品成果无法核验");
+  const record=observed.find(row=>row.key[2]===product.id);
+  const prior=record?.task;
+  const next=prepareProjectListingChange(props.org,props.member,props.projectId,storeId,action,prior,allTasks,productId);
+  if(next!==prior)await session.commit([{task:next,expectedVersion:record?.version??null}]);
   else await session.refresh();
  }}/>;
 }
+type ProductOption={id:string;productId:string;title:string};
+function ProjectListingGroup({records,products,run,disabled=false,...props}:Props&{
+ records:ShowcaseUploadTask[];products:ProductOption[];disabled?:boolean;
+ run:(action:ProjectListingAction,storeId:string,productId:string)=>Promise<void>
+}){
+ const items=products.map(product=>({...product,record:records.find(row=>row.id===product.id)}));
+ const history=records.filter(row=>!products.some(product=>product.id===row.id));
+ return <section aria-label="原商品模拟刊登">
+  <h4>原商品模拟刊登</h4>
+  <p>仅核对原项目的演示资料，不校验平台规则，不调用 SHEIN，也不会上架。</p>
+  {!items.length&&!history.length?<p>先完成原商品资料、标题采用和 SKU 图片策划。</p>:null}
+  {items.map(item=><ProjectListingControls key={item.id} {...props} title={item.title} record={item.record} disabled={disabled} run={(action,storeId)=>run(action,storeId,item.productId)}/>)}
+  {history.map(row=><ProjectListingControls key={row.id} {...props} ready={false} title={row.productIds.join("、")} record={row} disabled run={async()=>{throw Error("原商品成果无法核验")}}/>)}
+ </section>;
+}
 
-function ProjectListingControls({org,member,ready,record,disabled=false,run}:Props&{
- record?:ShowcaseUploadTask;disabled?:boolean;run:(action:ProjectListingAction,storeId:string)=>Promise<void>
+function ProjectListingControls({org,member,ready,record,title,disabled=false,run}:Props&{
+ title:string;record?:ShowcaseUploadTask;disabled?:boolean;run:(action:ProjectListingAction,storeId:string)=>Promise<void>
 }){
  const [storeId,setStoreId]=useState("");
  const [notice,setNotice]=useState("");
@@ -59,9 +79,8 @@ function ProjectListingControls({org,member,ready,record,disabled=false,run}:Pro
   finally{pending.current=false;setBusy(false);}
  };
  const blocked=busy||disabled;
- return <section aria-label="原商品模拟刊登">
-  <h4>原商品模拟刊登</h4>
-  <p>仅核对原项目的演示资料，不校验平台规则，不调用 SHEIN，也不会上架。</p>
+ return <article aria-label={title}>
+  <h5>{title}</h5>
   {record?.projectHandoff&&<dl>
    <dt>商品与版本</dt><dd>{record.productIds[0]} · {record.projectHandoff.sourceVersion}</dd>
    <dt>采用标题</dt><dd>{record.projectHandoff.titleApproval.value}</dd>
@@ -80,5 +99,5 @@ function ProjectListingControls({org,member,ready,record,disabled=false,run}:Pro
    record.status==="待平台提交"?<button type="button" disabled={blocked} onClick={()=>void act("submit")}>确认模拟提交（不发布）</button>:null}
   {busy?<p role="status">正在保存刊登记录…</p>:null}
   {notice?<p role="alert">{notice}</p>:null}
- </section>;
+ </article>;
 }
