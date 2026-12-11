@@ -130,3 +130,35 @@ test("capture refuses unreadable, malformed and foreign legacy data without modi
  expect(result).toEqual({unchanged:true,rejected:[true,true,true],denied:true});
  expect((await read(page)).records.map(row=>row.task.id).sort()).toEqual(["A","B"]);
 });
+
+test("another tab refreshes committed records through scoped notifications",async({page,context})=>{
+ await page.goto(origin);
+ const second=await context.newPage();await second.goto(origin);
+ await page.evaluate(async scope=>{
+  const url="/repository.js";const repo=await import(url) as Repository;const db=await repo.openListingRepository();
+  try{await repo.importLegacyListingRecords(db,scope,[[]])}finally{db.close()}
+ },scope);
+ await second.evaluate(async scope=>{
+  const url="/repository.js";const repo=await import(url) as Repository;const db=await repo.openListingRepository();
+  repo.subscribeListingRepository(db,scope,()=>{
+   void repo.readListingRecords(db,scope).then(state=>{
+    document.body.dataset.committedIds=state.records.map(row=>row.task.id).sort().join(",");
+   });
+  });
+ },scope);
+ const result=await page.evaluate(async({scope,task})=>{
+  const url="/repository.js";const repo=await import(url) as Repository;const db=await repo.openListingRepository();
+  let local=0,foreign=0;
+  const off=repo.subscribeListingRepository(db,scope,()=>{local++});
+  const offForeign=repo.subscribeListingRepository(db,{...scope,memberId:"other"},()=>{foreign++});
+  try{
+   await repo.commitListingChanges(db,scope,[{task,expectedVersion:null}]);
+   const before=local;
+   let rejected=false;
+   try{await repo.commitListingChanges(db,scope,[{task,expectedVersion:null}])}catch{rejected=true}
+   return {notified:before>0,noFailureNotification:local===before,foreign,rejected};
+  }finally{off();offForeign();db.close()}
+ },{scope,task:task("notified")});
+ expect(result).toEqual({notified:true,noFailureNotification:true,foreign:0,rejected:true});
+ await expect(second.locator("body")).toHaveAttribute("data-committed-ids","notified");
+});
