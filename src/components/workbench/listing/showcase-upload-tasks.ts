@@ -411,16 +411,22 @@ export function approveShowcaseUploadTask(org:string,member:string,taskId:string
  * This updates only the scoped browser demo ledger and NEVER calls SHEIN or
  * creates an external receipt. Existing manual results are left untouched.
  */
-export function simulateApprovedLodgeSubmission(org:string,member:string,storeId:string):boolean{
- if(typeof window==="undefined"||org!=="SM-ENT-000001"||member!=="admin"||!storeId)return false;
- const records=readShowcaseUploadTasks(org,member);
- const target=records.find(t=>t.id.startsWith("SHUOMI-AMZ-AI-5:")&&t.productIds.length===1&&t.id.endsWith(":B00008GKD3")&&t.storeId===storeId);
+export function planApprovedLodgeSubmission(org:string,member:string,storeId:string,records:readonly ShowcaseUploadTask[]):ShowcaseUploadTask|undefined{
+ if(org!=="SM-ENT-000001"||member!=="admin"||!storeId)return undefined;
+ const target=records.find(t=>t.organizationId===org&&t.memberId===member&&t.id.startsWith("SHUOMI-AMZ-AI-5:")&&t.productIds.length===1&&t.id.endsWith(":B00008GKD3")&&t.storeId===storeId);
  if(!target||target.status==="模拟已提交"||target.status!=="待审核"||target.demoProduct?.missingFields.length||target.demoProduct?.variantImageGroups?.length||
-  target.platform!=="SHEIN"||target.region!=="美国站"||target.storeName!=="管理员演示店铺01"||!target.demoProduct)return false;
+  target.platform!=="SHEIN"||target.region!=="美国站"||target.storeName!=="管理员演示店铺01"||!target.demoProduct)return undefined;
  const now=new Date().toISOString();
  const next:ShowcaseUploadTask={...target,status:"模拟已提交",demoProduct:{...target.demoProduct,reviewedAt:now},
   demoSubmission:{reviewedAt:now,submittedAt:now,platform:"SHEIN",site:target.region,storeId:target.storeId,storeName:target.storeName,result:"模拟提交成功",externalReceiptId:null}};
- persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===target.id?next:t));
+ return next;
+}
+export function simulateApprovedLodgeSubmission(org:string,member:string,storeId:string):boolean{
+ if(typeof window==="undefined")return false;
+ const records=readShowcaseUploadTasks(org,member);
+ const next=planApprovedLodgeSubmission(org,member,storeId,records);
+ if(!next)return false;
+ persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===next.id?next:t));
  window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return true;
 }
@@ -454,14 +460,20 @@ export function refreshAmazonFiveDemoPhotos(org:string,member:string):number{
 }
 
 /** One additional approved demo item, never alter the previously received Lodge item. */
-export function simulateApprovedKindleListing(org:string,member:string,storeId:string):boolean{
- if(typeof window==="undefined"||org!=="SM-ENT-000001"||member!=="admin"||storeId!=="SIM-ADMIN-01")return false;
- const records=readShowcaseUploadTasks(org,member);
- const target=records.find(t=>t.id.startsWith("SHUOMI-AMZ-AI-5:")&&t.id.endsWith(":B0CFPJYX7P")&&t.productIds.length===1&&t.storeId===storeId);
- if(!target||target.status!=="待审核"||!target.demoProduct||target.demoProduct.missingFields.length||target.missingCount||target.demoProduct.variantImageGroups?.length||target.platform!=="SHEIN"||target.region!=="美国站"||target.storeName!=="管理员演示店铺01")return false;
+export function planApprovedKindleListing(org:string,member:string,storeId:string,records:readonly ShowcaseUploadTask[]):ShowcaseUploadTask|undefined{
+ if(org!=="SM-ENT-000001"||member!=="admin"||storeId!=="SIM-ADMIN-01")return undefined;
+ const target=records.find(t=>t.organizationId===org&&t.memberId===member&&t.id.startsWith("SHUOMI-AMZ-AI-5:")&&t.id.endsWith(":B0CFPJYX7P")&&t.productIds.length===1&&t.storeId===storeId);
+ if(!target||target.status!=="待审核"||!target.demoProduct||target.demoProduct.missingFields.length||target.missingCount||target.demoProduct.variantImageGroups?.length||target.platform!=="SHEIN"||target.region!=="美国站"||target.storeName!=="管理员演示店铺01")return undefined;
  const now=new Date().toISOString();
  const next:ShowcaseUploadTask={...target,status:"模拟已提交",demoProduct:{...target.demoProduct,reviewedAt:now},demoSubmission:{reviewedAt:now,submittedAt:now,platform:"SHEIN",site:target.region,storeId,storeName:target.storeName,result:"模拟提交成功",externalReceiptId:null,listingStatus:"已上架",publishedAt:now,simulatedPlatformProductId:"SIM-SHEIN-ADMIN-01-B0CFPJYX7P",simulatedReceiptId:"SIM-RECEIPT-"+target.id}};
- persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===target.id?next:t));
+ return next;
+}
+export function simulateApprovedKindleListing(org:string,member:string,storeId:string):boolean{
+ if(typeof window==="undefined")return false;
+ const records=readShowcaseUploadTasks(org,member);
+ const next=planApprovedKindleListing(org,member,storeId,records);
+ if(!next)return false;
+ persistShowcaseUploadTaskRecords(org,member,records.map(t=>t.id===next.id?next:t));
  window.dispatchEvent(new CustomEvent(showcaseUploadTasksEvent,{detail:{organizationId:org,memberId:member}}));
  return true;
 }
