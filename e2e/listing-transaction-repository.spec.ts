@@ -8,6 +8,11 @@ const moduleCode=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKin
 const legacyCode=ts.transpileModule(readFileSync("src/components/workbench/listing/listing-legacy-upgrade.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 const sessionCode=ts.transpileModule(readFileSync("src/components/workbench/listing/listing-repository-session.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 type RepositorySession=typeof import("../src/components/workbench/listing/listing-repository-session");
+const cutoverCode=ts.transpileModule(readFileSync("src/components/workbench/listing/listing-cutover-controller.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const guardCode=ts.transpileModule(readFileSync("src/components/workbench/listing/listing-cutover-guard.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+type Cutover=typeof import("../src/components/workbench/listing/listing-cutover-controller");
+type Guard=typeof import("../src/components/workbench/listing/listing-cutover-guard");
+
 const photoCode=ts.transpileModule(readFileSync("src/components/workbench/listing/showcase-variant-bundle-import.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 type PhotoModule=typeof import("../src/components/workbench/listing/showcase-variant-bundle-import");
 const rolesSource=readFileSync("src/components/workbench/listing/showcase-upload-tasks.ts","utf8").match(/export const listingVariantPhotoRoles=\[[\s\S]*?\] as const;/)?.[0];
@@ -30,7 +35,9 @@ test.beforeEach(async({context})=>{
   const url=route.request().url();
   if(url.endsWith("/photo-import.js"))return route.fulfill({status:200,contentType:"text/javascript",body:photoCode});
   if(url.endsWith("/showcase-upload-tasks"))return route.fulfill({status:200,contentType:"text/javascript",body:forbiddenLegacy});
-  const isSession=url.endsWith("/repository-session.js");
+  if(url.endsWith("/listing-cutover-controller"))return route.fulfill({status:200,contentType:"text/javascript",body:cutoverCode});
+  if(url.endsWith("/listing-cutover-guard"))return route.fulfill({status:200,contentType:"text/javascript",body:guardCode});
+  const isSession=url.endsWith("/repository-session.js")||url.endsWith("/listing-repository-session");
   const isLegacy=url.endsWith("/listing-legacy-upgrade");
   const isModule=url.endsWith("/repository.js")||url.endsWith("/listing-transaction-repository");
   return route.fulfill({status:200,contentType:isModule||isSession||isLegacy?"text/javascript":"text/html",body:isLegacy?legacyCode:isSession?sessionCode:isModule?moduleCode:"<!doctype html><title>IndexedDB test harness</title>"});
@@ -435,4 +442,54 @@ test("hosted demo photos require all assets and an exact version, preserving rev
   }finally{window.fetch=originalFetch;db.close()}
  },{scope,initial});
  expect(result).toEqual({missing:0,afterMissingVersion:1,rejected:true,linked:17,version:3,rule:"concurrent change",manual:["/assets/reviewed.jpg"],demo:17});
+});
+
+test("explicit cutover fences upgraded tabs, preserves both sources and resumes without reimport",async({page,context})=>{
+ await page.goto(origin);
+ const initial=await page.evaluate(async({scope,a,b})=>{
+  const controllerUrl="/listing-cutover-controller",guardUrl="/listing-cutover-guard";
+  const controller=await import(controllerUrl) as Cutover,guard=await import(guardUrl) as Guard;
+  const key="shuomi:listing-upload-tasks-v1:"+scope.organizationId+":"+scope.memberId;
+  const sessionRaw=JSON.stringify([a]),durableRaw=JSON.stringify([b]);
+  sessionStorage.setItem(key,sessionRaw);localStorage.setItem(key,durableRaw);
+  let refused=false;
+  try{await controller.openCutoverListingSession(scope,{legacyTabsClosed:false})}catch{refused=true}
+  const unfenced=localStorage.getItem(guard.listingCutoverKey(scope))===null;
+  const session=await controller.openCutoverListingSession(scope,{legacyTabsClosed:true});
+  try{
+   const data=session.getSnapshot();
+   if(data.status!=="ready")throw Error("not ready");
+   let blocked=false;try{guard.assertLegacyListingAccess(scope)}catch{blocked=true}
+   guard.assertLegacyListingAccess({...scope,memberId:"another"});
+   await session.commit([{task:{...a,id:"new",productIds:["new"]},expectedVersion:null}]);
+   return {refused,unfenced,blocked,ids:data.data.records.map(row=>row.task.id),unchanged:sessionStorage.getItem(key)===sessionRaw&&localStorage.getItem(key)===durableRaw};
+  }finally{session.dispose()}
+ },{scope,a:task("A"),b:task("B")});
+ expect(initial).toEqual({refused:true,unfenced:true,blocked:true,ids:["A","B"],unchanged:true});
+ const second=await context.newPage();await second.goto(origin);
+ const resumed=await second.evaluate(async scope=>{
+  const url="/listing-cutover-controller",guardUrl="/listing-cutover-guard";
+  const controller=await import(url) as Cutover,guard=await import(guardUrl) as Guard;
+  let blocked=false;try{guard.assertLegacyListingAccess(scope)}catch{blocked=true}
+  const session=await controller.openCutoverListingSession(scope,{legacyTabsClosed:false});
+  try{const state=session.getSnapshot();return {blocked,ids:state.status==="ready"?state.data.records.map(row=>row.task.id):[]}}finally{session.dispose()}
+ },scope);
+ expect(resumed).toEqual({blocked:true,ids:["A","B","new"]});
+});
+test("failed cutover leaves malformed legacy evidence untouched and prevents silent replacement",async({page})=>{
+ await page.goto(origin);
+ const result=await page.evaluate(async scope=>{
+  const url="/listing-cutover-controller",guardUrl="/listing-cutover-guard";
+  const controller=await import(url) as Cutover,guard=await import(guardUrl) as Guard;
+  const key="shuomi:listing-upload-tasks-v1:"+scope.organizationId+":"+scope.memberId;
+  sessionStorage.setItem(key,"{broken");
+  let failed=false;try{await controller.openCutoverListingSession(scope,{legacyTabsClosed:true})}catch{failed=true}
+  const preserved=sessionStorage.getItem(key)==="{broken";
+  let blocked=false;try{guard.assertLegacyListingAccess(scope)}catch{blocked=true}
+  sessionStorage.setItem(key,"[]");
+  let retryRejected=false;try{await controller.openCutoverListingSession(scope,{legacyTabsClosed:true})}catch{retryRejected=true}
+  return {failed,preserved,blocked,retryRejected};
+ },scope);
+ expect(result).toEqual({failed:true,preserved:true,blocked:true,retryRejected:true});
+ expect(await read(page)).toEqual({migrated:false,records:[],conflicts:[]});
 });
