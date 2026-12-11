@@ -1,5 +1,6 @@
 "use client";
 import {assertLegacyListingAccess} from "./listing-cutover-guard";
+import {observeLegacyListing,hydrateEmptyLegacyListingCache,saveLegacyListing} from "./listing-legacy-storage";
 import {buildListingVariantGroups,upgradeLegacyListingTask} from "./listing-legacy-upgrade";
 export {buildListingVariantGroups} from "./listing-legacy-upgrade";
 import {apparelDemoEntries,apparelDemoBatchId,apparelDemoBatchName,apparelDemoTime} from "../showcase-apparel-sales-demo";
@@ -61,9 +62,7 @@ const key=(organizationId:string,memberId:string)=>"shuomi:listing-upload-tasks-
 /** Keep task metadata beyond tab closure. IndexedDB holds image bytes separately. */
 export function persistShowcaseUploadTaskRecords(org:string,member:string,tasks:ShowcaseUploadTask[]):void{
  assertLegacyListingAccess({organizationId:org,memberId:member});
- const k=key(org,member),serialized=JSON.stringify(tasks);
- sessionStorage.setItem(k,serialized);
- try{localStorage.setItem(k,serialized)}catch{/* Session remains usable if local quota is exhausted. */}
+ saveLegacyListing(key(org,member),tasks);
 }
 
 /** Generate only absent, explicitly simulated apparel records. Storage is owned by the caller. */
@@ -80,12 +79,14 @@ export function readShowcaseUploadTasks(organizationId:string,memberId:string):S
  assertLegacyListingAccess({organizationId,memberId});
  try{
   const k=key(organizationId,memberId);
-  const session=sessionStorage.getItem(k),durable=localStorage.getItem(k);
-  let raw:unknown=JSON.parse(session||durable||"[]");
-  const existing=Array.isArray(raw)?raw:[];
+  const observed=observeLegacyListing<ShowcaseUploadTask>(k);
+  const existing=observed.rows;
+  let raw:unknown=existing;
   const seed=planApparelDemoListingTasks(organizationId,memberId,existing);
-  if(seed.length){raw=[...seed,...existing];persistShowcaseUploadTaskRecords(organizationId,memberId,raw as ShowcaseUploadTask[]);}
-  if(!session&&durable)sessionStorage.setItem(k,durable);
+  if(seed.length&&observed.writable){
+   const next=[...seed,...existing];
+   try{persistShowcaseUploadTaskRecords(organizationId,memberId,next);raw=next}catch{/* Keep existing records visible; never claim unpersisted seed. */}
+  }else if(observed.session.available&&observed.session.raw===null&&observed.durable.rows&&observed.durable.raw!==null)hydrateEmptyLegacyListingCache(k,observed.durable.raw);
   return Array.isArray(raw)?raw.filter((value):value is ShowcaseUploadTask=>Boolean(value&&typeof value==="object"&&"id"in value&&"organizationId"in value&&value.organizationId===organizationId&&"memberId"in value&&value.memberId===memberId&&"productIds"in value&&Array.isArray(value.productIds)&&"status"in value)).map(upgradeLegacyListingTask):[];
  }catch{return [];}
 }
