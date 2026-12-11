@@ -22,11 +22,11 @@ function readMode(scope:ListingScope):Mode{
 }
 /** Static Pages shell entry. Keep legacy acceptance fixtures isolated.
  * A fenced scope can never fall back to legacy even after a reload. */
-export function ListingCutoverEntry(props:ListingScope&{children:ReactNode;authorized?:boolean}){
+export function ListingCutoverEntry(props:ListingScope&{children:ReactNode;authorized?:boolean;offerMigration?:boolean}){
  if(props.authorized===false)return <>{props.children}</>;
  return <ScopedEntry key={JSON.stringify([props.organizationId,props.memberId])} {...props}/>;
 }
-function ScopedEntry({organizationId,memberId,children}:ListingScope&{children:ReactNode}){
+function ScopedEntry({organizationId,memberId,children,offerMigration=false}:ListingScope&{children:ReactNode;offerMigration?:boolean}){
  const scope={organizationId,memberId};
  const [mode,setMode]=useState<Mode>(()=>readMode(scope));
  const [confirmed,setConfirmed]=useState(false);
@@ -39,7 +39,10 @@ function ScopedEntry({organizationId,memberId,children}:ListingScope&{children:R
   return()=>{window.removeEventListener("storage",refresh);window.removeEventListener("focus",refresh);window.removeEventListener("pageshow",refresh)};
  },[organizationId,memberId]);
  if(mode==="error")return <p role="alert">刊登迁移标记或浏览器存储无法核验，已停止进入旧账本。</p>;
- if(mode==="legacy")return <>{children}</>;
+ if(mode==="legacy")return <>
+  {offerMigration&&!wantsWorkbenchFixtures(organizationId,memberId)&&<aside aria-label="刊登账本迁移入口" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:"12px 16px",flexWrap:"wrap"}}><span>新版刊登账本支持跨标签页同步、历史冲突核对。</span><button type="button" onClick={()=>setMode("confirm")}>切换新版刊登账本</button></aside>}
+  {children}
+ </>;
  if(wantsWorkbenchFixtures(organizationId,memberId))return <p role="alert">旧版专项演示数据与新版账本验收须使用独立浏览器环境。</p>;
  if(mode==="confirm"&&!confirmed)return <section aria-label="刊登账本切换" style={{padding:24,maxWidth:800}}>
   <h2>切换刊登账本</h2>
