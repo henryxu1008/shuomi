@@ -460,7 +460,10 @@ test("business examples fill complete prompts and create project resource drafts
    await expect(line).toHaveCount(0);
   }
  }
- await expect(resourceSection).toContainText("执行准备已匹配");
+ await expect(resourceSection).toContainText("店铺依赖尚待核对");
+ await proposal.getByLabel("项目店铺依赖").selectOption("none");
+ await expect(resourceSection).toContainText("当前已选资源已匹配");
+ await expect(resourceSection.getByRole("button",{name:"选择店铺",exact:true})).toHaveCount(0);
  await proposal.getByRole("button",{name:"确认创建项目"}).click();
  const thread=page.getByLabel("聊天记录");
  await expect(thread).toContainText("已创建本地演示项目");
@@ -523,7 +526,10 @@ test("project proposal is clear and creation stays separate from starting",async
   await draft.getByRole("button",{name:"确认保存并引用",exact:true}).click();
   await expect(draft).toHaveCount(0);
  }
- await expect(proposal.getByLabel("关联资源")).toContainText("执行准备已匹配");
+ await expect(proposal.getByLabel("关联资源")).toContainText("店铺依赖尚待核对");
+ await proposal.getByLabel("项目店铺依赖").selectOption("none");
+ await expect(proposal.getByLabel("关联资源")).toContainText("当前已选资源已匹配");
+ await expect(proposal.getByRole("button",{name:"选择店铺",exact:true})).toHaveCount(0);
  await proposal.getByLabel("项目执行计划").getByRole("listitem").first().getByRole("button",{name:"修改",exact:true}).click();
  await proposal.getByRole("textbox",{name:"任务1名称",exact:true}).fill("核对美国杯子品牌资料");
  await proposal.getByLabel("项目执行计划").getByRole("listitem").first().getByRole("button",{name:"完成",exact:true}).click();
