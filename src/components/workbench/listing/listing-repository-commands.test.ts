@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {describe,expect,it,vi} from "vitest";
-import {prepareListingEdit,executeListingEdit} from "./listing-repository-commands";
+import {prepareListingEdit,executeListingEdit,prepareListingDemoBatch,executeListingDemoBatch,prepareListingDemoReceipt} from "./listing-repository-commands";
 import type {ListingRecord} from "./listing-transaction-repository";
 import type {ShowcaseUploadTask} from "./showcase-upload-tasks";
 
@@ -53,5 +53,53 @@ describe("approved workbench demo submission",()=>{
   for(const invalid of [{...approvedTask,status:"待审核" as const},{...approvedTask,status:"模拟已提交" as const},{...approvedTask,missingCount:2},{...approvedTask,textEdits:{categoryRulePending:true}},{...approvedTask,id:"ordinary"}]){
    expect(()=>prepareListingEdit(admin,{...record,key:[admin.organizationId,admin.memberId,invalid.id],task:invalid},[{kind:"submit-workbench-demo"}])).toThrow();
   }
+ });
+});
+
+describe("versioned preconfigured listing batches",()=>{
+ const args={
+  organizationId:"SM-ENT-000001",memberId:"admin",batchId:"SIM-AMAZON-US-5-20261124",batchName:"Amazon demo",
+  storeId:"SIM-ADMIN-01",storeName:"管理员演示店铺01",region:"美国站",storeType:"全托管",rule:"demo",agentName:"商品优化智能体",templateId:"template",
+  products:["B00TTD9BRC","B07WRKXQ8W","B00008GKD3","B0CFPJYX7P","B00NTCHCU2"].map(sku=>({id:"SIM-AMZ-US-"+sku,sku,name:sku}))
+ };
+ const admin={organizationId:args.organizationId,memberId:args.memberId};
+ const command={kind:"five" as const,args};
+ const empty={records:[],conflicts:[]};
+ it("creates exactly five records atomically without touching unrelated tasks",async()=>{
+  const unrelated={...task,...admin,id:"unrelated"};
+  const observed={records:[{key:[admin.organizationId,admin.memberId,unrelated.id] as ListingRecord["key"],version:9,task:unrelated}],conflicts:[]};
+  const prepared=prepareListingDemoBatch(admin,observed,command);
+  expect(prepared.changes).toHaveLength(5);
+  expect(prepared.changes.every(change=>change.expectedVersion===null)).toBe(true);
+  expect(prepared.changes.some(change=>change.task.id==="unrelated")).toBe(false);
+  expect(prepared.result).toMatchObject({created:5,missing:3,review:2});
+  const commit=vi.fn(async()=>[] as ListingRecord[]);
+  await executeListingDemoBatch({commit},admin,observed,command);
+  expect(commit).toHaveBeenCalledTimes(1);
+  expect(commit.mock.calls).toHaveLength(1);
+ });
+ it("rejects partial fixture installation and preserves existing complete batch",()=>{
+  const plan=prepareListingDemoBatch(admin,empty,command);
+  const records=plan.changes.map(({task})=>({key:[admin.organizationId,admin.memberId,task.id] as ListingRecord["key"],task,version:1}));
+  expect(()=>prepareListingDemoBatch(admin,{records:records.slice(0,1),conflicts:[]},command)).toThrow();
+  const again=prepareListingDemoBatch(admin,{records,conflicts:[]},command);
+  expect(again.result).toMatchObject({created:0,alreadyInstalled:true});
+  expect(again.changes.every(change=>change.expectedVersion===1)).toBe(true);
+ });
+ it("binds an approved fixture receipt to its exact task and version",()=>{
+  const plan=prepareListingDemoBatch(admin,empty,command);
+  const records=plan.changes.map(({task})=>({key:[admin.organizationId,admin.memberId,task.id] as ListingRecord["key"],task,version:4}));
+  const receipt=prepareListingDemoReceipt(admin,{records,conflicts:[]},{kind:"lodge",storeId:args.storeId});
+  expect(receipt).toMatchObject({expectedVersion:4,task:{status:"模拟已提交",demoSubmission:{externalReceiptId:null}}});
+  expect(receipt?.task.id.endsWith(":B00008GKD3")).toBe(true);
+  expect(records.every(record=>record.task.status!=="模拟已提交")).toBe(true);
+  expect(prepareListingDemoReceipt(admin,{records,conflicts:[]},{kind:"lodge",storeId:"other"})).toBeUndefined();
+ });
+ it("blocks duplicate multi-variant inputs and unresolved historical conflicts",()=>{
+  const sku="AMZ-US-CROCS-10001";
+  const product={id:"product",sku,name:"Product",images:["/assets/photo.png"],variantDetails:[{sku:"a",label:"A",color:"A",size:"S",image:"/assets/a.png"},{sku:"b",label:"B",color:"B",size:"M",image:"/assets/b.png"}]};
+  expect(()=>prepareListingDemoBatch(admin,empty,{kind:"multi",args:{...args,products:[product,product]}})).toThrow();
+  const conflictTask=prepareListingDemoBatch(admin,empty,command).changes[0].task;
+  expect(()=>prepareListingDemoBatch(admin,{records:[],conflicts:[{key:[admin.organizationId,admin.memberId,conflictTask.id],candidates:[conflictTask]}]},command)).toThrow("历史刊登冲突");
  });
 });
