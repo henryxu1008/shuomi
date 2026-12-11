@@ -3,6 +3,7 @@ import {apparelDemoEntries,apparelDemoBatchId,apparelDemoBatchName,apparelDemoTi
 import {listingDemoArtSet,type ListingArtKind} from "./showcase-listing-ai-images";
 import {categoryFieldImpact,fieldSchemaMatches,validatePlatformFields,type PlatformFieldSchema,type ScopedFieldValues} from "./showcase-platform-field-schema";
 import {variantStructureImpact,variantStructureValidation,type VariantStructureDraft} from "./showcase-variant-structure";
+import {parseLedgerSnapshot,selectLedgerSnapshot} from "./listing-ledger-snapshot";
 
 /** Local showcase task ledger. This is not platform submission, AI execution or an order. */
 export const listingVariantPhotoRoles=[
@@ -65,11 +66,31 @@ export type ShowcaseUploadTask={
 };
 export const showcaseUploadTasksEvent="shuomi:listing-upload-tasks-updated";
 const key=(organizationId:string,memberId:string)=>"shuomi:listing-upload-tasks-v1:"+organizationId+":"+memberId;
-/** Keep task metadata beyond tab closure. IndexedDB holds image bytes separately. */
+const syncedKey=(k:string)=>k+":last-synced";
+// Track the exact durable value seen by the last read in this document. This
+// detects stale writes but is not an atomic transaction across documents.
+const durableObservations=new Map<string,string|null>();
+function rememberSynced(k:string,raw:string){
+ try{sessionStorage.setItem(syncedKey(k),raw)}catch{/* Missing marker causes conservative conflict detection. */}
+}
+function refreshSession(k:string,raw:string){
+ try{sessionStorage.setItem(k,raw);rememberSynced(k,raw)}catch{/* Durable copy remains readable. */}
+}
+/** Durable metadata is authoritative for successful new saves; never silently
+ * overwrite divergent legacy session data or report a quota failure as saved. */
 export function persistShowcaseUploadTaskRecords(org:string,member:string,tasks:ShowcaseUploadTask[]):void{
  const k=key(org,member),serialized=JSON.stringify(tasks);
- sessionStorage.setItem(k,serialized);
- try{localStorage.setItem(k,serialized)}catch{/* Session remains usable if local quota is exhausted. */}
+ let durable:string|null;
+ try{durable=localStorage.getItem(k)}catch{throw Error("刊登账本持久存储不可用，原记录未修改。");}
+ const session=sessionStorage.getItem(k),marker=sessionStorage.getItem(syncedKey(k));
+ const selection=selectLedgerSnapshot(parseLedgerSnapshot<ShowcaseUploadTask>(session),parseLedgerSnapshot<ShowcaseUploadTask>(durable),marker);
+ if(selection.conflict)throw Error("刊登账本存在不同的本地版本，已保留两份记录，不能直接覆盖。");
+ if(durableObservations.has(k)?durableObservations.get(k)!==durable:durable!==null||session!==null)
+  throw Error("刊登账本已在其他页面更新，请重新读取后再操作。");
+ // Preserve the prior session snapshot if durable persistence fails.
+ try{localStorage.setItem(k,serialized)}catch{throw Error("刊登账本持久保存失败，原记录未修改。");}
+ durableObservations.set(k,serialized);
+ refreshSession(k,serialized);
 }
 
 export function readShowcaseUploadTasks(organizationId:string,memberId:string):ShowcaseUploadTask[]{
@@ -77,26 +98,23 @@ export function readShowcaseUploadTasks(organizationId:string,memberId:string):S
  try{
   const k=key(organizationId,memberId);
   const session=sessionStorage.getItem(k);
-  // A denied or exhausted durable store must not hide usable session records.
-  let durable:string|null=null;
-  try{durable=localStorage.getItem(k)}catch{/* Session-only browser. */}
-  const parse=(value:string|null):unknown[]|null=>{
-   if(value===null)return null;
-   try{const decoded:unknown=JSON.parse(value);return Array.isArray(decoded)?decoded:null}catch{return null}
-  };
-  const sessionRecords=parse(session),durableRecords=parse(durable);
-  // A corrupt session snapshot can be recovered from the last valid durable copy.
-  let raw:unknown=sessionRecords??durableRecords??[];
-  const existing=Array.isArray(raw)?raw:[];
+  let durable:string|null=null,available=true;
+  try{durable=localStorage.getItem(k);durableObservations.set(k,durable)}catch{available=false;durableObservations.delete(k)}
+  const sessionRecords=parseLedgerSnapshot<ShowcaseUploadTask>(session),durableRecords=parseLedgerSnapshot<ShowcaseUploadTask>(durable);
+  const selection=selectLedgerSnapshot(sessionRecords,durableRecords,sessionStorage.getItem(syncedKey(k)));
+  let raw:unknown=selection.rows;
+  const existing=selection.rows;
+  // Refresh only a clean stale tab; legacy session-only edits remain intact.
+  if(selection.refreshSession&&durable!==null)refreshSession(k,durable);
+  else if(session===durable&&durableRecords.rows&&durable!==null)rememberSynced(k,durable);
   const seed:ShowcaseUploadTask[]=apparelDemoEntries(organizationId,memberId).filter(e=>!existing.some(t=>t?.id===e.taskId)).map(e=>({
    id:e.taskId,organizationId,memberId,source:"采集批次",batchId:apparelDemoBatchId,batchName:apparelDemoBatchName,sourceVersionId:"original",sourceVersionLabel:"原始版本",productIds:["SIM-COLLECT-"+e.product.id],productCount:1,missingCount:0,
    storeId:e.store.id,storeName:e.store.name,platform:"SHEIN",region:e.store.region,storeType:e.store.type,rule:"演示固定售价 "+e.plan.price,agentId:null,agentName:null,templateId:null,mode:"直接上传到平台",status:"模拟已提交",createdAt:apparelDemoTime,demo:true,
    demoSubmission:{reviewedAt:apparelDemoTime,submittedAt:apparelDemoTime,platform:"SHEIN",site:e.store.region,storeId:e.store.id,storeName:e.store.name,result:"模拟提交成功",externalReceiptId:null,listingStatus:"已上架",publishedAt:apparelDemoTime,simulatedPlatformProductId:e.platformProductId,simulatedReceiptId:e.receiptId}
   }));
-  if(seed.length){raw=[...seed,...existing];persistShowcaseUploadTaskRecords(organizationId,memberId,raw as ShowcaseUploadTask[]);}
-  else if(sessionRecords===null&&durableRecords!==null){
-   // Do not overwrite a newly seeded ledger with its pre-seed durable snapshot.
-   try{sessionStorage.setItem(k,JSON.stringify(durableRecords))}catch{/* Read remains available. */}
+  if(seed.length&&available&&!selection.conflict){
+   const seeded=[...seed,...existing];
+   try{persistShowcaseUploadTaskRecords(organizationId,memberId,seeded);raw=seeded}catch{/* Keep existing records readable; no unpersisted fixtures. */}
   }
   return Array.isArray(raw)?raw.filter((value):value is ShowcaseUploadTask=>Boolean(value&&typeof value==="object"&&"id"in value&&"organizationId"in value&&value.organizationId===organizationId&&"memberId"in value&&value.memberId===memberId&&"productIds"in value&&Array.isArray(value.productIds)&&"status"in value)).map(task=>{
    const data=task.demoProduct;
