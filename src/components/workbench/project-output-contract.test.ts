@@ -32,10 +32,10 @@ describe("project completion reads exact prior outputs",()=>{
   expect(projectSequentialProgress([title,{...images,localArtifact:{...images.localArtifact!,items:[{...source,sourceVersion:"V8",input:inherited,imagePlan:{references:["hero.png"],skus:[source.sku],skuImages:[{sku:source.sku,url:"hero.png"}]}}]}}]).completed).toBe(1);
   expect(projectSequentialProgress([{...title,localArtifact:{...title.localArtifact!,items:[{...source,titleDraft:{original:"旧标题",suggested:"B red container"}}]}},images]).completed).toBe(0);
  });
- it("allows descriptive ordinary and historical goals without claiming proof of outcomes",()=>{
+ it("keeps descriptive ordinary and historical goals unverified until evidence exists",()=>{
   const project={...base,started:true,expectedOutcomes:["经营分析","阶段总结"]};
   const completed=[task("ordinary-1",1),task("ordinary-2",2)];
-  expect(summarizeProjectWorkflow(project,completed)).toMatchObject({status:"已完成",progress:100,missingOutcomes:[],unverifiedExpectedOutcomes:project.expectedOutcomes});
+  expect(summarizeProjectWorkflow(project,completed)).toMatchObject({status:"待确认",progress:99,executionEnded:true,readyForAcceptance:false,acceptanceValid:false,missingOutcomes:[],unverifiedExpectedOutcomes:project.expectedOutcomes});
   expect(summarizeProjectWorkflow(project,[completed[0],{...completed[1],state:"pending"}])).toMatchObject({status:"待确认",acceptanceValid:false});
   expect(summarizeProjectWorkflow({...project,stages:[{...base.stages![0],output:"product-facts",expectedOutcome:"经营分析"}]},completed)).toMatchObject({status:"待确认",missingOutcomes:project.expectedOutcomes,unverifiedExpectedOutcomes:[],acceptanceValid:false});
  });
