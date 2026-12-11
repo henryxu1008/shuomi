@@ -74,6 +74,30 @@ const durableObservations=new Map<string,string|null>();
 // session edit. Remember exactly the cache value we attempted to replace.
 // Any subsequent independent edit invalidates that recovery evidence.
 const pendingCacheRefresh=new Map<string,{session:string|null;marker:string|null}>();
+// Persist an exact write-ahead receipt under a tab-local identity. The receipt
+// is usable only when the durable ledger equals the intended committed bytes.
+// A failed commit must never authorize replacing an independently edited cache.
+type CacheRecoveryReceipt={session:string|null;marker:string|null;target:string};
+function recoveryKey(k:string,create=false){
+ const tabKey=k+":cache-tab";
+ let tab=sessionStorage.getItem(tabKey);
+ if(!tab&&create){tab=crypto.randomUUID();sessionStorage.setItem(tabKey,tab);}
+ return tab?k+":cache-recovery:"+tab:null;
+}
+function readRecovery(k:string):CacheRecoveryReceipt|null{
+ try{
+  const key=recoveryKey(k);
+  if(!key)return null;
+  const raw=localStorage.getItem(key);
+  if(!raw)return null;
+  const value=JSON.parse(raw) as CacheRecoveryReceipt;
+  if((value.session===null||typeof value.session==="string")&&(value.marker===null||typeof value.marker==="string")&&typeof value.target==="string")return value;
+ }catch{/* Unavailable durable storage is not proof of an independent edit. */}
+ return null;
+}
+function clearRecovery(k:string){
+ try{const key=recoveryKey(k);if(key)localStorage.removeItem(key)}catch{/* A stale receipt must still match exact cache and target bytes. */}
+}
 function refreshSession(k:string,raw:string){
  try{
   const session=sessionStorage.getItem(k),marker=sessionStorage.getItem(syncedKey(k));
@@ -83,12 +107,17 @@ function refreshSession(k:string,raw:string){
   pendingCacheRefresh.set(k,{session:raw,marker});
   sessionStorage.setItem(syncedKey(k),raw);
   pendingCacheRefresh.delete(k);
+  clearRecovery(k);
  }catch{/* The exact unchanged cache is recoverable on the next read. */}
 }
 function selectCurrentLedger(k:string,session:string|null,durable:string|null,marker:string|null){
  const pending=pendingCacheRefresh.get(k);
  const sessionSnapshot=parseLedgerSnapshot<ShowcaseUploadTask>(session);
  const durableSnapshot=parseLedgerSnapshot<ShowcaseUploadTask>(durable);
+ const receipt=readRecovery(k);
+ if(receipt&&durableSnapshot.rows&&durable===receipt.target&&marker===receipt.marker&&(session===receipt.session||session===receipt.target))
+  return {rows:durableSnapshot.rows,conflict:false,refreshSession:true};
+ if(receipt&&((session!==receipt.session&&session!==receipt.target)||marker!==receipt.marker))clearRecovery(k);
  if(pending){
   if(pending.session!==session||pending.marker!==marker)pendingCacheRefresh.delete(k);
   else if(durableSnapshot.rows&&durable!==null)
@@ -110,7 +139,17 @@ export function persistShowcaseUploadTaskRecords(org:string,member:string,tasks:
  if(durableObservations.has(k)?durableObservations.get(k)!==durable:durable!==null||session!==null)
   throw Error("刊登账本已在其他页面更新，请重新读取后再操作。");
  // Preserve the prior session snapshot if durable persistence fails.
- try{localStorage.setItem(k,serialized)}catch{throw Error("刊登账本持久保存失败，原记录未修改。");}
+ let receiptKey:string|null=null;
+ try{
+  receiptKey=recoveryKey(k,true);
+  if(!receiptKey)throw Error("无法确认当前会话");
+  localStorage.setItem(receiptKey,JSON.stringify({session,marker,target:serialized} satisfies CacheRecoveryReceipt));
+  localStorage.setItem(k,serialized);
+ }catch{
+  // No successful ledger commit: the prepared receipt cannot authorize recovery.
+  if(receiptKey)try{localStorage.removeItem(receiptKey)}catch{/* Exact target validation remains required. */}
+  throw Error("刊登账本持久保存失败，原记录未修改。");
+ }
  durableObservations.set(k,serialized);
  refreshSession(k,serialized);
 }
