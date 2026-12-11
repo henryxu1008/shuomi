@@ -121,6 +121,14 @@ describe("AI project plan confirmation",()=>{
   expect(store.tasks[1]).toMatchObject({previousOutputTaskId:"project-step:p1:1",projectOutput:"title-drafts"});
   expect(store.tasks[2]).toMatchObject({previousOutputTaskId:"project-step:p1:2"});
  });
+ it("does not restart a completed historical project without a started flag",()=>{
+  store.projects[0].status="已完成";
+  delete store.projects[0].started;
+  const original=structuredClone(store.projects[0]);
+  expect(confirmPlannedProject("org","admin","p1").ok).toBe(false);
+  expect(store.tasks).toEqual([]);
+  expect(store.projects[0]).toEqual(original);
+ });
  it("requires an AI plan with explicit steps and refuses archived projects",()=>{
   store.projects[0].stages=[];
   expect(confirmPlannedProject("org","admin","p1").ok).toBe(false);
