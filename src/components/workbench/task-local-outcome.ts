@@ -164,7 +164,7 @@ export function canApplyLocalArtifactToStep(task: LocalTask & {sourceKind?:strin
   if (!steps.length) return true;
   const active = steps.find(step => step.state !== "completed");
   if (!active || active.sourceRequired || active.sourceKind || active.sourceId || active.sourceStoreId) return false;
-  if (steps.length === 1) return true;
+  // An explicit single step may be user-edited; only the full supported plan is executable.
   const plan = task.demoScenario === "amazon-title" || task.demoScenario === "amazon-gallery" ? localPlans[task.demoScenario] : undefined;
   if (!plan || steps.some(step => step.sourceRequired || step.sourceKind || step.sourceId || step.sourceStoreId)) return false;
   return [plan.current,plan.legacy].some(titles => titles.length === steps.length && titles.every((title,index) => steps[index].title === title));
