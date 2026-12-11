@@ -2,7 +2,7 @@
 import type {ReactNode} from "react";
 import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from "react";
 import {useListingRepositoryBoundary,type ListingPageRepository} from "./listing-repository-boundary";
-import {executeListingEdit,prepareListingDemoPhotoRefresh,executeListingDemoInitialization,type ListingEditCommand} from "./listing-repository-commands";
+import {prepareListingDemoPhotoRefresh,executeListingDemoInitialization} from "./listing-repository-commands";
 import type {ListingRecord} from "./listing-transaction-repository";
 import type {ListingSessionState} from "./listing-repository-session";
 import {readOwnProductBatches,listOwnReadyProducts,ownProductUpdated} from "../showcase-own-product-data";
@@ -19,6 +19,7 @@ import {readAdaptationRules,type AdaptationRule} from "./showcase-adaptation-rul
 import {ShowcaseBatchVersionPicker,type PickBatch,type PickSource} from "./showcase-batch-version-picker";
 import styles from "./showcase-listing-stages.module.css";
 import {importAmazonVariantBundle,importSingleColorAIReconstruction,importThreeColorAIReconstruction,recoverLocalListingPhotos,linkHostedCrocsDemoPhotos,readVariantBundlePhoto,saveListingLocalPhoto,isVariantBundleUrl,type ListingPhotoEdit} from "./showcase-variant-bundle-import";
+import {useListingEditorTransaction} from "./use-listing-editor-transaction";
 import {ListingTargetDialog} from "./listing-target-dialog";
 import {ShowcaseListingStageHeader} from "./showcase-listing-stage-header";
 import {parseListingPhoto,listingPhotoAtlasUrl} from "./showcase-listing-ai-images";
@@ -59,30 +60,9 @@ function RepositoryListingStage({session,...props}:StageProps&{session:ListingPa
 }
 function ListingStageContent({stage,organizationId,memberId,tabNavigation,repository}:StageProps&{repository?:{session:ListingPageRepository;state:ReadyListingState}}){
  const scope={organizationId,memberId};
- const capturedEdit=useRef<ListingRecord|undefined>(undefined);
- const [ownEdit,setOwnEdit]=useState<ListingRecord|undefined>(undefined);
+ const {capturedEdit,ownEdit,setOwnEdit,commandBusy,writing,runCommand,captureEdit,edit}=useListingEditorTransaction(scope,repository);
  const pendingPhotoSelection=useRef<{record:ListingRecord;kind:"single"|"three";color?:string}|undefined>(undefined);
  const pendingBundleSelection=useRef<readonly ListingRecord[]|undefined>(undefined);
- const commandBusy=useRef(false);
- const [writing,setWriting]=useState(false);
- const runCommand=async<T,>(work:()=>Promise<T>):Promise<T>=>{
-  if(commandBusy.current||repository?.state.writing)throw Error("已有刊登操作正在保存");
-  commandBusy.current=true;setWriting(true);
-  try{return await work()}finally{commandBusy.current=false;setWriting(false)}
- };
- const captureEdit=(id:string|undefined)=>{
-  const row=repository?.state.data.records.find(row=>row.task.id===id);
-  capturedEdit.current=row?structuredClone(row):undefined;
-  setOwnEdit(capturedEdit.current);
- };
- const edit=async(commands:readonly ListingEditCommand[],observed=capturedEdit.current)=>{
-  if(!repository||!observed)throw Error("缺少原编辑版本，请重新打开商品");
-  return runCommand(async()=>{
-   const result=await executeListingEdit(repository.session,scope,observed,commands);
-   if(capturedEdit.current===observed){capturedEdit.current=result;setOwnEdit(result);}
-   return result.task;
-  });
- };
  const router=useRouter();
  const [source,setSource]=useState<PickSource>("采集批次"),[batch,setBatch]=useState(""),[selectedVersionId,setSelectedVersionId]=useState("original"),[batchDialog,setBatchDialog]=useState(false),[store,setStore]=useState(""),[agent,setAgent]=useState(false),[agentId,setAgentId]=useState(""),[templateId,setTemplateId]=useState(""),[rules,setRules]=useState(true),[mode,setMode]=useState<"平台草稿"|"直接上传到平台"|"定时上传">("平台草稿");
  const [scheduledDate,setScheduledDate]=useState(""),[scheduledTime,setScheduledTime]=useState("");
