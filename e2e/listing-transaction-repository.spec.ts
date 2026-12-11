@@ -8,6 +8,15 @@ const moduleCode=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKin
 const legacyCode=ts.transpileModule(readFileSync("src/components/workbench/listing/listing-legacy-upgrade.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 const sessionCode=ts.transpileModule(readFileSync("src/components/workbench/listing/listing-repository-session.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 type RepositorySession=typeof import("../src/components/workbench/listing/listing-repository-session");
+const photoCode=ts.transpileModule(readFileSync("src/components/workbench/listing/showcase-variant-bundle-import.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+type PhotoModule=typeof import("../src/components/workbench/listing/showcase-variant-bundle-import");
+const rolesSource=readFileSync("src/components/workbench/listing/showcase-upload-tasks.ts","utf8").match(/export const listingVariantPhotoRoles=\[[\s\S]*?\] as const;/)?.[0];
+if(!rolesSource)throw Error("Missing real photo roles");
+const forbiddenLegacy=ts.transpileModule(rolesSource+`
+export const readShowcaseUploadTasks=()=>{throw Error("legacy read forbidden")};
+export const persistShowcaseUploadTaskRecords=()=>{throw Error("legacy write forbidden")};
+export const showcaseUploadTasksEvent="legacy";
+`,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 const origin="https://listing-repository.test";
 const scope={organizationId:"org-a",memberId:"member-a"};
 const task=(id:string,overrides:Partial<ShowcaseUploadTask>={}):ShowcaseUploadTask=>({
@@ -19,6 +28,8 @@ type Repository=typeof import("../src/components/workbench/listing/listing-trans
 test.beforeEach(async({context})=>{
  await context.route(origin+"/**",route=>{
   const url=route.request().url();
+  if(url.endsWith("/photo-import.js"))return route.fulfill({status:200,contentType:"text/javascript",body:photoCode});
+  if(url.endsWith("/showcase-upload-tasks"))return route.fulfill({status:200,contentType:"text/javascript",body:forbiddenLegacy});
   const isSession=url.endsWith("/repository-session.js");
   const isLegacy=url.endsWith("/listing-legacy-upgrade");
   const isModule=url.endsWith("/repository.js")||url.endsWith("/listing-transaction-repository");
@@ -290,4 +301,56 @@ test("legacy multi-variant import and conflict resolution rebuild color groups w
  expect(result.updated.legacySource).toEqual(original);
  expect(result.resolved.task.demoProduct?.variantImageGroups).toHaveLength(1);
  expect(result.conflict.candidates[0].demoProduct?.optimizedImages).toEqual(["/assets/old.png"]);
+});
+
+test("single color ZIP import uses the captured version and keeps prior linked image bytes after conflict",async({page})=>{
+ await page.goto(origin);
+ const initial=task("image-task",{
+  demoProduct:{sourceName:"Original",sourceDescription:"Original",sourceImages:["/assets/original.jpg"],optimizedName:"Draft",optimizedDescription:"Draft",optimizedImages:[],missingFields:[],agentRun:"模拟已优化",
+   variantImageGroups:[{id:"black",color:"Black",skuIds:["sku"],originalImages:["/assets/original.jpg"],optimizedImages:[],version:1}]}
+ });
+ const result=await page.evaluate(async({scope,initial})=>{
+  const url="/repository.js",photoUrl="/photo-import.js";const repo=await import(url) as Repository;const photos=await import(photoUrl) as PhotoModule;
+  const db=await repo.openListingRepository();
+  const names=["01_product_hero.jpg","02_purchase_reasons.jpg","03_core_solution.jpg","04_product_structure.jpg","05_detail_evidence.jpg","06_usage_scenario.jpg"];
+  // Synthetic byte fixtures exercise the importer's declared JPEG marker/hash checks.
+  // They are not image-generation evidence or a photo rendering test.
+  async function makeZip(seed:number){
+   const files:{name:string;data:Uint8Array}[]=[];
+   const images=[];
+   for(let i=0;i<6;i++){
+    const name="crocs/black/"+names[i],data=new Uint8Array(1024);
+    data[0]=255;data[1]=216;data[2]=seed;data[3]=i;
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data))).map(v=>v.toString(16).padStart(2,"0")).join("");
+    images.push({path:name,method:"ai-generated",sha256:digest});files.push({name,data});
+   }
+   files.push({name:"manifest.json",data:new TextEncoder().encode(JSON.stringify({count:6,source:"ai-generated",colorId:"black",images}))});
+   const local:Uint8Array[]=[],central:Uint8Array[]=[];let offset=0,centralSize=0;
+   for(const file of files){
+    const name=new TextEncoder().encode(file.name),head=new Uint8Array(30+name.length),h=new DataView(head.buffer);
+    h.setUint32(0,0x04034b50,true);h.setUint32(18,file.data.length,true);h.setUint32(22,file.data.length,true);h.setUint16(26,name.length,true);head.set(name,30);
+    const dir=new Uint8Array(46+name.length),d=new DataView(dir.buffer);
+    d.setUint32(0,0x02014b50,true);d.setUint32(20,file.data.length,true);d.setUint32(24,file.data.length,true);d.setUint16(28,name.length,true);d.setUint32(42,offset,true);dir.set(name,46);
+    local.push(head,file.data);central.push(dir);offset+=head.length+file.data.length;centralSize+=dir.length;
+   }
+   const end=new Uint8Array(22),e=new DataView(end.buffer);
+   e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);
+   return new File([...local,...central,end] as BlobPart[],"synthetic.zip",{type:"application/zip"});
+  }
+  try{
+   await repo.importLegacyListingRecords(db,scope,[[initial]]);
+   const observed=(await repo.readListingRecords(db,scope)).records[0];
+   const commit=(changes:Parameters<Repository["commitListingChanges"]>[2])=>repo.commitListingChanges(db,scope,changes);
+   const count=await photos.importSingleColorAIReconstruction(scope.organizationId,scope.memberId,initial.id,"black",await makeZip(1),{observed,commit});
+   const saved=(await repo.readListingRecords(db,scope)).records[0];
+   const ref=saved.task.demoProduct!.variantImageGroups![0].optimizedImages[0].url;
+   const before=await photos.readVariantBundlePhoto(ref);
+   let rejected=false;
+   try{await photos.importSingleColorAIReconstruction(scope.organizationId,scope.memberId,initial.id,"black",await makeZip(2),{observed,commit})}
+   catch(error){rejected=String(error).includes("版本冲突")}
+   const after=await photos.readVariantBundlePhoto(ref),final=(await repo.readListingRecords(db,scope)).records[0];
+   return {count,rejected,savedVersion:saved.version,finalVersion:final.version,referencePreserved:final.task.demoProduct!.variantImageGroups![0].optimizedImages[0].url===ref,contentAddressed:/generated-[a-f0-9]{64}$/.test(ref),before:before?new Uint8Array(await before.arrayBuffer())[2]:null,after:after?new Uint8Array(await after.arrayBuffer())[2]:null};
+  }finally{db.close()}
+ },{scope,initial});
+ expect(result).toEqual({count:6,rejected:true,savedVersion:2,finalVersion:2,referencePreserved:true,contentAddressed:true,before:1,after:1});
 });
