@@ -18,7 +18,7 @@ import {initialVariantStructure,variantStructureImpact,variantStructureValidatio
 import {readAdaptationRules,type AdaptationRule} from "./showcase-adaptation-rules";
 import {ShowcaseBatchVersionPicker,type PickBatch,type PickSource} from "./showcase-batch-version-picker";
 import styles from "./showcase-listing-stages.module.css";
-import {importAmazonVariantBundle,importSingleColorAIReconstruction,importThreeColorAIReconstruction,recoverLocalListingPhotos,linkHostedCrocsDemoPhotos,readVariantBundlePhoto,saveListingLocalPhoto,isVariantBundleUrl} from "./showcase-variant-bundle-import";
+import {importAmazonVariantBundle,importSingleColorAIReconstruction,importThreeColorAIReconstruction,recoverLocalListingPhotos,linkHostedCrocsDemoPhotos,readVariantBundlePhoto,saveListingLocalPhoto,isVariantBundleUrl,type ListingPhotoEdit} from "./showcase-variant-bundle-import";
 import {ShowcaseListingStageHeader} from "./showcase-listing-stage-header";
 import {parseListingPhoto,listingPhotoAtlasUrl} from "./showcase-listing-ai-images";
 
@@ -60,6 +60,7 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
  const scope={organizationId,memberId};
  const capturedEdit=useRef<ListingRecord|undefined>(undefined);
  const [ownEdit,setOwnEdit]=useState<ListingRecord|undefined>(undefined);
+ const pendingPhotoSelection=useRef<{record:ListingRecord;kind:"single"|"three";color?:string}|undefined>(undefined);
  const commandBusy=useRef(false);
  const [writing,setWriting]=useState(false);
  const runCommand=async<T,>(work:()=>Promise<T>):Promise<T>=>{
@@ -324,12 +325,28 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
   finally{setBundleImporting(false);}
  };
 
+ const capturePhotoSelection=(kind:"single"|"three")=>{
+  pendingPhotoSelection.current=undefined;
+  if(repository&&capturedEdit.current)pendingPhotoSelection.current={record:capturedEdit.current,kind,color:kind==="single"?selectedVariantGroup?.id:undefined};
+ };
+ const photoEdit=(kind:"single"|"three"):ListingPhotoEdit|undefined=>{
+  if(!repository)return undefined;
+  const captured=pendingPhotoSelection.current;
+  pendingPhotoSelection.current=undefined;
+  if(!captured||captured.kind!==kind||captured.record!==capturedEdit.current||
+     (kind==="single"&&captured.color!==selectedVariantGroup?.id))throw Error("图片选择期间编辑目标发生变化，请重新选择文件");
+  return {observed:captured.record,commit:async changes=>{
+   const records=await repository.session.commit(changes);
+   if(capturedEdit.current===captured.record&&records[0]){capturedEdit.current=records[0];setOwnEdit(records[0]);}
+   return records;
+  }};
+ };
  const uploadAllAIImages=async(file:File|undefined)=>{
   if(!file||!selectedTask)return;
-  if(repository){setNotice("图片包事务导入尚未接入，未修改账本。");return;}
   setAiSixImporting(true);
   try{
-   const result=await importThreeColorAIReconstruction(organizationId,memberId,selectedTask.id,file);
+   const context=photoEdit("three");
+   const result=context?await runCommand(()=>importThreeColorAIReconstruction(organizationId,memberId,selectedTask.id,file,context)):await importThreeColorAIReconstruction(organizationId,memberId,selectedTask.id,file);
    setPictureTab("main");setPhotoMode("optimized");setPhotoIndex(0);
    setNotice("已关联 "+result.colors+" 种颜色、共 "+result.count+" 张独立生成的 AI 图片至当前刊登任务。切换 Black、White、Navy 可以查看对应图片；所有图片仍须人工核对后才能审核。");
   }catch(e){setNotice(e instanceof Error?e.message:"关联已生成图片失败");}
@@ -337,10 +354,10 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
  };
  const uploadSixAIImages=async(file:File|undefined)=>{
   if(!file||!selectedTask||!selectedVariantGroup)return;
-  if(repository){setNotice("图片包事务导入尚未接入，未修改账本。");return;}
   setAiSixImporting(true);
   try{
-   const imported=await importSingleColorAIReconstruction(organizationId,memberId,selectedTask.id,selectedVariantGroup.id,file);
+   const context=photoEdit("single");
+   const imported=context?await runCommand(()=>importSingleColorAIReconstruction(organizationId,memberId,selectedTask.id,selectedVariantGroup.id,file,context)):await importSingleColorAIReconstruction(organizationId,memberId,selectedTask.id,selectedVariantGroup.id,file);
    setPhotoMode("optimized");setPictureTab("main");setPhotoIndex(0);
    setNotice("已为 "+selectedVariantGroup.color+" 关联 "+imported+" 张新生成的 AI 重构图片；同色尺码共享，保存原始图，进入人工审核后再上架。");
   }catch(e){setNotice(e instanceof Error?e.message:"导入 AI 重构图片包失败");}
@@ -705,10 +722,10 @@ function ListingStageContent({stage,organizationId,memberId,tabNavigation,reposi
       <span>此次模拟已优化文字，图片须单独导入到本任务</span>
       <button type="button" disabled={!selectedTask||recoveringPhotos} onClick={()=>void restoreHistoricalPhotos()}>{recoveringPhotos?"正在查找…":"恢复已生成的 AI 重构图片"}</button>
       {selectedTask?.id.startsWith("SHUOMI-AMZ-AI-MULTI:")&&["black","white","navy"].includes(selectedVariantGroup?.id??"")?<>
-       <input ref={aiAllColorImportRef} className={styles.galleryFileInput} type="file" accept=".zip,application/zip" aria-label="导入Black White Navy三色共18张AI成品" onChange={e=>{const file=e.currentTarget.files?.[0];void uploadAllAIImages(file);e.currentTarget.value=""}}/>
-       <button type="button" disabled={!selectedTask||aiSixImporting} onClick={()=>aiAllColorImportRef.current?.click()}>{aiSixImporting?"正在关联…":"导入三色18张AI成品"}</button>
+       <input ref={aiAllColorImportRef} className={styles.galleryFileInput} type="file" accept=".zip,application/zip" aria-label="导入Black White Navy三色共18张AI成品" onClick={()=>capturePhotoSelection("three")} onChange={e=>{const file=e.currentTarget.files?.[0];void uploadAllAIImages(file);e.currentTarget.value=""}}/>
+       <button type="button" disabled={!selectedTask||aiSixImporting||writing||repository?.state.writing} onClick={()=>{capturePhotoSelection("three");aiAllColorImportRef.current?.click()}}>{aiSixImporting?"正在关联…":"导入三色18张AI成品"}</button>
        <details className={styles.galleryImportAdvanced}><summary>仅导入当前颜色</summary>
-        <input ref={aiSixImportRef} type="file" accept=".zip,application/zip" aria-label="导入本颜色的六张AI重构图片包" onChange={e=>{const file=e.currentTarget.files?.[0];void uploadSixAIImages(file);e.currentTarget.value=""}}/>
+        <input ref={aiSixImportRef} type="file" accept=".zip,application/zip" aria-label="导入本颜色的六张AI重构图片包" disabled={writing||repository?.state.writing||aiSixImporting} onClick={()=>capturePhotoSelection("single")} onChange={e=>{const file=e.currentTarget.files?.[0];void uploadSixAIImages(file);e.currentTarget.value=""}}/>
        </details>
       </>:null}
      </div>:null}
