@@ -152,3 +152,55 @@ test("migrated missing-field listing requires completion and manual review befor
  await uploaded.getByRole("button",{name:"确认",exact:true}).click();
  await expect(uploaded.getByText("未上架（演示）",{exact:true})).toBeVisible();
 });
+
+test("source-backed project milestones and reusable data version follow the actual listing receipt",async({page})=>{
+ const taskId="WB13-LIST-US-REVIEW",projectId="wb13-project-listing";
+ const projectPath=path("ai/projects/mine")+"?preview=1&projectId="+projectId;
+ const reviewPath=path("listing/review")+"?taskId="+taskId;
+ const current=async()=> (await records(page)).find(row=>row.task.id===taskId);
+ await page.goto(home+"?listingRepository=1#/workbench/ai/projects/mine?preview=1&projectId="+projectId);
+ await page.getByRole("button",{name:"已关闭其他页面，确认迁移"}).click();
+ const project=page.getByRole("dialog",{name:"项目详情"});
+ await expect(project).toBeVisible();
+ await expect.poll(async()=> (await current())?.task.status).toBe("待审核");
+ await expect(project.locator('[data-task-id="wb13-task-listing-1"]')).toHaveAttribute("data-step","done");
+ await expect(project.locator('[data-task-id="wb13-task-listing-2"]')).toHaveAttribute("data-step","current");
+ await expect(project.locator('[data-task-id="wb13-task-listing-3"]')).toHaveAttribute("data-step","future");
+ const original=(await current())!;
+ expect(original.task.demoSubmission).toBeUndefined();
+
+ await page.goto(reviewPath);
+ const review=page.getByRole("dialog",{name:"审核智能体建议"});
+ await expect(review).toBeVisible();
+ await review.getByLabel("商品标题",{exact:true}).fill("Project reviewed listing product");
+ await review.getByRole("button",{name:"审核通过",exact:true}).click();
+ await expect.poll(async()=> (await current())?.task.status).toBe("待平台提交");
+ expect((await current())?.task.demoSubmission).toBeUndefined();
+ await page.goto(projectPath);
+ await expect(project).toBeVisible();
+ await expect(project.locator('[data-task-id="wb13-task-listing-2"]')).toHaveAttribute("data-step","done");
+ await expect(project.locator('[data-task-id="wb13-task-listing-3"]')).toHaveAttribute("data-step","current");
+
+ await page.goto(reviewPath);
+ await expect(review).toBeVisible();
+ await review.getByRole("button",{name:"确认模拟提交",exact:true}).click();
+ await expect.poll(async()=> (await current())?.task.status).toBe("模拟已提交");
+ const submitted=(await current())!;
+ expect(submitted.task.demoSubmission).toMatchObject({externalReceiptId:null,listingStatus:"未上架",simulatedReceiptId:"SIM-RECEIPT-"+taskId});
+ expect(submitted.task.productIds).toEqual(original.task.productIds);
+ await page.goto(projectPath);
+ await expect(project).toBeVisible();
+ await expect(project.locator('[data-task-id="wb13-task-listing-3"]')).toHaveAttribute("data-step","done");
+ await expect(project.getByText("3/3 项完成",{exact:true})).toBeVisible();
+
+ await page.goto(path("data/mine"));
+ const mine=page.locator("[data-my-data-owner]");
+ await expect(mine).toBeVisible();
+ await mine.getByRole("button",{name:/展开批次版本 Amazon 美国站/}).click();
+ const versions=mine.getByRole("region",{name:/数据版本 Amazon 美国站/});
+ await expect(versions.getByText("V2 · SHEIN 美国站优化版",{exact:true})).toBeVisible();
+ await versions.getByRole("button",{name:"查看商品",exact:true}).click();
+ const version=page.getByRole("dialog",{name:"优化版本商品详情"});
+ await expect(version.getByText("Project reviewed listing product",{exact:true}).first()).toBeVisible();
+ await expect(version.getByRole("row").filter({hasText:"Project reviewed listing product"})).toContainText("未上架（演示）");
+});
