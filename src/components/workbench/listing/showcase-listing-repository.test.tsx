@@ -1,0 +1,55 @@
+// @vitest-environment jsdom
+import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
+import {act,cleanup,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
+import {ShowcaseListingStage} from "./showcase-listing-stages";
+import {ListingRepositoryBoundary,type ListingPageRepository} from "./listing-repository-boundary";
+import type {ListingSessionState} from "./listing-repository-session";
+import type {ListingRecord,ListingChange} from "./listing-transaction-repository";
+import type {ShowcaseUploadTask} from "./showcase-upload-tasks";
+
+const mocks=vi.hoisted(()=>({legacyRead:vi.fn(()=>{throw Error("legacy read in repository mode")}),legacyWrite:vi.fn(()=>{throw Error("legacy write in repository mode")}),push:vi.fn()}));
+vi.mock("next/navigation",()=>({useRouter:()=>({push:mocks.push})}));
+vi.mock("../store-binding-demo",async importOriginal=>({...await importOriginal<typeof import("../store-binding-demo")>(),useDemoStoreBindings:()=>({visible:[]})}));
+vi.mock("./showcase-upload-tasks",async importOriginal=>({...await importOriginal<typeof import("./showcase-upload-tasks")>(),readShowcaseUploadTasks:mocks.legacyRead,persistShowcaseUploadTaskRecords:mocks.legacyWrite}));
+const scope={organizationId:"repo-ui-org",memberId:"repo-ui-member"};
+const task:ShowcaseUploadTask={id:"repo-task",...scope,source:"采集批次",batchId:"batch",batchName:"Batch",productIds:["SKU-1"],productCount:1,missingCount:0,storeId:"store",storeName:"Store",platform:"SHEIN",region:"US",storeType:"全托管",rule:"demo",agentId:null,agentName:null,templateId:null,mode:"平台草稿",status:"待审核",createdAt:"2026-12-11T00:00:00Z",demo:true,demoProduct:{sourceName:"Original",sourceDescription:"Original description",sourceImages:[],optimizedName:"Repository draft",optimizedDescription:"Draft description",optimizedImages:[],missingFields:[],agentRun:"模拟已优化"}};
+const row=(version:number,value=task):ListingRecord=>({key:[scope.organizationId,scope.memberId,value.id],version,task:value});
+const ready=(records:ListingRecord[]):ListingSessionState=>({status:"ready",writing:false,data:{migrated:true,records,conflicts:[]}});
+function setup(initial=ready([row(7)])){
+ let state=initial;
+ const listeners=new Set<()=>void>();
+ const publish=(next:ListingSessionState)=>{state=next;for(const f of listeners)f()};
+ const commit=vi.fn(async(changes:readonly ListingChange[])=>{
+  if(state.status!=="ready")throw Error("not ready");
+  for(const change of changes)if(state.data.records.find(x=>x.task.id===change.task.id)?.version!==change.expectedVersion)throw Error("刊登任务版本冲突，请重新读取");
+  const result=changes.map(change=>row((change.expectedVersion??0)+1,change.task));
+  publish(ready(result));return result;
+ });
+ const session:ListingPageRepository={getScope:()=>scope,getSnapshot:()=>state,subscribe(listener){listeners.add(listener);return ()=>{listeners.delete(listener)}},refresh:vi.fn(async()=>{}),commit,resolve:vi.fn(async()=>{throw Error("not expected")})};
+ const view=render(<ListingRepositoryBoundary value={{status:"active",session}}><ShowcaseListingStage stage="review" {...scope}/></ListingRepositoryBoundary>);
+ return {session,publish,commit,view};
+}
+describe("real listing editor in repository mode",()=>{
+ beforeEach(()=>{sessionStorage.clear();localStorage.clear();vi.clearAllMocks()});
+ afterEach(cleanup);
+ it("reviews in one transaction with the originally opened version",async()=>{
+  const {commit}=setup();
+  fireEvent.click(screen.getByRole("button",{name:"审核",exact:true}));
+  const dialog=screen.getByRole("dialog",{name:"审核智能体建议"});
+  fireEvent.click(within(dialog).getByRole("button",{name:"审核通过",exact:true}));
+  await waitFor(()=>expect(commit).toHaveBeenCalledTimes(1));
+  expect(commit.mock.calls[0][0]).toEqual([expect.objectContaining({expectedVersion:7,task:expect.objectContaining({status:"待平台提交",textEdits:expect.objectContaining({title:"Repository draft"})})})]);
+  expect(mocks.legacyRead).not.toHaveBeenCalled();
+  expect(mocks.legacyWrite).not.toHaveBeenCalled();
+ });
+ it("does not silently rebase an open editor after another tab changes the task",async()=>{
+  const {publish,commit}=setup();
+  fireEvent.click(screen.getByRole("button",{name:"审核",exact:true}));
+  act(()=>publish(ready([row(8,{...task,rule:"new external rule"})])));
+  fireEvent.click(within(screen.getByRole("dialog",{name:"审核智能体建议"})).getByRole("button",{name:"审核通过",exact:true}));
+  await screen.findByText("刊登任务版本冲突，请重新读取");
+  expect(commit.mock.calls[0][0][0].expectedVersion).toBe(7);
+  expect(screen.getByRole("dialog",{name:"审核智能体建议"})).toBeTruthy();
+  expect(mocks.legacyRead).not.toHaveBeenCalled();
+ });
+});
