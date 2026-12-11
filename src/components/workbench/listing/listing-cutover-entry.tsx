@@ -22,7 +22,8 @@ function readMode(scope:ListingScope):Mode{
 }
 /** Static Pages shell entry. Keep legacy acceptance fixtures isolated.
  * A fenced scope can never fall back to legacy even after a reload. */
-export function ListingCutoverEntry(props:ListingScope&{children:ReactNode}){
+export function ListingCutoverEntry(props:ListingScope&{children:ReactNode;authorized?:boolean}){
+ if(props.authorized===false)return <>{props.children}</>;
  return <ScopedEntry key={JSON.stringify([props.organizationId,props.memberId])} {...props}/>;
 }
 function ScopedEntry({organizationId,memberId,children}:ListingScope&{children:ReactNode}){
@@ -32,7 +33,7 @@ function ScopedEntry({organizationId,memberId,children}:ListingScope&{children:R
  useEffect(()=>{
   const refresh=()=>{
    const next=readMode({organizationId,memberId});
-   setMode(old=>old==="legacy"||old==="error"?next:old==="confirm"&&next==="resume"?"resume":old);
+   setMode(old=>old==="legacy"?next:next==="error"?"error":old==="error"?(next==="legacy"?"error":next):old==="confirm"&&next==="resume"?"resume":old);
   };
   window.addEventListener("storage",refresh);window.addEventListener("focus",refresh);window.addEventListener("pageshow",refresh);
   return()=>{window.removeEventListener("storage",refresh);window.removeEventListener("focus",refresh);window.removeEventListener("pageshow",refresh)};
