@@ -1,0 +1,35 @@
+name: Verify prototype product handoff
+
+on:
+  push:
+    branches: ["codex/1945-local-listing-receipt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prototype-handoff-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.19.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm exec vitest run src/components/workbench/task-local-outcome.test.ts src/components/workbench/project-output-contract.test.ts src/components/workbench/project-execution-plan.test.ts src/components/workbench/project-step-order.test.ts src/components/workbench/listing/project-listing-intake.test.ts src/components/workbench/listing/project-listing-handoff.test.ts
+      - run: pnpm run build:pages
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test --config playwright.showcase-interactions.config.ts showcase-chat-natural-intent showcase-task-local-artifact
