@@ -146,6 +146,7 @@ test("another tab refreshes committed records through scoped notifications",asyn
    });
   });
  },scope);
+ await page.bringToFront();
  const result=await page.evaluate(async({scope,task})=>{
   const url="/repository.js";const repo=await import(url) as Repository;const db=await repo.openListingRepository();
   let local=0,foreign=0;
@@ -161,4 +162,40 @@ test("another tab refreshes committed records through scoped notifications",asyn
  },{scope,task:task("notified")});
  expect(result).toEqual({notified:true,noFailureNotification:true,foreign:0,rejected:true});
  await expect(second.locator("body")).toHaveAttribute("data-committed-ids","notified");
+});
+
+test("malformed legacy records abort migration and allow a corrected import",async({page})=>{
+ await page.goto(origin);
+ const result=await page.evaluate(async({scope,valid})=>{
+  const url="/repository.js";const repo=await import(url) as Repository;const db=await repo.openListingRepository();
+  const key="shuomi:listing-upload-tasks-v1:"+scope.organizationId+":"+scope.memberId;
+  const invalid=[
+   {id:"bad",...scope,productIds:[null],productCount:1,status:"not-a-status"},
+   {...valid,status:"not-a-status"},
+   {...valid,productIds:[null]},
+   {...valid,storeId:undefined},
+   {...valid,source:"unknown"},
+   {...valid,createdAt:"invalid"},
+   {...valid,missingCount:2},
+   {...valid,demo:false}
+  ];
+  try{
+   const checks=[];
+   for(const row of invalid){
+    const raw=JSON.stringify([row]);sessionStorage.setItem(key,raw);
+    let captureRejected=false,importRejected=false;
+    try{repo.captureLegacyListingSnapshots(scope,sessionStorage,localStorage)}catch{captureRejected=true}
+    try{await repo.importLegacyListingRecords(db,scope,[[valid,row as ShowcaseUploadTask]])}catch{importRejected=true}
+    checks.push({captureRejected,importRejected,unchanged:sessionStorage.getItem(key)===raw});
+   }
+   const before=await repo.readListingRecords(db,scope);
+   const retry=await repo.importLegacyListingRecords(db,scope,[[valid]]);
+   const after=await repo.readListingRecords(db,scope);
+   return {checks,before,retry,after};
+  }finally{db.close()}
+ },{scope,valid:task("valid")});
+ expect(result.checks).toEqual(Array.from({length:8},()=>({captureRejected:true,importRejected:true,unchanged:true})));
+ expect(result.before).toEqual({migrated:false,records:[],conflicts:[]});
+ expect(result.retry.alreadyImported).toBe(false);
+ expect(result.after.records.map(r=>r.task.id)).toEqual(["valid"]);
 });
