@@ -15,6 +15,7 @@ permissions:
 concurrency:
   group: github-pages-showcase-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   # A newer PR revision supersedes obsolete verification. Never interrupt a main release.
+  # The PR number isolates revisions of different pull requests.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
