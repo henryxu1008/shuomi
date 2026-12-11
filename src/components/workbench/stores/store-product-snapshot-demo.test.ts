@@ -1,5 +1,7 @@
 import {beforeEach,describe,expect,it,vi} from "vitest";
 import {readStoreProductSnapshot,saveVerifiedStoreProductSnapshot,saveSimulatedStorePriceStock,projectStoreListingStatus,prepareRepositoryStoreDelisting,saveSimulatedMerchantDelisting,type StoreProductSnapshot} from "./store-product-snapshot-demo";
+import {deriveLiveRisks} from "../cockpit/showcase-live-risks";
+import type {DemoStoreBinding} from "../store-binding-demo";
 import type {ShowcaseUploadTask} from "../listing/showcase-upload-tasks";
 
 vi.mock("../listing/showcase-upload-tasks",()=>({
@@ -102,6 +104,19 @@ describe("repository-derived simulated listing state",()=>{
   expect(next.rows[0]).toEqual({...initial.rows[0],platformStatus:"模拟已下架"});
   expect(next.rows[1]).toEqual(initial.rows[1]);
   expect(next.syncedAt).toBe(initial.syncedAt);
+ });
+ it("uses the current listing receipt for in-stock risk eligibility without erasing merchant risks",()=>{
+  const initial=snapshot();
+  initial.rows[1].stock=2;
+  saveVerifiedStoreProductSnapshot(initial);
+  const stores=[{id:"store-1",name:"Store",platformStoreId:"SIM-SHEIN-01",region:"美国站",type:"全托管",ownerMemberId:"admin"} as DemoStoreBinding];
+  const listed:ShowcaseUploadTask={...task,demoSubmission:{...task.demoSubmission!,listingStatus:"已上架"}};
+  const risks=(records:readonly ShowcaseUploadTask[])=>deriveLiveRisks("org-1","admin",stores,[],[],records).filter(row=>row.kind==="库存预警").map(row=>row.productId).sort();
+  expect(risks([listed])).toEqual(["p-1","p-2"]);
+  expect(risks([task])).toEqual(["p-1"]);
+  expect(risks([])).toEqual(["p-1"]);
+  expect(risks([{...listed,memberId:"other"}])).toEqual(["p-1"]);
+  expect(readStoreProductSnapshot("org-1","store-1","SIM-SHEIN-01")).toEqual(initial);
  });
  it("never projects browser-demo state onto a real platform snapshot",()=>{
   const initial={...snapshot(),simulated:undefined};
