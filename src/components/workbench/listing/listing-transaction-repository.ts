@@ -5,7 +5,7 @@ import type {ShowcaseUploadTask} from "./showcase-upload-tasks";
  */
 export type ListingScope={organizationId:string;memberId:string};
 export type ListingRecord={key:[string,string,string];version:number;task:ShowcaseUploadTask};
-export type ListingConflict={key:[string,string,string];candidates:ShowcaseUploadTask[]};
+export type ListingConflict={key:[string,string,string];candidates:ShowcaseUploadTask[];resolution?:{selectedIndex:number;recordVersion:1;resolvedAt:string}};
 export type ListingChange={task:ShowcaseUploadTask;expectedVersion:number|null};
 const dbName="shuomi-listing-transaction-v1";
 const scopeKey=(s:ListingScope):[string,string]=>[s.organizationId,s.memberId];
@@ -106,7 +106,8 @@ export async function commitListingChanges(db:IDBDatabase,scope:ListingScope,cha
   const records=tx.objectStore("records"),conflicts=tx.objectStore("conflicts"),next:ListingRecord[]=[];
   for(const change of frozen){
    const key=taskKey(scope,change.task.id);
-   if(await request(conflicts.get(key)))throw Error("该任务有待人工处理的历史冲突");
+   const conflict=await request(conflicts.get(key)) as ListingConflict|undefined;
+   if(conflict&&!conflict.resolution)throw Error("该任务有待人工处理的历史冲突");
    const prior=await request(records.get(key)) as ListingRecord|undefined;
    if((prior?.version??null)!==change.expectedVersion)throw Error("刊登任务版本冲突，请重新读取");
    const version=(prior?.version??0)+1;
@@ -115,5 +116,52 @@ export async function commitListingChanges(db:IDBDatabase,scope:ListingScope,cha
   }
   for(const row of next)await request(records.put(row));
   return next;
+ });
+}
+
+/** Resolve only the exact candidate set inspected by the operator. Archive all
+ * original alternatives in the conflict store, including the rejected ones.
+ * A second operator cannot replace the first decision or overwrite a task. */
+export async function resolveListingConflict(
+ db:IDBDatabase,scope:ListingScope,observed:ListingConflict,selectedIndex:number
+):Promise<ListingRecord>{
+ assertScope(scope);
+ const key=taskKey(scope,observed.key[2]);
+ if(canonical(observed.key)!==canonical(key)||observed.resolution||
+    !Number.isSafeInteger(selectedIndex)||selectedIndex<0||selectedIndex>=observed.candidates.length)
+  throw Error("历史冲突选择无效");
+ const expected=structuredClone(observed);
+ const resolvedAt=new Date().toISOString();
+ return transaction(db,"readwrite",async tx=>{
+  if(!await request(tx.objectStore("migrations").get(key.slice(0,2))))throw Error("刊登账本尚未完成导入");
+  const records=tx.objectStore("records"),conflicts=tx.objectStore("conflicts");
+  const current=await request(conflicts.get(key)) as ListingConflict|undefined;
+  if(!current||current.resolution||canonical(current)!==canonical(expected)||await request(records.get(key)))
+   throw Error("历史冲突已变化，请重新读取");
+  const task=current.candidates[selectedIndex];
+  assertTask({organizationId:key[0],memberId:key[1]},task);
+  if(task.id!==key[2])throw Error("历史冲突任务身份不一致");
+  const record:ListingRecord={key,version:1,task};
+  await request(records.add(record));
+  await request(conflicts.put({...current,resolution:{selectedIndex,recordVersion:1,resolvedAt}} satisfies ListingConflict));
+  return record;
+ });
+}
+
+/** Capture both legacy sources without treating malformed/inaccessible data
+ * as an empty ledger. Call only after all legacy writers have been stopped.
+ * No storage mutation here, even after a successful migration. */
+export function captureLegacyListingSnapshots(scope:ListingScope,session:Pick<Storage,"getItem">,durable:Pick<Storage,"getItem">):ShowcaseUploadTask[][]{
+ assertScope(scope);
+ const key="shuomi:listing-upload-tasks-v1:"+scope.organizationId+":"+scope.memberId;
+ return [session,durable].map(store=>{
+  const raw=store.getItem(key);
+  if(raw===null)return [];
+  let parsed:unknown;
+  try{parsed=JSON.parse(raw)}catch{throw Error("旧刊登账本无法解析，保留原数据并停止导入");}
+  if(!Array.isArray(parsed))throw Error("旧刊登账本格式不正确，保留原数据并停止导入");
+  // Do not silently drop foreign or malformed rows from a scoped legacy key.
+  for(const task of parsed)assertTask(scope,task);
+  return parsed as ShowcaseUploadTask[];
  });
 }
