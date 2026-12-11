@@ -414,3 +414,89 @@ for(const sample of [{id:"chosen",sku:"SKU-CHOSEN",name:"Chosen, exact item",tit
  });
 }
 
+
+test("ordinary listing stays bound to two non-default batches and denies scheduling without creating a record",async({page})=>{
+ const templateId="issue-12-ordinary-template";
+ const batchA="ISSUE12-MANUAL-A",batchB="ISSUE12-MANUAL-B";
+ const batchKey="shuomi:demo-collection-batches-v1:SM-ENT-000001";
+ const templateKey="shuomi:demo-agent-templates-v2:SM-ENT-000001:admin:商品优化智能体";
+ const preferenceKey="shuomi:listing-batch-filter-v1:"+scope.join(":");
+ const writes:string[]=[];
+ page.on("request",request=>{if(!["GET","HEAD","OPTIONS"].includes(request.method()))writes.push(request.url());});
+ await page.addInitScript(({templateId,batchA,batchB,batchKey,templateKey,legacyKey})=>{
+  if(sessionStorage.getItem(batchKey))return;
+  sessionStorage.setItem(legacyKey,"[]");
+  if(localStorage.getItem(legacyKey)===null)localStorage.setItem(legacyKey,"[]");
+  const make=(id:string,products:string[])=>({id,name:id,organizationId:"SM-ENT-000001",ownerMemberId:"admin",source:"1688",method:"fixture",createdAt:"2026-12-10T00:00:00Z",status:"已采集 · 待上传",demo:true,
+   products:products.map(p=>({id:p,sku:p,name:"合成商品 "+p,source:"1688",price:"$10.00",status:"演示数据"}))});
+  sessionStorage.setItem(batchKey,JSON.stringify([make(batchA,["ISSUE12-A1"]),make(batchB,["ISSUE12-B1"])]));
+  sessionStorage.setItem(templateKey,JSON.stringify([{id:templateId,name:"初始刊登模板",createdAt:"2026-12-10",config:{}},{id:"issue-12-explicit-fixture",name:"测试模板",createdAt:"2026-12-10",config:{}}]));
+ },{templateId,batchA,batchB,batchKey,templateKey,legacyKey});
+ await page.goto(home+"?listingRepository=1#/workbench/listing/waiting");
+ await page.getByRole("button",{name:"已关闭其他页面，确认迁移"}).click();
+ const stage=page.locator('[data-listing-stage="waiting"]');
+ await expect(stage).toBeVisible();
+ const ordinary=async()=>(await records(page)).filter(row=>row.task.templateId===templateId);
+ const seeded=async()=>(await records(page)).filter(row=>row.task.id.startsWith("SHUOMI-AMZ-AI-5:")).map(row=>[row.task.id,row.task.demoSubmission?.simulatedReceiptId]).sort();
+ await expect.poll(async()=>(await seeded()).find(([id])=>String(id).endsWith(":B0CFPJYX7P"))?.[1]).toBeTruthy();
+ const beforeSeed=await seeded();
+ async function configure(batch:string){
+  await stage.getByRole("button",{name:"选择商品批次与版本",exact:true}).click();
+  const picker=page.getByRole("dialog",{name:"选择商品批次与版本"});
+  await picker.getByRole("textbox",{name:"搜索批次名称"}).fill(batch);
+  await picker.getByRole("button",{name:"确认",exact:true}).click();
+  await picker.getByRole("button",{name:new RegExp(batch)}).click();
+  await picker.getByRole("button",{name:"确认使用"}).click();
+  await stage.getByRole("button",{name:"请选择店铺",exact:true}).click();
+  const target=page.getByRole("dialog",{name:"选择目标平台与店铺"});
+  await target.getByLabel("选择目标平台",{exact:true}).selectOption("SHEIN");
+  await target.getByLabel("选择目标站点",{exact:true}).selectOption("美国站");
+  await target.getByLabel("选择目标店铺类型",{exact:true}).selectOption("全托管");
+  await target.getByLabel("选择本次目标店铺",{exact:true}).selectOption("SIM-ADMIN-01");
+  await target.getByRole("button",{name:"确认目标店铺",exact:true}).click();
+  await stage.getByLabel("启用智能体",{exact:true}).check();
+  await stage.getByLabel("选择执行智能体",{exact:true}).selectOption("product.content.agent");
+  await stage.getByLabel("执行模板",{exact:true}).selectOption(templateId);
+ }
+ await configure(batchA);
+ await stage.getByRole("button",{name:"上传到草稿箱",exact:true}).click();
+ await expect.poll(async()=>(await ordinary()).length).toBe(1);
+ await page.evaluate(({batchB,batchKey,templateKey})=>{
+  const batches=JSON.parse(sessionStorage.getItem(batchKey)!);
+  const row=batches.find((batch:{id:string})=>batch.id===batchB);
+  row.products.push({...row.products[0],id:"ISSUE12-B2",sku:"ISSUE12-B2",name:"新增合成商品 B2"});
+  sessionStorage.setItem(batchKey,JSON.stringify(batches));
+  const [template,...others]=JSON.parse(sessionStorage.getItem(templateKey)!);
+  sessionStorage.setItem(templateKey,JSON.stringify([{...template,name:"改名后继续使用同一模板"},...others]));
+ },{batchB,batchKey,templateKey});
+ await page.reload();
+ await configure(batchB);
+ await expect(stage.getByLabel("执行模板",{exact:true}).locator("option:checked")).toHaveText("改名后继续使用同一模板");
+ await stage.getByRole("button",{name:"直接上传到平台",exact:true}).click();
+ await expect.poll(async()=>(await ordinary()).length).toBe(2);
+ const saved=(await ordinary()).map(row=>row.task).sort((a,b)=>a.batchId.localeCompare(b.batchId));
+ expect(saved.map(row=>[row.batchId,row.productIds,row.mode])).toEqual([
+  [batchA,["ISSUE12-A1"],"平台草稿"],[batchB,["ISSUE12-B1","ISSUE12-B2"],"直接上传到平台"],
+ ]);
+ for(const row of saved){
+  expect(row).toMatchObject({source:"采集批次",sourceVersionId:"original",storeId:"SIM-ADMIN-01",templateId,agentId:"product.content.agent",status:"待执行智能体",productCount:row.productIds.length});
+  expect(row.demoProduct).toBeUndefined();
+  expect(row.demoSubmission).toBeUndefined();
+ }
+ await stage.getByRole("button",{name:"设置时间",exact:true}).click();
+ const schedule=page.getByRole("dialog",{name:"设置上传时间"});
+ await schedule.getByLabel("定时上传日期").fill("2030-12-11");
+ await schedule.getByLabel("定时上传时间").fill("10:00");
+ await schedule.getByLabel("上架间隔分钟").fill("15");
+ await schedule.getByRole("button",{name:"保存上架计划"}).click();
+ await stage.getByRole("button",{name:"确认定时上传",exact:true}).click();
+ await expect(stage.getByText(/尚未连接正式调度服务.*未创建自动执行任务/)).toBeVisible();
+ expect((await ordinary()).map(row=>row.task.id).sort()).toEqual(saved.map(row=>row.id).sort());
+ await page.reload();
+ await expect(stage).toBeVisible();
+ expect((await ordinary()).map(row=>row.task.id).sort()).toEqual(saved.map(row=>row.id).sort());
+ expect(await seeded()).toEqual(beforeSeed);
+ expect(await page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)!),preferenceKey)).toEqual(["采集批次",batchB,"original"]);
+ expect(writes).toEqual([]);
+});
+
