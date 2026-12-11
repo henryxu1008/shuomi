@@ -50,6 +50,24 @@ describe("real listing editor in repository mode",()=>{
   expect(mocks.legacyRead).not.toHaveBeenCalled();
   expect(mocks.legacyWrite).not.toHaveBeenCalled();
  });
+ it("shows distinct receipts for repeated product submissions and updates open details from the current snapshot",()=>{
+  const first:ShowcaseUploadTask={...task,id:"submission-a",status:"模拟已提交",demoSubmission:{reviewedAt:task.createdAt,submittedAt:task.createdAt,platform:"SHEIN",site:task.region,storeId:task.storeId,storeName:task.storeName,result:"模拟提交成功",externalReceiptId:null,listingStatus:"已上架",simulatedPlatformProductId:"SIM-PRODUCT-A",simulatedReceiptId:"SIM-RECEIPT-A"}};
+  const second:ShowcaseUploadTask={...first,id:"submission-b",storeId:"store-b",storeName:"Store B",demoSubmission:{...first.demoSubmission!,storeId:"store-b",storeName:"Store B",submittedAt:"2026-12-11T01:00:00Z",listingStatus:"未上架",simulatedPlatformProductId:"SIM-PRODUCT-B",simulatedReceiptId:"SIM-RECEIPT-B"}};
+  const {publish,view,commit}=setup(ready([row(7,first),row(8,second)]),true);
+  expect(screen.getAllByText("Repository draft",{exact:true})).toHaveLength(2);
+  const secondRow=view.container.querySelector<HTMLElement>('[data-submission-id="submission-b"]')!;
+  fireEvent.click(within(secondRow).getByRole("button",{name:"查看商品"}));
+  const details=screen.getByRole("dialog",{name:"查看商品详情"});
+  expect(within(details).getByText("SIM-RECEIPT-B（本地演示）")).toBeTruthy();
+  expect(within(details).getByText("SIM-PRODUCT-B")).toBeTruthy();
+  expect(within(details).getByText("Store B")).toBeTruthy();
+  expect(within(details).queryByText("SIM-RECEIPT-A（本地演示）")).toBeNull();
+  act(()=>publish(ready([row(7,first),row(9,{...second,demoSubmission:{...second.demoSubmission!,listingStatus:"已下架"}})])));
+  expect(within(details).getByText("已下架（演示）")).toBeTruthy();
+  expect(within(details).getByText("SIM-RECEIPT-B（本地演示）")).toBeTruthy();
+  expect(commit).not.toHaveBeenCalled();
+  expect(mocks.legacyRead).not.toHaveBeenCalled();
+ });
  it.each(["collection","own"] as const)("shows repository-derived versions in the %s library without legacy fallback",async(mode)=>{
   const batchName="Repository test batch";
   const batch=mode==="collection"?(createDemoCollectionBatch(scope.organizationId,scope.memberId,batchName),readDemoCollectionBatches(scope.organizationId,scope.memberId).find(item=>item.name===batchName)!):createOwnProductBatch(scope.organizationId,scope.memberId,batchName);
