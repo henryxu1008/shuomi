@@ -46,6 +46,14 @@ describe("read-only project to listing intake",()=>{
   expect(prepareProjectListingIntake(scope,project,"image",tasks.map(t=>t.id==="title"?{...t,state:"pending"}:t),[batch]).ok).toBe(false);
   expect(prepareProjectListingIntake({...scope,memberId:"other"},project,"image",tasks,[batch]).ok).toBe(false);
  });
+ it("requires the original prerequisite task before the product chain",()=>{
+  const {project,tasks}=fixture();
+  const preflight={...tasks[0],id:"preflight",sequence:0,projectOutput:undefined,localArtifact:undefined,selectedProducts:undefined};
+  const stages=[{taskId:"preflight",title:"前置核对",detail:"检查执行条件",state:"已完成" as const},...project.stages!];
+  expect(prepareProjectListingIntake(scope,{...project,stages},"image",tasks,[batch]).ok).toBe(false);
+  expect(prepareProjectListingIntake(scope,{...project,stages},"image",[{...preflight,state:"pending"},...tasks],[batch]).ok).toBe(false);
+  expect(prepareProjectListingIntake(scope,{...project,stages},"image",[preflight,...tasks],[batch]).ok).toBe(true);
+ });
  it("rejects changed source versions, same-version title edits and SKU image drift",()=>{
   const {project,tasks}=fixture();
   for(const patch of [{supplyVersion:"v3"},{name:"New title"},{images:["https://example.test/changed.png"]},{sku:"different"}]){
