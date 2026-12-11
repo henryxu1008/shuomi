@@ -5,6 +5,7 @@ import type {ShowcaseUploadTask} from "../src/components/workbench/listing/showc
 
 const source=readFileSync("src/components/workbench/listing/listing-transaction-repository.ts","utf8");
 const moduleCode=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const legacyCode=ts.transpileModule(readFileSync("src/components/workbench/listing/listing-legacy-upgrade.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 const sessionCode=ts.transpileModule(readFileSync("src/components/workbench/listing/listing-repository-session.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 type RepositorySession=typeof import("../src/components/workbench/listing/listing-repository-session");
 const origin="https://listing-repository.test";
@@ -19,8 +20,9 @@ test.beforeEach(async({context})=>{
  await context.route(origin+"/**",route=>{
   const url=route.request().url();
   const isSession=url.endsWith("/repository-session.js");
+  const isLegacy=url.endsWith("/listing-legacy-upgrade");
   const isModule=url.endsWith("/repository.js")||url.endsWith("/listing-transaction-repository");
-  return route.fulfill({status:200,contentType:isModule||isSession?"text/javascript":"text/html",body:isSession?sessionCode:isModule?moduleCode:"<!doctype html><title>IndexedDB test harness</title>"});
+  return route.fulfill({status:200,contentType:isModule||isSession||isLegacy?"text/javascript":"text/html",body:isLegacy?legacyCode:isSession?sessionCode:isModule?moduleCode:"<!doctype html><title>IndexedDB test harness</title>"});
  });
 });
 async function read(page:Page){
@@ -260,4 +262,32 @@ test("a single product with multiple missing fields remains importable",async({p
  },{scope,task:task("incomplete",{status:"待补全",missingCount:2})});
  expect(result.migrated).toBe(true);
  expect(result.records[0].task).toMatchObject({productCount:1,missingCount:2,status:"待补全"});
+});
+
+test("legacy multi-variant import and conflict resolution rebuild color groups without discarding raw evidence",async({page})=>{
+ await page.goto(origin);
+ const original=task("SHUOMI-AMZ-AI-MULTI:legacy",{
+  demoProduct:{sourceName:"Original",sourceDescription:"Original",sourceImages:["/assets/old.png"],optimizedName:"Draft",optimizedDescription:"Draft",optimizedImages:["/assets/old.png"],missingFields:[],agentRun:"模拟已优化",
+   variantDetails:[{sku:"sku-a",label:"A",color:"Blue",size:"S",image:"/assets/old.png"}]}
+ });
+ const result=await page.evaluate(async({scope,original})=>{
+  const url="/repository.js";const repo=await import(url) as Repository;
+  const db=await repo.openListingRepository();
+  const other={...scope,memberId:"other"};
+  try{
+   await repo.importLegacyListingRecords(db,scope,[[original]]);
+   const imported=(await repo.readListingRecords(db,scope)).records[0];
+   const change=await repo.commitListingChanges(db,scope,[{task:{...imported.task,rule:"updated"},expectedVersion:1}]);
+   const candidate={...original,memberId:"other"};
+   await repo.importLegacyListingRecords(db,other,[[candidate],[{...candidate,rule:"alternative"}]]);
+   const conflict=(await repo.readListingRecords(db,other)).conflicts[0];
+   const resolved=await repo.resolveListingConflict(db,other,conflict,0);
+   return {imported,updated:change[0],resolved,conflict:(await repo.readListingRecords(db,other)).conflicts[0]};
+  }finally{db.close()}
+ },{scope,original});
+ expect(result.imported.task.demoProduct).toMatchObject({optimizedImages:[],variantImageGroups:[{id:"blue",skuIds:["sku-a"],originalImages:["/assets/old.png"],optimizedImages:[]}]});
+ expect(result.imported.legacySource).toEqual(original);
+ expect(result.updated.legacySource).toEqual(original);
+ expect(result.resolved.task.demoProduct?.variantImageGroups).toHaveLength(1);
+ expect(result.conflict.candidates[0].demoProduct?.optimizedImages).toEqual(["/assets/old.png"]);
 });
