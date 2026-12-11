@@ -3,6 +3,7 @@ import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import {act,cleanup,fireEvent,render,screen} from "@testing-library/react";
 import type {ReactNode} from "react";
 import {ListingCutoverEntry} from "./listing-cutover-entry";
+import {ShowcaseListingStageHeader} from "./showcase-listing-stage-header";
 import {listingCutoverKey} from "./listing-cutover-guard";
 const fixture=vi.hoisted(()=>({enabled:false}));
 vi.mock("../admin-eight-project-workspace",()=>({wantsWorkbenchFixtures:()=>fixture.enabled}));
@@ -20,7 +21,7 @@ describe("coordinated showcase entry",()=>{
   expect(localStorage.getItem(listingCutoverKey(scope))).toBeNull();
  });
  it("offers a discoverable migration action without starting import on navigation",()=>{
-  render(<ListingCutoverEntry {...scope} offerMigration><p>Business</p></ListingCutoverEntry>);
+  render(<ListingCutoverEntry {...scope} offerMigration><ShowcaseListingStageHeader stage="waiting"/><p>Business</p></ListingCutoverEntry>);
   expect(screen.getByText("Business")).toBeTruthy();
   expect(localStorage.getItem(listingCutoverKey(scope))).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"切换新版刊登账本"}));
