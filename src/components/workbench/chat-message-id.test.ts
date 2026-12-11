@@ -23,5 +23,9 @@ describe("Chat message identity allocation",()=>{
   expect(()=>reserve(1.5)).toThrow();
   const exhausted=createChatMessageIdAllocator([{id:Number.MAX_SAFE_INTEGER}],()=>100);
   expect(()=>exhausted()).toThrow();
+  const edge=createChatMessageIdAllocator([{id:Number.MAX_SAFE_INTEGER-1}],()=>100);
+  expect(()=>edge(2)).toThrow();
+  expect(edge()).toBe(Number.MAX_SAFE_INTEGER);
+  expect(()=>edge()).toThrow();
  });
 });
