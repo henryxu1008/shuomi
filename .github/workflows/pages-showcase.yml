@@ -14,8 +14,8 @@ permissions:
 
 concurrency:
   group: github-pages-showcase-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
-  # Keep active builds running; replace superseded pending releases.
-  cancel-in-progress: false
+  # A newer PR revision supersedes obsolete verification. Never interrupt a main release.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -40,14 +40,6 @@ jobs:
         run: pnpm run typecheck
       - name: Build interactive static showcase
         run: pnpm run build:pages
-      - name: Upload static build for browser verification
-        uses: actions/upload-artifact@v4
-        with:
-          name: showcase-static-build
-          path: dist-pages/
-          if-no-files-found: error
-          retention-days: 1
-          compression-level: 1
       - name: Verify linked business project states
         run: pnpm exec vitest run src/components/workbench/project-business-source.test.ts src/components/workbench/showcase-project-data-migration.test.ts src/components/workbench/stores/store-product-snapshot-demo.test.ts src/components/workbench/showcase-suite-reset-2026.test.ts src/components/workbench/project-step-order.test.ts src/components/workbench/project-execution-plan.test.ts src/components/workbench/project-reuse.test.ts src/components/workbench/showcase-project-completion.test.ts src/components/workbench/showcase-route-registry.test.ts src/components/workbench/project-store-destination.test.ts src/components/workbench/project-operation-router.test.ts src/components/workbench/project-plan-revision.test.ts src/components/workbench/task-evaluation-gate.test.ts src/components/workbench/project-evaluation-gate.test.ts src/components/workbench/evaluation-sequence-regression.test.ts src/components/workbench/evaluation-journal.test.ts src/components/workbench/project-evaluation-resource.test.ts src/components/workbench/evaluation-confirmation.test.ts src/components/workbench/evaluation-resource-repair.test.ts src/components/workbench/evaluation-generation.test.ts
       - name: Verify collection, optimization, listing and fulfillment provenance
@@ -96,7 +88,6 @@ jobs:
           path: dist-pages
 
   verify-sidebar:
-    needs: build
     name: Verify sidebar
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -113,13 +104,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - name: Download this workflow's static build
-        uses: actions/download-artifact@v4
-        with:
-          name: showcase-static-build
-          path: dist-pages
-      - name: Verify downloaded build is available
-        run: test -s dist-pages/index.html && test -s dist-pages/404.html
+      - run: pnpm run build:pages
       - name: Cache Playwright Chromium browser
         id: playwright-cache
         uses: actions/cache@v4
@@ -133,7 +118,6 @@ jobs:
         run: pnpm exec playwright test --config playwright.sidebar.config.ts
 
   verify-interactions-1:
-    needs: build
     name: Verify showcase interactions (shard 1/2)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -150,13 +134,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - name: Download this workflow's static build
-        uses: actions/download-artifact@v4
-        with:
-          name: showcase-static-build
-          path: dist-pages
-      - name: Verify downloaded build is available
-        run: test -s dist-pages/index.html && test -s dist-pages/404.html
+      - run: pnpm run build:pages
       - name: Cache Playwright Chromium browser
         id: playwright-cache
         uses: actions/cache@v4
@@ -178,7 +156,6 @@ jobs:
           retention-days: 7
 
   verify-interactions-2:
-    needs: build
     name: Verify showcase interactions (shard 2/2)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -195,13 +172,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - name: Download this workflow's static build
-        uses: actions/download-artifact@v4
-        with:
-          name: showcase-static-build
-          path: dist-pages
-      - name: Verify downloaded build is available
-        run: test -s dist-pages/index.html && test -s dist-pages/404.html
+      - run: pnpm run build:pages
       - name: Cache Playwright Chromium browser
         id: playwright-cache
         uses: actions/cache@v4
