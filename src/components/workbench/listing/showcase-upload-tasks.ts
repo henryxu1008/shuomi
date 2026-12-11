@@ -226,6 +226,7 @@ export function saveListingVariantPhoto(org:string,member:string,taskId:string,c
  if(path&&!(/^(https:\/\/[^\s]+|\/assets\/[^\s]+)$/.test(path)))throw Error("请输入可访问的 HTTPS 图片链接或本站静态资源路径");
  const tasks=readShowcaseUploadTasks(org,member);
  const task=tasks.find(t=>t.id===taskId);
+ if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task?.demoProduct?.variantImageGroups?.length||!["待补全","待审核"].includes(task.status))throw Error("该商品当前不可修改变体优化图片");
  if(!task.demoProduct.variantImageGroups.some(g=>g.id===colorGroupId))throw Error("所选颜色组不存在");
  if(path&&task.demoProduct.variantImageGroups.some(g=>g.originalImages.includes(path)))throw Error("原始采集图片不能作为 AI 优化图片使用");
@@ -243,6 +244,7 @@ export function saveListingVariantPhoto(org:string,member:string,taskId:string,c
 /** Store only a local gallery arrangement. Source images and independently verified AI results remain untouched. */
 export function saveShowcaseGalleryEdits(org:string,member:string,taskId:string,colorId:string,kind:"main"|"detail",urls:string[]):ShowcaseUploadTask{
  const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+ if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task?.demoProduct||!["待补全","待审核"].includes(task.status))throw new Error("当前任务不可编辑图片");
  if(task.demoProduct.variantImageGroups?.length&&!task.demoProduct.variantImageGroups.some(g=>colorId===g.id||colorId===g.id+":optimized"||colorId===g.id+":original"||colorId===g.id+":detail"))throw new Error("颜色组不存在");
  if(urls.length>24||urls.some(u=>typeof u!=="string"||u.length>2048||!(u.startsWith("https://")||u.startsWith("/assets/")||u.startsWith("shuomi-bundle:"))))throw new Error("图片地址无效或数量超限");
@@ -258,6 +260,7 @@ export function saveShowcaseListingTextEdits(
  updates:NonNullable<ShowcaseUploadTask["textEdits"]>
 ):ShowcaseUploadTask{
  const tasks=readShowcaseUploadTasks(org,member),task=tasks.find(t=>t.id===taskId);
+ if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task?.demoProduct||!["待补全","待审核"].includes(task.status))throw Error("当前任务不可保存资料修改");
  const safe=(value:string|undefined,max:number)=>typeof value==="string"?value.trim().slice(0,max):undefined;
  const existing=task.textEdits??{};
@@ -306,6 +309,7 @@ export function saveShowcaseListingTextEdits(
  * trail; they never silently transfer to the new category. */
 export function applyVerifiedListingFieldSchema(org:string,member:string,taskId:string,schema:PlatformFieldSchema):ShowcaseUploadTask{
  const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+ if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task?.demoProduct||!["待补全","待审核"].includes(task.status))throw Error("该任务不允许替换平台字段规则");
  if(schema.source!=="official"&&schema.source!=="verified-import")throw Error("字段规则必须来自经过验证的数据源");
  if(!schema.fields.length||!schema.ruleVersion.trim())throw Error("平台字段规则不完整");
@@ -329,6 +333,7 @@ export function applyVerifiedListingFieldSchema(org:string,member:string,taskId:
 }
 export function completeShowcaseUploadTask(org:string,member:string,taskId:string,fields:Record<string,string>):ShowcaseUploadTask{
  const records=readShowcaseUploadTasks(org,member),task=records.find(t=>t.id===taskId);
+ if(task?.projectHandoff)throw Error("请返回原项目处理该刊登记录，通用编辑器不可修改。");
  if(!task||task.status!=="待补全")throw Error("没有可补全的演示任务");
  if(!task.demoProduct&&task.agentId)throw Error("缺少智能体任务资料");
  if(task.textEdits?.categoryRulePending)throw Error("目标分类变更后尚未核对平台规则，不允许提交审核");
