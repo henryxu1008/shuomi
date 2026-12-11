@@ -16,6 +16,9 @@ import {activeChatKey,readChatHistorySnapshot,recordChatHistory,type PreviewChat
 import {evaluationNeedAccepts,openEvaluationNeed} from "./task-evaluation-gate";
 import {readBusinessSourceRecords} from "./project-business-source";
 import {configuredEvaluationOutcomeApi,evaluationGenerationMode,type EvaluationGenerationTarget} from "./evaluation-generation";
+import {startChatJobPolling,type ChatJobRef,type ChatJobResponse} from "./chat-job-polling";
+import {createChatMessageIdAllocator} from "./chat-message-id";
+import {prepareChatSubmission,settleChatSubmission,recoverChatSubmissionMessages,chatSubmissionChanged,unknownSubmissionText,acceptedSubmissionText,hasUnresolvedChatSubmission,awaitChatSubmission,type ChatSubmissionIntent,type ChatSubmissionRef,type ChatSubmissionResult} from "./chat-submission-receipt";
 import {bindEvaluationResource} from "./evaluation-resource-repair";
 import {projectEvaluationNeeds,attachProjectEvaluationResource} from "./project-evaluation-gate";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
@@ -66,14 +69,13 @@ const modeGuides:Partial<Record<number,ModeGuide>>={
 type Props = { organizationId?:string;memberId?:string };
 type ApprovalKind = "knowledge" | "skill" | "report";
 type OutcomeSection={heading:string;content:string};
-type OutcomeJobStatus="waiting"|"running"|"ready"|"blocked"|"failed";
-type PreviewMessage = { cockpitAdvice?:CockpitAdviceSource; resourceEdit?:ResourceEditTarget; evaluationTarget?:EvaluationGenerationTarget; automaticEvaluation?:boolean; id: number; role: "user" | "assistant"; text: string; approval?: ApprovalKind; jobId?:string; jobStatus?:OutcomeJobStatus; outcomeSections?:OutcomeSection[]; artifactTitle?:string; projectId?:string; request?:string; createdProjectId?:string; createdTaskId?:string; createdPlanId?:string; sourceMessageId?:number; suggestedPlanMode?:2|6 };
+type OutcomeJobStatus="waiting"|"running"|"ready"|"blocked"|"failed"|"unknown";
+type PreviewMessage = { cockpitAdvice?:CockpitAdviceSource; resourceEdit?:ResourceEditTarget; evaluationTarget?:EvaluationGenerationTarget; automaticEvaluation?:boolean; id: number; role: "user" | "assistant"; text: string; approval?: ApprovalKind; jobId?:string; submissionId?:string; submissionIntent?:ChatSubmissionIntent; jobStatus?:OutcomeJobStatus; outcomeSections?:OutcomeSection[]; artifactTitle?:string; projectId?:string; request?:string; createdProjectId?:string; createdTaskId?:string; createdPlanId?:string; sourceMessageId?:number; suggestedPlanMode?:2|6 };
 type SavedChat=Omit<import("./showcase-chat-history").ChatSnapshot,"messages"> & {messages:PreviewMessage[];planningGoal?:string;resourceEdit?:ResourceEditTarget|null};
 const outcomeApi=configuredEvaluationOutcomeApi();
 const chatStorageKey=activeChatKey;
-function readChatState(key:string):SavedChat|null{if(typeof window==="undefined")return null;try{const raw=localStorage.getItem(key);if(!raw)return null;const value=JSON.parse(raw) as import("./showcase-chat-history").ChatSnapshot;if(!value||!Array.isArray(value.messages))return null;return {...value,messages:value.messages.filter((m):m is PreviewMessage=>{if(!m||typeof m!=="object")return false;const item=m as Partial<PreviewMessage>;return typeof item.id==="number"&&(item.role==="user"||item.role==="assistant")&&typeof item.text==="string"}),chatActive:Boolean(value.chatActive)}}catch{return null}}
+function readChatState(key:string,org:string,member:string):SavedChat|null{if(typeof window==="undefined")return null;try{const raw=localStorage.getItem(key);if(!raw)return null;const value=JSON.parse(raw) as import("./showcase-chat-history").ChatSnapshot;if(!value||!Array.isArray(value.messages))return null;return {...value,messages:recoverChatSubmissionMessages(org,member,value.id??"",value.messages,true).filter((m):m is PreviewMessage=>{if(!m||typeof m!=="object")return false;const item=m as Partial<PreviewMessage>;return typeof item.id==="number"&&(item.role==="user"||item.role==="assistant")&&typeof item.text==="string"}),chatActive:Boolean(value.chatActive)}}catch{return null}}
 function chatHashParams(){return new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?"));}
-function nextPreviewMessageId(messages:PreviewMessage[]){return messages.reduce((id,message)=>Math.max(id,message.id+1),Date.now());}
 function exactDemoPlanMode(input:string):2|6|undefined{
  // Match only published showcase example fixtures, not unrestricted language semantics.
  return ([2,6] as const).find(index=>modes[index].examples.some(([, ,prompt])=>prompt===input));
@@ -285,7 +287,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const snapshot=conversationId&&(!q.has("messageId")||messageId!==undefined)&&readChatHistorySnapshot(organizationId,memberId,conversationId,messageId);
     return {snapshot:snapshot||undefined,messageId};
   });
-  const [initialChat]=useState(()=>{const key=chatStorageKey(organizationId,memberId);if(!chatSourceEntry)return readChatState(key);return chatSourceEntry.snapshot as SavedChat|undefined;});
+  const [initialChat]=useState(()=>{const key=chatStorageKey(organizationId,memberId);if(!chatSourceEntry)return readChatState(key,organizationId,memberId);return chatSourceEntry.snapshot as SavedChat|undefined;});
   const [cockpitToken]=useState(()=>new URLSearchParams(typeof window==="undefined"?"":window.location.hash.split("?").slice(1).join("?")).get("cockpitAdvice")||"");
   const [cockpitSource]=useState(()=>cockpitToken?readCockpitAdvice(organizationId,memberId,cockpitToken):null);
   const cockpitFresh=!!cockpitToken&&initialChat?.id!==cockpitToken;
@@ -358,7 +360,9 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const [chatActive, setChatActive] = useState(()=>cockpitFresh?!!cockpitSource:resourceEdit?true:referenceEntry?false:Boolean(initialChat?.chatActive));
   
   const storageKey=chatStorageKey(organizationId,memberId);
-  const [messages, setMessages] = useState<PreviewMessage[]>(()=>cockpitFresh?(cockpitSource?[{id:Date.now(),role:"user",text:cockpitAdvicePrompt(cockpitSource),cockpitAdvice:cockpitSource},{id:Date.now()+1,role:"assistant",text:cockpitAdviceSummary(cockpitSource),cockpitAdvice:cockpitSource}]:[]):resourceEdit&&explicitEntry?[]:referenceEntry?[]:(initialChat?.messages||[]).filter(m=>m&&typeof m.id==="number"&&(m.role==="user"||m.role==="assistant")&&typeof m.text==="string"));
+  const [messages, setMessages] = useState<PreviewMessage[]>(()=>{const firstId=Date.now();return cockpitFresh?(cockpitSource?[{id:firstId,role:"user",text:cockpitAdvicePrompt(cockpitSource),cockpitAdvice:cockpitSource},{id:firstId+1,role:"assistant",text:cockpitAdviceSummary(cockpitSource),cockpitAdvice:cockpitSource}]:[]):resourceEdit&&explicitEntry?[]:referenceEntry?[]:(initialChat?.messages||[]).filter(m=>m&&typeof m.id==="number"&&(m.role==="user"||m.role==="assistant")&&typeof m.text==="string");});
+  const [reserveMessageIds]=useState(()=>createChatMessageIdAllocator(messages));
+  const allocateMessageId=(count=1)=>reserveMessageIds(count,messages);
 
   const [feedback,onAction]=useState(chatSourceEntry&&!chatSourceEntry.snapshot?"没有找到当前企业和成员的原会话或消息。不会打开其他会话。":cockpitFresh&&!cockpitSource?"原经营建议不可读取或店铺权限已变化，请返回运营驾驶舱重新打开。":"");
   const [guideFor,setGuideFor]=useState<number|null>(null);
@@ -393,9 +397,19 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   const mode = modes[modeIndex];
   const modeGuide=guideFor===null?null:modeGuides[guideFor];
   const jobMessages=messages.filter(message=>message.jobId&&message.jobStatus!=="ready"&&message.jobStatus!=="failed"&&message.jobStatus!=="blocked");
+  const makeChatSnapshot=(rows:PreviewMessage[])=>({id:conversationId,resourceEdit,messages:recoverChatSubmissionMessages(organizationId,memberId,conversationId,rows.slice(-100)),chatActive,projectId:linkedProjectId||undefined,stores:selectedStores,resources:selectedResources,modeIndex,draft,planningGoal,planningSourceMessageId,naturalIntentPlan,projectStoreScope,productHandoffPlan,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday});
+  useEffect(()=>{
+    const changed=(event:Event)=>{
+      const ref=(event as CustomEvent<ChatSubmissionRef>).detail;
+      if(ref?.organizationId!==organizationId||ref.memberId!==memberId||ref.conversationId!==conversationId)return;
+      setMessages(rows=>recoverChatSubmissionMessages(organizationId,memberId,conversationId,rows));
+    };
+    window.addEventListener(chatSubmissionChanged,changed);
+    return()=>window.removeEventListener(chatSubmissionChanged,changed);
+  },[organizationId,memberId,conversationId]);
   useEffect(()=>{try{
     if(chatSourceEntry&&!chatSourceEntry.snapshot&&!messages.length)return;
-    const snapshot={id:conversationId,resourceEdit,messages:messages.slice(-100),chatActive,projectId:linkedProjectId||undefined,stores:selectedStores,resources:selectedResources,modeIndex,draft,planningGoal,planningSourceMessageId,naturalIntentPlan,projectStoreScope,productHandoffPlan,confirmation,projectName,projectSteps,taskTitle,taskSteps,existingProjectId,prepareProjectResources,projectResourceExcluded,scheduleFrequency,scheduleTime,scheduleWeekday,scheduleMonthday};
+    const snapshot=makeChatSnapshot(messages);
     localStorage.setItem(storageKey,JSON.stringify(snapshot));
     const first=messages.find(m=>m.role==="user");
     if(first)recordChatHistory(organizationId,memberId,conversationId,snapshot,first.text.split("\n")[0].slice(0,60),messages.filter(m=>m.role==="user").at(-1)?.text.slice(0,160)||first.text.slice(0,160));
@@ -404,41 +418,45 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   // This preserves task/report/knowledge entry modes and the cleared workspace.
   // A configured service owns the work, and is polled by job id. Closing the dialog
   // does not cancel it; after reload the persisted job ids can be checked again.
+  const pollingKey=JSON.stringify(jobMessages.map(m=>({messageId:m.id,jobId:m.jobId!})));
   useEffect(()=>{
-    if(!outcomeApi||!jobMessages.length)return;
-    let stopped=false;
-    const check=async()=>{
-      for(const msg of jobMessages){
-        if(stopped||!msg.jobId)break;
-        try{
-          const response=await fetch(outcomeApi+"/"+encodeURIComponent(msg.jobId),{headers:{"Accept":"application/json"},cache:"no-store"});
-          if(!response.ok)throw new Error("HTTP "+response.status);
-          const result=await response.json() as {status?:string;sections?:unknown;error?:string};
-          if(stopped)return;
-          if(result.status==="completed"){
-            const sections=validSections(result.sections);
-            setMessages(current=>current.map(m=>m.id===msg.id?{...m,jobStatus:sections?"ready":"failed",outcomeSections:sections||undefined,text:sections?"完整成果已生成，可以打开预览并审核。":"生成服务未返回完整成果，无法确认保存。"}:m));
-          }else if(result.status==="failed"){
-            setMessages(current=>current.map(m=>m.id===msg.id?{...m,jobStatus:"failed",text:"成果生成失败："+(result.error||"请稍后重试。")}:m));
-          }else if(result.status==="running"){
-            setMessages(current=>current.map(m=>m.id===msg.id&&m.jobStatus!=="running"?{...m,jobStatus:"running",text:"正在生成具体内容。可关闭弹窗，任务由生成服务继续处理。"}:m));
-          }
-        }catch{/* Temporary polling failure must not discard an existing server job. */}
-      }
-    };
-    void check();
-    const interval=window.setInterval(()=>{void check()},10000);
-    return()=>{stopped=true;window.clearInterval(interval)};
-  // Depend only on the pending id list to avoid restarting polling on status text changes.
-  },[jobMessages.map(m=>m.jobId).join("|")]);
+    if(!outcomeApi)return;
+    const jobs=JSON.parse(pollingKey) as ChatJobRef[];
+    if(!jobs.length)return;
+    const matches=(m:PreviewMessage,job:ChatJobRef)=>m.id===job.messageId&&m.jobId===job.jobId&&m.jobStatus!=="ready"&&m.jobStatus!=="failed"&&m.jobStatus!=="blocked";
+    return startChatJobPolling(jobs,{
+      read:async(job,signal)=>{
+        const response=await fetch(outcomeApi+"/"+encodeURIComponent(job.jobId),{headers:{"Accept":"application/json"},cache:"no-store",signal});
+        if(!response.ok)throw Error("HTTP "+response.status);
+        return await response.json() as ChatJobResponse;
+      },
+      onResult:(job,result)=>{
+        if(result.status==="completed"){
+          const sections=validSections(result.sections);
+          setMessages(current=>current.map(m=>matches(m,job)?{...m,jobStatus:sections?"ready":"failed",outcomeSections:sections||undefined,text:sections?"完整成果已生成，可以打开预览并审核。":"生成服务未返回完整成果，无法确认保存。"}:m));
+        }else if(result.status==="failed"){
+          setMessages(current=>current.map(m=>matches(m,job)?{...m,jobStatus:"failed",text:"成果生成失败："+(result.error||"请稍后重试。")}:m));
+        }else if(result.status==="running"){
+          setMessages(current=>current.map(m=>matches(m,job)?{...m,jobStatus:"running",text:"正在生成具体内容。可关闭弹窗，任务由生成服务继续处理。"}:m));
+        }
+      },
+      onUnavailable:job=>setMessages(current=>current.map(m=>matches(m,job)?{...m,text:"暂时无法查询生成任务，仍保留原任务编号，将继续尝试查询。"}:m)),
+    });
+  },[pollingKey,conversationId,organizationId,memberId]);
+  const submittingConversations=useRef(new Set<string>());
   const requestOutcome=async(index:number,request:string,auto=false)=>{
     const kind:ApprovalKind=resourceEdit?.kind??(index===3?"knowledge":index===4?"skill":"report");
-    const id=Date.now()+1;
+    const submissionScope=JSON.stringify([organizationId,memberId,conversationId]);
+    if(submittingConversations.current.has(submissionScope)){onAction("正在确认原生成请求是否被服务端接收，请勿重复提交。");return;}
+    const submissionIntent:ChatSubmissionIntent={kind,request,resource:resourceEdit?{id:resourceEdit.id,version:resourceEdit.version}:undefined,evaluation:evaluationTarget?{...evaluationTarget}:undefined};
+    if(hasUnresolvedChatSubmission(messages,submissionIntent)){onAction("同一请求接收状态尚未确认，请先核对原任务，不重复提交。");return;}
+    const id=allocateMessageId(2)+1;
     const title=kind==="skill"?"技能":kind==="report"?"报告":"知识条目";
     const input:PreviewMessage={id:id-1,role:"user",text:request};
     const placeholder:PreviewMessage={id,role:"assistant",resourceEdit:resourceEdit??undefined,artifactTitle:resourceEdit?.draft.title,evaluationTarget,automaticEvaluation:auto,approval:kind,projectId:linkedProjectId||undefined,request,jobStatus:"waiting",text:"已收到"+title+"生成请求，准备提交生成服务。"};
     const preceding=resourceEdit?messages.filter(m=>m.resourceEdit?.id===resourceEdit.id&&m.jobStatus==="ready"&&m.outcomeSections?.length).at(-1):undefined;
     const baseDraft=preceding?.outcomeSections?decodeResourceSections(kind,preceding.artifactTitle||resourceEdit!.draft.title,preceding.outcomeSections):resourceEdit?.draft;
+    const pendingRows=[...messages.map(m=>resourceEdit&&m.resourceEdit?.id===resourceEdit.id?{...m,approval:undefined}:m),input,placeholder];
     setMessages(current=>[...current.map(m=>resourceEdit&&m.resourceEdit?.id===resourceEdit.id?{...m,approval:undefined}:m),input,placeholder]);
     setChatActive(true);setDraft("");
     if(resourceEdit&&!outcomeApi){
@@ -452,15 +470,37 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
          : "本次预览生成失败，可以修改描述后重新试一次。"}:m));
       return;
     }
+    submittingConversations.current.add(submissionScope);
+    const submissionId=crypto.randomUUID();
+    const ref:ChatSubmissionRef={organizationId,memberId,conversationId,messageId:id,submissionId};
+    const pending={...placeholder,submissionId,submissionIntent};
+    const tracked=pendingRows.map(m=>m.id===id?pending:m);
     try{
-      const response=await fetch(outcomeApi,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,prompt:resourceEdit?"修订原"+resourceEditLabel(kind)+" V"+resourceEdit.version+"，保留未要求修改的字段、来源和事实。返回完整章节，不另建资源。\n原始内容：\n"+encodeResourceDefinition(resourceEdit.original)+"\n当前草稿：\n"+encodeResourceDefinition(baseDraft!)+"\n修改要求：\n"+request:request,organizationId,memberId,stores:selectedStores,resources:selectedResourceNames})});
-      if(!response.ok)throw new Error("HTTP "+response.status);
-      const data=await response.json() as {jobId?:string};
-      if(!data.jobId)throw new Error("未返回任务编号");
-      setMessages(current=>current.map(m=>m.id===id?{...m,jobId:data.jobId,jobStatus:"running",text:"服务端已接收生成任务。可关闭弹窗或切换页面，完成后在此查看具体内容。"}:m));
-    }catch(error){
-      setMessages(current=>current.map(m=>m.id===id?{...m,jobStatus:"failed",text:"未能启动后台生成："+String(error instanceof Error?error.message:error)+"。请检查生成服务。"}:m));
+      prepareChatSubmission(ref);
+      const snapshot={...makeChatSnapshot(tracked),chatActive:true,draft:""};
+      const first=tracked.find(m=>m.role==="user");
+      recordChatHistory(organizationId,memberId,conversationId,snapshot,first?.text.split("\n")[0].slice(0,60)||request.slice(0,60),request.slice(0,160));
+      const saved=readChatHistorySnapshot(organizationId,memberId,conversationId);
+      if(!saved?.messages.some(m=>Boolean(m&&typeof m==="object"&&"submissionId" in m&&m.submissionId===submissionId)))throw Error("原会话请求无法保存");
+      localStorage.setItem(storageKey,JSON.stringify(snapshot));
+    }catch{
+      submittingConversations.current.delete(submissionScope);
+      setMessages(rows=>rows.map(m=>m.id===id?{...m,jobStatus:"blocked",text:"无法保存原会话请求，本次未提交生成服务。"}:m));
+      return;
     }
+    setMessages(rows=>rows.map(m=>m.id===id?pending:m));
+    let result:ChatSubmissionResult={state:"unknown"};
+    try{
+      result=await awaitChatSubmission(signal=>fetch(outcomeApi,{signal,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,prompt:resourceEdit?"修订原"+resourceEditLabel(kind)+" V"+resourceEdit.version+"，保留未要求修改的字段、来源和事实。返回完整章节，不另建资源。\n原始内容：\n"+encodeResourceDefinition(resourceEdit.original)+"\n当前草稿：\n"+encodeResourceDefinition(baseDraft!)+"\n修改要求：\n"+request:request,organizationId,memberId,stores:selectedStores,resources:selectedResourceNames})}));
+    }finally{submittingConversations.current.delete(submissionScope);}
+    try{
+      settleChatSubmission(ref,result);
+    }catch{
+      // A remote job may exist. Do not retry POST or claim the receipt was saved.
+      setMessages(rows=>rows.map(m=>m.id===id&&m.submissionId===submissionId?{...m,jobStatus:"unknown",text:result.state==="accepted"?"服务端已返回任务编号 "+result.jobId+"，但本地回执保存失败；请先核对该任务，不重复提交。":unknownSubmissionText}:m));
+      return;
+    }
+    setMessages(rows=>rows.map(m=>m.id===id&&m.submissionId===submissionId?result.state==="accepted"?{...m,jobId:result.jobId,jobStatus:"running",text:acceptedSubmissionText}:{...m,jobStatus:"unknown",text:unknownSubmissionText}:m));
   };
 
   useEffect(() => {
@@ -495,7 +535,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     if(!message)return;
     const source=sourceMessageId===undefined?undefined:messages.find(row=>row.id===sourceMessageId&&row.role==="user"&&row.text===message);
     if(sourceMessageId!==undefined&&!source)return;
-    const newId=source?source.id:nextPreviewMessageId(messages);
+    const newId=source?source.id:allocateMessageId(2);
     if(!source)setMessages(current=>[...current,{id:newId,role:"user",text:message},{id:newId+1,role:"assistant",sourceMessageId:newId,text:planMode===6?"已整理本地任务草案，请核对并确认。":planMode===1?"已整理定时计划，请核对执行频率、时间与资源后确认。":"已整理本地项目任务计划，请核对并确认。"}]);
     setPlanningSourceMessageId(newId);
     setModeIndex(planMode);
@@ -517,7 +557,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     if(resourceEdit){if(messages.some(m=>m.resourceEdit?.id===resourceEdit.id&&m.approval&&(m.jobStatus==="waiting"||m.jobStatus==="running"))){onAction("当前修改正在生成，请先核对结果");return;}void requestOutcome(editModeIndex,sent);return;}
     if(modeIndex===1||modeIndex===2||modeIndex===6){showConversationalPlan(modeIndex,sent,undefined,naturalIntentPlan);return;}
     if(modeIndex===3||modeIndex===4||modeIndex===5){void requestOutcome(modeIndex,sent);return;}
-    const nextId=nextPreviewMessageId(messages);
+    const nextId=allocateMessageId(2);
     const suggestedPlanMode=cockpitSource?undefined:exactDemoPlanMode(sent);
     const reply=(suggestedPlanMode===2?"这条演示示例包含多个关联步骤，可以先整理项目计划。尚未创建项目。":suggestedPlanMode===6?"这条演示示例可以作为一项可追踪工作处理。尚未创建任务。":conversationDemoReply(sent,messages))+resourceContext();
     if(!recordDemoAiCall(organizationId,memberId,"chat:"+conversationId+":"+crypto.randomUUID(),"硕米 Chat · "+conversationId,sent,reply)){onAction("演示积分不足或流水保存失败，本次模拟调用未执行。");return;}
@@ -827,7 +867,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
         const next=updateKnowledgeVersion({name:item.title,description:item.summary,definition:item.definition,updated:item.updated??item.createdAt,version:item.version,versions:item.versions},{name:title,description,definition});savedVersion=versionNumber(next);
         writePreviewReports(organizationId,memberId,{...state,reports:state.reports.map(row=>row.id===item.id?{...row,title:next.name,summary:next.description,definition:next.definition,version:next.version,versions:next.versions,updated:next.updated}:row)});
        }
-       setMessages(current=>current.map(row=>row.id===message.id?{...row,approval:undefined}:row).concat({id:Date.now(),role:"assistant",text:"已保存原"+label+" · V"+savedVersion+"。原资源 ID 不变，历史引用版本保留。"}));
+       const replyId=allocateMessageId();
+       setMessages(current=>current.map(row=>row.id===message.id?{...row,approval:undefined}:row).concat({id:replyId,role:"assistant",text:"已保存原"+label+" · V"+savedVersion+"。原资源 ID 不变，历史引用版本保留。"}));
        setResourceEditSaved(true);setResourceEdit(null);setModeIndex(0);onAction("已保存 V"+savedVersion);return true;
       }catch(error){onAction(error instanceof Error?error.message:"保存修订失败");setKnowledgeDraftError(error instanceof Error?error.message:"保存修订失败");return false;}
     }
@@ -865,8 +906,9 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       }
     }
     if(!confirm){setModeIndex(message.approval==="knowledge"?3:message.approval==="skill"?4:5);setDraft(message.request||message.outcomeSections?.[0]?.heading||"");document.getElementById("chat-new-prompt")?.focus();}
+    const replyId=allocateMessageId();
     setMessages(current => current.map(item => item.id === message.id ? { ...item, approval: undefined } : item).concat({
-      id: Date.now(),
+      id: replyId,
       role: "assistant",
       text: confirm&&targetContext ? (evaluationAttached?"资源已保存并关联原评估记录，请返回详情重新评估。":"资源已独立保存，但原评估问题已变化或版本无法核验，未自动关联。") : confirm ? "已在本次演示中确认加入" + label + "。"+(message.approval==="knowledge"?"可在「我的知识库」管理，后续通过「资源与能力」引用；知识库不会自行执行任务。":message.approval==="skill"?"可在「我的技能」查看，后续在会话中引用并指定具体任务；保存技能不会自动运行。":"可在「我的报告」查看或收藏，必要时关联项目继续复盘。")+" 当前为本地演示，生成的资源在AI工作台对应菜单中管理。" : "好的，请在下方告诉我需要调整的内容，我会更新这份" + label + "草案。",
     }));
@@ -877,7 +919,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     try{
       const outcome=confirmPlannedProject(organizationId,memberId,id);
       if(!outcome.ok){onAction(outcome.message);return;}
-      setMessages(old=>[...old,{id:Date.now(),role:"assistant",text:outcome.message+"。请从项目详情按计划顺序处理任务。"}]);
+      const replyId=allocateMessageId();
+      setMessages(old=>[...old,{id:replyId,role:"assistant",text:outcome.message+"。请从项目详情按计划顺序处理任务。"}]);
     }catch{onAction("启动项目失败，请检查项目与浏览器存储。")}
   };
   const changeNaturalPlan=(mode:0|2|6,source:PreviewMessage)=>{
@@ -921,7 +964,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const resourceLabel = selectedResources.length ? selectedResourceNames.join("、") : "由硕米自动匹配";
     const existingSource=messages.filter(row=>row.id===planningSourceMessageId&&row.role==="user"&&row.text===request);
     const existingSourceId=existingSource.length===1?existingSource[0].id:undefined;
-    const newMessageId=nextPreviewMessageId(messages);
+    const newMessageId=allocateMessageId(2);
     const chatSource:PreviewChatSource={conversationId,messageId:existingSourceId??newMessageId};
     const appendSavedPlanReply=(reply:Omit<PreviewMessage,"id"|"role"|"sourceMessageId">)=>{
       setMessages(current=>[...current,...(existingSourceId!==undefined?[]:[{id:newMessageId,role:"user" as const,text:request}]),{...reply,id:newMessageId+1,role:"assistant",sourceMessageId:chatSource.messageId}]);
@@ -969,7 +1012,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
             const outcome=confirmStartedProjectRevision(organizationId,memberId,existing.id,editableProjectSteps,resolveSelectedLinks(matchingNames));
             onAction(outcome.message);
             if(!outcome.ok)return;
-            setMessages(current=>[...current,{id:Date.now(),role:"assistant",createdProjectId:existing.id,text:outcome.message+" 请返回原项目查看新的待确认任务。"}]);
+            const replyId=allocateMessageId();
+            setMessages(current=>[...current,{id:replyId,role:"assistant",createdProjectId:existing.id,text:outcome.message+" 请返回原项目查看新的待确认任务。"}]);
             setConfirmation(false);setChatActive(true);setModeIndex(0);return;
           }
           const candidateLinks=resolveSelectedLinks(matchingNames);
@@ -978,14 +1022,16 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
           if(!stages.length||stages.some(stage=>!stage.title.trim()||!stage.detail.trim())){onAction("未生成可执行的任务安排，请补充项目目标");return;}
           savePreviewProject({...existing,...{storeScope:productHandoffPlan?"none" as const:projectStoreScope},evaluationNeeds:projectEvaluationNeeds(productHandoffPlan?[]:projectSuggestedNames,links),stages,links,resources:links.map(link=>link.label),milestone:stages[0].title,
            status:"待确认",evaluationRequired:true,started:false,duration:projectPlan.duration,expectedOutcomes:productHandoffPlan?editableProjectSteps.flatMap(step=>step.expectedOutcome?[step.expectedOutcome]:[]):projectPlan.outcomes,updated:Date.now()},organizationId,memberId);
-          setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",createdProjectId:existing.id,text:"已更新项目启动前的AI规划（演示）：共"+stages.length+"个顺序任务，已核对所选资源。请进入项目查看完整步骤，确认后再启动；本操作未执行原业务任务。"}]);
+          const pairId=allocateMessageId(2);
+          setMessages(current=>[...current,{id:pairId,role:"user",text:request},{id:pairId+1,role:"assistant",createdProjectId:existing.id,text:"已更新项目启动前的AI规划（演示）：共"+stages.length+"个顺序任务，已核对所选资源。请进入项目查看完整步骤，确认后再启动；本操作未执行原业务任务。"}]);
           setLinkedProjectId(existing.id);setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");onAction("项目启动前的AI任务计划已更新");return;
         }
         setLinkedProjectId(existing.id);
         setSelectedResources(old=>[...new Set([...old,existing.name,...(existing.links??[]).filter(link=>link.kind!=="store").map(link=>link.label)])]);
         const activeStoreNames=new Set(readDemoStoreBindings(organizationId).filter(store=>store.ownerMemberId===memberId&&!store.archived&&store.platformStoreId&&store.platformIdStatus!=="获取失败"&&!store.connectionIssue&&demoStoreServiceActive(store)).map(store=>store.name));
         setSelectedStores(existing.scope.split("、").map(name=>name.trim()).filter(name=>activeStoreNames.has(name)));
-        setMessages(current=>[...current,{id:Date.now(),role:"user",text:request},{id:Date.now()+1,role:"assistant",text:"已关联已有项目「"+existing.name+"」，本次会话可继续围绕项目目标开展工作。项目已有资源和任务在「我的项目」及对应业务菜单中管理；关联项目并不自动执行任务。"}]);
+        const pairId=allocateMessageId(2);
+          setMessages(current=>[...current,{id:pairId,role:"user",text:request},{id:pairId+1,role:"assistant",text:"已关联已有项目「"+existing.name+"」，本次会话可继续围绕项目目标开展工作。项目已有资源和任务在「我的项目」及对应业务菜单中管理；关联项目并不自动执行任务。"}]);
         setConfirmation(false);setChatActive(true);setModeIndex(0);setDraft("");onAction("已关联已有项目："+existing.name);return;
       }
       if(["copy","rerun"].includes(projectEntry.mode??"")){
@@ -1022,7 +1068,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       ["【技能演示草案】", "技能目标：" + request, "关联资源：" + resourceLabel, "建议补充触发条件、执行步骤和验收标准。"].join("\n"),
       ["【经营报告演示草案】", "报告需求：" + request, "店铺范围：" + storeLabel, "报告结构：经营概览、销售与利润表现、异常变化及建议。"].join("\n"),
     ];
-    setMessages(current=>[...current,{ id: Date.now(), role: "user", text: request }, { id: Date.now() + 1, role: "assistant", text: replyByMode[modeIndex] }]);
+    const pairId=allocateMessageId(2);
+    setMessages(current=>[...current,{ id: pairId, role: "user", text: request }, { id: pairId+1, role: "assistant", text: replyByMode[modeIndex] }]);
     setConfirmation(false);
     setChatActive(true);
     setDraft("");
@@ -1032,7 +1079,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
   return <><div ref={workspaceRef} className={styles.workspace} data-chat-active={chatActive} data-chat-expanded={expanded} style={{"--chat-reclaimed-height":`${reclaimedHeight}px`} as CSSProperties}>
       <section className={styles.composer} aria-label={chatActive ? "会话消息与输入区" : "新建会话输入区"} data-conversation-composer="stable">
         <header className={styles.composerIntro}><div><h2>有什么想交给硕米？</h2><p>{chatActive ? "当前会话的消息和处理结果在这里继续显示，不切换页面。" : "直接描述问题或工作目标，硕米协助整理并回复。"}</p></div><ShowcaseChatNavigation active="new" onNew={startNewConversation} expanded={expanded} onToggleExpanded={toggleExpanded}/></header>
-        <div className={styles.thread} ref={threadRef} aria-label="聊天记录" aria-live="polite">{resourceEdit&&<article className={styles.assistantTurn}><span>修改{resourceEditLabel(resourceEdit.kind)}</span><p>已读取「{resourceEdit.original.title}」 V{resourceEdit.version}，并携带当前编辑草稿。请告诉我希望修改哪些内容。</p><div className={styles.approvalActions}><details><summary>查看原始内容 · V{resourceEdit.version}</summary>{resourceEdit.original.fields.map(f=><section key={f.key}><strong>{f.label}</strong><p style={{whiteSpace:"pre-wrap"}}>{f.value}</p></section>)}</details><button type="button" onClick={()=>{const id=Date.now();const item:PreviewMessage={id,role:"assistant",text:"当前修订草稿，尚未保存到原资源。",approval:resourceEdit.kind,resourceEdit,artifactTitle:resourceEdit.draft.title,jobStatus:"ready",outcomeSections:resourceEdit.draft.fields.map(f=>({heading:f.label,content:f.value}))};setMessages(old=>[...old.map(m=>m.resourceEdit?.id===resourceEdit.id?{...m,approval:undefined}:m),item]);openOutcomePreview(item)}} disabled={messages.some(m=>m.resourceEdit?.id===resourceEdit.id&&m.approval)}>查看当前草稿</button></div></article>}{resourceEditSaved&&<p className={styles.threadEmpty}>本次修订已保存。可返回资源库查看新版本。</p>}{automaticEvaluation&&evaluationTarget&&<article className={styles.assistantTurn}><span>AI 自动完成资源补齐</span><p>将使用原任务或项目的要求生成资源草案。成果必须审核后才会关联，原评估不会提前通过。</p>{outcomeApi?<button type="button" disabled={messages.some(m=>m.automaticEvaluation&&m.approval&&(m.jobStatus==="waiting"||m.jobStatus==="running"||m.jobStatus==="ready"))} onClick={()=>{const entry=evaluationEntry||projectEvaluationEntry;const index=evaluationGenerationMode(entry?.need.kind||"");if(entry&&index!==null)void requestOutcome(index,draft.trim()||entry.draft,true)}}>确认 AI 生成</button>:<p role="status">当前未配置正式生成服务，AI 自动完成不可用。可选择已有资源或通过硕米 Chat 定制草案。</p>}</article>}{projectEvaluationEntry&&<article className={styles.assistantTurn}><span>项目评估问题处理</span><p>当前关联：{projectEvaluationEntry.need.name}。确认保存后将尝试关联回原项目，仍需重新评估。</p><a href={"#/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(projectEvaluationEntry.projectId)}>返回原项目评估详情</a></article>}{evaluationEntry&&<article className={styles.assistantTurn}><span>评估问题处理</span><p>当前关联：{evaluationEntry.need.name}。请补充你的具体约束，确认保存后将尝试关联回原任务；仍需重新评估。</p><a href={"#/workbench/ai/tasks/evaluating?preview=1&taskId="+encodeURIComponent(evaluationEntry.taskId)}>返回原任务评估详情</a></article>}{!chatActive && !confirmation && <p className={styles.threadEmpty}>在下方输入需求，消息和处理结果会持续显示在这里。</p>}{messages.map(item => <article key={item.id} id={"preview-chat-message-"+item.id} tabIndex={-1} className={item.role==="user"?styles.userTurn:styles.assistantTurn+(item.cockpitAdvice?" "+styles.cockpitAdviceTurn:"")}><span>{item.role==="user"?"我":item.cockpitAdvice?"硕米 AI":"硕米 AI · 交互演示"}</span>{item.role==="assistant"&&item.cockpitAdvice?<div className={styles.cockpitAdviceMessage} aria-label="店铺经营建议"><header><h3>店铺经营建议</h3><p>{item.cockpitAdvice.scope}</p></header><section><h4>当前经营情况</h4><div className={styles.cockpitAdviceMetrics}>{cockpitAdviceMetrics(item.cockpitAdvice).map((m,i)=><div key={i}><small>{m.label}</small><strong data-risk={m.risk===true}>{m.value}</strong>{m.detail&&<small>{m.detail}</small>}</div>)}</div></section><section><h4>问题分析</h4><div className={styles.cockpitAdviceAnalysis}>{cockpitAdviceAnalysis(item.cockpitAdvice).map(r=><div key={r.title}><strong>{r.title}</strong><p>{r.detail}</p></div>)}</div></section><section><h4>经营建议</h4><ol>{cockpitAdviceSuggestions(item.cockpitAdvice).map((r,i)=><li key={r.title}><span className={styles.cockpitAdviceNumber}>{String(i+1).padStart(2,"0")}</span><div><strong>{r.title}</strong><p>{r.detail}</p></div></li>)}</ol></section><footer>数据来源：运营驾驶舱 · 演示数据（规则分析，未调用大模型）</footer><div className={styles.cockpitAdviceQuestions} aria-label="深入探讨"><small>你可以继续探讨</small><div>{cockpitAdviceQuestions(item.cockpitAdvice).map(q=><button key={q} type="button" onClick={()=>{setModeIndex(0);setConfirmation(false);setDraft(q);document.getElementById("chat-new-prompt")?.focus();}}>{q}</button>)}</div></div></div>:<p>{item.text}</p>}{naturalPlanChoices(item)}{savedTaskLink(item)}{item.createdProjectId&&(()=>{const records=readPreviewProjects(organizationId,memberId).filter(p=>p.id===item.createdProjectId);const project=records.length===1?records[0]:undefined;return project?<div className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>{project.name}</strong><span>{project.evaluationRequired?"评估中":project.started?"已启动":"待启动"}</span></div><p>当前阶段：{project.milestone} · 进度 {project.progress}%</p><div className={styles.projectProgress}><i style={{width:project.progress+"%"}}/></div><p>下一步：{project.stages?.[0]?.detail||"确认首阶段任务"}</p><footer className={styles.projectPlanFooter}><a href={"#/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(project.id)}>查看项目</a>{!project.evaluationRequired&&!project.started&&project.status!=="已归档"&&<button type="button" className={styles.primary} onClick={()=>startProject(project.id)}>启动项目</button>}</footer></div>:<p>原项目当前不可查看。</p>})()}{item.approval && <div className={styles.approvalActions}><span>{item.jobStatus==="ready"?"草案已就绪，请打开预览审核":item.jobStatus==="running"?"服务端正在生成，可关闭页面后回来查看":item.jobStatus==="blocked"?"需要补充资料原文":item.jobStatus==="failed"?"生成失败，需要重试":"生成请求待处理"}</span><div>{item.jobStatus==="ready"?<><button className={styles.approveButton} onClick={()=>openOutcomePreview(item)}>查看并修改</button></>:item.jobStatus==="blocked"?item.approval==="knowledge"?<button onClick={()=>{const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");setModeIndex(3);setDraft((original?.text||"整理商品适配规则")+"\n资料原文：");document.getElementById("chat-new-prompt")?.focus()}}>补充资料原文</button>:<span>生成服务未接入</span>:item.jobStatus==="failed"?<button onClick={()=>resumeGeneration(item)}>重试生成</button>:<button type="button" disabled>生成中</button>}</div></div>}</article>)}
+        <div className={styles.thread} ref={threadRef} aria-label="聊天记录" aria-live="polite">{resourceEdit&&<article className={styles.assistantTurn}><span>修改{resourceEditLabel(resourceEdit.kind)}</span><p>已读取「{resourceEdit.original.title}」 V{resourceEdit.version}，并携带当前编辑草稿。请告诉我希望修改哪些内容。</p><div className={styles.approvalActions}><details><summary>查看原始内容 · V{resourceEdit.version}</summary>{resourceEdit.original.fields.map(f=><section key={f.key}><strong>{f.label}</strong><p style={{whiteSpace:"pre-wrap"}}>{f.value}</p></section>)}</details><button type="button" onClick={()=>{const id=allocateMessageId();const item:PreviewMessage={id,role:"assistant",text:"当前修订草稿，尚未保存到原资源。",approval:resourceEdit.kind,resourceEdit,artifactTitle:resourceEdit.draft.title,jobStatus:"ready",outcomeSections:resourceEdit.draft.fields.map(f=>({heading:f.label,content:f.value}))};setMessages(old=>[...old.map(m=>m.resourceEdit?.id===resourceEdit.id?{...m,approval:undefined}:m),item]);openOutcomePreview(item)}} disabled={messages.some(m=>m.resourceEdit?.id===resourceEdit.id&&m.approval)}>查看当前草稿</button></div></article>}{resourceEditSaved&&<p className={styles.threadEmpty}>本次修订已保存。可返回资源库查看新版本。</p>}{automaticEvaluation&&evaluationTarget&&<article className={styles.assistantTurn}><span>AI 自动完成资源补齐</span><p>将使用原任务或项目的要求生成资源草案。成果必须审核后才会关联，原评估不会提前通过。</p>{outcomeApi?<button type="button" disabled={messages.some(m=>m.automaticEvaluation&&m.approval&&(m.jobStatus==="waiting"||m.jobStatus==="running"||m.jobStatus==="ready"))} onClick={()=>{const entry=evaluationEntry||projectEvaluationEntry;const index=evaluationGenerationMode(entry?.need.kind||"");if(entry&&index!==null)void requestOutcome(index,draft.trim()||entry.draft,true)}}>确认 AI 生成</button>:<p role="status">当前未配置正式生成服务，AI 自动完成不可用。可选择已有资源或通过硕米 Chat 定制草案。</p>}</article>}{projectEvaluationEntry&&<article className={styles.assistantTurn}><span>项目评估问题处理</span><p>当前关联：{projectEvaluationEntry.need.name}。确认保存后将尝试关联回原项目，仍需重新评估。</p><a href={"#/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(projectEvaluationEntry.projectId)}>返回原项目评估详情</a></article>}{evaluationEntry&&<article className={styles.assistantTurn}><span>评估问题处理</span><p>当前关联：{evaluationEntry.need.name}。请补充你的具体约束，确认保存后将尝试关联回原任务；仍需重新评估。</p><a href={"#/workbench/ai/tasks/evaluating?preview=1&taskId="+encodeURIComponent(evaluationEntry.taskId)}>返回原任务评估详情</a></article>}{!chatActive && !confirmation && <p className={styles.threadEmpty}>在下方输入需求，消息和处理结果会持续显示在这里。</p>}{messages.map(item => <article key={item.id} id={"preview-chat-message-"+item.id} tabIndex={-1} className={item.role==="user"?styles.userTurn:styles.assistantTurn+(item.cockpitAdvice?" "+styles.cockpitAdviceTurn:"")}><span>{item.role==="user"?"我":item.cockpitAdvice?"硕米 AI":"硕米 AI · 交互演示"}</span>{item.role==="assistant"&&item.cockpitAdvice?<div className={styles.cockpitAdviceMessage} aria-label="店铺经营建议"><header><h3>店铺经营建议</h3><p>{item.cockpitAdvice.scope}</p></header><section><h4>当前经营情况</h4><div className={styles.cockpitAdviceMetrics}>{cockpitAdviceMetrics(item.cockpitAdvice).map((m,i)=><div key={i}><small>{m.label}</small><strong data-risk={m.risk===true}>{m.value}</strong>{m.detail&&<small>{m.detail}</small>}</div>)}</div></section><section><h4>问题分析</h4><div className={styles.cockpitAdviceAnalysis}>{cockpitAdviceAnalysis(item.cockpitAdvice).map(r=><div key={r.title}><strong>{r.title}</strong><p>{r.detail}</p></div>)}</div></section><section><h4>经营建议</h4><ol>{cockpitAdviceSuggestions(item.cockpitAdvice).map((r,i)=><li key={r.title}><span className={styles.cockpitAdviceNumber}>{String(i+1).padStart(2,"0")}</span><div><strong>{r.title}</strong><p>{r.detail}</p></div></li>)}</ol></section><footer>数据来源：运营驾驶舱 · 演示数据（规则分析，未调用大模型）</footer><div className={styles.cockpitAdviceQuestions} aria-label="深入探讨"><small>你可以继续探讨</small><div>{cockpitAdviceQuestions(item.cockpitAdvice).map(q=><button key={q} type="button" onClick={()=>{setModeIndex(0);setConfirmation(false);setDraft(q);document.getElementById("chat-new-prompt")?.focus();}}>{q}</button>)}</div></div></div>:<p>{item.text}</p>}{naturalPlanChoices(item)}{savedTaskLink(item)}{item.createdProjectId&&(()=>{const records=readPreviewProjects(organizationId,memberId).filter(p=>p.id===item.createdProjectId);const project=records.length===1?records[0]:undefined;return project?<div className={styles.projectPlanBlock}><div className={styles.projectPlanHeading}><strong>{project.name}</strong><span>{project.evaluationRequired?"评估中":project.started?"已启动":"待启动"}</span></div><p>当前阶段：{project.milestone} · 进度 {project.progress}%</p><div className={styles.projectProgress}><i style={{width:project.progress+"%"}}/></div><p>下一步：{project.stages?.[0]?.detail||"确认首阶段任务"}</p><footer className={styles.projectPlanFooter}><a href={"#/workbench/ai/projects/mine?preview=1&projectId="+encodeURIComponent(project.id)}>查看项目</a>{!project.evaluationRequired&&!project.started&&project.status!=="已归档"&&<button type="button" className={styles.primary} onClick={()=>startProject(project.id)}>启动项目</button>}</footer></div>:<p>原项目当前不可查看。</p>})()}{item.approval && <div className={styles.approvalActions}><span>{item.jobStatus==="ready"?"草案已就绪，请打开预览审核":item.jobStatus==="running"?"服务端正在生成，可关闭页面后回来查看":item.jobStatus==="blocked"?"需要补充资料原文":item.jobStatus==="failed"?"生成失败，需要重试":"生成请求待处理"}</span><div>{item.jobStatus==="ready"?<><button className={styles.approveButton} onClick={()=>openOutcomePreview(item)}>查看并修改</button></>:item.jobStatus==="blocked"?item.approval==="knowledge"?<button onClick={()=>{const original=messages.slice(0,messages.findIndex(m=>m.id===item.id)).reverse().find(m=>m.role==="user");setModeIndex(3);setDraft((original?.text||"整理商品适配规则")+"\n资料原文：");document.getElementById("chat-new-prompt")?.focus()}}>补充资料原文</button>:<span>生成服务未接入</span>:item.jobStatus==="failed"?<button onClick={()=>resumeGeneration(item)}>重试生成</button>:<button type="button" disabled>生成中</button>}</div></div>}</article>)}
         {confirmation && <section className={styles.inlineConfirmation} aria-label="会话内确认任务">
         {(modeIndex===1||modeIndex===2||modeIndex===6)&&<button type="button" className={styles.taskPlanClose} aria-label={modeIndex===1?"关闭定时规划":modeIndex===2?"关闭项目规划":"关闭任务规划"} title="关闭规划" onClick={()=>{setConfirmation(false);setPlanDetailExpanded(false);setProjectResourceDraft(null);document.getElementById("chat-new-prompt")?.focus()}}>×</button>}
         {modeIndex!==6&&modeIndex!==1&&modeIndex!==2&&<header><div><h2 id="chat-confirm-title">{modeIndex===2?"项目方案":`确认${mode.title}`}</h2><p>{modeIndex===2?"已根据你的目标整理计划，请审核后确认。":"请核对当前内容和关联范围，再继续下一步。"}</p></div><button aria-label="关闭" onClick={() => setConfirmation(false)}>×</button></header>}

@@ -1,3 +1,4 @@
+import {recoverChatSubmissionMessages} from "./chat-submission-receipt";
 /** Browser-local showcase history; isolated by organization and member. */
 export type PreviewChatSource={conversationId:string;messageId:number};
 export type ChatSnapshot={planningGoal?:string;productHandoffPlan?:boolean;naturalIntentPlan?:boolean;planningSourceMessageId?:number;projectStoreScope?:"none"|"required";resourceEdit?:import('./resource-edit-handoff').ResourceEditTarget|null;id?:string;messages:unknown[];chatActive:boolean;projectId?:string;stores?:string[];resources?:string[];modeIndex?:number;draft?:string;confirmation?:boolean;projectName?:string;projectSteps?:import("./showcase-chat-product-handoff").PreviewChatProjectStep[]|null;taskTitle?:string;taskSteps?:string[];existingProjectId?:string;prepareProjectResources?:boolean;projectResourceExcluded?:string[];scheduleFrequency?:string;scheduleTime?:string;scheduleWeekday?:string;scheduleMonthday?:string};
@@ -10,7 +11,7 @@ export function readChatHistory(org:string,member:string):Conversation[]{
 export function writeChatHistory(org:string,member:string,rows:Conversation[]){localStorage.setItem(chatHistoryKey(org,member),JSON.stringify(rows.slice(0,100)))}
 export function recordChatHistory(org:string,member:string,id:string,snapshot:ChatSnapshot,title:string,description:string){
  const rows=readChatHistory(org,member);const old=rows.find(x=>x.id===id);if(old?.deleted)return;
- const next={id,title:old?.title||title,description,time:new Date().toLocaleString("zh-CN"),favorite:old?.favorite||false,snapshot};
+ const next={id,title:old?.title||title,description,time:new Date().toLocaleString("zh-CN"),favorite:old?.favorite||false,snapshot:{...snapshot,messages:recoverChatSubmissionMessages(org,member,id,snapshot.messages)}};
  writeChatHistory(org,member,[next,...rows.filter(x=>x.id!==id)]);
 }
 /** A historical link must resolve exactly once within the current organization and member. */
@@ -24,7 +25,7 @@ export function readChatHistorySnapshot(org:string,member:string,id:string,messa
   const matches=snapshot.messages.filter((m):m is {id:number;role:unknown;text:unknown}=>Boolean(m&&typeof m==="object"&&"id" in m&&m.id===messageId));
   if(matches.length!==1||matches[0].role!=="user"||typeof matches[0].text!=="string")return undefined;
  }
- return {...snapshot,id};
+ return {...snapshot,id,messages:recoverChatSubmissionMessages(org,member,id,snapshot.messages,true)};
 }
 export function showcaseChatSourcePath(source:PreviewChatSource|undefined,org:string,member:string):string|undefined{
  if(!source||!Number.isSafeInteger(source.messageId)||source.messageId<1||!readChatHistorySnapshot(org,member,source.conversationId,source.messageId))return undefined;
