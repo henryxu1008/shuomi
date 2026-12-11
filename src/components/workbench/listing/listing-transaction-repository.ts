@@ -9,13 +9,15 @@ export type ListingConflict={key:[string,string,string];candidates:ShowcaseUploa
 export type ListingChange={task:ShowcaseUploadTask;expectedVersion:number|null};
 const dbName="shuomi-listing-transaction-v1";
 export const listingRepositoryChanged="shuomi:listing-repository-changed";
+let notificationSource:string|undefined;
+const sourceId=()=>notificationSource??=crypto.randomUUID();
 function notifyCommitted(db:IDBDatabase,scope:ListingScope){
  // Notification is advisory: the committed database remains authoritative.
  // Never make a successful transaction appear failed because notification fails.
  try{window.dispatchEvent(new CustomEvent(listingRepositoryChanged,{detail:{database:db.name,...scope}}))}catch{/* non-window runtime */}
  try{
   const channel=new BroadcastChannel(listingRepositoryChanged);
-  try{channel.postMessage({database:db.name,...scope})}finally{channel.close()}
+  try{channel.postMessage({database:db.name,...scope,source:sourceId()})}finally{channel.close()}
  }catch{/* Browsers without BroadcastChannel can refresh on focus. */}
 }
 export function subscribeListingRepository(db:IDBDatabase,scope:ListingScope,onChanged:()=>void):()=>void{
@@ -31,7 +33,8 @@ export function subscribeListingRepository(db:IDBDatabase,scope:ListingScope,onC
  let channel:BroadcastChannel|undefined;
  try{
   channel=new BroadcastChannel(listingRepositoryChanged);
-  channel.onmessage=event=>{if(matches(event.data))onChanged()};
+  const ownSource=sourceId();
+  channel.onmessage=event=>{if(matches(event.data)&&event.data.source!==ownSource)onChanged()};
  }catch{/* Focus remains available. */}
  return ()=>{channel?.close();window.removeEventListener(listingRepositoryChanged,local);window.removeEventListener("focus",focus)};
 }
