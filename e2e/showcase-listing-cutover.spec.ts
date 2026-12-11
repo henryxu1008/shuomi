@@ -210,3 +210,20 @@ test("source-backed project milestones and reusable data version follow the actu
  await page.getByRole("button",{name:"发送消息",exact:true}).click();
  await expect(page.getByLabel("聊天记录")).toContainText("核对已保存的商品资料");
 });
+
+test("normal listing route exposes explicit migration without technical URL parameters",async({page})=>{
+ await page.goto(path("listing/waiting"));
+ await expect(page.locator('[data-listing-stage="waiting"]')).toBeVisible();
+ const marker="shuomi:listing-cutover-v1:"+JSON.stringify(scope);
+ expect(await page.evaluate(key=>localStorage.getItem(key),marker)).toBeNull();
+ await page.getByRole("button",{name:"切换新版刊登账本",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"切换刊登账本"})).toBeVisible();
+ await expect(page.locator('[data-listing-stage="waiting"]')).toHaveCount(0);
+ expect(await page.evaluate(key=>localStorage.getItem(key),marker)).toBeNull();
+ await page.getByRole("button",{name:"已关闭其他页面，确认迁移"}).click();
+ await expect(page.locator('[data-listing-stage="waiting"]')).toBeVisible();
+ await expect.poll(async()=>await page.evaluate(key=>JSON.parse(localStorage.getItem(key)??"null")?.state,marker)).toBe("ready");
+ await page.reload();
+ await expect(page.locator('[data-listing-stage="waiting"]')).toBeVisible();
+ await expect(page.getByRole("button",{name:"切换新版刊登账本",exact:true})).toHaveCount(0);
+});
