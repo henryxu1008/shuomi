@@ -46,7 +46,7 @@ type StoreCenterProps={pathname:string;navigate:(path:string)=>void;memberId?:st
 type StoreListingRepository={session:ListingPageRepository;records:readonly ListingRecord[];writing:boolean};
 export function ShowcaseStoreCenter(props:StoreCenterProps){
  const boundary=useListingRepositoryBoundary();
- if(!boundary||props.pathname!=="/workbench/store-products")return <StoreCenterContent {...props}/>;
+ if(!boundary)return <StoreCenterContent {...props}/>;
  if(boundary.status==="loading")return <p role="status">正在读取刊登账本…</p>;
  if(boundary.status==="error")return <p role="alert">{boundary.message}</p>;
  const scope=boundary.session.getScope();
