@@ -1,4 +1,6 @@
 "use client";
+import {ListingRepositoryReadBoundary} from "../listing/listing-repository-boundary";
+import type {ShowcaseUploadTask} from "../listing/showcase-upload-tasks";
 
 import { Eye, MousePointerClick, ArrowRight, Search, ShoppingCart, Store, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -21,7 +23,11 @@ import {demoTraffic,localDay,orderCnyCents,formatDemoGmv,summarizeTraffic,demoRa
 
 type StoreSummary={id:string;name:string;platform:string;site:string;type:string;impressions:string;clicks:string;status:string;issue?:string};
 
-export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}:{organizationId?:string;memberId?:string}={}) {
+type CockpitProps={organizationId?:string;memberId?:string};
+export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}:CockpitProps={}) {
+ return <ListingRepositoryReadBoundary organizationId={organizationId} memberId={memberId}>{observedTasks=><CockpitPreviewContent key={JSON.stringify([organizationId,memberId])} organizationId={organizationId} memberId={memberId} observedTasks={observedTasks}/>}</ListingRepositoryReadBoundary>;
+}
+function CockpitPreviewContent({organizationId,memberId,observedTasks}:{organizationId:string;memberId:string;observedTasks?:readonly ShowcaseUploadTask[]}) {
   const administrator=memberId==="admin"||getDemoMembership({organizationId,memberId})?.role==="管理员";
   const bindings=useDemoStoreBindings(organizationId,memberId,administrator);
   const stores:StoreSummary[]=bindings.visible.filter(s=>Boolean(s.platformStoreId)).map(s=>({id:s.id,name:s.name,platform:s.platform,site:s.region,type:s.type,impressions:"—",clicks:"—",status:s.connectionIssue||!demoStoreServiceActive(s)?"需关注":"数据待接入",issue:s.connectionIssue??(!demoStoreServiceActive(s)?"店铺服务期已到期":undefined)}));
@@ -51,7 +57,7 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
       sourceEvents.forEach(event=>window.removeEventListener(event,refresh));
     };
   },[organizationId,memberId]);
-  const taskRecords=useMemo(()=>readShowcaseTaskCenterTasks(organizationId,memberId),[organizationId,memberId,taskRevision]);
+  const taskRecords=useMemo(()=>readShowcaseTaskCenterTasks(organizationId,memberId,observedTasks),[organizationId,memberId,taskRevision,observedTasks]);
   const matchesStore=(store:{name:string;platform:string;site:string;type:string})=>{
     const query=activeFilters.search.trim().toLocaleLowerCase();
     return (activeFilters.platform==="全部平台"||store.platform===activeFilters.platform)
@@ -75,7 +81,7 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
     window.addEventListener("focus",refresh);window.addEventListener("pageshow",refresh);window.addEventListener("storage",refresh);window.addEventListener("shuomi:demo-orders-updated",refresh);window.addEventListener(showcaseUploadTasksEvent,refresh);
     return()=>{window.removeEventListener("focus",refresh);window.removeEventListener("pageshow",refresh);window.removeEventListener("storage",refresh);window.removeEventListener("shuomi:demo-orders-updated",refresh);window.removeEventListener(showcaseUploadTasksEvent,refresh)};
   },[]);
-  const demoOrders=useMemo(()=>readDemoOrders(organizationId,bindings.visible),[organizationId,bindings.visible,ordersRevision]);
+  const demoOrders=useMemo(()=>readDemoOrders(organizationId,bindings.visible,observedTasks),[organizationId,bindings.visible,ordersRevision,observedTasks]);
   const hasPeriod=Boolean(activeFilters.from&&activeFilters.to);
   const visibleIds=new Set(visibleStores.map(store=>store.id));
   const inPeriod=(value?:string)=>{
@@ -115,12 +121,12 @@ export function CockpitPreview({organizationId="SM-ENT-000001",memberId="admin"}
    if(issue)attention.push({id:"store:"+st.id,name:st.name,description:issue,category:"店铺状态",tone:issue.includes("即将")?"medium":"amber",label:issue.includes("即将")?"预警":"异常",route:"/workbench/stores"});
   }
   let goals:DemoGoal[]=[];try{const saved=JSON.parse(sessionStorage.getItem("shuomi:cockpit-demo-goals-v2:"+organizationId+":"+memberId)||"[]");if(Array.isArray(saved))goals=saved.filter(g=>g&&Array.isArray(g.storeIds))}catch{}
-  const risks=deriveLiveRisks(organizationId,memberId,bindings.visible.filter(s=>Boolean(s.platformStoreId)),demoOrders,goals);
+  const risks=deriveLiveRisks(organizationId,memberId,bindings.visible.filter(s=>Boolean(s.platformStoreId)),demoOrders,goals,observedTasks);
   for(const risk of risks.filter(r=>visibleIds.has(r.storeId)))attention.push({id:"risk:"+risk.id,name:risk.title+" · "+risk.store,description:risk.detail,category:"经营预警",tone:risk.level==="高风险"?"amber":"medium",label:risk.level,route:"/workbench/overview/alerts",select:{key:"shuomi:cockpit-advice-v1:"+organizationId+":"+memberId+":risk",value:risk.id}});
   for(const task of scopedTasks.filter(t=>["pending","revision","errors"].includes(t.state)))attention.push({id:"task:"+task.id,name:task.name,description:task.description,category:"任务待办",tone:task.state==="errors"?"amber":"pending",label:task.state==="errors"?"异常":task.state==="revision"?"待修改":"待确认",route:"/workbench/ai/tasks/"+(task.state==="errors"?"errors":"pending")+"?taskId="+encodeURIComponent(task.id)});
-  for(const task of readShowcaseUploadTasks(organizationId,memberId).filter(t=>visibleIds.has(t.storeId)&&inPeriod(t.createdAt)&&["待补全","待审核","待平台提交"].includes(t.status)))attention.push({id:"listing:"+task.id,name:task.batchName+" · "+task.storeName,description:task.status+" · "+task.productCount+" 件商品",category:"刊登管理",tone:"pending",label:task.status,route:"/workbench/listing/"+(task.status==="待补全"?"missing":task.status==="待审核"?"review":"waiting")});
+  for(const task of (observedTasks??readShowcaseUploadTasks(organizationId,memberId)).filter(t=>visibleIds.has(t.storeId)&&inPeriod(t.createdAt)&&["待补全","待审核","待平台提交"].includes(t.status)))attention.push({id:"listing:"+task.id,name:task.batchName+" · "+task.storeName,description:task.status+" · "+task.productCount+" 件商品",category:"刊登管理",tone:"pending",label:task.status,route:"/workbench/listing/"+(task.status==="待补全"?"missing":task.status==="待审核"?"review":"waiting")});
   for(const order of scopedOrders){
-   const f=deriveOrderFulfillment(organizationId,memberId,order,fulfillmentCases);
+   const f=deriveOrderFulfillment(organizationId,memberId,order,fulfillmentCases,observedTasks);
    const select={key:"shuomi:order-detail:"+organizationId+":"+memberId,value:JSON.stringify({id:order.id,storeId:order.storeId})};
    if(f.issues.length){attention.push({id:"order:"+order.id,name:order.name,description:order.id+" · "+f.issues[0].reason,category:"订单履约",tone:"amber",label:f.issues[0].kind,route:"/workbench/store-orders",select});continue}
    if(f.status==="待支付"&&order.purchaseId){attention.push({id:"purchase:"+order.purchaseId,name:order.name,description:order.id+" · 待支付",category:"采购管理",tone:"pending",label:"待支付",route:"/workbench/store-purchases",select:{key:"shuomi:purchase-detail:"+organizationId+":"+memberId,value:order.purchaseId}});continue}

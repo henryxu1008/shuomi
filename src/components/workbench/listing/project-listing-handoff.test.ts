@@ -22,7 +22,9 @@ describe("prepare project listing changes independently of storage",()=>{
   mocks.intake.mockReturnValue({ok:true,intake:{batchId:"batch",imageTaskId:"image",products:[{productId:"product",sourceVersion:"v1",adoptedTitle:{value:"Adopted title"},referenceImages:["/assets/product.png"],skuImages:[{sku:"SKU",url:"/assets/product.png"}]}]}});
  });
  it("prepares create, review and submit without reading or writing the listing ledger",()=>{
-  const draft=prepareProjectListingChange("org","member","project","store","create",undefined);
+  const observed:readonly import("./showcase-upload-tasks").ShowcaseUploadTask[]=[];
+  const draft=prepareProjectListingChange("org","member","project","store","create",undefined,observed);
+  expect(mocks.readTasks).toHaveBeenCalledWith("org","member",observed);
   expect(draft.status).toBe("待审核");
   expect(()=>prepareProjectListingChange("org","member","project","store","submit",draft)).toThrow();
   const reviewed=prepareProjectListingChange("org","member","project","store","review",draft);

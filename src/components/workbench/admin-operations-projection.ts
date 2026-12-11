@@ -1,4 +1,5 @@
 "use client";
+import type {ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {useEffect,useRef} from "react";
 import {readPreviewProjects,summarizeProjectWorkflow} from "./showcase-project-data";
 import {readShowcaseTaskCenterTasks} from "./showcase-task-center";
@@ -21,10 +22,10 @@ const recoveryKey="shuomi:admin-operations-recovery-v1:SM-ENT-000001:admin";
 const idSafe=(value:string)=>typeof value==="string"&&/^[a-zA-Z0-9:_.%-]{1,200}$/.test(value);
 const taskLabels={pending:"待确认",running:"进行中",completed:"已完成",errors:"异常",scheduled:"定时计划",revision:"待处理"} as const;
 const progress=(n:unknown)=>typeof n==="number"&&Number.isFinite(n)?Math.max(0,Math.min(100,Math.round(n)))+"%":"未记录";
-export function readAdminOperationsProjection(org:string,member:string){
+export function readAdminOperationsProjection(org:string,member:string,observedTasks?:readonly ShowcaseUploadTask[]){
  if(org!=="SM-ENT-000001"||member!=="admin")return null;
  const meter=readMeter(org);
- const projects=readPreviewProjects(org,member),tasks=readShowcaseTaskCenterTasks(org,member),sources=readBusinessSourceRecords(org,member),rows:Row[]=[],seen=new Set<string>();
+ const projects=readPreviewProjects(org,member),tasks=readShowcaseTaskCenterTasks(org,member,observedTasks),sources=readBusinessSourceRecords(org,member,observedTasks),rows:Row[]=[],seen=new Set<string>();
  const add=(section:Section,id:string,name:string,fields:Row["fields"],status:string,description:string)=>{
   if(!idSafe(id)||seen.has(section+":"+id))return;seen.add(section+":"+id);
   rows.push({id:section+":"+id,section,name,fields,status,description});
@@ -133,7 +134,7 @@ export function readAdminOperationsProjection(org:string,member:string){
 
 }
 /** Source readers use the established scoped workspace. Export only opaque IDs and derived status. */
-export function useAdminOperationsProjection(org:string,member:string,pathname:string,navigate:(path:string)=>void){
+export function useAdminOperationsProjection(org:string,member:string,pathname:string,navigate:(path:string)=>void,observedTasks?:readonly ShowcaseUploadTask[]){
  const navigateRef=useRef(navigate);navigateRef.current=navigate;
  useEffect(()=>{
   if(org!=="SM-ENT-000001"||member!=="admin")return;
@@ -144,7 +145,7 @@ export function useAdminOperationsProjection(org:string,member:string,pathname:s
   const refresh=()=>{
    timer=undefined;
    try{
-    const current=readAdminOperationsProjection(org,member);
+    const current=readAdminOperationsProjection(org,member,observedTasks);
     if(!current)return;
     const payload=JSON.stringify(current.snapshot),prior=JSON.parse(localStorage.getItem(ADMIN_OPERATIONS_KEY)||"null");
     if(prior?.payload===payload&&prior.sessionId===sessionId)return;
@@ -162,12 +163,12 @@ export function useAdminOperationsProjection(org:string,member:string,pathname:s
    try{
     const envelope=JSON.parse(localStorage.getItem(ADMIN_OPERATIONS_KEY)||"null");
     if(envelope?.sessionId!==sessionId){reply(false);return}
-    const current=readAdminOperationsProjection(org,member),row=current?.snapshot.rows.find(r=>r.id===data.rowId),path=current?.locations.get(data.rowId);
+    const current=readAdminOperationsProjection(org,member,observedTasks),row=current?.snapshot.rows.find(r=>r.id===data.rowId),path=current?.locations.get(data.rowId);
     if(!row?.locatable||!path){reply(false);return}
     navigateRef.current(path);reply(true);
    }catch{reply(false)}
   };
   schedule();const clock=window.setInterval(schedule,60000);
   return()=>{channel?.close();if(timer!==undefined)window.clearTimeout(timer);window.clearInterval(clock);for(const event of events)window.removeEventListener(event,schedule)};
- },[org,member,pathname]);
+ },[org,member,pathname,observedTasks]);
 }

@@ -1,0 +1,55 @@
+name: Verify prototype listing transaction repository
+on:
+  push:
+    branches: ["codex/prototype-listing-idb-repository", "codex/prototype-listing-integration"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: listing-repository-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser-transaction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.19.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm exec vitest run src/components/workbench/listing/listing-repository-commands.test.ts src/components/workbench/listing/showcase-listing-repository.test.tsx src/components/workbench/listing/showcase-upload-batch-filter.test.ts src/components/workbench/listing/showcase-amazon-ai-workflow.test.ts src/components/workbench/listing/showcase-platform-field-schema.test.ts src/components/workbench/listing/showcase-platform-acceptance.test.ts src/components/workbench/stores/store-product-snapshot-demo.test.ts src/components/workbench/showcase-optimized-datasets.test.ts src/components/workbench/project-business-source.test.ts src/components/workbench/listing/listing-conflict-review.test.tsx src/components/workbench/listing/listing-cutover-entry.test.tsx src/components/workbench/listing/listing-legacy-storage.test.ts
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test --config playwright.listing-repository.config.ts
+  pages-cutover:
+    if: github.ref_name == 'codex/prototype-listing-integration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.19.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build:pages
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test --config playwright.listing-cutover.config.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: listing-cutover-browser-failure
+          path: test-results/
+          if-no-files-found: ignore

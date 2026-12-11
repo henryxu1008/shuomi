@@ -1,6 +1,6 @@
 "use client";
 
-import {readShowcaseUploadTasks,showcaseUploadTasksEvent} from "./listing/showcase-upload-tasks";
+import {readShowcaseUploadTasks,showcaseUploadTasksEvent,type ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {readDemoOrders} from "./stores/showcase-order-demo";
 import {readDemoStoreBindings} from "./store-binding-demo";
 import {readStoreProductSnapshot,buildAdminStoreSyncDemo} from "./stores/store-product-snapshot-demo";
@@ -24,7 +24,8 @@ function scopedStores(org:string,member:string){
  // Members see their own stores; the admin can see organization-wide records.
  return readDemoStoreBindings(org).filter(store=>(member==="admin"||store.ownerMemberId===member)&&!store.archived&&Boolean(store.platformStoreId));
 }
-export function readBusinessSourceRecords(org:string,member:string):BusinessSourceRecord[]{
+export function readBusinessSourceRecords(org:string,member:string,observedTasks?:readonly ShowcaseUploadTask[]):BusinessSourceRecord[]{
+ const scopedTasks=observedTasks?.filter(task=>task.organizationId===org&&task.memberId===member);
  if(typeof window==="undefined")return [];
  const stores=scopedStores(org,member);
  const allowed=new Set(stores.map(s=>s.id));
@@ -48,7 +49,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
  })():[];
  const inventory=stores.flatMap(store=>{
   if(!store.platformStoreId)return [];
-  const snapshot=readStoreProductSnapshot(org,store.id,store.platformStoreId)??buildAdminStoreSyncDemo(org,store.id,store.platformStoreId);
+  const snapshot=scopedTasks===undefined?readStoreProductSnapshot(org,store.id,store.platformStoreId)??buildAdminStoreSyncDemo(org,store.id,store.platformStoreId):buildAdminStoreSyncDemo(org,store.id,store.platformStoreId,scopedTasks);
   if(!snapshot?.simulated)return [];
   return snapshot.rows.filter(row=>Number.isSafeInteger(row.stock)&&(row.stock??0)<=3||Boolean(row.demoEditedAt)).map(row=>{
    const stock=row.stock??0;
@@ -61,7 +62,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
      "SKU "+row.sku+" 模拟库存为 "+stock+"，需进入原店铺商品模块检查并修改。尚无真实平台回执。"};
   });
  });
- const listings=readShowcaseUploadTasks(org,member).filter(t=>allowed.has(t.storeId)).map(task=>{
+ const listings=(scopedTasks??readShowcaseUploadTasks(org,member)).filter(t=>allowed.has(t.storeId)).map(task=>{
   const receipt=task.demoSubmission;
   const reviewedSubmission=task.status==="模拟已提交"&&receipt?.result==="模拟提交成功"&&receipt.externalReceiptId===null&&
    receipt.storeId===task.storeId&&Boolean(receipt.submittedAt?.trim()&&receipt.reviewedAt?.trim());
@@ -71,7 +72,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
    subtitle:task.status+" · "+task.productCount+" 款商品",listingStatus:task.status,listingStage:task.status==="待补全"?"missing" as const:task.status==="待审核"?"review" as const:task.status==="待平台提交"&&task.id.startsWith("WB13-LIST-")?"submit" as const:"overview" as const,path:(task.status==="待补全"?"/workbench/listing/missing":task.status==="待审核"||(task.status==="待平台提交"&&task.id.startsWith("WB13-LIST-"))?"/workbench/listing/review":"/workbench/listing")+"?taskId="+encodeURIComponent(task.id),
    state,progress,summary:"商品刊登记录状态："+task.status+"。"+(reviewedSubmission?"仅为演示提交，非外部平台正式成功。":"尚无可核对的提交结果，审核和提交仍在原刊登管理模块处理。")};
  });
- const allOrders=readDemoOrders(org,stores).filter(o=>allowed.has(o.storeId));
+ const allOrders=readDemoOrders(org,stores,scopedTasks).filter(o=>allowed.has(o.storeId));
  const orders=allOrders.map(order=>{
   const state:DemoProjectTask["state"]=order.stage>=4?"completed":order.stage===0||order.stage===2||order.stage===3&&!order.trackingNumber?"pending":"running";
   const progress=order.stage>=4?100:Math.max(0,Math.min(90,order.stage*22));
@@ -107,7 +108,7 @@ export function readBusinessSourceRecords(org:string,member:string):BusinessSour
  from7.setDate(from7.getDate()-6);
  const earliest=localDay(from7);
  const traffic=demoTraffic(org,stores.map(store=>({...store,createdAt:store.createdAt||today.toISOString()})),today);
- const risks=deriveLiveRisks(org,member,stores,allOrders,goals);
+ const risks=deriveLiveRisks(org,member,stores,allOrders,goals,scopedTasks);
  const analytics=stores.map(store=>{
   const activity=summarizeTraffic(traffic.filter(row=>row.storeId===store.id&&row.day>=earliest));
   const recentOrders=allOrders.filter(o=>o.storeId===store.id&&typeof o.created==="string"&&localDay(o.created)>=earliest);
@@ -148,8 +149,8 @@ function exactSourceEvidence(task:DemoProjectTask,source:BusinessSourceRecord):P
   (source.kind==="podPrint"?String(source.printVersion??""):source.kind==="order"&&source.orderStage!==undefined?"stage:"+source.orderStage+":"+(source.orderTrackingNumber??""):source.kind==="inventory"&&source.inventoryStock!==undefined?"stock:"+source.inventoryStock:source.kind==="store"?"bound:"+source.storeId:"");
  return version.trim()?{kind:source.kind,id:source.id,storeId:source.storeId,version,milestone,demo:true}:undefined;
 }
-export function withBusinessSourceState<T extends DemoProjectTask>(tasks:T[],org:string,member:string):T[]{
- const records=readBusinessSourceRecords(org,member);
+export function withBusinessSourceState<T extends DemoProjectTask>(tasks:T[],org:string,member:string,observedTasks?:readonly ShowcaseUploadTask[]):T[]{
+ const records=readBusinessSourceRecords(org,member,observedTasks);
  const projected=new Map<string,T>();
  let projects:{id:string;started?:boolean;status?:string;lifecycle?:string}[]=[];
  try{projects=JSON.parse(sessionStorage.getItem("shuomi-preview-projects-clean-v1:"+encodeURIComponent(org)+":"+encodeURIComponent(member))||"[]");}catch{}

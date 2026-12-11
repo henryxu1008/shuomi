@@ -1,4 +1,6 @@
 "use client";
+import {ListingRepositoryReadBoundary,useListingRepositoryBoundary} from "./listing/listing-repository-boundary";
+import type {ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 
 import { useEffect, useMemo, useState } from "react";
 import {useAdminDemoReleases,readAdminDemoManagedNames,type AdminDemoRelease} from "./admin-demo-catalog";
@@ -18,7 +20,8 @@ import {ChatNewPreview} from "./chat-new-preview";
 import {cockpitAdvicePath} from "./cockpit-advice-chat-handoff";
 import {ensureRebuiltDemoSuite} from "./showcase-suite-reset-2026";
 import {wantsWorkbenchFixtures} from "./admin-eight-project-workspace";
-import {initializeSourceBackedAdminProjects} from "./source-backed-admin-projects-v13";
+import {initializeSourceBackedAdminProjects,initializeSourceBackedAdminProjectsWithRepository} from "./source-backed-admin-projects-v13";
+import {executeApparelDemoInitialization} from "./listing/listing-repository-commands";
 import {prepareAssessmentDemoWorkspace} from "./assessment-demo-persistence";
 import { ShowcaseActionDialog, type DemoGoal, type DemoDraft, type DemoDetail } from "./showcase-action-dialog";
 import { ShowcaseUploadedPreview } from "./showcase-uploaded-preview";
@@ -84,6 +87,10 @@ const pages: Record<string, PageSpec> = {
 type ShowcasePreviewProps={pathname:string;memberId?:string;organizationId?:string;organizationName?:string;routeDriven?:boolean};
 export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
  const router=useRouter();
+ const boundary=useListingRepositoryBoundary();
+ const repository=boundary?.status==="active"?boundary.session:undefined;
+ const [initializationError,setInitializationError]=useState("");
+ const [initializationAttempt,setInitializationAttempt]=useState(0);
  // One-time, browser-local AI Workbench data reset. Do not touch store, product,
  // billing or other modules' records. Run before demo children mount, so stale
  // task/conversation effects cannot write the old example data back.
@@ -92,6 +99,24 @@ export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
  const aiRoute=props.pathname.startsWith("/workbench/ai")||props.pathname.startsWith("/workbench/agents/skills");
  const readyScope=aiScope+":"+String(aiRoute);
  useEffect(()=>{
+  if(boundary){
+   if(!repository)return;
+   let cancelled=false;
+   setInitializationError("");
+   setAiReadyScope("");
+   const initialize=async()=>{
+    const scope=repository.getScope();
+    if(scope.organizationId!==org||scope.memberId!==member)throw Error("刊登账本身份不一致");
+    const state=repository.getSnapshot();
+    if(state.status!=="ready"||state.writing||state.data.conflicts.some(row=>!row.resolution))throw Error("刊登账本未就绪");
+    await executeApparelDemoInitialization(repository,scope,state.data);
+    if(cancelled)return;
+    if(aiRoute)await initializeSourceBackedAdminProjectsWithRepository(org,member,repository);
+    if(!cancelled)setAiReadyScope(readyScope);
+   };
+   void initialize().catch(error=>{if(!cancelled)setInitializationError(error instanceof Error?error.message:String(error))});
+   return()=>{cancelled=true};
+  }
   try{
    const marker="shuomi-ai-workbench-reset-20261125-v1";
    if(sessionStorage.getItem(marker)!=="done"){
@@ -124,7 +149,7 @@ export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
   }catch(error){console.error("AI 演示空间初始化失败",error)}
   setAiReadyScope(readyScope);
   return dispose;
- },[org,member,aiScope,aiRoute,readyScope]);
+ },[org,member,aiScope,aiRoute,readyScope,repository,Boolean(boundary),initializationAttempt]);
  // The static Pages shell owns URL, navigation permissions and selected menu.
  // Keep legacy Next preview behavior until those routes have been verified separately.
  const [inlinePath,setInlinePath]=useState(props.pathname);
@@ -134,17 +159,18 @@ export function DemoWorkbenchPreview(props:ShowcasePreviewProps) {
  // The header and tabs remain the same height on every selected view.
  const onSectionSelect=(href:string)=>{if(props.routeDriven)router.push(href);else setInlinePath(href.split("?")[0])};
  const tabNavigation=section?<SectionPageTabs section={section} activeHref={currentPath} onSelect={onSectionSelect}/>:null;
- if(aiReadyScope!==readyScope)return null;
- return <DemoWorkbenchPreviewContent {...props} pathname={currentPath} onSectionSelect={onSectionSelect} tabNavigation={tabNavigation}/>;
+ if(initializationError)return <section role="alert"><p>{initializationError}</p><button type="button" onClick={()=>setInitializationAttempt(n=>n+1)}>重新初始化</button></section>;
+ if(aiReadyScope!==readyScope)return repository?<p role="status">正在初始化当前刊登业务…</p>:null;
+ return <ListingRepositoryReadBoundary organizationId={org} memberId={member}>{observedTasks=><DemoWorkbenchPreviewContent {...props} pathname={currentPath} onSectionSelect={onSectionSelect} tabNavigation={tabNavigation} observedTasks={observedTasks}/>}</ListingRepositoryReadBoundary>;
 }
-function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId=accountTenant.id,organizationName=accountTenant.name,routeDriven,onSectionSelect,tabNavigation }: ShowcasePreviewProps & {onSectionSelect:(path:string)=>void;tabNavigation?:React.ReactNode}) {
+function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId=accountTenant.id,organizationName=accountTenant.name,routeDriven,onSectionSelect,tabNavigation,observedTasks }: ShowcasePreviewProps & {onSectionSelect:(path:string)=>void;tabNavigation?:React.ReactNode;observedTasks?:readonly ShowcaseUploadTask[]}) {
   const router = useRouter();
   const navigateInline=(href:string)=>{if(routeDriven){router.push(href);return;}const target=href.split("?")[0];const origin=sectionForPath(pathname);if(origin&&sectionForPath(target)===origin)onSectionSelect(target);else router.push(href);};
   const {state:accountSuite}=useShowcaseSuite();
   const {purchases:resourcePurchases,totals:resourceTotals,usage:metered,gross:resourceGross}=useDemoPurchases(organizationId);
   const organizationAdmin=memberId==="admin"||getDemoMembership({organizationId,memberId})?.role==="管理员";
   const bindingSummary=useDemoStoreBindings(organizationId,memberId,organizationAdmin);
-  useAdminOperationsProjection(organizationId,memberId,pathname,href=>router.push(href));
+  useAdminOperationsProjection(organizationId,memberId,pathname,href=>router.push(href),observedTasks);
   useAdminCommercialProjection(organizationId,memberId,JSON.stringify([pathname,accountSuite.storeAllocations,accountSuite.pointAllocations,accountSuite.dataAllocations,accountSuite.allocations,bindingSummary.all.map(s=>[s.id,s.serviceExpiresAt,s.servicePeriods,s.serviceEvents,s.archived])]));
   const scopedBoundCount=organizationAdmin?bindingSummary.organizationCount:bindingSummary.visibleCount;
   const scopedBindingLabel=organizationAdmin?"本组织":"本人";
@@ -253,7 +279,7 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
   useEffect(()=>{if(pathname!=="/workbench/overview/goals")return;try{const id=sessionStorage.getItem(goalKey+":adjust");if(!id)return;const goal=effectiveGoals.find(g=>goalIdentity(g)===id&&isActiveGoal(g));if(goal){setGoalTab("全部目标");setGoalFilters({platform:"",site:"",type:""});setGoalApplied({platform:"",site:"",type:"",query:""});setGoalEdit(goal);setSelectedDetail(null);setActiveAction("调整目标");sessionStorage.removeItem(goalKey+":adjust")}}catch{}},[pathname,goalKey,effectiveGoals.map(g=>goalIdentity(g)).join(",")]);
 
 
-  const scenarioOrders=pathname.startsWith("/workbench/overview/")?readDemoOrders(organizationId,matrixStores):[];
+  const scenarioOrders=pathname.startsWith("/workbench/overview/")?readDemoOrders(organizationId,matrixStores,observedTasks):[];
   const progress=goalProgressFor;
   const matrixProgress=(id:string)=>{const g=activeGoalFor(id);return g?progress(g):null};
   const matrixState=(s:typeof matrixStores[number]):string=>{const p=matrixProgress(s.id);return p===null?"待评估":p>=90?"正常":p>=50?"需关注":"异常"};
@@ -263,7 +289,7 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
   const readRisks=():Record<string,RiskRecord>=>{try{return JSON.parse(localStorage.getItem(riskKey)||"{}")||{}}catch{return {}}};
   const [riskHistory,setRiskHistory]=useState<Record<string,RiskRecord>>(readRisks);
   const [riskScope,setRiskScope]=useState(riskKey);
-  const currentRisks=deriveLiveRisks(organizationId,memberId,matrixStores,scenarioOrders,demoGoals);
+  const currentRisks=deriveLiveRisks(organizationId,memberId,matrixStores,scenarioOrders,demoGoals,observedTasks);
   const liveRiskSignature=JSON.stringify(currentRisks);
   useEffect(()=>{setRiskHistory(readRisks());setRiskScope(riskKey)},[riskKey]);
   useEffect(()=>{if(riskScope!==riskKey||!pathname.startsWith("/workbench/overview/")||!matrixStores.length)return;
@@ -271,12 +297,12 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
     setRiskHistory(old=>{const next={...old};for(const a of live){const previous=old[a.id];next[a.id]={...a,firstAt:previous?.status==="已恢复"?new Date().toISOString():previous?.firstAt??new Date().toISOString(),status:previous?.status==="处理中"?"处理中":"待处理",note:previous?.note??""};}
       for(const a of Object.values(old)){if(live.some(x=>x.id===a.id)||!matrixStores.some(s=>s.id===a.storeId))continue;
       const s=matrixStores.find(s=>s.id===a.storeId)!;
-      const snap=readStoreProductSnapshot(organizationId,s.id,s.platformStoreId!)??buildAdminStoreSyncDemo(organizationId,s.id,s.platformStoreId!);
+      const snap=observedTasks===undefined?readStoreProductSnapshot(organizationId,s.id,s.platformStoreId!)??buildAdminStoreSyncDemo(organizationId,s.id,s.platformStoreId!):buildAdminStoreSyncDemo(organizationId,s.id,s.platformStoreId!,observedTasks);
       const product=snap?.rows.find(r=>r.platformProductId===a.productId);
       const p=matrixProgress(a.storeId);
       if(!a.productId&&!activeGoalFor(a.storeId)){delete next[a.id];continue;}if(a.productId?(product?.platformStatus==="模拟已下架"||typeof product?.stock==="number"&&product.stock>5):p!==null&&p>=90)next[a.id]={...a,status:"已恢复"};
       }if(JSON.stringify(next)===JSON.stringify(old))return old;try{localStorage.setItem(riskKey,JSON.stringify(next))}catch{}return next});
-  },[riskScope,riskKey,pathname,liveRiskSignature,matrixRevision,matrixStores.map(s=>s.id).join(","),effectiveGoals.map(g=>goalIdentity(g)+":"+isActiveGoal(g)).join(",")]);
+  },[riskScope,riskKey,pathname,liveRiskSignature,matrixRevision,matrixStores.map(s=>s.id).join(","),effectiveGoals.map(g=>goalIdentity(g)+":"+isActiveGoal(g)).join(","),observedTasks]);
   const alerts:RiskRecord[]=riskScope===riskKey?Object.values({...riskHistory,...Object.fromEntries(currentRisks.map(a=>[a.id,{...a,firstAt:riskHistory[a.id]?.firstAt??"",status:riskHistory[a.id]?.status==="处理中"?"处理中":"待处理",note:riskHistory[a.id]?.note??""}]))}).filter(a=>matrixStores.some(s=>s.id===a.storeId)): [];
   const alertStates=Object.fromEntries(alerts.filter(a=>a.status!=="待处理").map(a=>[a.id,a.status]));
   const [appliedExtra,setAppliedExtra]=useState<Record<string,string>>({});
@@ -328,7 +354,7 @@ function DemoWorkbenchPreviewContent({ pathname, memberId="admin",organizationId
   void matrixRevision;
   const matrixOrders=scenarioOrders;
   const matrixFacts=(id:string)=>{const all=matrixOrders.filter(o=>o.storeId===id);if(!all.length)return null;const rows=all.filter(o=>{const date=new Date(o.created).toLocaleDateString("sv-SE");return (!matrixApplied.from||date>=matrixApplied.from)&&(!matrixApplied.to||date<=matrixApplied.to)});const amounts=rows.map(o=>/^(?:US\$|CA\$|£)([\d,]+(?:\.\d+)?)$/.exec(o.amount));const total=amounts.every(Boolean)?amounts.reduce((sum,m)=>sum+Math.round(Number(m![1].replace(/,/g,""))*100),0):null;return {count:rows.length,amount:total===null?"—":(id.endsWith("02")?"CA$":id.endsWith("03")?"£":"US$")+(total/100).toFixed(2),rows}};
-  const matrixSnapshot=(s:typeof matrixStores[number])=>{const saved=readStoreProductSnapshot(organizationId,s.id,s.platformStoreId!);return saved?.simulated&&saved.rows.some(r=>r.platformProductId==="SIM-SHEIN-ADMIN-01-B00008GKD3")?buildAdminStoreSyncDemo(organizationId,s.id,s.platformStoreId!):saved??buildAdminStoreSyncDemo(organizationId,s.id,s.platformStoreId!)};
+  const matrixSnapshot=(s:typeof matrixStores[number])=>{if(observedTasks!==undefined)return buildAdminStoreSyncDemo(organizationId,s.id,s.platformStoreId!,observedTasks);const saved=readStoreProductSnapshot(organizationId,s.id,s.platformStoreId!);return saved?.simulated&&saved.rows.some(r=>r.platformProductId==="SIM-SHEIN-ADMIN-01-B00008GKD3")?buildAdminStoreSyncDemo(organizationId,s.id,s.platformStoreId!):saved??buildAdminStoreSyncDemo(organizationId,s.id,s.platformStoreId!)};
   const [demoDrafts, setDemoDrafts] = useState<DemoDraft[]>([]);
   const [selectedDetail, setSelectedDetail] = useState<DemoDetail | null>(null);
   const [agentCategory, setAgentCategory] = useState("全部");

@@ -1,4 +1,6 @@
 "use client";
+import {ListingRepositoryReadBoundary} from "./listing/listing-repository-boundary";
+import {showcaseUploadTasksEvent,type ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {Fragment,useEffect,useMemo,useState} from "react";
 import {readDemoCollectionBatches,createDemoCollectionBatch,renameDemoCollectionBatch,deleteDemoCollectionBatch,type DemoCollectionBatch} from "./showcase-collection-batches";
 import {ShowcaseOptimizedVersionDialog} from "./showcase-optimized-version-dialog";
@@ -18,7 +20,10 @@ const downloadBatch=(batch:DemoCollectionBatch)=>{
 };
 const archiveKey=(org:string,member:string)=>"shuomi:my-data-archived-v1:"+org+":"+member;
 const readArchived=(org:string,member:string):string[]=>{try{const v:unknown=JSON.parse(sessionStorage.getItem(archiveKey(org,member))||"[]");return Array.isArray(v)?v.filter((x):x is string=>typeof x==="string"):[]}catch{return []}};
-export function ShowcaseMyDataBatches({organizationId,memberId}:{organizationId:string;memberId:string}){
+export function ShowcaseMyDataBatches(props:{organizationId:string;memberId:string}){
+ return <ListingRepositoryReadBoundary {...props}>{observedTasks=><ShowcaseMyDataBatchesContent key={JSON.stringify([props.organizationId,props.memberId])} {...props} observedTasks={observedTasks}/>}</ListingRepositoryReadBoundary>;
+}
+function ShowcaseMyDataBatchesContent({organizationId,memberId,observedTasks}:{organizationId:string;memberId:string;observedTasks?:readonly ShowcaseUploadTask[]}){
  const [tab,setTab]=useState("采集批次"),[query,setQuery]=useState(""),[search,setSearch]=useState("");
  const [source,setSource]=useState("全部来源"),[status,setStatus]=useState("全部状态");
  const [appliedSource,setAppliedSource]=useState("全部来源"),[appliedStatus,setAppliedStatus]=useState("全部状态");
@@ -27,8 +32,8 @@ export function ShowcaseMyDataBatches({organizationId,memberId}:{organizationId:
  const [menuPosition,setMenuPosition]=useState({top:0,left:0});
  const [chosen,setChosen]=useState<string[]>([]),[page,setPage]=useState(1),[deleteTarget,setDeleteTarget]=useState<string|null>(null);
  const [expanded,setExpanded]=useState<string[]>([]),[versionRevision,setVersionRevision]=useState(0),[versionDetailId,setVersionDetailId]=useState<string|null>(null);
- useEffect(()=>{const changed=(event:Event)=>{const detail=(event as CustomEvent<{organizationId:string;memberId:string}>).detail;if(detail?.organizationId===organizationId&&detail.memberId===memberId)setVersionRevision(v=>v+1)};window.addEventListener(optimizedDatasetsChanged,changed);return()=>window.removeEventListener(optimizedDatasetsChanged,changed)},[organizationId,memberId]);
- const versions=useMemo(()=>readReusableOptimizedDatasets(organizationId,memberId),[organizationId,memberId,versionRevision]);
+ useEffect(()=>{const changed=(event:Event)=>{const detail=(event as CustomEvent<{organizationId:string;memberId:string}>).detail;if(detail?.organizationId===organizationId&&detail.memberId===memberId)setVersionRevision(v=>v+1)};window.addEventListener(optimizedDatasetsChanged,changed);window.addEventListener(showcaseUploadTasksEvent,changed);return()=>{window.removeEventListener(optimizedDatasetsChanged,changed);window.removeEventListener(showcaseUploadTasksEvent,changed)}},[organizationId,memberId]);
+ const versions=useMemo(()=>readReusableOptimizedDatasets(organizationId,memberId,observedTasks),[organizationId,memberId,versionRevision,observedTasks]);
  const archivedVersions=useMemo(()=>new Set(readArchivedOptimizedVersions(organizationId,memberId)),[organizationId,memberId,versionRevision]);
  const versionDetail=versions.find(d=>d.id===versionDetailId);
  const handleVersionArchive=(versionId:string,archive:boolean)=>{setOptimizedVersionArchived(organizationId,memberId,versionId,archive)};

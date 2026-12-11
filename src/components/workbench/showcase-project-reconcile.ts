@@ -6,7 +6,7 @@ import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {readPreviewReports,writePreviewReports,projectDemoReports,ensureGrowthReferenceReport} from "./showcase-report-center";
 import {readPersonalPreviewSkills,savePersonalPreviewSkill,projectDemoSkills} from "./showcase-skill-library";
 import {readKnowledgeState,writeKnowledgeState,projectDemoKnowledge,savePersonalKnowledge} from "./showcase-knowledge-groups";
-import {readShowcaseUploadTasks} from "./listing/showcase-upload-tasks";
+import {readShowcaseUploadTasks,type ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {readBusinessSourceRecords,projectBusinessSourceTask} from "./project-business-source";
 import {SHOWCASE_SDS_POD_BATCH_ID} from "./pod-showcase-print-demo";
 import {GROWTH_PROJECT_ID,GROWTH_SKILL_ID,GROWTH_KNOWLEDGE_NAME,GROWTH_SKILL_CONTENT,GROWTH_KNOWLEDGE_CONTENT} from "./first-growth-project-demo";
@@ -87,7 +87,7 @@ function ensureSixDemoResources(org:string,member:string){
  sessionStorage.setItem(marker,"done");
 }
 /** Upgrade only the six known walkthrough projects; never manufacture real orders, approvals or live metrics. */
-export function reconcileSixDemoProjects(org:string,member:string){
+export function reconcileSixDemoProjects(org:string,member:string,observedTasks?:readonly ShowcaseUploadTask[]){
  if(org!==ORG||member!==ADMIN||typeof sessionStorage==="undefined")return {projects:0,tasks:0};
  ensureSixDemoResources(org,member);
  const knownIds=new Set([...demoProjectScenarios,completedProjectScenario].map(p=>p.id).concat(GROWTH_PROJECT_ID));
@@ -128,7 +128,7 @@ export function reconcileSixDemoProjects(org:string,member:string){
   return project;
  });
  if(changed)writePreviewProjects(updated,org,member);
- const tasks=readShowcaseTaskCenterTasks(org,member);
+ const tasks=readShowcaseTaskCenterTasks(org,member,observedTasks);
  const ids=new Set(tasks.map(t=>t.id));
  const appended:ShowcaseTask[]=[];
  const marker="shuomi-six-project-missing-tasks-v1:"+org+":"+member;
@@ -152,8 +152,8 @@ export function reconcileSixDemoProjects(org:string,member:string){
     "核对已经引用的店铺、知识、技能及参考报告，再确认需要运行的实际任务。","/workbench/cockpit"));
  }
  // Link only already-existing listing records whose original batch and target shop are an exact match.
- const upload=readShowcaseUploadTasks(org,member);
- const source=readBusinessSourceRecords(org,member);
+ const upload=observedTasks===undefined?readShowcaseUploadTasks(org,member):observedTasks.filter(task=>task.organizationId===org&&task.memberId===member);
+ const source=readBusinessSourceRecords(org,member,observedTasks);
  for(const item of upload){
   const projectId=podBatch&&item.batchId===podBatch.id?POD:
    selectedBatch&&selectedBatch.id!=="SIM-SHUOMI-APPAREL-20261128"&&item.batchId===selectedBatch.id?SELECTED:null;

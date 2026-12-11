@@ -4,6 +4,7 @@ import {fixedCatalogDemoSnapshot,quotePurchase,initialPurchaseServices,purchaseD
 import {historicalAftercareWarehouse} from "./provider-demo-warehouse";
 import {apparelDemoEntries} from "./showcase-apparel-sales-demo";
 import {buildAdminStoreSyncDemo} from "./stores/store-product-snapshot-demo";
+import type {ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import type {Order} from "./stores/showcase-order-demo";
 import {requestAftercare,supplierRespond,submitReturn,confirmReturn,decideAftercare,recordRefundSuccess,type AftercareStatus} from "@/lib/workbench/provider-aftercare";
 import {deliveryTotal,deliveryFeeKeys,type CommerceOrder,type DeliveryFees} from "@/lib/workbench/provider-commerce";
@@ -23,10 +24,10 @@ const plans:readonly {code:string;status:PurchaseStatus;caseStatus?:AftercareSta
 /** One-time, append-only browser demo setup. All samples originate from a
  * repository-backed listing, use the same purchase price calculation, and
  * advance through the actual pure aftercare state machine. No wallet writes. */
-export async function seedProcurementAftercareScenarios(org:string,member:string){
+export async function seedProcurementAftercareScenarios(org:string,member:string,observedTasks?:readonly ShowcaseUploadTask[]){
  if(org!=="SM-ENT-000001"||member!=="admin"||!navigator.locks?.request||localStorage.getItem(procurementDemoSeedKey))return false;
  const e=apparelDemoEntries(org,member).find(x=>x.store.id==="SIM-ADMIN-01");if(!e)return false;
- const listing=buildAdminStoreSyncDemo(org,e.store.id,e.store.platformStoreId!)?.rows.find(x=>x.platformProductId===e.platformProductId&&x.platformStatus==="模拟已上架");
+ const listing=buildAdminStoreSyncDemo(org,e.store.id,e.store.platformStoreId!,observedTasks?.filter(task=>task.organizationId===org&&task.memberId===member))?.rows.find(x=>x.platformProductId===e.platformProductId&&x.platformStatus==="模拟已上架");
  if(!listing)return false;
  const key="shuomi:demo-orders:"+org+":"+e.store.id;
  return navigator.locks.request(aftercareKey+":write",()=>navigator.locks.request(key+":write",()=>{

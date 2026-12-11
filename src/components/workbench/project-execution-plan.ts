@@ -6,6 +6,7 @@ import {readPersonalPreviewSkills,readEnabledPreviewSkills,officialSkills} from 
 import {readPreviewReports} from "./showcase-report-center";
 import {projectEvaluationIssues} from "./project-evaluation-gate";
 import {confirmEvaluation} from "./evaluation-journal";
+import type {ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {readChatResourceCatalog} from "./chat-resource-catalog";
 import {readDemoStoreBindings} from "./store-binding-demo";
 import {readBusinessSourceRecords} from "./project-business-source";
@@ -74,17 +75,17 @@ export function freezeLinkedResourceSnapshots(org:string,member:string,links:Non
 }
 
 /** Freeze AI-proposed stages and linked resources when the user confirms the project plan. */
-export function confirmPlannedProject(org:string,member:string,id:string):{ok:boolean;message:string}{
+export function confirmPlannedProject(org:string,member:string,id:string,observedTasks?:readonly ShowcaseUploadTask[]):{ok:boolean;message:string}{
  const project=readPreviewProjects(org,member).find(p=>p.id===id);
  if(!project||project.status==="已归档"||project.status==="已完成"||project.lifecycle==="paused"||project.lifecycle==="stopped")return {ok:false,message:"该项目当前不能启动；请先恢复暂停项目，已结束项目保留历史。"};
  if(project.started)return {ok:false,message:"执行计划已经确认，不能在执行中反复修改"};
- const issues=projectEvaluationIssues(project,[],readChatResourceCatalog(org,member),readDemoStoreBindings(org).filter(store=>member==="admin"||store.ownerMemberId===member),readBusinessSourceRecords(org,member));
+ const issues=projectEvaluationIssues(project,[],readChatResourceCatalog(org,member,[],observedTasks),readDemoStoreBindings(org).filter(store=>member==="admin"||store.ownerMemberId===member),readBusinessSourceRecords(org,member,observedTasks));
  if(issues.length||project.evaluationRequired)return {ok:false,message:issues.length?issues[0].detail:"条件更新后请等待重新评估，再确认执行。"};
  const confirmation=project.evaluationAwaitingConfirmation?confirmEvaluation(project,issues):null;
  if(project.evaluationAwaitingConfirmation&&!confirmation)return {ok:false,message:"评估记录无法核对，请重新评估。"};
  const stages=project.stages??[];
  if(!stages.length)return {ok:false,message:"请先让硕米 AI 规划任务步骤，再确认启动"};
- const all=readShowcaseTaskCenterTasks(org,member);
+ const all=readShowcaseTaskCenterTasks(org,member,observedTasks);
  const {snapshots,missing}=freezeLinkedResourceSnapshots(org,member,project.links??[]);
  const prior=all.filter(task=>task.projectId===id);
  const linkedStores=(project.links??[]).filter(x=>x.kind==="store").map(x=>x.id);

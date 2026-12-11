@@ -1,5 +1,7 @@
 "use client";
-import {useEffect,useRef,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,useSyncExternalStore,type FormEvent} from "react";
+import {useListingRepositoryBoundary,type ListingPageRepository} from "../listing/listing-repository-boundary";
+import type {ListingRecord,ListingChange} from "../listing/listing-transaction-repository";
 import {Building2,Package,Truck,Plus,Search,ShieldCheck,ClipboardList} from "lucide-react";
 import css from "./showcase-store-center.module.css";
 import {ModuleHomeOverview} from "../module-home-overview";
@@ -9,7 +11,7 @@ import {useShowcaseSuite} from "../account/showcase-account-state";
 import {getDemoMembership} from "../../../../showcase/demo-identity";
 import {demoStoreKey,readDemoStoreBindings,saveDemoStoreBindings,startDemoStoreService,demoStoreServiceActive,countConsumedStorePeriods,countPoolConsumedStorePeriods,type DemoStoreBinding} from "../store-binding-demo";
 import {useDemoPurchases} from "../showcase-purchases";
-import {readStoreProductSnapshot,saveVerifiedStoreProductSnapshot,buildAdminStoreSyncDemo,saveSimulatedStoreDelisting,saveSimulatedStorePriceStock} from "./store-product-snapshot-demo";
+import {readStoreProductSnapshot,saveVerifiedStoreProductSnapshot,buildAdminStoreSyncDemo,saveSimulatedStoreDelisting,saveSimulatedStorePriceStock,prepareRepositoryStoreDelisting,saveSimulatedMerchantDelisting} from "./store-product-snapshot-demo";
 import {simulateApprovedKindleListing} from "../listing/showcase-upload-tasks";
 
 type Store=DemoStoreBinding;
@@ -40,7 +42,27 @@ function read(organizationId:string):Store[]{
  try{for(const old of obsoleteKeys){sessionStorage.removeItem(old);sessionStorage.removeItem(old+"-groups");}}catch{}
  return readDemoStoreBindings(organizationId);
 }
-export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organizationId=demoTenant}:{pathname:string;navigate:(path:string)=>void;memberId?:string;organizationId?:string}){
+type StoreCenterProps={pathname:string;navigate:(path:string)=>void;memberId?:string;organizationId?:string};
+type StoreListingRepository={session:ListingPageRepository;records:readonly ListingRecord[];writing:boolean};
+export function ShowcaseStoreCenter(props:StoreCenterProps){
+ const boundary=useListingRepositoryBoundary();
+ if(!boundary)return <StoreCenterContent {...props}/>;
+ if(boundary.status==="loading")return <p role="status">正在读取刊登账本…</p>;
+ if(boundary.status==="error")return <p role="alert">{boundary.message}</p>;
+ const scope=boundary.session.getScope();
+ if(scope.organizationId!==(props.organizationId??demoTenant)||scope.memberId!==(props.memberId??"admin"))return <p role="alert">刊登账本身份不一致。</p>;
+ return <RepositoryStoreCenter key={JSON.stringify([scope.organizationId,scope.memberId])} {...props} session={boundary.session}/>;
+}
+function RepositoryStoreCenter({session,...props}:StoreCenterProps&{session:ListingPageRepository}){
+ const state=useSyncExternalStore(session.subscribe,session.getSnapshot,session.getSnapshot);
+ if(state.status==="loading")return <p role="status">正在读取刊登账本…</p>;
+ if(state.status==="unmigrated")return <p role="alert">刊登账本尚未迁移，不能操作店铺刊登商品。</p>;
+ if(state.status==="error")return <p role="alert">{state.message}</p>;
+ return <>{state.data.conflicts.some(row=>!row.resolution)?<p role="alert">存在待处理的历史刊登冲突，无法核实的商品不可下架。</p>:null}<StoreCenterContent {...props} listingRepository={{session,records:state.data.records,writing:state.writing}}/></>;
+}
+function StoreCenterContent({pathname,navigate,memberId="admin",organizationId=demoTenant,listingRepository}:StoreCenterProps&{listingRepository?:StoreListingRepository}){
+ const observedListingTasks=listingRepository?.records.map(row=>row.task);
+ const repositoryMode=listingRepository!==undefined;
  const key=storeKey(organizationId);
  const administrator=memberId==="admin"||getDemoMembership({organizationId,memberId})?.role==="管理员";
  const {state:enterpriseState,commit:commitEnterprise}=useShowcaseSuite();
@@ -133,13 +155,13 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
   const focus=[storeId,productId,sku].join("|");
   if(inventoryFocus.current===focus)return;
   const store=stores.find(row=>row.id===storeId&&(memberId==="admin"||row.ownerMemberId===memberId)&&!row.archived&&row.platformStoreId);
-  const snapshot=store?.platformStoreId?(readStoreProductSnapshot(organizationId,store.id,store.platformStoreId)??buildAdminStoreSyncDemo(organizationId,store.id,store.platformStoreId)):null;
+  const snapshot=store?.platformStoreId?(repositoryMode?buildAdminStoreSyncDemo(organizationId,store.id,store.platformStoreId,observedListingTasks):readStoreProductSnapshot(organizationId,store.id,store.platformStoreId)??buildAdminStoreSyncDemo(organizationId,store.id,store.platformStoreId)):null;
   const row=snapshot?.rows.find(item=>item.platformProductId===productId&&item.sku===sku);
   if(!store||!row){setProductSyncNotice("无法定位指定库存记录：商品、店铺或访问权限已变化，未自动选择其他商品。");return;}
   inventoryFocus.current=focus;
   setProductStoreId(storeId);setProductSource("all");setProductKeyword(sku);
   setProductSyncNotice("已定位库存异常 SKU："+sku+"，当前模拟库存 "+(row.stock??"未记录")+"。请在商品行选择「编辑」并保存库存；不会操作真实 SHEIN 平台。");
- },[pathname,organizationId,memberId,stores]);
+ },[pathname,organizationId,memberId,stores,listingRepository?.records,repositoryMode]);
  const [productSyncNotice,setProductSyncNotice]=useState("");
  const [productSnapshotRevision,setProductSnapshotRevision]=useState(0);
  const [selectedProducts,setSelectedProducts]=useState<string[]>([]);
@@ -147,11 +169,14 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
   const [productEdit,setProductEdit]=useState<string|null>(null);
   const [priceDraft,setPriceDraft]=useState("");const [stockDraft,setStockDraft]=useState("");const [productEditError,setProductEditError]=useState("");
  const [delistProducts,setDelistProducts]=useState<string[]>([]);
+ const pendingDelist=useRef<{storeId:string;ids:string[];changes:ListingChange[]}|null>(null);
+ const delistBusy=useRef(false);
+ const [delistWriting,setDelistWriting]=useState(false);
  const productModal=useRef<HTMLDialogElement>(null),productSelectAll=useRef<HTMLInputElement>(null);
  useEffect(()=>{const refresh=()=>setProductSnapshotRevision(n=>n+1);window.addEventListener("storage",refresh);window.addEventListener("shuomi:store-product-snapshot-updated",refresh);return()=>{window.removeEventListener("storage",refresh);window.removeEventListener("shuomi:store-product-snapshot-updated",refresh)}},[]);
  // Read the last verified snapshot from local browser storage. Opening this page
  // must never initiate a remote sync or mutate previously saved product rows.
- useEffect(()=>{if(pathname==="/workbench/store-products"&&simulateApprovedKindleListing(organizationId,memberId,"SIM-ADMIN-01"))setProductSnapshotRevision(n=>n+1)},[pathname,organizationId,memberId]);
+ useEffect(()=>{if(!repositoryMode&&pathname==="/workbench/store-products"&&simulateApprovedKindleListing(organizationId,memberId,"SIM-ADMIN-01"))setProductSnapshotRevision(n=>n+1)},[pathname,organizationId,memberId,repositoryMode]);
  const eligibleProductStores=stores.filter(x=>Boolean(x.platformStoreId));
  const selectedProductStore=eligibleProductStores.find(x=>x.id===productStoreId)??eligibleProductStores[0];
  const visibleProductStores=selectedProductStore?[selectedProductStore]:[];
@@ -159,7 +184,7 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
  const productSnapshots=visibleProductStores.flatMap(x=>{
   const prior=readStoreProductSnapshot(organizationId,x.id,x.platformStoreId!);
   const legacy=prior?.simulated&&prior.rows.some(row=>row.platformProductId==="SIM-SHEIN-ADMIN-01-B00008GKD3");
-  const saved=legacy?buildAdminStoreSyncDemo(organizationId,x.id,x.platformStoreId!):buildAdminStoreSyncDemo(organizationId,x.id,x.platformStoreId!)??prior;
+  const saved=legacy?buildAdminStoreSyncDemo(organizationId,x.id,x.platformStoreId!,observedListingTasks):buildAdminStoreSyncDemo(organizationId,x.id,x.platformStoreId!,observedListingTasks)??prior;
   return saved?[{store:x,snapshot:saved}]:[];
  });
  const lastProductSync=productSnapshots.map(x=>x.snapshot.syncedAt).sort().at(-1);
@@ -168,7 +193,7 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
  const rowKey=(row:typeof allCachedProducts[number])=>JSON.stringify([row.store.id,row.platformProductId]);
  const visibleKeys=[...new Set(cachedProducts.map(rowKey))];
  const checkedKeys=selectedProducts.filter(k=>visibleKeys.includes(k));
- const canDelist=(row:typeof allCachedProducts[number])=>row.platformStatus==="模拟已上架"&&productSnapshots.some(x=>x.store.id===row.store.id&&x.snapshot.simulated===true)&&demoStoreServiceActive(row.store)&&!row.store.connectionIssue;
+ const canDelist=(row:typeof allCachedProducts[number])=>!delistWriting&&!listingRepository?.writing&&(!repositoryMode||row.origin==="merchant"||row.origin==="shuomi")&&row.platformStatus==="模拟已上架"&&productSnapshots.some(x=>x.store.id===row.store.id&&x.snapshot.simulated===true)&&demoStoreServiceActive(row.store)&&!row.store.connectionIssue;
  const delistableKeys=[...new Set(cachedProducts.filter(r=>checkedKeys.includes(rowKey(r))&&canDelist(r)).map(rowKey))];
  const viewedProduct=allCachedProducts.find(r=>rowKey(r)===productView);
   const editedProduct=allCachedProducts.find(r=>rowKey(r)===productEdit);
@@ -193,13 +218,44 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
  useEffect(()=>{if(productSelectAll.current)productSelectAll.current.indeterminate=checkedKeys.length>0&&checkedKeys.length<visibleKeys.length},[checkedKeys.length,visibleKeys.length]);
  useEffect(()=>{const d=productModal.current;if((productView||productEdit||delistProducts.length)&&d&&!d.open)d.showModal();else if(!productView&&!productEdit&&!delistProducts.length&&d?.open)d.close()},[productView,productEdit,delistProducts.length]);
  const closeProductModal=()=>{setProductView(null);setProductEdit(null);setProductEditError("");setDelistProducts([])};
- const confirmProductDelisting=()=>{
+ const confirmProductDelisting=async()=>{
+  if(delistBusy.current||listingRepository?.writing)return;
   const targets=allCachedProducts.filter(r=>delistProducts.includes(rowKey(r))&&canDelist(r));
   if(!targets.length){setProductSyncNotice("没有可下架的演示商品。");closeProductModal();return}
   try{
-   for(const entry of productSnapshots){const ids=[...new Set(targets.filter(r=>r.store.id===entry.store.id).map(r=>r.platformProductId))];if(ids.length)saveSimulatedStoreDelisting(entry.snapshot,ids)}
+   if(listingRepository){
+    const pending=pendingDelist.current;
+    if(!pending||new Set(targets.map(rowKey)).size!==delistProducts.length||targets.some(row=>row.store.id!==pending.storeId)||targets.some(row=>!pending.ids.includes(row.platformProductId)))throw Error("商品状态或店铺已变化，请重新选择");
+    const entry=productSnapshots.find(x=>x.store.id===pending.storeId);
+    if(!entry)throw Error("店铺同步记录已变化");
+    delistBusy.current=true;setDelistWriting(true);
+    if(pending.changes.length){
+     // Commit the versions captured at dialog open, not the latest versions.
+     await listingRepository.session.commit(pending.changes);
+    }else saveSimulatedMerchantDelisting(entry.snapshot,pending.ids);
+   }else{
+    for(const entry of productSnapshots){const ids=[...new Set(targets.filter(r=>r.store.id===entry.store.id).map(r=>r.platformProductId))];if(ids.length)saveSimulatedStoreDelisting(entry.snapshot,ids)}
+   }
    setProductSyncNotice("模拟下架成功："+new Set(targets.map(rowKey)).size+" 款商品。未请求真实平台。");setSelectedProducts([]);closeProductModal();
-  }catch{setProductSyncNotice("模拟下架未完成，请检查浏览器存储后重试。");closeProductModal()}
+  }catch(error){setProductSyncNotice(error instanceof Error?error.message:"模拟下架未完成，请检查浏览器存储后重试。");closeProductModal()}finally{delistBusy.current=false;setDelistWriting(false);pendingDelist.current=null;}
+ };
+ const beginDelisting=(keys:string[])=>{
+  if(delistBusy.current||listingRepository?.writing)return;
+  pendingDelist.current=null;
+  if(listingRepository){
+   const targets=allCachedProducts.filter(row=>keys.includes(rowKey(row))&&canDelist(row));
+   const storeIds=new Set(targets.map(row=>row.store.id));
+   const origins=new Set(targets.map(row=>row.origin));
+   if(!targets.length||new Set(targets.map(rowKey)).size!==keys.length||storeIds.size!==1||origins.size!==1){setProductSyncNotice("请分别选择同一店铺的硕米刊登商品或商家原有商品下架。");return;}
+   const entry=productSnapshots.find(item=>item.store.id===targets[0].store.id);
+   if(!entry)return;
+   const ids=[...new Set(targets.map(row=>row.platformProductId))];
+   try{
+    const changes=targets[0].origin==="shuomi"?prepareRepositoryStoreDelisting(entry.snapshot,ids,{organizationId,memberId},listingRepository.records):[];
+    pendingDelist.current={storeId:entry.store.id,ids,changes:structuredClone(changes)};
+   }catch(error){setProductSyncNotice(error instanceof Error?error.message:"无法核实刊登回执。");return;}
+  }
+  setDelistProducts(keys);setProductView(null);
  };
  const cachedOriginCount=(origin:"merchant"|"shuomi")=>allCachedProducts.filter(row=>row.origin===origin).length;
  const [editing,setEditing]=useState<string|null>(null),[confirmDelete,setConfirmDelete]=useState<string|null>(null);
@@ -334,7 +390,7 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
       <div className={css.productCurrentStore}>{selectedProductStore?<><strong>{selectedProductStore.name}</strong><small>SHEIN · {selectedProductStore.region} · {selectedProductStore.type} · {selectedProductStore.owner||"未分配负责人"} · 平台店铺 ID：{selectedProductStore.platformStoreId}</small></>:<><strong>暂无已绑定店铺</strong><small>请先在「我的店铺」完成绑定。</small></>}</div>
       {selectedProductStore&&<div className={css.productSyncCompactStatus}><strong>{!demoStoreServiceActive(selectedProductStore)?"服务已到期":selectedProductStore.connectionIssue?"连接需处理":"已绑定店铺"}</strong><small>最近商品同步：{lastProductSync?new Date(lastProductSync).toLocaleString("zh-CN",{hour12:false}):"从未成功同步"}</small></div>}
       <button type="button" disabled={!eligibleProductStores.length} onClick={openStorePicker}>选择店铺（{eligibleProductStores.length}）</button>
-      <button type="button" className={css.productSyncPrimary} disabled={!selectedProductStore} onClick={()=>{if(!selectedProductStore?.platformStoreId)return;const existing=readStoreProductSnapshot(organizationId,selectedProductStore.id,selectedProductStore.platformStoreId);const demo=buildAdminStoreSyncDemo(organizationId,selectedProductStore.id,selectedProductStore.platformStoreId);if(demo&&(!existing||existing.simulated)){if(!demoStoreServiceActive(selectedProductStore)||selectedProductStore.connectionIssue){setProductSyncNotice("店铺服务已到期或连接异常，已保留上次同步记录。");return}try{saveVerifiedStoreProductSnapshot({...demo,syncedAt:new Date().toISOString(),rows:demo.rows.map(row=>existing?.rows.some(old=>old.platformProductId===row.platformProductId&&old.platformStatus==="模拟已下架")?{...row,platformStatus:"模拟已下架"}:row)});setProductSyncNotice("模拟同步成功：共 "+demo.rows.length+" 款商品，硕米刊登 "+demo.rows.filter(r=>r.origin==="shuomi").length+" 款、商家原有 "+demo.rows.filter(r=>r.origin==="merchant").length+" 款。未请求真实平台。")}catch{setProductSyncNotice("模拟同步保存失败，已保留原有记录。")}return}setProductSyncNotice("当前未接入 SHEIN 真实商品同步接口；已保存的历史商品不会被清空。")}}>同步商品</button>
+      <button type="button" className={css.productSyncPrimary} disabled={!selectedProductStore} onClick={()=>{if(!selectedProductStore?.platformStoreId)return;const existing=readStoreProductSnapshot(organizationId,selectedProductStore.id,selectedProductStore.platformStoreId);const demo=buildAdminStoreSyncDemo(organizationId,selectedProductStore.id,selectedProductStore.platformStoreId,observedListingTasks);if(demo&&(!existing||existing.simulated)){if(!demoStoreServiceActive(selectedProductStore)||selectedProductStore.connectionIssue){setProductSyncNotice("店铺服务已到期或连接异常，已保留上次同步记录。");return}try{saveVerifiedStoreProductSnapshot({...demo,syncedAt:new Date().toISOString(),rows:demo.rows.map(row=>(!repositoryMode||row.origin!=="shuomi")&&existing?.rows.some(old=>old.platformProductId===row.platformProductId&&old.platformStatus==="模拟已下架")?{...row,platformStatus:"模拟已下架"}:row)});setProductSyncNotice("模拟同步成功：共 "+demo.rows.length+" 款商品，硕米刊登 "+demo.rows.filter(r=>r.origin==="shuomi").length+" 款、商家原有 "+demo.rows.filter(r=>r.origin==="merchant").length+" 款。未请求真实平台。")}catch{setProductSyncNotice("模拟同步保存失败，已保留原有记录。")}return}setProductSyncNotice("当前未接入 SHEIN 真实商品同步接口；已保存的历史商品不会被清空。")}}>同步商品</button>
       
      </div>
      
@@ -350,14 +406,14 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
       <input aria-label="搜索已同步商品" placeholder="搜索商品名称 / 平台商品 ID / SKU" value={productKeyword} onChange={e=>setProductKeyword(e.target.value)}/>
       <button type="button" onClick={()=>{setProductSource("all");setProductKeyword("")}}>重置</button>
      </div>
-     <div className={css.productBulkBar}><label><input type="checkbox" checked={visibleKeys.length>0&&checkedKeys.length===visibleKeys.length} disabled={!visibleKeys.length} onChange={e=>setSelectedProducts(e.target.checked?visibleKeys:[])}/>全选当前筛选商品</label><span>已选 {checkedKeys.length} 款</span><button type="button" disabled={!checkedKeys.length} onClick={()=>setSelectedProducts([])}>取消选择</button><button type="button" disabled={!delistableKeys.length} onClick={()=>setDelistProducts(delistableKeys)}>批量下架</button></div>
+     <div className={css.productBulkBar}><label><input type="checkbox" checked={visibleKeys.length>0&&checkedKeys.length===visibleKeys.length} disabled={!visibleKeys.length} onChange={e=>setSelectedProducts(e.target.checked?visibleKeys:[])}/>全选当前筛选商品</label><span>已选 {checkedKeys.length} 款</span><button type="button" disabled={!checkedKeys.length} onClick={()=>setSelectedProducts([])}>取消选择</button><button type="button" disabled={!delistableKeys.length} onClick={()=>beginDelisting(delistableKeys)}>批量下架</button></div>
      <div className={css.productOriginInfo}>
       <div><strong>商家原有</strong><small>平台同步到商品，但没有匹配到经验证的硕米上传回执</small></div>
       <div><strong>硕米刊登</strong><small>平台商品 ID 与硕米上传任务、平台接收回执匹配成功</small></div>
      </div>
-     <div className={css.productDataTable}><table><thead><tr><th><input ref={productSelectAll} type="checkbox" aria-label="全选商品" checked={visibleKeys.length>0&&checkedKeys.length===visibleKeys.length} disabled={!visibleKeys.length} onChange={e=>setSelectedProducts(e.target.checked?visibleKeys:[])}/></th><th>商品信息</th><th>所属店铺</th><th>商品来源</th><th>平台状态</th><th>售价 / 库存</th><th>最近同步</th><th>操作</th></tr></thead><tbody>{cachedProducts.length?cachedProducts.map(row=><tr key={row.store.id+":"+row.platformProductId+":"+row.sku} data-inventory-target={inventoryFocus.current===[row.store.id,row.platformProductId,row.sku].join("|")?"true":undefined}><td><input type="checkbox" aria-label={"选择商品 "+row.name} checked={checkedKeys.includes(rowKey(row))} onChange={e=>setSelectedProducts(p=>e.target.checked?[...new Set([...p,rowKey(row)])]:p.filter(k=>k!==rowKey(row)))}/></td><td><div className={css.productCachedIdentity}>{row.imageUrl?<img src={row.imageUrl} alt={row.name} loading="lazy" onError={e=>{e.currentTarget.style.display="none";e.currentTarget.parentElement?.setAttribute("data-image-missing","true")}}/>:null}<div><strong>{row.name}</strong><small>平台商品 ID：{row.platformProductId} · SKU：{row.sku}</small></div></div></td><td>{row.store.name}</td><td>{row.origin==="shuomi"?"硕米刊登":row.origin==="merchant"?"商家原有":"来源待核实"}</td><td>{row.platformStatus}</td><td>{row.price??"—"} / {row.stock??"—"}</td><td>{new Date(productSnapshots.find(x=>x.store.id===row.store.id)!.snapshot.syncedAt).toLocaleString("zh-CN",{hour12:false})}</td><td><div className={css.productRowActions}><button type="button" onClick={()=>setProductView(rowKey(row))}>查看</button><button type="button" disabled={!canEditProduct(row)} title={!canEditProduct(row)?"仅支持有效店铺的已上架模拟商品修改":"修改售价及库存"} onClick={()=>beginProductEdit(row)}>编辑</button><button type="button" disabled={!canDelist(row)} onClick={()=>setDelistProducts([rowKey(row)])}>{row.platformStatus==="模拟已下架"?"已下架":"下架"}</button></div></td></tr>):<tr><td colSpan={8}><div className={css.productDataEmpty}><Package size={30}/><h3>{allCachedProducts.length?"当前筛选没有匹配商品":"暂无已保存的同步商品"}</h3><span>{allCachedProducts.length?"切换来源或清空搜索条件查看上次同步记录。":"首次成功同步后会保留商品快照；再次打开页面不自动同步或清空旧结果。"}</span></div></td></tr>}</tbody></table></div>
+     <div className={css.productDataTable}><table><thead><tr><th><input ref={productSelectAll} type="checkbox" aria-label="全选商品" checked={visibleKeys.length>0&&checkedKeys.length===visibleKeys.length} disabled={!visibleKeys.length} onChange={e=>setSelectedProducts(e.target.checked?visibleKeys:[])}/></th><th>商品信息</th><th>所属店铺</th><th>商品来源</th><th>平台状态</th><th>售价 / 库存</th><th>最近同步</th><th>操作</th></tr></thead><tbody>{cachedProducts.length?cachedProducts.map(row=><tr key={row.store.id+":"+row.platformProductId+":"+row.sku} data-inventory-target={inventoryFocus.current===[row.store.id,row.platformProductId,row.sku].join("|")?"true":undefined}><td><input type="checkbox" aria-label={"选择商品 "+row.name} checked={checkedKeys.includes(rowKey(row))} onChange={e=>setSelectedProducts(p=>e.target.checked?[...new Set([...p,rowKey(row)])]:p.filter(k=>k!==rowKey(row)))}/></td><td><div className={css.productCachedIdentity}>{row.imageUrl?<img src={row.imageUrl} alt={row.name} loading="lazy" onError={e=>{e.currentTarget.style.display="none";e.currentTarget.parentElement?.setAttribute("data-image-missing","true")}}/>:null}<div><strong>{row.name}</strong><small>平台商品 ID：{row.platformProductId} · SKU：{row.sku}</small></div></div></td><td>{row.store.name}</td><td>{row.origin==="shuomi"?"硕米刊登":row.origin==="merchant"?"商家原有":"来源待核实"}</td><td>{row.platformStatus}</td><td>{row.price??"—"} / {row.stock??"—"}</td><td>{new Date(productSnapshots.find(x=>x.store.id===row.store.id)!.snapshot.syncedAt).toLocaleString("zh-CN",{hour12:false})}</td><td><div className={css.productRowActions}><button type="button" onClick={()=>setProductView(rowKey(row))}>查看</button><button type="button" disabled={!canEditProduct(row)} title={!canEditProduct(row)?"仅支持有效店铺的已上架模拟商品修改":"修改售价及库存"} onClick={()=>beginProductEdit(row)}>编辑</button><button type="button" disabled={!canDelist(row)} onClick={()=>beginDelisting([rowKey(row)])}>{row.platformStatus==="模拟已下架"?"已下架":"下架"}</button></div></td></tr>):<tr><td colSpan={8}><div className={css.productDataEmpty}><Package size={30}/><h3>{allCachedProducts.length?"当前筛选没有匹配商品":"暂无已保存的同步商品"}</h3><span>{allCachedProducts.length?"切换来源或清空搜索条件查看上次同步记录。":"首次成功同步后会保留商品快照；再次打开页面不自动同步或清空旧结果。"}</span></div></td></tr>}</tbody></table></div>
      <dialog ref={productModal} className={css.productOperationDialog} aria-label={delistProducts.length?"确认商品下架":productEdit?"修改商品售价和库存":"查看店铺商品"} onCancel={e=>{e.preventDefault();closeProductModal()}} onClick={e=>{if(e.target===e.currentTarget)closeProductModal()}}>
-      {delistProducts.length?<><header><h2>确认下架商品</h2><button type="button" onClick={closeProductModal}>关闭</button></header><p>确定将 {delistProducts.length} 款已上架演示商品下架？下架后保留商品、价格和库存记录，不删除数据，不会操作真实平台。</p><footer><button type="button" onClick={closeProductModal}>取消</button><button type="button" className={css.primary} onClick={confirmProductDelisting}>确认下架</button></footer></>:editedProduct?<><header><h2>修改商品售价和库存</h2><button type="button" onClick={closeProductModal}>关闭</button></header>
+      {delistProducts.length?<><header><h2>确认下架商品</h2><button type="button" onClick={closeProductModal}>关闭</button></header><p>确定将 {delistProducts.length} 款已上架演示商品下架？下架后保留商品、价格和库存记录，不删除数据，不会操作真实平台。</p><footer><button type="button" onClick={closeProductModal}>取消</button><button type="button" className={css.primary} disabled={delistWriting||listingRepository?.writing} onClick={()=>void confirmProductDelisting()}>确认下架</button></footer></>:editedProduct?<><header><h2>修改商品售价和库存</h2><button type="button" onClick={closeProductModal}>关闭</button></header>
         <div className={css.productEditForm}>
          <div><strong>{editedProduct.name}</strong><small>所属店铺：{editedProduct.store.name} · SKU：{editedProduct.sku}</small><small>平台商品 ID：{editedProduct.platformProductId}</small></div>
          <label>售价（含原币种）<input aria-label="编辑商品售价" value={priceDraft} onChange={e=>{setPriceDraft(e.target.value);setProductEditError("")}} placeholder={editedProduct.price??"US$0.00"} inputMode="decimal"/></label>
@@ -365,7 +421,7 @@ export function ShowcaseStoreCenter({pathname,navigate,memberId="admin",organiza
          {productEditError&&<p role="alert">{productEditError}</p>}
          <p>仅模拟修改当前店铺已同步的商品记录。不会调用真实平台修改接口；上方最近同步时间仍代表上次平台数据同步时间。</p>
         </div>
-        <footer><button type="button" onClick={closeProductModal}>取消</button><button type="button" className={css.primary} onClick={confirmProductEdit}>保存修改</button></footer></>:viewedProduct?<><header><h2>商品详情</h2><button type="button" onClick={closeProductModal}>关闭</button></header><div className={css.productOperationDetail}>{viewedProduct.imageUrl&&<img src={viewedProduct.imageUrl} alt={viewedProduct.name} onError={e=>{e.currentTarget.style.visibility="hidden"}}/>}<div><h3>{viewedProduct.name}</h3><dl className={css.detailList}>{[["所属店铺",viewedProduct.store.name],["平台商品 ID",viewedProduct.platformProductId],["SKU",viewedProduct.sku],["商品来源",viewedProduct.origin==="shuomi"?"硕米刊登":viewedProduct.origin==="merchant"?"商家原有":"来源待核实"],["平台状态",viewedProduct.platformStatus],["售价",viewedProduct.price??"未记录"],["库存",viewedProduct.stock??"未记录"]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div></div><footer><button type="button" onClick={closeProductModal}>关闭</button>{canDelist(viewedProduct)&&<button type="button" onClick={()=>{setDelistProducts([rowKey(viewedProduct)]);setProductView(null)}}>下架</button>}</footer></>:null}
+        <footer><button type="button" onClick={closeProductModal}>取消</button><button type="button" className={css.primary} onClick={confirmProductEdit}>保存修改</button></footer></>:viewedProduct?<><header><h2>商品详情</h2><button type="button" onClick={closeProductModal}>关闭</button></header><div className={css.productOperationDetail}>{viewedProduct.imageUrl&&<img src={viewedProduct.imageUrl} alt={viewedProduct.name} onError={e=>{e.currentTarget.style.visibility="hidden"}}/>}<div><h3>{viewedProduct.name}</h3><dl className={css.detailList}>{[["所属店铺",viewedProduct.store.name],["平台商品 ID",viewedProduct.platformProductId],["SKU",viewedProduct.sku],["商品来源",viewedProduct.origin==="shuomi"?"硕米刊登":viewedProduct.origin==="merchant"?"商家原有":"来源待核实"],["平台状态",viewedProduct.platformStatus],["售价",viewedProduct.price??"未记录"],["库存",viewedProduct.stock??"未记录"]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div></div><footer><button type="button" onClick={closeProductModal}>关闭</button>{canDelist(viewedProduct)&&<button type="button" onClick={()=>beginDelisting([rowKey(viewedProduct)])}>下架</button>}</footer></>:null}
      </dialog>
      <p className={css.productSyncFootnote}>演示店铺支持模拟同步，真实商品快照仅在接口接通并成功同步后更新。同步失败必须保留上一次成功结果；已保存商品不保证是实时状态。来源判定以店铺 ID、平台商品 ID 和已核实上传回执为准；没有对应回执的商品暂归为「商家原有 / 来源待核实」，不因商品名称相同就标记为硕米刊登。待刊登、已提交不等于已上架。</p>
     </section>

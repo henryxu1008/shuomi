@@ -1,4 +1,6 @@
 "use client";
+import {ListingRepositoryReadBoundary} from "./listing/listing-repository-boundary";
+import type {ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import type {ReactNode} from "react";
 import {useEffect,useState,type FormEvent} from "react";
 import {createPortal} from "react-dom";
@@ -88,18 +90,18 @@ function withSelectedSourceStatus(list:ShowcaseTask[],org:string,member:string):
  const products=selected.reduce((sum,batch)=>sum+batch.products.filter(product=>product.source==="硕米优选").length,0);
  return list.map(t=>t.id===task.id?{...t,state:products?"completed" as const:"pending" as const,progress:products?100:0,description:products?"已从硕米优选实际加入 "+products+" 款商品到 "+selected.length+" 个当前账号批次（演示数据）。":"请从硕米优选选择SKU并加入当前账号采集批次；预置样例不计入已执行。",result:products?selected.map(batch=>batch.name+"（"+batch.id+"）").join("；"):undefined,time:products?"来自我的数据采集批次":"等待商品选择"}:t);
 }
-function applySourceStatus(list:ShowcaseTask[],org:string,member:string):ShowcaseTask[]{
- const projected=withBusinessSourceState(withSelectedSourceStatus(withPodSourceStatus(list,org,member),org,member),org,member);
+function applySourceStatus(list:ShowcaseTask[],org:string,member:string,observedTasks?:readonly ShowcaseUploadTask[]):ShowcaseTask[]{
+ const projected=withBusinessSourceState(withSelectedSourceStatus(withPodSourceStatus(list,org,member),org,member),org,member,observedTasks);
  const previous=new Map(list.map(t=>[t.id,t]));return projected.map(row=>{const prior=previous.get(row.id);return prior?preserveEvaluationGate(prior,row):row});
 }
-export function readShowcaseTaskCenterTasks(organizationId="SM-ENT-000001",memberId="admin"):ShowcaseTask[]{
+export function readShowcaseTaskCenterTasks(organizationId="SM-ENT-000001",memberId="admin",observedTasks?:readonly ShowcaseUploadTask[]):ShowcaseTask[]{
  ensureCleanProjectTaskWorkspace(organizationId,memberId);
  ensureRebuiltDemoSuite(organizationId,memberId);
  const fresh=sessionStorage.getItem(rebuiltSuiteKey(organizationId,memberId))==="done";
   const scopedBase=mainScope(organizationId,memberId)&&!fresh?base:[];
  try{
   const raw=sessionStorage.getItem(scopedKey(organizationId,memberId))??(mainScope(organizationId,memberId)?sessionStorage.getItem(key):null);
-  if(raw){const x:unknown=JSON.parse(raw);if(Array.isArray(x)){const list=x.filter((t):t is ShowcaseTask=>Boolean(t&&typeof t.id==="string"&&typeof t.name==="string"&&["pending","running","completed","errors","scheduled","revision"].includes(t.state)));if(fresh){const projected=applySourceStatus(normalizeDemoStart(list),organizationId,memberId);const byId=new Map(projected.filter(t=>t.id.startsWith("wb13-task-")).map(t=>[t.id,t]));const persisted=list.map(t=>byId.get(t.id)??t);if(JSON.stringify(persisted)!==JSON.stringify(list))sessionStorage.setItem(scopedKey(organizationId,memberId),JSON.stringify(persisted));return projected;}const custom=list.filter(t=>!t.id.startsWith("demo-task-"));const prior=new Map(list.filter(t=>t.id.startsWith("demo-task-")).map(t=>[t.id,t]));return applySourceStatus([...custom,...scopedBase.map(t=>{const old=prior.get(t.id);return old?{...t,state:old.state,progress:old.progress,history:old.history,conversation:old.conversation,result:old.result,time:old.time,paused:old.paused,chatSource:old.chatSource,selectedProducts:old.selectedProducts,localArtifact:old.localArtifact,executionSteps:old.executionSteps??t.executionSteps}:t})],organizationId,memberId)}}}catch{}return applySourceStatus(scopedBase,organizationId,memberId)}
+  if(raw){const x:unknown=JSON.parse(raw);if(Array.isArray(x)){const list=x.filter((t):t is ShowcaseTask=>Boolean(t&&typeof t.id==="string"&&typeof t.name==="string"&&["pending","running","completed","errors","scheduled","revision"].includes(t.state)));if(fresh){const projected=applySourceStatus(normalizeDemoStart(list),organizationId,memberId,observedTasks);const byId=new Map(projected.filter(t=>t.id.startsWith("wb13-task-")).map(t=>[t.id,t]));const persisted=list.map(t=>byId.get(t.id)??t);if(JSON.stringify(persisted)!==JSON.stringify(list))sessionStorage.setItem(scopedKey(organizationId,memberId),JSON.stringify(persisted));return projected;}const custom=list.filter(t=>!t.id.startsWith("demo-task-"));const prior=new Map(list.filter(t=>t.id.startsWith("demo-task-")).map(t=>[t.id,t]));return applySourceStatus([...custom,...scopedBase.map(t=>{const old=prior.get(t.id);return old?{...t,state:old.state,progress:old.progress,history:old.history,conversation:old.conversation,result:old.result,time:old.time,paused:old.paused,chatSource:old.chatSource,selectedProducts:old.selectedProducts,localArtifact:old.localArtifact,executionSteps:old.executionSteps??t.executionSteps}:t})],organizationId,memberId,observedTasks)}}}catch{}return applySourceStatus(scopedBase,organizationId,memberId,observedTasks)}
 export function saveShowcaseTaskCenterTasks(organizationId:string,memberId:string,tasks:ShowcaseTask[]){
  sessionStorage.setItem(scopedKey(organizationId,memberId),JSON.stringify(tasks));
  syncProjectCompletionFromTasks(organizationId,memberId,tasks);
@@ -122,15 +124,20 @@ function applyLocalArtifact(t:ShowcaseTask,artifact:LocalTaskArtifact,now=new Da
   progress:finished?100:undefined,result:outcome,time:"刚刚",history:[...(t.history??[]),{time:now,event:finished?"保存原商品本地成果（未调用外部服务）":"原任务仍需完成余项；已验证结果保持不变"}]};
 }
 function info(t:ShowcaseTask){switch(t.state){case "pending":return ["等待确认后继续任务","核对任务要求后确认，或退回修改","涉及业务修改、费用或重新执行时须先确认并校验权限。"];case "running":return ["任务正在推进，执行结果尚未生成","继续查看后续执行记录与诊断报告","本页为演示摘要，不代表真实实时进度。"];case "completed":return ["本次任务已完成","可核对结果摘要及执行记录","详细结果需正式后台提供；此页保持只读。"];case "errors":return ["同步被授权问题阻断","修复平台授权并核验凭证后再重试","授权恢复前不可无条件重新执行。"];case "scheduled":return [t.paused?"计划已暂停，配置仍保留":"已配置周期计划","查看频率与后续执行规则","实际运行必须遵守授权范围。"];default:return ["任务已退回待修改","补充要求后重新提交确认","当前仅为演示状态。"]}}
-export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organizationId="SM-ENT-000001",memberId="admin"}:{pathname:string;navigate:(href:string)=>void;tabNavigation?:ReactNode;organizationId?:string;memberId?:string}){
+type ShowcaseTaskCenterProps={pathname:string;navigate:(href:string)=>void;tabNavigation?:ReactNode;organizationId?:string;memberId?:string};
+export function ShowcaseTaskCenter(props:ShowcaseTaskCenterProps){
+ const organizationId=props.organizationId??"SM-ENT-000001",memberId=props.memberId??"admin";
+ return <ListingRepositoryReadBoundary organizationId={organizationId} memberId={memberId}>{observedTasks=><ShowcaseTaskCenterContent key={JSON.stringify([organizationId,memberId])} {...props} observedTasks={observedTasks}/>}</ListingRepositoryReadBoundary>;
+}
+function ShowcaseTaskCenterContent({pathname,navigate,tabNavigation,organizationId="SM-ENT-000001",memberId="admin",observedTasks}:ShowcaseTaskCenterProps&{observedTasks?:readonly ShowcaseUploadTask[]}){
  const segment=pathname.split("/").pop() as Mode;const mode:Mode=modes.includes(segment)?segment:"all";
- const [tasks,setTasks]=useState<ShowcaseTask[]>(()=>readShowcaseTaskCenterTasks(organizationId,memberId)),[page,setPage]=useState(1),[input,setInput]=useState(""),[query,setQuery]=useState(""),[scheduleFilter,setScheduleFilter]=useState("全部"),[filter,setFilter]=useState("全部"),[selected,setSelected]=useState<string|null>(null),[dialog,setDialog]=useState<"detail"|"review"|"ai"|"create"|"new"|"edit-plan"|"records"|null>(null),[notice,setNotice]=useState(""),[draft,setDraft]=useState({name:"",scope:"通用业务",frequency:"每天",time:"08:30"}),[note,setNote]=useState(""),[suggestion,setSuggestion]=useState(""),[messages,setMessages]=useState<{role:"user"|"assistant";text:string}[]>([]),[resolved,setResolved]=useState(false);
+ const [tasks,setTasks]=useState<ShowcaseTask[]>(()=>readShowcaseTaskCenterTasks(organizationId,memberId,observedTasks)),[page,setPage]=useState(1),[input,setInput]=useState(""),[query,setQuery]=useState(""),[scheduleFilter,setScheduleFilter]=useState("全部"),[filter,setFilter]=useState("全部"),[selected,setSelected]=useState<string|null>(null),[dialog,setDialog]=useState<"detail"|"review"|"ai"|"create"|"new"|"edit-plan"|"records"|null>(null),[notice,setNotice]=useState(""),[draft,setDraft]=useState({name:"",scope:"通用业务",frequency:"每天",time:"08:30"}),[note,setNote]=useState(""),[suggestion,setSuggestion]=useState(""),[messages,setMessages]=useState<{role:"user"|"assistant";text:string}[]>([]),[resolved,setResolved]=useState(false);
  const [resourceInspect,setResourceInspect]=useState<ProjectResourceSnapshot|null>(null);
  const [evaluationPicker,setEvaluationPicker]=useState<EvaluationNeed|"store"|null>(null);
  const [,setProjectRevision]=useState(0);
  useEffect(()=>{const refresh=()=>setProjectRevision(n=>n+1);window.addEventListener("shuomi-projects-changed",refresh);return()=>window.removeEventListener("shuomi-projects-changed",refresh)},[organizationId,memberId]);
  useEffect(()=>{try{saveShowcaseTaskCenterTasks(organizationId,memberId,tasks)}catch{}},[tasks,organizationId,memberId]);
- useEffect(()=>{const refresh=()=>setTasks(readShowcaseTaskCenterTasks(organizationId,memberId));window.addEventListener("shuomi:pod:print-lineage:change",refresh);window.addEventListener("shuomi:demo-batches-updated",refresh);businessSourceEvents.forEach(event=>window.addEventListener(event,refresh));return()=>{window.removeEventListener("shuomi:pod:print-lineage:change",refresh);window.removeEventListener("shuomi:demo-batches-updated",refresh);businessSourceEvents.forEach(event=>window.removeEventListener(event,refresh))}},[organizationId,memberId]);
+ useEffect(()=>{const refresh=()=>setTasks(readShowcaseTaskCenterTasks(organizationId,memberId,observedTasks));if(observedTasks!==undefined)refresh();window.addEventListener("shuomi:pod:print-lineage:change",refresh);window.addEventListener("shuomi:demo-batches-updated",refresh);businessSourceEvents.forEach(event=>window.addEventListener(event,refresh));return()=>{window.removeEventListener("shuomi:pod:print-lineage:change",refresh);window.removeEventListener("shuomi:demo-batches-updated",refresh);businessSourceEvents.forEach(event=>window.removeEventListener(event,refresh))}},[organizationId,memberId,observedTasks]);
  useEffect(()=>{setPage(1);setInput("");setQuery("");setFilter("全部");setScheduleFilter("全部");setDialog(null);setNotice("")},[mode]);
  useEffect(()=>{if(!dialog)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape"){if(evaluationPicker){setEvaluationPicker(null);return;}setDialog(dialog==="records"?"detail":null)}};document.addEventListener("keydown",close);return()=>document.removeEventListener("keydown",close)},[dialog,evaluationPicker]);
  useEffect(()=>{if(!dialog)setEvaluationPicker(null)},[dialog]);
@@ -147,7 +154,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
   if(project.lifecycle==="paused")return "项目已暂停，请先在项目中心恢复执行";
   if(project.lifecycle==="stopped")return "项目已停止，请在项目中心管理该项目，当前任务不可执行";
   if(project.started===false)return "所属项目尚未启动，请先在项目中心确认执行方案";
-  if(project.evaluationRequired||isProjectEvaluating(project,projectEvaluationIssues(project,tasks.filter(row=>row.projectId===project.id),readChatResourceCatalog(organizationId,memberId),readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),readBusinessSourceRecords(organizationId,memberId))))return "所属项目仍在评估中，请先在项目详情完成评估";
+  if(project.evaluationRequired||isProjectEvaluating(project,projectEvaluationIssues(project,tasks.filter(row=>row.projectId===project.id),readChatResourceCatalog(organizationId,memberId,[],observedTasks),readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),readBusinessSourceRecords(organizationId,memberId,observedTasks))))return "所属项目仍在评估中，请先在项目详情完成评估";
   if(project.evaluationAwaitingConfirmation)return "所属项目评估通过，需先在项目详情确认恢复执行";
   return "";
  };
@@ -155,18 +162,18 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
   if(!t.projectId)return false;
   return projectSequentialProgress(tasks.filter(row=>row.projectId===t.projectId)).blockedIds.has(t.id);
  };
- const evaluationResources=readChatResourceCatalog(organizationId,memberId),evaluationStores=readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),evaluationSources=readBusinessSourceRecords(organizationId,memberId);
+ const evaluationResources=readChatResourceCatalog(organizationId,memberId,[],observedTasks),evaluationStores=readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),evaluationSources=readBusinessSourceRecords(organizationId,memberId,observedTasks);
  const issuesFor=(t:ShowcaseTask)=>taskEvaluationIssues(t,evaluationResources,evaluationStores,evaluationSources);
  const evaluating=(t:ShowcaseTask)=>isTaskEvaluating(t,issuesFor(t));
 
  // Resource/store/source changes are persisted in the existing record. A later
  // successful lookup records a new assessment, but cannot silently resume execution.
- useEffect(()=>{const refresh=()=>setTasks(old=>{const resources=readChatResourceCatalog(organizationId,memberId),stores=readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),sources=readBusinessSourceRecords(organizationId,memberId);const next=old.map(t=>{if(t.archivedAt||t.state==="completed")return t;const issues=taskEvaluationIssues(t,resources,stores,sources);const next=settleAutomaticEvaluation(markEvaluationRequired(t,issues),issues);const first=next.evaluationHistory?.length===1&&next.evaluationHistory[0].trigger==="automatic";
-  return first&&next.evaluationAwaitingConfirmation&&!issues.length&&Boolean(localOutcomeKind(t))&&!t.storeIds?.length&&!t.sourceKind&&!t.businessPath&&!taskExecutionSteps(t).some(step=>step.sourceRequired||step.sourceKind||step.sourceId)?{...next,evaluationAwaitingConfirmation:false}:next});return next.some((t,i)=>t!==old[i])?next:old;});refresh();const events=["focus","storage","shuomi-skills-changed","shuomi-knowledge-changed","shuomi-reports-changed","shuomi:demo-batches-updated",...businessSourceEvents];events.forEach(event=>window.addEventListener(event,refresh));return()=>events.forEach(event=>window.removeEventListener(event,refresh));},[organizationId,memberId]);
+ useEffect(()=>{const refresh=()=>setTasks(old=>{const resources=readChatResourceCatalog(organizationId,memberId,[],observedTasks),stores=readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),sources=readBusinessSourceRecords(organizationId,memberId,observedTasks);const next=old.map(t=>{if(t.archivedAt||t.state==="completed")return t;const issues=taskEvaluationIssues(t,resources,stores,sources);const next=settleAutomaticEvaluation(markEvaluationRequired(t,issues),issues);const first=next.evaluationHistory?.length===1&&next.evaluationHistory[0].trigger==="automatic";
+  return first&&next.evaluationAwaitingConfirmation&&!issues.length&&Boolean(localOutcomeKind(t))&&!t.storeIds?.length&&!t.sourceKind&&!t.businessPath&&!taskExecutionSteps(t).some(step=>step.sourceRequired||step.sourceKind||step.sourceId)?{...next,evaluationAwaitingConfirmation:false}:next});return next.some((t,i)=>t!==old[i])?next:old;});refresh();const events=["focus","storage","shuomi-skills-changed","shuomi-knowledge-changed","shuomi-reports-changed","shuomi:demo-batches-updated",...businessSourceEvents];events.forEach(event=>window.addEventListener(event,refresh));return()=>events.forEach(event=>window.removeEventListener(event,refresh));},[organizationId,memberId,observedTasks]);
  const params=typeof window==="undefined"?new URLSearchParams():new URLSearchParams(window.location.hash.split("?").slice(1).join("?"));
  const projectIdFilter=params.get("projectId")||"";
  const taskIdFilter=params.get("taskId")||"";
- useEffect(()=>{if(!taskIdFilter)return;const target=readShowcaseTaskCenterTasks(organizationId,memberId).find(t=>t.id===taskIdFilter);if(!target)return;if(evaluating(target)||target.evaluationAwaitingConfirmation){setSelected(target.id);setDialog("detail");return;}const wantsAction=params.get("action")==="confirm";const pendingStep=activeTaskStep(taskExecutionSteps(target));const route=pendingStep?resolveTaskStepOperation(target,pendingStep.id,readBusinessSourceRecords(organizationId,memberId)):resolveProjectOperation(target,readBusinessSourceRecords(organizationId,memberId));if(wantsAction&&(projectActionBlocked(target)||blockedByEarlierStep(target))){setSelected(target.id);setDialog("detail");setNotice(projectActionBlocked(target)||"此项目须按任务顺序执行，请先完成前一个任务");return;}setSelected(target.id);setMessages(target.conversation??[]);setResolved(false);if(wantsAction&&["pending","revision","errors"].includes(target.state)&&route.mode==="business"&&route.path){setDialog(null);navigate(route.path+(route.path.includes("?")?"&":"?")+"preview=1");return;}setDialog(wantsAction&&["pending","revision","errors"].includes(target.state)&&route.mode==="inline"&&!target.businessPath&&!target.sourceKind?"review":"detail");if(wantsAction&&route.reason)setNotice(route.reason)},[taskIdFilter,organizationId,memberId]);
+ useEffect(()=>{if(!taskIdFilter)return;const target=readShowcaseTaskCenterTasks(organizationId,memberId,observedTasks).find(t=>t.id===taskIdFilter);if(!target)return;if(evaluating(target)||target.evaluationAwaitingConfirmation){setSelected(target.id);setDialog("detail");return;}const wantsAction=params.get("action")==="confirm";const pendingStep=activeTaskStep(taskExecutionSteps(target));const route=pendingStep?resolveTaskStepOperation(target,pendingStep.id,readBusinessSourceRecords(organizationId,memberId,observedTasks)):resolveProjectOperation(target,readBusinessSourceRecords(organizationId,memberId,observedTasks));if(wantsAction&&(projectActionBlocked(target)||blockedByEarlierStep(target))){setSelected(target.id);setDialog("detail");setNotice(projectActionBlocked(target)||"此项目须按任务顺序执行，请先完成前一个任务");return;}setSelected(target.id);setMessages(target.conversation??[]);setResolved(false);if(wantsAction&&["pending","revision","errors"].includes(target.state)&&route.mode==="business"&&route.path){setDialog(null);navigate(route.path+(route.path.includes("?")?"&":"?")+"preview=1");return;}setDialog(wantsAction&&["pending","revision","errors"].includes(target.state)&&route.mode==="inline"&&!target.businessPath&&!target.sourceKind?"review":"detail");if(wantsAction&&route.reason)setNotice(route.reason)},[taskIdFilter,organizationId,memberId]);
  // Read the current organization-scoped project names. Task data only keeps
  // the project ID, so filters must resolve the actual project rather than
  // searching an unrelated display scope.
@@ -187,9 +194,9 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
   return evidence&&"items" in evidence?evidence:undefined;
  };
  const artifactProducts=(evidence?:LocalTaskArtifact)=>evidence?.items.map(({batchId,productId})=>({batchId,productId}));
- const preflight=(t:ShowcaseTask)=>inspectExecutionRequest(t,readChatResourceCatalog(organizationId,memberId),readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),{executorAvailable:Boolean(localOutcomeKind(t))});
+ const preflight=(t:ShowcaseTask)=>inspectExecutionRequest(t,readChatResourceCatalog(organizationId,memberId,[],observedTasks),readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),{executorAvailable:Boolean(localOutcomeKind(t))});
  function chooseLocalInput(t:ShowcaseTask,ref:LocalProductRef,checked:boolean){
-  const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
+  const rows=readShowcaseTaskCenterTasks(organizationId,memberId,observedTasks);
   const current=rows.find(item=>item.id===t.id);
   if(!current||current.archivedAt||current.state==="completed"||current.previousOutputTaskId||projectActionBlocked(current)||current.projectId&&projectSequentialProgress(rows.filter(row=>row.projectId===current.projectId)).blockedIds.has(current.id)||current.localArtifact?.items.some(item=>item.status==="ready"))return;
   if(checked&&!localProductOptions(current,readBatches()).some(item=>localProductKey(item)===localProductKey(ref)))return;
@@ -198,7 +205,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
   setTasks(old=>old.map(row=>row.id===current.id?{...row,selectedProducts:[...selected.values()],localArtifact:undefined,result:undefined}:row));
  }
  function adoptLocalResult(t:ShowcaseTask,expected:LocalProductOutcome){
-  const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
+  const rows=readShowcaseTaskCenterTasks(organizationId,memberId,observedTasks);
   const current=rows.find(row=>row.id===t.id);
   if(!current||current.archivedAt||current.state==="completed"||projectActionBlocked(current)||current.projectId&&projectSequentialProgress(rows.filter(row=>row.projectId===current.projectId)).blockedIds.has(current.id)||current.evaluationAwaitingConfirmation||evaluating(current))return;
   const check=preflight(current);
@@ -221,13 +228,13 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
    onAdopt={item=>adoptLocalResult(t,item)}/>;
  }
  function requestExecution(t:ShowcaseTask){
-  const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
+  const rows=readShowcaseTaskCenterTasks(organizationId,memberId,observedTasks);
   const current=rows.find(row=>row.id===t.id);
   if(!current||current.archivedAt||current.state==="completed")return;
   const lifecycle=projectActionBlocked(current);
   if(lifecycle||blockedByEarlierStep(current)){open(current,"detail");setNotice(lifecycle||"请先完成上一项项目任务");return;}
   if(current.evaluationAwaitingConfirmation){open(current,"detail");return;}
-  const issues=taskEvaluationIssues(current,readChatResourceCatalog(organizationId,memberId),readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),readBusinessSourceRecords(organizationId,memberId));
+  const issues=taskEvaluationIssues(current,readChatResourceCatalog(organizationId,memberId,[],observedTasks),readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),readBusinessSourceRecords(organizationId,memberId,observedTasks));
   if(isTaskEvaluating(current,issues)){setTasks(old=>old.map(row=>row.id===current.id?{...row,...evaluationRevision(row,issues,"condition-change")}:row));open(current,"detail");setNotice("请先完成评估并确认执行方案");return;}
   const check=preflight(current);
   const steps=taskExecutionSteps(current);
@@ -254,7 +261,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
   setDialog("detail");setNotice(result.state==="completed"?"本地成果已保存，可从原任务查看。":"请处理缺失资料或待采用建议；已保留本地结果。");
  }
  function runPlan(t:ShowcaseTask){
-  const rows=readShowcaseTaskCenterTasks(organizationId,memberId);
+  const rows=readShowcaseTaskCenterTasks(organizationId,memberId,observedTasks);
   const plan=rows.find(row=>row.id===t.id);
   if(!plan||plan.state!=="scheduled"||plan.paused||evaluating(plan)||plan.evaluationAwaitingConfirmation||projectActionBlocked(plan)||blockedByEarlierStep(plan)){
    setNotice("执行条件尚未通过，不允许启动定时任务");return;
@@ -305,13 +312,13 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
  function savePlanEdit(e:FormEvent){e.preventDefault();if(!task||task.state!=="scheduled"||!draft.name.trim()||!draft.time)return;update(task,{name:draft.name.trim(),frequency:draft.frequency+" "+draft.time,scope:draft.scope},"定时计划设置已更新");}
  function create(e:FormEvent){e.preventDefault();if(!draft.name.trim())return;setTasks(old=>[{id:crypto.randomUUID(),createdAt:new Date().toISOString(),name:draft.name.trim(),description:"新建演示周期计划",scope:draft.scope,state:"scheduled",frequency:draft.frequency+" "+draft.time,time:"待首次执行"},...old]);setDialog(null);setNotice("已添加演示计划，未启动真实任务。")}
  const go=(m:Mode)=>navigate("/workbench/ai/tasks"+(m==="all"?"":"/"+m)+"?preview=1"+(projectIdFilter?"&projectId="+encodeURIComponent(projectIdFilter):""));
- const safeBusinessRoute=(t:ShowcaseTask)=>{const step=activeTaskStep(taskExecutionSteps(t));return step?resolveTaskStepOperation(t,step.id,readBusinessSourceRecords(organizationId,memberId)):resolveProjectOperation(t,readBusinessSourceRecords(organizationId,memberId))};
+ const safeBusinessRoute=(t:ShowcaseTask)=>{const step=activeTaskStep(taskExecutionSteps(t));return step?resolveTaskStepOperation(t,step.id,readBusinessSourceRecords(organizationId,memberId,observedTasks)):resolveProjectOperation(t,readBusinessSourceRecords(organizationId,memberId,observedTasks))};
  const navigateBusiness=(t:ShowcaseTask)=>{const route=safeBusinessRoute(t);if(route.mode!=="business"||!route.path){setNotice(route.reason||"该任务没有可用的原业务入口，请在当前任务中查看处理条件");open(t,"detail");return;}setDialog(null);navigate(route.path+(route.path.includes("?")?"&":"?")+"preview=1")};
  const handleStepAction=(t:ShowcaseTask,step:ExecutionStepRecord)=>{
   if(evaluating(t)||t.evaluationAwaitingConfirmation){open(t,"detail");return;}
   const lifecycleError=projectActionBlocked(t);if(lifecycleError){setNotice(lifecycleError);open(t,"detail");return;}
   if(blockedByEarlierStep(t)){setNotice("所属项目的前置任务尚未完成，已阻止跳步");open(t,"detail");return;}
-  const route=resolveTaskStepOperation(t,step.id,readBusinessSourceRecords(organizationId,memberId));
+  const route=resolveTaskStepOperation(t,step.id,readBusinessSourceRecords(organizationId,memberId,observedTasks));
   if(route.mode==="business"&&route.path){setDialog(null);navigate(route.path+(route.path.includes("?")?"&":"?")+"preview=1");return;}
   if(route.mode==="blocked"||step.sourceKind||step.sourceId||t.businessPath){setNotice(route.reason||"缺少可核验业务关联，不能跳往旧页面");open(t,"detail");return;}
   open(t,localOutcomeKind(t)?"detail":"review");
@@ -326,24 +333,24 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
  const sourceNames:Record<string,string>={listing:"商品刊登",order:"订单履约",goal:"经营目标",analysis:"经营分析",inventory:"库存管理",store:"店铺",podPrint:"印花审核"};
  const action=(t:ShowcaseTask)=>beforeStart(t)?"查看详情":t.state==="errors"?"去处理":t.state==="pending"||t.state==="revision"?"去确认":t.state==="scheduled"?"详情":"查看";
  function attachEvaluationResource(t:ShowcaseTask,need:EvaluationNeed,id:string,kind:string){
-  const matches=readChatResourceCatalog(organizationId,memberId).filter(r=>r.id===id&&r.kind===kind&&evaluationNeedAccepts(need,r));
+  const matches=readChatResourceCatalog(organizationId,memberId,[],observedTasks).filter(r=>r.id===id&&r.kind===kind&&evaluationNeedAccepts(need,r));
   if(matches.length!==1){setNotice("资源已不可用，请重新选择");return;}
   const r=matches[0];const frozen=freezeLinkedResourceSnapshots(organizationId,memberId,[{id:r.id,kind:r.kind,label:r.name,status:"演示可引用",version:r.version}]);
   if(frozen.missing.length){setNotice("指定版本不可用，请重新选择");return;}
-  const fresh=readShowcaseTaskCenterTasks(organizationId,memberId).find(row=>row.id===t.id);const next=fresh&&bindEvaluationResource(fresh,need,r,frozen.snapshots);if(!next){setNotice("当前任务已变化，无法补齐此资源。");return;}setTasks(old=>old.map(row=>row.id===t.id?next:row));setEvaluationPicker(null);
+  const fresh=readShowcaseTaskCenterTasks(organizationId,memberId,observedTasks).find(row=>row.id===t.id);const next=fresh&&bindEvaluationResource(fresh,need,r,frozen.snapshots);if(!next){setNotice("当前任务已变化，无法补齐此资源。");return;}setTasks(old=>old.map(row=>row.id===t.id?next:row));setEvaluationPicker(null);
   setNotice("已关联所选资源及版本，请重新评估。");
  }
  function confirmRecheckedTask(t:ShowcaseTask){
   const lifecycle=projectActionBlocked(t);if(lifecycle||blockedByEarlierStep(t)){setNotice(lifecycle||"前序任务尚未完成");return;}
-  const current=readShowcaseTaskCenterTasks(organizationId,memberId).find(row=>row.id===t.id);if(!current)return;
-  const issues=taskEvaluationIssues({...current,evaluationRequired:true},readChatResourceCatalog(organizationId,memberId),readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),readBusinessSourceRecords(organizationId,memberId));
+  const current=readShowcaseTaskCenterTasks(organizationId,memberId,observedTasks).find(row=>row.id===t.id);if(!current)return;
+  const issues=taskEvaluationIssues({...current,evaluationRequired:true},readChatResourceCatalog(organizationId,memberId,[],observedTasks),readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),readBusinessSourceRecords(organizationId,memberId,observedTasks));
   if(issues.length){setTasks(old=>old.map(row=>row.id===current.id?{...row,...evaluationRevision(row,issues,"condition-change")}:row));setNotice("执行条件再次发生变化，已返回评估中");return;}
   const confirmed=confirmEvaluation(current,issues);if(!confirmed){setNotice("评估记录已变更，请重新评估");return;}
   setTasks(old=>old.map(row=>row.id===current.id?{...row,...confirmed,startedAt:row.startedAt??new Date().toISOString()}:row));setDialog(null);setNotice("已确认任务方案，已进入待执行流程；不会自动操作平台。");
  }
  function reevaluate(t:ShowcaseTask){
   const checkedAt=new Date().toISOString();
-  const issues=taskEvaluationIssues({...t,evaluationRequired:true},readChatResourceCatalog(organizationId,memberId),readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),readBusinessSourceRecords(organizationId,memberId));
+  const issues=taskEvaluationIssues({...t,evaluationRequired:true},readChatResourceCatalog(organizationId,memberId,[],observedTasks),readDemoStoreBindings(organizationId).filter(store=>memberId==="admin"||store.ownerMemberId===memberId),readBusinessSourceRecords(organizationId,memberId,observedTasks));
   setTasks(old=>old.map(row=>row.id===t.id?{...row,...evaluationRevision(row,issues,"manual",checkedAt),history:[...(row.history??[]),{time:checkedAt,event:issues.length?"重新评估：仍有 "+issues.length+" 项阻断条件":"重新评估通过，等待确认"}]}:row));
   setNotice(issues.length?"重新评估完成，仍有 "+issues.length+" 项问题。":"评估通过，请确认执行方案。");
  }
@@ -391,7 +398,7 @@ export function ShowcaseTaskCenter({pathname,navigate,tabNavigation,organization
  <div className={extra.taskStepsColumn}><TaskExecutionSteps task={task} hideLogs onAction={projectActionBlocked(task)||blockedByEarlierStep(task)?undefined:step=>handleStepAction(task,step)}/></div>
  <aside className={extra.taskDetailColumn} aria-label="任务执行情况"><h3>任务摘要</h3><div className={extra.taskDetailSummary}>{task.frequency&&<p><strong>执行频率</strong>{task.frequency}</p>}{task.state==="scheduled"&&<p><strong>下次执行</strong>{task.paused?"计划已暂停":task.time||"尚未记录"}</p>}{(()=>{const steps=taskExecutionSteps(task);const completed=steps.filter(step=>step.state==="completed");const result=task.state==="completed"?task.result:completed.map(step=>step.result||step.title).join("；");return <p><strong>已完成事项</strong>{result|| (completed.length?completed.length+" 个步骤已完成":"暂无已完成事项")}</p>})()}{(projectActionBlocked(task)||blockedByEarlierStep(task)||["pending","revision","errors"].includes(task.state))&&<p><strong>待处理事项</strong>{projectActionBlocked(task)|| (blockedByEarlierStep(task)?"等待前序任务完成":task.state==="errors"?"按当前步骤处理异常": "按当前步骤完成确认")}</p>}{task.state!=="completed"&&<p><strong>处理后结果</strong>{blockedByEarlierStep(task)?"前序任务完成后继续":task.state==="scheduled"?(task.paused?"恢复计划后按周期执行":"按计划执行，以实际记录为准"):task.state==="errors"?"处理异常后重新核查":task.state==="revision"||task.state==="pending"?"核对确认结果后继续任务":"根据实际执行结果更新任务状态"}</p>}</div></aside>
  </div>{renderLocalOutcome(task)}<footer>{taskOriginButton(task)}<button type="button" onClick={()=>setDialog("records")}>执行记录</button><button type="button" onClick={()=>setDialog(null)}>关闭</button></footer></>:null}</section></div>,document.body):null}
- {evaluationPicker&&task&&dialog&&typeof document!=="undefined"?createPortal(<EvaluationReferencePicker key={evaluationPicker==="store"?"store":evaluationPicker.key} org={organizationId} member={memberId} need={evaluationPicker} storeIds={task.storeIds??[]} allowedStoreIds={allowedTaskStoreIds} onClose={()=>setEvaluationPicker(null)} onStores={ids=>{const valid=selectableEvaluationStores(organizationId,memberId,allowedTaskStoreIds);const fresh=readShowcaseTaskCenterTasks(organizationId,memberId).find(t=>t.id===task.id);if(!fresh||fresh.archivedAt||fresh.state==="completed"||!ids.length||ids.some(id=>!valid.some(s=>s.id===id))||sourceStoreIds.some(id=>!ids.includes(id))){setNotice("店铺不可用或不属于当前业务范围");return;}setTasks(old=>old.map(row=>row.id===fresh.id?{...fresh,storeIds:ids,scope:valid.filter(s=>ids.includes(s.id)).map(s=>s.name+" · "+s.region).join("、"),evaluationRequired:true,evaluationAwaitingConfirmation:false,evaluationConfirmedAt:undefined}:row));setEvaluationPicker(null);setNotice("已关联所选店铺，请重新评估。");}} onResource={r=>{if(evaluationPicker!=="store")attachEvaluationResource(task,evaluationPicker,r.id,r.kind)}}/>,document.body):null}
+ {evaluationPicker&&task&&dialog&&typeof document!=="undefined"?createPortal(<EvaluationReferencePicker key={evaluationPicker==="store"?"store":evaluationPicker.key} org={organizationId} member={memberId} observedTasks={observedTasks} need={evaluationPicker} storeIds={task.storeIds??[]} allowedStoreIds={allowedTaskStoreIds} onClose={()=>setEvaluationPicker(null)} onStores={ids=>{const valid=selectableEvaluationStores(organizationId,memberId,allowedTaskStoreIds);const fresh=readShowcaseTaskCenterTasks(organizationId,memberId,observedTasks).find(t=>t.id===task.id);if(!fresh||fresh.archivedAt||fresh.state==="completed"||!ids.length||ids.some(id=>!valid.some(s=>s.id===id))||sourceStoreIds.some(id=>!ids.includes(id))){setNotice("店铺不可用或不属于当前业务范围");return;}setTasks(old=>old.map(row=>row.id===fresh.id?{...fresh,storeIds:ids,scope:valid.filter(s=>ids.includes(s.id)).map(s=>s.name+" · "+s.region).join("、"),evaluationRequired:true,evaluationAwaitingConfirmation:false,evaluationConfirmedAt:undefined}:row));setEvaluationPicker(null);setNotice("已关联所选店铺，请重新评估。");}} onResource={r=>{if(evaluationPicker!=="store")attachEvaluationResource(task,evaluationPicker,r.id,r.kind)}}/>,document.body):null}
  {resourceInspect&&typeof document!=="undefined"?createPortal(<div className={extra.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setResourceInspect(null)}}><section className={`${extra.modal} ${extra.resourceInspectModal}`} role="dialog" aria-modal="true" aria-label="任务引用资源内容"><header><div><small>{resourceInspect.kind==="knowledge"?"我的知识库":resourceInspect.kind==="skill"?"我的技能":"我的报告"} / 执行时引用版本</small><h2>{resourceInspect.name}</h2><p>V{resourceInspect.version} · 只读快照</p></div><button type="button" aria-label="关闭引用资源" onClick={()=>setResourceInspect(null)}>×</button></header><div className={extra.resourceInspectBody}>{resourceInspect.definition?.fields?.length?resourceInspect.definition.fields.map((field,index)=><section key={field.key}><h3>{resourceInspect.kind==="report"?String(index+1).padStart(2,"0")+" · ":""}{field.label}</h3><p>{field.value}</p></section>):<section><h3>保存时内容</h3><p>{resourceInspect.description}</p></section>}</div><footer><button type="button" onClick={()=>setResourceInspect(null)}>关闭</button></footer></section></div>,document.body):null}
 
  </div>
