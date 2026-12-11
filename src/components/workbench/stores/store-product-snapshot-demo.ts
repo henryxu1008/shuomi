@@ -1,5 +1,6 @@
 "use client";
 import {readShowcaseUploadTasks,persistShowcaseUploadTaskRecords,showcaseUploadTasksEvent,type ShowcaseUploadTask} from "../listing/showcase-upload-tasks";
+import type {ListingChange,ListingRecord,ListingScope} from "../listing/listing-transaction-repository";
 import {apparelDemoEntries,apparelDemoTime} from "../showcase-apparel-sales-demo";
 import {listingDemoArtSet} from "../listing/showcase-listing-ai-images";
 
@@ -143,4 +144,39 @@ export function projectStoreListingStatus(snapshot:StoreProductSnapshot,tasks:re
   const status=matches.length===1?matches[0].demoSubmission?.listingStatus:undefined;
   return {...row,platformStatus:status==="已上架"?"模拟已上架":status==="已下架"?"模拟已下架":"模拟状态待核实"};
  })};
+}
+
+/** Prepare a repository-only delisting. The caller retains the observed version
+ * from the confirmation dialog; the ledger rejects stale or partial batches. */
+export function prepareRepositoryStoreDelisting(snapshot:StoreProductSnapshot,ids:readonly string[],scope:ListingScope,records:readonly ListingRecord[]):ListingChange[]{
+ if(snapshot.simulated!==true||snapshot.organizationId!==scope.organizationId)throw Error("店铺快照与刊登账本身份不一致");
+ const targets=[...new Set(ids)];
+ if(!targets.length)throw Error("没有可下架的演示商品");
+ const changes=new Map<string,ListingChange>();
+ for(const id of targets){
+  const rows=snapshot.rows.filter(row=>row.platformProductId===id);
+  if(!rows.length||rows.some(row=>row.origin!=="shuomi"||row.platformStatus!=="模拟已上架"||!row.demoUploadTaskId||!row.demoReceiptId))throw Error("商品状态或回执已变化，请刷新并重新选择");
+  for(const row of rows){
+   const matches=records.filter(record=>record.key[0]===scope.organizationId&&record.key[1]===scope.memberId&&record.key[2]===row.demoUploadTaskId&&record.task.id===record.key[2]&&record.task.organizationId===scope.organizationId&&record.task.memberId===scope.memberId&&record.task.storeId===snapshot.storeId&&record.task.status==="模拟已提交"&&record.task.demoSubmission?.storeId===snapshot.storeId&&record.task.demoSubmission.externalReceiptId===null&&record.task.demoSubmission.simulatedReceiptId===row.demoReceiptId&&record.task.demoSubmission.simulatedPlatformProductId===row.platformProductId&&record.task.demoSubmission.listingStatus==="已上架");
+   if(matches.length!==1||!Number.isSafeInteger(matches[0].version)||matches[0].version<1)throw Error("找不到唯一有效的刊登回执，请刷新后重试");
+   const record=matches[0];
+   changes.set(record.task.id,{expectedVersion:record.version,task:{...record.task,demoSubmission:{...record.task.demoSubmission!,listingStatus:"已下架"}}});
+  }
+ }
+ return [...changes.values()];
+}
+
+/** Merchant-owned products have no Shuomi receipt. Keep their local demo
+ * operation separate from repository transactions and never touch the ledger. */
+export function saveSimulatedMerchantDelisting(snapshot:StoreProductSnapshot,ids:readonly string[]):void{
+ if(snapshot.simulated!==true)throw Error("真实平台下架接口未接入");
+ const current=readStoreProductSnapshot(snapshot.organizationId,snapshot.storeId,snapshot.platformStoreId)??snapshot;
+ if(current.simulated!==true)throw Error("不能修改真实快照");
+ const targets=new Set(ids);
+ if(!targets.size)throw Error("没有可下架的演示商品");
+ for(const id of targets){
+  const rows=current.rows.filter(row=>row.platformProductId===id);
+  if(!rows.length||rows.some(row=>row.origin!=="merchant"||row.platformStatus!=="模拟已上架"||row.demoUploadTaskId||row.demoReceiptId))throw Error("商品来源或状态已变化，请刷新并重新选择");
+ }
+ saveVerifiedStoreProductSnapshot({...current,rows:current.rows.map(row=>targets.has(row.platformProductId)?{...row,platformStatus:"模拟已下架"}:row)});
 }
