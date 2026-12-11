@@ -69,3 +69,35 @@ it("releases the request deadline immediately on conversation cleanup even if th
   expect(read).toHaveBeenCalledTimes(1);
  }finally{vi.useRealTimers()}
 });
+
+it("continues to other jobs and ignores stale transport results after a deadline",async()=>{
+ vi.useFakeTimers();
+ const second={messageId:2,jobId:"job-two"};
+ let finishOld!:(result:ChatJobResponse)=>void;
+ let oldSignal!:AbortSignal;
+ let firstReads=0;
+ const read=vi.fn((ref:typeof job,signal:AbortSignal)=>{
+  if(ref.jobId===job.jobId&&++firstReads===1){
+   oldSignal=signal;
+   return new Promise<ChatJobResponse>(resolve=>{finishOld=resolve});
+  }
+  return Promise.resolve({status:"completed",sections:[ref.jobId]});
+ });
+ const onResult=vi.fn(),onUnavailable=vi.fn();
+ const stop=startChatJobPolling([job,second],{read,onResult,onUnavailable,requestTimeoutMs:2000,intervalMs:1000});
+ try{
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(oldSignal.aborted).toBe(true);
+  expect(onUnavailable.mock.calls).toEqual([[job]]);
+  expect(onResult.mock.calls).toEqual([[second,{status:"completed",sections:[second.jobId]}]]);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(read.mock.calls.map(([ref])=>ref.jobId)).toEqual([job.jobId,second.jobId,job.jobId]);
+  expect(onResult.mock.calls).toEqual([[second,{status:"completed",sections:[second.jobId]}],[job,{status:"completed",sections:[job.jobId]}]]);
+  finishOld({status:"failed",error:"stale response"});
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(onResult).toHaveBeenCalledTimes(2);
+  expect(onUnavailable).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledTimes(3);
+  expect(vi.getTimerCount()).toBe(0);
+ }finally{stop();vi.useRealTimers()}
+});
