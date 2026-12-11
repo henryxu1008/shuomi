@@ -39,3 +39,23 @@ export function reviewChatScheduledPlan({schedulePlannedSteps,scheduleTime,sched
     if(suggestion)issues.push("建议增加结果保存和异常通知步骤");
     return {fingerprint:scheduleReviewFingerprint,issues,suggestion};
 }
+
+import {validateProjectRevision,type EditableProjectStep} from "./project-plan-revision";
+import type {ShowcaseTask} from "./showcase-task-center";
+type ProjectReviewInput={editableProjectSteps:readonly EditableProjectStep[];projectStoreScope:"none"|"required"|undefined;validSelectedStores:readonly unknown[];missingProjectKinds:readonly unknown[];planningText:string;projectName:string;lockedOriginalTasks:readonly ShowcaseTask[];projectCheckFingerprint:string};
+export function reviewChatProjectPlan({editableProjectSteps,projectStoreScope,validSelectedStores,missingProjectKinds,planningText,projectName,lockedOriginalTasks,projectCheckFingerprint}:ProjectReviewInput){
+    const issues:string[]=[];
+    const names=editableProjectSteps.map(stage=>stage.title.trim());
+    if(!editableProjectSteps.length)issues.push("请至少保留一项任务");
+    if(names.some(name=>!name)||editableProjectSteps.some(stage=>!stage.detail.trim()))issues.push("有任务缺少名称或执行内容");
+    if(new Set(names.filter(Boolean)).size<names.filter(Boolean).length)issues.push("存在重复任务，建议合并");
+    if(!projectStoreScope)issues.push("尚未核对项目是否需要店铺");else if(projectStoreScope==="required"&&!validSelectedStores.length)issues.push("涉及店铺的任务尚未关联有权限的店铺");
+    if(missingProjectKinds.length)issues.push(missingProjectKinds.length+" 项执行资源尚未匹配");
+    const needsReview=/审核|确认|交付|提交/.test(planningText);
+    const hasReview=editableProjectSteps.some(stage=>/审核|确认|复核|交付/.test(stage.title+" "+stage.detail));
+    const suggestion=needsReview&&!hasReview?"核对执行成果并提交人工确认":null;
+    if(suggestion)issues.push("目标要求审核或确认，建议补充最终确认任务");
+    if(!projectName.trim()&&!planningText.trim())issues.push("项目目标不能为空");
+    if(lockedOriginalTasks.length){const error=validateProjectRevision(lockedOriginalTasks,editableProjectSteps);if(error)issues.push(error);}
+    return {fingerprint:projectCheckFingerprint,issues,suggestion};
+}
