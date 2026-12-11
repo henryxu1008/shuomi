@@ -1,5 +1,5 @@
 "use client";
-import {readShowcaseUploadTasks} from "./listing/showcase-upload-tasks";
+import {readShowcaseUploadTasks,type ShowcaseUploadTask} from "./listing/showcase-upload-tasks";
 import {readDemoCollectionBatches} from "./showcase-collection-batches";
 import {readOwnProducts} from "./showcase-own-product-data";
 
@@ -107,10 +107,10 @@ export function updateOptimizedDatasetPlatformState(
 
 /** Browser-only accepted snapshots. Never pass these to verified callback APIs. Stable task IDs
  * backfill previously accepted demo submissions without re-running listing or inventing receipts. */
-export function readReusableOptimizedDatasets(org:string,member:string):OptimizedDataset[]{
+export function readReusableOptimizedDatasets(org:string,member:string,observedTasks?:readonly ShowcaseUploadTask[]):OptimizedDataset[]{
  const verified=readOptimizedDatasets(org,member);
  const names=new Map(readDemoCollectionBatches(org,member).map(b=>[b.id,b.name]));
- const tasks=readShowcaseUploadTasks(org,member).filter(t=>t.status==="模拟已提交"&&t.demoSubmission?.result==="模拟提交成功"&&t.demoProduct&&t.source!=="数据集").sort((a,b)=>a.demoSubmission!.submittedAt.localeCompare(b.demoSubmission!.submittedAt)||a.id.localeCompare(b.id));
+ const tasks=(observedTasks??readShowcaseUploadTasks(org,member)).filter(t=>t.status==="模拟已提交"&&t.demoSubmission?.result==="模拟提交成功"&&t.demoProduct&&t.source!=="数据集").sort((a,b)=>a.demoSubmission!.submittedAt.localeCompare(b.demoSubmission!.submittedAt)||a.id.localeCompare(b.id));
  const result:OptimizedDataset[]=[];
  const verifiedGroups=new Map<string,OptimizedDataset>();
  // Keep the original platform receipt records intact in storage. The data
