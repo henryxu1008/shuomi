@@ -1,6 +1,14 @@
 name: Verify prototype product handoff
 
 on:
+  pull_request:
+    paths:
+      - "src/components/workbench/**"
+      - "e2e/**"
+      - ".github/workflows/verify-product-handoff.yml"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "playwright.showcase-interactions.config.ts"
   push:
     branches: ["codex/1945-local-listing-receipt", "codex/prototype-listing-integration"]
   workflow_dispatch:
