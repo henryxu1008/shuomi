@@ -42,10 +42,22 @@ function assertScope(s:ListingScope){
  if(!s.organizationId||!s.memberId)throw Error("缺少刊登账本身份");
 }
 function assertTask(s:ListingScope,t:ShowcaseUploadTask){
- if(!t||typeof t.id!=="string"||!t.id||t.organizationId!==s.organizationId||t.memberId!==s.memberId||
-  !Array.isArray(t.productIds)||!t.productIds.length||t.productCount!==t.productIds.length||typeof t.status!=="string")
-  throw Error("刊登记录不完整或身份不一致");
+ const nonblank=(value:unknown):value is string=>typeof value==="string"&&Boolean(value.trim());
+ const text=(value:unknown)=>typeof value==="string";
+ const optionalId=(value:unknown)=>value===null||nonblank(value);
+ if(!t||typeof t!=="object"||!nonblank(t.id)||t.organizationId!==s.organizationId||t.memberId!==s.memberId||
+  !["采集批次","自有商品库","数据集"].includes(t.source)||!nonblank(t.batchId)||!nonblank(t.batchName)||
+  !Array.isArray(t.productIds)||!t.productIds.length||!t.productIds.every(nonblank)||
+  new Set(t.productIds).size!==t.productIds.length||t.productCount!==t.productIds.length||
+  !Number.isSafeInteger(t.missingCount)||t.missingCount<0||t.missingCount>t.productCount||
+  !nonblank(t.storeId)||!nonblank(t.storeName)||t.platform!=="SHEIN"||!nonblank(t.region)||!nonblank(t.storeType)||
+  !text(t.rule)||!optionalId(t.agentId)||!optionalId(t.agentName)||!optionalId(t.templateId)||
+  !["平台草稿","直接上传到平台","定时上传"].includes(t.mode)||
+  !["待补全","待执行智能体","待审核","待平台提交","模拟已提交"].includes(t.status)||
+  !nonblank(t.createdAt)||!Number.isFinite(Date.parse(t.createdAt))||t.demo!==true)
+  throw Error("刊登记录不完整、字段无效或身份不一致");
 }
+
 const request=<T>(r:IDBRequest<T>)=>new Promise<T>((resolve,reject)=>{
  r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error??Error("IndexedDB request failed"));
 });
