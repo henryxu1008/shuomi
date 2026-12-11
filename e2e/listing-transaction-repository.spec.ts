@@ -5,6 +5,8 @@ import type {ShowcaseUploadTask} from "../src/components/workbench/listing/showc
 
 const source=readFileSync("src/components/workbench/listing/listing-transaction-repository.ts","utf8");
 const moduleCode=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const sessionCode=ts.transpileModule(readFileSync("src/components/workbench/listing/listing-repository-session.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+type RepositorySession=typeof import("../src/components/workbench/listing/listing-repository-session");
 const origin="https://listing-repository.test";
 const scope={organizationId:"org-a",memberId:"member-a"};
 const task=(id:string,overrides:Partial<ShowcaseUploadTask>={}):ShowcaseUploadTask=>({
@@ -15,8 +17,10 @@ const task=(id:string,overrides:Partial<ShowcaseUploadTask>={}):ShowcaseUploadTa
 type Repository=typeof import("../src/components/workbench/listing/listing-transaction-repository");
 test.beforeEach(async({context})=>{
  await context.route(origin+"/**",route=>{
-  const isModule=route.request().url().endsWith("/repository.js");
-  return route.fulfill({status:200,contentType:isModule?"text/javascript":"text/html",body:isModule?moduleCode:"<!doctype html><title>IndexedDB test harness</title>"});
+  const url=route.request().url();
+  const isSession=url.endsWith("/repository-session.js");
+  const isModule=url.endsWith("/repository.js")||url.endsWith("/listing-transaction-repository");
+  return route.fulfill({status:200,contentType:isModule||isSession?"text/javascript":"text/html",body:isSession?sessionCode:isModule?moduleCode:"<!doctype html><title>IndexedDB test harness</title>"});
  });
 });
 async function read(page:Page){
@@ -198,4 +202,46 @@ test("malformed legacy records abort migration and allow a corrected import",asy
  expect(result.before).toEqual({migrated:false,records:[],conflicts:[]});
  expect(result.retry.alreadyImported).toBe(false);
  expect(result.after.records.map(r=>r.task.id)).toEqual(["valid"]);
+});
+
+test("async page session blocks uninitialized writes and preserves the captured edit version after refresh",async({page})=>{
+ await page.goto(origin);
+ const result=await page.evaluate(async({scope,task})=>{
+  const url="/listing-transaction-repository",sessionUrl="/repository-session.js";
+  const repo=await import(url) as Repository;
+  const sessions=await import(sessionUrl) as RepositorySession;
+  const db=await repo.openListingRepository();
+  const session=await sessions.createListingRepositorySession(scope);
+  const initial=session.getSnapshot().status;
+  const states:string[]=[];
+  const off=session.subscribe(()=>{const current=session.getSnapshot();states.push(current.status+":"+current.writing)});
+  try{
+   let blocked=false;
+   try{await session.commit([{task,expectedVersion:null}])}catch{blocked=true}
+   await repo.importLegacyListingRecords(db,scope,[[task]]);
+   await session.refresh();
+   const ready=session.getSnapshot();
+   if(ready.status!=="ready")throw Error("expected migrated repository");
+   const observed=ready.data.records[0];
+   await repo.commitListingChanges(db,scope,[{task:{...task,rule:"other writer"},expectedVersion:observed.version}]);
+   await session.refresh();
+   let staleRejected=false;
+   try{await session.commit([{task:{...task,rule:"stale editor"},expectedVersion:observed.version}])}catch{staleRejected=true}
+   const fresh=session.getSnapshot();
+   if(fresh.status!=="ready")throw Error("expected fresh repository");
+   const committed=await session.commit([{task:{...fresh.data.records[0].task,rule:"approved fresh edit"},expectedVersion:fresh.data.records[0].version}]);
+   const final=session.getSnapshot();
+   session.dispose();
+   let disposedRejected=false;
+   try{await session.commit([{task,expectedVersion:committed[0].version}])}catch{disposedRejected=true}
+   return {initial,blocked,staleRejected,disposedRejected,committed,final,states};
+  }finally{off();session.dispose();db.close()}
+ },{scope,task:task("session-task")});
+ expect(result.initial).toBe("unmigrated");
+ expect(result.blocked).toBe(true);
+ expect(result.staleRejected).toBe(true);
+ expect(result.disposedRejected).toBe(true);
+ expect(result.committed[0]).toMatchObject({version:3,task:{rule:"approved fresh edit"}});
+ expect(result.final).toMatchObject({status:"ready",writing:false,data:{records:[{version:3}]}});
+ expect(result.states).toContain("ready:true");
 });
