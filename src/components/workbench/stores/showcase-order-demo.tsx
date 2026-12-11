@@ -6,7 +6,7 @@ import {totalRefundableCustomerCents} from "@/lib/workbench/provider-commerce";
 import {Truck,ClipboardList,Package,CheckCircle2,RotateCcw,XCircle} from "lucide-react";
 import type {DemoStoreBinding} from "../store-binding-demo";
 import {buildAdminStoreSyncDemo,readStoreProductSnapshot} from "./store-product-snapshot-demo";
-import {readShowcaseUploadTasks} from "../listing/showcase-upload-tasks";
+import {readShowcaseUploadTasks,type ShowcaseUploadTask} from "../listing/showcase-upload-tasks";
 import {apparelDemoEntries,apparelDemoTime} from "../showcase-apparel-sales-demo";
 import {readDemoCollectionBatches} from "../showcase-collection-batches";
 import css from "./showcase-store-center.module.css";
@@ -36,19 +36,19 @@ export function platformOrderStatusOf(o:Order):PlatformOrderStatus{
  return "待发货";
 }
 const statusCards=[{label:"全部订单",value:"全部状态",icon:ClipboardList,tone:"purple"},{label:"待发货",value:"待发货",icon:Package,tone:"purple"},{label:"运输中",value:"运输中",icon:Truck,tone:"blue"},{label:"已完成",value:"已完成",icon:CheckCircle2,tone:"green"},{label:"售后中",value:"售后中",icon:RotateCcw,tone:"orange"},{label:"已关闭",value:"已关闭",icon:XCircle,tone:"neutral"}] as const;
-function supplyFor(org:string,o:Order):{source:"硕米自营"|"硕米优选"|"商家自行供货";productId?:string;skuId?:string}{
+function supplyFor(org:string,o:Order,observedTasks?:readonly ShowcaseUploadTask[]):{source:"硕米自营"|"硕米优选"|"商家自行供货";productId?:string;skuId?:string}{
  if(o.fulfillmentSource)return {source:o.fulfillmentSource,productId:o.supplyProductId,skuId:o.supplySkuId};
  if(o.origin!=="shuomi")return {source:"商家自行供货"};
  // Listing attribution is not supply provenance. Only exact task/product/SKU lineage qualifies.
- const task=readShowcaseUploadTasks(org,"admin").find(t=>t.storeId===o.storeId&&t.demoSubmission?.simulatedPlatformProductId===o.productId&&t.productIds.length===1);
+ const task=(observedTasks===undefined?readShowcaseUploadTasks(org,"admin"):observedTasks.filter(t=>t.organizationId===org)).find(t=>t.storeId===o.storeId&&t.demoSubmission?.simulatedPlatformProductId===o.productId&&t.productIds.length===1);
  const batch=task&&readDemoCollectionBatches(org,"admin").find(b=>b.id===task.batchId);
  const p=batch?.products.find(p=>task?.productIds.includes(p.id));
  if(p?.supplyProductId&&p.supplySkuId&&batch?.source==="硕米优选")return {source:"硕米优选",productId:p.supplyProductId,skuId:p.supplySkuId};
  return {source:"商家自行供货"};
 }
 /** Shared order projection; a procurement refund never cancels the external sale. */
-export function deriveOrderFulfillment(org:string,member:string,o:Order,aftercare:ReturnType<typeof useDemoAftercare>){
- const supply=supplyFor(org,o),preferred=supply.source!=="商家自行供货";
+export function deriveOrderFulfillment(org:string,member:string,o:Order,aftercare:ReturnType<typeof useDemoAftercare>,observedTasks?:readonly ShowcaseUploadTask[]){
+ const supply=supplyFor(org,o,observedTasks?.filter(task=>task.memberId===member)),preferred=supply.source!=="商家自行供货";
  const source:SourceRef={kind:"preferred",id:o.purchaseId||"",storeId:o.storeId,originalId:o.id};
  const cases=o.purchaseId?aftercare.filter(c=>sameSource(c.source,source)):[];
  const active=cases.some(caseOpen),net=cases.length?readAftercareOrder({organizationId:org,memberId:member},source):null;
@@ -70,36 +70,36 @@ export function deriveOrderFulfillment(org:string,member:string,o:Order,aftercar
  return {base,status,purchaseStatus:active?"售后中":refunded?"已关闭":purchase??"未采购",issues,supply,refunded,pending:!active&&!issues.length&&["待采购","待支付","待发货"].includes(status)};
 }
 const targetIds=["SIM-SHEIN-ADMIN-01-B0CFPJYX7P","SIM-SHEIN-ADMIN-01-MERCHANT-0001"];
-function readOriginalOrders(org:string,stores:DemoStoreBinding[]):Order[]{
+function readOriginalOrders(org:string,stores:DemoStoreBinding[],observedTasks?:readonly ShowcaseUploadTask[]):Order[]{
  if(typeof window==="undefined"||org!=="SM-ENT-000001"||!stores.some(s=>s.id==="SIM-ADMIN-01"&&s.platformStoreId==="SIM-SHEIN-ADMIN-01"))return [];
  const key="shuomi:demo-orders:"+org+":SIM-ADMIN-01";
  try{const raw=localStorage.getItem(key);if(raw){const parsed=JSON.parse(raw);if(Array.isArray(parsed)&&parsed.every(o=>o.storeId==="SIM-ADMIN-01"))return parsed}}
  catch{}
- const snapshot=readStoreProductSnapshot(org,"SIM-ADMIN-01","SIM-SHEIN-ADMIN-01")??buildAdminStoreSyncDemo(org,"SIM-ADMIN-01","SIM-SHEIN-ADMIN-01");
- const rows=targetIds.map(id=>snapshot?.rows.find(r=>r.platformProductId===id));
+ const snapshot=observedTasks===undefined?readStoreProductSnapshot(org,"SIM-ADMIN-01","SIM-SHEIN-ADMIN-01")??buildAdminStoreSyncDemo(org,"SIM-ADMIN-01","SIM-SHEIN-ADMIN-01"):buildAdminStoreSyncDemo(org,"SIM-ADMIN-01","SIM-SHEIN-ADMIN-01",observedTasks);
+ const rows=targetIds.map(id=>snapshot?.rows.find(r=>r.platformProductId===id&&(observedTasks===undefined||r.platformStatus==="模拟已上架")));
  if(!rows.every(Boolean))return [];
  const orders=rows.flatMap((r,i)=>[0,1].map(j=>({id:"SIM-ORDER-20261127-"+String(i*2+j+1).padStart(3,"0"),storeId:"SIM-ADMIN-01",productId:r!.platformProductId,sku:r!.sku,name:r!.name,image:r!.imageUrl,origin:r!.origin,amount:r!.price??"未记录",created:"2026-11-27T"+(i===0?"08":"09")+":"+(j===0?"10":"25")+":00Z",stage:0})));
  try{localStorage.setItem(key,JSON.stringify(orders))}catch{}
  return orders;
 }
-export function readDemoOrders(org:string,stores:DemoStoreBinding[]):Order[]{
- const original=readOriginalOrders(org,stores);
+export function readDemoOrders(org:string,stores:DemoStoreBinding[],observedTasks?:readonly ShowcaseUploadTask[]):Order[]{
+ const original=readOriginalOrders(org,stores,observedTasks);
  if(typeof window==="undefined"||org!=="SM-ENT-000001")return original;
  const extra=stores.filter(s=>["SIM-ADMIN-02","SIM-ADMIN-03"].includes(s.id)&&s.platformStoreId==="SIM-SHEIN-ADMIN-"+s.id.slice(-2)).flatMap(s=>{
  const key="shuomi:demo-orders:"+org+":"+s.id;
  try{const saved=JSON.parse(localStorage.getItem(key)||"null");if(Array.isArray(saved)&&saved.every(o=>o.storeId===s.id))return saved as Order[]}catch{}
- const snapshot=readStoreProductSnapshot(org,s.id,s.platformStoreId!)??buildAdminStoreSyncDemo(org,s.id,s.platformStoreId!);
+ const snapshot=observedTasks===undefined?readStoreProductSnapshot(org,s.id,s.platformStoreId!)??buildAdminStoreSyncDemo(org,s.id,s.platformStoreId!):buildAdminStoreSyncDemo(org,s.id,s.platformStoreId!,observedTasks);
  const p=snapshot?.rows.find(r=>r.origin==="merchant");if(!p)return [];
  const rows:Order[]=Array.from({length:s.id.endsWith("02")?6:2},(_,i)=>({id:"SIM-ORDER-"+s.id.slice(-2)+"-"+String(i+1).padStart(3,"0"),storeId:s.id,productId:p.platformProductId,sku:p.sku,name:p.name,image:p.imageUrl,origin:p.origin,amount:p.price??"未记录",created:"2026-11-"+(24+i%4)+"T09:00:00Z",stage:s.id.endsWith("02")?i%5:0}));
  try{localStorage.setItem(key,JSON.stringify(rows))}catch{}return rows;
  });const all=[...original,...extra];
  for(const e of apparelDemoEntries(org).filter(e=>stores.some(s=>s.id===e.store.id))){
-  const snapshot=buildAdminStoreSyncDemo(org,e.store.id,e.store.platformStoreId!);
+  const snapshot=buildAdminStoreSyncDemo(org,e.store.id,e.store.platformStoreId!,observedTasks);
   const row=snapshot?.rows.find(r=>r.platformProductId===e.platformProductId);
-  if(!row)continue;
+  if(!row&&observedTasks===undefined)continue;
   const key="shuomi:demo-orders:"+org+":"+e.store.id;
   let saved:Order[]=[];try{const raw=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(raw))saved=raw.filter(o=>o.storeId===e.store.id)}catch{}
-  const additions:Order[]=row.platformStatus==="模拟已上架"?e.plan.stages.map((stage,i):Order=>{
+  const additions:Order[]=row?.platformStatus==="模拟已上架"?e.plan.stages.map((stage,i):Order=>{
    const sku=e.product.skus[i%e.product.skus.length];
    const id="SIM-APPAREL-ORDER-"+e.store.id.slice(-2)+"-"+String(i+1).padStart(3,"0");
    return {id,storeId:e.store.id,productId:e.platformProductId,sku:sku.id,name:e.product.name,image:sku.images?.[0],origin:"shuomi",amount:e.plan.price,created:apparelDemoTime,stage,fulfillmentSource:"硕米优选",supplyProductId:e.product.id,supplySkuId:sku.id,...(stage>=2?{purchaseId:"SIM-PURCHASE-"+id}:{}),...(stage>=3?{carrier:"演示物流",trackingNumber:"SIM-TRACK-"+id,shippedAt:apparelDemoTime,platformSync:"模拟同步成功" as const}:{})};
