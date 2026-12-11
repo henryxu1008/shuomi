@@ -41,3 +41,57 @@ export function recoverChatSubmissionMessages<T>(organizationId:string,memberId:
   return message;
  });
 }
+
+export type ChatSubmissionIntent={
+ kind:"knowledge"|"skill"|"report";
+ request:string;
+ resource?:{id:string;version:number};
+ evaluation?:{owner:"task"|"project";id:string;needKey:string};
+};
+type SubmissionMessage={
+ request?:string;approval?:string;submissionId?:string;submissionIntent?:ChatSubmissionIntent;
+ jobStatus?:string;jobId?:string;
+ resourceEdit?:{kind:string;id:string;version:number}|null;
+ evaluationTarget?:ChatSubmissionIntent["evaluation"];
+};
+/** Approval belongs to the UI; it may disappear when a newer draft is created.
+ * The original immutable request is the duplicate-check authority. */
+export function hasUnresolvedChatSubmission(rows:readonly SubmissionMessage[],intent:ChatSubmissionIntent):boolean{
+ return rows.some(row=>{
+  if(row.jobId||(row.jobStatus!=="waiting"&&row.jobStatus!=="unknown"))return false;
+  const stored=row.submissionIntent;
+  if(stored)return stored.kind===intent.kind&&stored.request===intent.request&&
+   stored.resource?.id===intent.resource?.id&&stored.resource?.version===intent.resource?.version&&
+   stored.evaluation?.owner===intent.evaluation?.owner&&stored.evaluation?.id===intent.evaluation?.id&&stored.evaluation?.needKey===intent.evaluation?.needKey;
+  if(row.request!==intent.request)return false;
+  const kind=row.resourceEdit?.kind??row.approval;
+  if(kind&&kind!==intent.kind)return false;
+  if(row.resourceEdit&&(row.resourceEdit.id!==intent.resource?.id||row.resourceEdit.version!==intent.resource?.version))return false;
+  if(row.evaluationTarget&&(row.evaluationTarget.owner!==intent.evaluation?.owner||row.evaluationTarget.id!==intent.evaluation?.id||row.evaluationTarget.needKey!==intent.evaluation?.needKey))return false;
+  // Older persisted submissions may lack an immutable kind after approval was removed.
+  return Boolean(row.submissionId||kind);
+ });
+}
+export type ChatSubmissionResult={state:"accepted";jobId:string}|{state:"unknown"};
+/** Bound the whole POST acknowledgement, including JSON decoding. Never retry.
+ * Abort only the client request; the remote operation may already exist. */
+export async function awaitChatSubmission(
+ send:(signal:AbortSignal)=>Promise<Response>,timeoutMs=30000
+):Promise<ChatSubmissionResult>{
+ const controller=new AbortController();
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ const deadline=new Promise<ChatSubmissionResult>(resolve=>{
+  timer=setTimeout(()=>{controller.abort();resolve({state:"unknown"})},timeoutMs);
+ });
+ const request=(async():Promise<ChatSubmissionResult>=>{
+  try{
+   const response=await send(controller.signal);
+   if(!response.ok)return {state:"unknown"};
+   const value=await response.json() as {jobId?:unknown}|null;
+   return !controller.signal.aborted&&typeof value?.jobId==="string"&&value.jobId.trim()
+    ?{state:"accepted",jobId:value.jobId}:{state:"unknown"};
+  }catch{return {state:"unknown"};}
+ })();
+ try{return await Promise.race([request,deadline]);}
+ finally{if(timer!==undefined)clearTimeout(timer);}
+}
