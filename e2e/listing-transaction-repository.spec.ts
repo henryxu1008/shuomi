@@ -73,3 +73,60 @@ test("migration preserves conflicts, isolates scopes, and cannot overwrite commi
  expect(result.other).toEqual({migrated:false,records:[],conflicts:[]});
  expect(result.after).toEqual(result.first);
 });
+
+test("explicit resolution keeps all original candidates and rejects a stale concurrent decision",async({page,context})=>{
+ await page.goto(origin);
+ const second=await context.newPage();await second.goto(origin);
+ await page.evaluate(async({scope,a,b})=>{
+  const url="/repository.js";const repo=await import(url) as Repository;const db=await repo.openListingRepository();
+  try{await repo.importLegacyListingRecords(db,scope,[[a],[b]])}finally{db.close()}
+ },{scope,a:task("conflict",{rule:"original A"}),b:task("conflict",{rule:"original B"})});
+ const observed=(await read(page)).conflicts[0];
+ const resolve=(p:Page,selectedIndex:number)=>p.evaluate(async({scope,observed,selectedIndex})=>{
+  const url="/repository.js";const repo=await import(url) as Repository;const db=await repo.openListingRepository();
+  try{const record=await repo.resolveListingConflict(db,scope,observed,selectedIndex);return {ok:true,record}}
+  catch(error){return {ok:false,message:String(error)}}finally{db.close()}
+ },{scope,observed,selectedIndex});
+ expect((await resolve(page,99)).ok).toBe(false);
+ const competing=await Promise.all([resolve(page,0),resolve(second,1)]);
+ expect(competing.filter(r=>r.ok)).toHaveLength(1);
+ expect(competing.find(r=>!r.ok)?.message).toContain("历史冲突已变化");
+ await second.reload();
+ const state=await read(second);
+ expect(state.records).toHaveLength(1);
+ expect(state.conflicts[0].candidates.map(t=>t.rule)).toEqual(["original A","original B"]);
+ expect(state.records[0].task).toEqual(state.conflicts[0].candidates[state.conflicts[0].resolution!.selectedIndex]);
+ const updated=await second.evaluate(async({scope,task})=>{
+  const url="/repository.js";const repo=await import(url) as Repository;const db=await repo.openListingRepository();
+  try{return await repo.commitListingChanges(db,scope,[{task,expectedVersion:1}])}finally{db.close()}
+ },{scope,task:{...state.records[0].task,rule:"new reviewed rule"}});
+ expect(updated[0].version).toBe(2);
+ expect((await read(second)).conflicts[0]).toEqual(state.conflicts[0]);
+});
+
+test("capture refuses unreadable, malformed and foreign legacy data without modifying either source",async({page})=>{
+ await page.goto(origin);
+ const result=await page.evaluate(async({scope,a,b})=>{
+  const url="/repository.js";const repo=await import(url) as Repository;
+  const key="shuomi:listing-upload-tasks-v1:"+scope.organizationId+":"+scope.memberId;
+  sessionStorage.setItem(key,JSON.stringify([a]));
+  localStorage.setItem(key,JSON.stringify([b]));
+  const before=[sessionStorage.getItem(key),localStorage.getItem(key)];
+  const snapshots=repo.captureLegacyListingSnapshots(scope,sessionStorage,localStorage);
+  const db=await repo.openListingRepository();
+  try{await repo.importLegacyListingRecords(db,scope,snapshots)}finally{db.close()}
+  const unchanged=before.every((value,i)=>value===[sessionStorage.getItem(key),localStorage.getItem(key)][i]);
+  const cases=["{broken","{}",JSON.stringify([{...a,memberId:"foreign"}])];
+  const rejected=cases.map(raw=>{
+   sessionStorage.setItem(key,raw);
+   try{repo.captureLegacyListingSnapshots(scope,sessionStorage,localStorage);return false}
+   catch{return sessionStorage.getItem(key)===raw&&localStorage.getItem(key)===before[1]}
+  });
+  let denied=false;
+  try{repo.captureLegacyListingSnapshots(scope,{getItem(){throw Error("storage denied")}},localStorage)}
+  catch{denied=true}
+  return {unchanged,rejected,denied};
+ },{scope,a:task("A"),b:task("B")});
+ expect(result).toEqual({unchanged:true,rejected:[true,true,true],denied:true});
+ expect((await read(page)).records.map(row=>row.task.id).sort()).toEqual(["A","B"]);
+});
