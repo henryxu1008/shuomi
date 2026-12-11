@@ -18,7 +18,7 @@ import {readBusinessSourceRecords} from "./project-business-source";
 import {configuredEvaluationOutcomeApi,evaluationGenerationMode,type EvaluationGenerationTarget} from "./evaluation-generation";
 import {startChatJobPolling,type ChatJobRef,type ChatJobResponse} from "./chat-job-polling";
 import {createChatMessageIdAllocator} from "./chat-message-id";
-import {prepareChatSubmission,settleChatSubmission,recoverChatSubmissionMessages,chatSubmissionChanged,unknownSubmissionText,acceptedSubmissionText,type ChatSubmissionRef} from "./chat-submission-receipt";
+import {prepareChatSubmission,settleChatSubmission,recoverChatSubmissionMessages,chatSubmissionChanged,unknownSubmissionText,acceptedSubmissionText,hasUnresolvedChatSubmission,awaitChatSubmission,type ChatSubmissionIntent,type ChatSubmissionRef,type ChatSubmissionResult} from "./chat-submission-receipt";
 import {bindEvaluationResource} from "./evaluation-resource-repair";
 import {projectEvaluationNeeds,attachProjectEvaluationResource} from "./project-evaluation-gate";
 import {readShowcaseTaskCenterTasks,saveShowcaseTaskCenterTasks,type ShowcaseTask} from "./showcase-task-center";
@@ -70,7 +70,7 @@ type Props = { organizationId?:string;memberId?:string };
 type ApprovalKind = "knowledge" | "skill" | "report";
 type OutcomeSection={heading:string;content:string};
 type OutcomeJobStatus="waiting"|"running"|"ready"|"blocked"|"failed"|"unknown";
-type PreviewMessage = { cockpitAdvice?:CockpitAdviceSource; resourceEdit?:ResourceEditTarget; evaluationTarget?:EvaluationGenerationTarget; automaticEvaluation?:boolean; id: number; role: "user" | "assistant"; text: string; approval?: ApprovalKind; jobId?:string; submissionId?:string; jobStatus?:OutcomeJobStatus; outcomeSections?:OutcomeSection[]; artifactTitle?:string; projectId?:string; request?:string; createdProjectId?:string; createdTaskId?:string; createdPlanId?:string; sourceMessageId?:number; suggestedPlanMode?:2|6 };
+type PreviewMessage = { cockpitAdvice?:CockpitAdviceSource; resourceEdit?:ResourceEditTarget; evaluationTarget?:EvaluationGenerationTarget; automaticEvaluation?:boolean; id: number; role: "user" | "assistant"; text: string; approval?: ApprovalKind; jobId?:string; submissionId?:string; submissionIntent?:ChatSubmissionIntent; jobStatus?:OutcomeJobStatus; outcomeSections?:OutcomeSection[]; artifactTitle?:string; projectId?:string; request?:string; createdProjectId?:string; createdTaskId?:string; createdPlanId?:string; sourceMessageId?:number; suggestedPlanMode?:2|6 };
 type SavedChat=Omit<import("./showcase-chat-history").ChatSnapshot,"messages"> & {messages:PreviewMessage[];planningGoal?:string;resourceEdit?:ResourceEditTarget|null};
 const outcomeApi=configuredEvaluationOutcomeApi();
 const chatStorageKey=activeChatKey;
@@ -448,7 +448,8 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     const kind:ApprovalKind=resourceEdit?.kind??(index===3?"knowledge":index===4?"skill":"report");
     const submissionScope=JSON.stringify([organizationId,memberId,conversationId]);
     if(submittingConversations.current.has(submissionScope)){onAction("正在确认原生成请求是否被服务端接收，请勿重复提交。");return;}
-    if(messages.some(m=>m.request===request&&m.approval===kind&&(m.jobStatus==="waiting"||m.jobStatus==="unknown")&&!m.jobId)){onAction("同一请求接收状态尚未确认，请先核对原任务，不重复提交。");return;}
+    const submissionIntent:ChatSubmissionIntent={kind,request,resource:resourceEdit?{id:resourceEdit.id,version:resourceEdit.version}:undefined,evaluation:evaluationTarget?{...evaluationTarget}:undefined};
+    if(hasUnresolvedChatSubmission(messages,submissionIntent)){onAction("同一请求接收状态尚未确认，请先核对原任务，不重复提交。");return;}
     const id=allocateMessageId(2)+1;
     const title=kind==="skill"?"技能":kind==="report"?"报告":"知识条目";
     const input:PreviewMessage={id:id-1,role:"user",text:request};
@@ -472,7 +473,7 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
     submittingConversations.current.add(submissionScope);
     const submissionId=crypto.randomUUID();
     const ref:ChatSubmissionRef={organizationId,memberId,conversationId,messageId:id,submissionId};
-    const pending={...placeholder,submissionId};
+    const pending={...placeholder,submissionId,submissionIntent};
     const tracked=pendingRows.map(m=>m.id===id?pending:m);
     try{
       prepareChatSubmission(ref);
@@ -488,15 +489,10 @@ export function ChatNewPreview({ organizationId="SM-ENT-000001",memberId="admin"
       return;
     }
     setMessages(rows=>rows.map(m=>m.id===id?pending:m));
-    let result:{state:"accepted";jobId:string}|{state:"unknown"}={state:"unknown"};
+    let result:ChatSubmissionResult={state:"unknown"};
     try{
-      const response=await fetch(outcomeApi,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,prompt:resourceEdit?"修订原"+resourceEditLabel(kind)+" V"+resourceEdit.version+"，保留未要求修改的字段、来源和事实。返回完整章节，不另建资源。\n原始内容：\n"+encodeResourceDefinition(resourceEdit.original)+"\n当前草稿：\n"+encodeResourceDefinition(baseDraft!)+"\n修改要求：\n"+request:request,organizationId,memberId,stores:selectedStores,resources:selectedResourceNames})});
-      if(!response.ok)throw Error("HTTP "+response.status);
-      const data=await response.json() as {jobId?:string};
-      if(typeof data.jobId!=="string"||!data.jobId.trim())throw Error("未返回任务编号");
-      result={state:"accepted",jobId:data.jobId};
-    }catch{/* Without a server receipt, acceptance is UNKNOWN. Never resend automatically. */}
-    finally{submittingConversations.current.delete(submissionScope);}
+      result=await awaitChatSubmission(signal=>fetch(outcomeApi,{signal,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,prompt:resourceEdit?"修订原"+resourceEditLabel(kind)+" V"+resourceEdit.version+"，保留未要求修改的字段、来源和事实。返回完整章节，不另建资源。\n原始内容：\n"+encodeResourceDefinition(resourceEdit.original)+"\n当前草稿：\n"+encodeResourceDefinition(baseDraft!)+"\n修改要求：\n"+request:request,organizationId,memberId,stores:selectedStores,resources:selectedResourceNames})}));
+    }finally{submittingConversations.current.delete(submissionScope);}
     try{
       settleChatSubmission(ref,result);
     }catch{
