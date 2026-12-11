@@ -92,3 +92,63 @@ test("actual Pages cutover keeps ordinary listing intent and projects a simulate
  expect(await page.evaluate(key=>[sessionStorage.getItem(key),localStorage.getItem(key)],legacyKey)).toEqual(["[]","[]"]);
  expect((await ordinary()).length).toBe(1);
 });
+
+test("migrated missing-field listing requires completion and manual review before a local simulated receipt",async({page})=>{
+ const taskId="WB13-LIST-CUTOVER-REVIEW";
+ const field="演示商品规格";
+ const original={
+  id:taskId,organizationId:scope[0],memberId:scope[1],source:"采集批次",batchId:"SIM-AMAZON-US-5-20261124",batchName:"Amazon 美国站 · 7个真实商品（模拟采集）",sourceVersionId:"original",sourceVersionLabel:"原始版本",productIds:["CUTOVER-REVIEW-SKU"],productCount:1,missingCount:1,storeId:"SIM-ADMIN-01",storeName:"管理员演示店铺01",platform:"SHEIN",region:"美国站",storeType:"全托管",rule:"演示规则",agentId:"product.content.agent",agentName:"商品优化智能体",templateId:"historical-template",mode:"直接上传到平台",status:"待补全",createdAt:"2026-12-11T00:00:00Z",demo:true,
+  demoProduct:{sourceName:"Historical original product",sourceDescription:"Historical source description",sourceImages:[],optimizedName:"Cutover review product",optimizedDescription:"Local simulation only",optimizedImages:[],missingFields:[field],agentRun:"模拟已优化"}
+ };
+ const raw=JSON.stringify([original]);
+ await page.addInitScript(({legacyKey,raw})=>{
+  if(sessionStorage.getItem("cutover-review-seeded")==="yes")return;
+  sessionStorage.setItem("cutover-review-seeded","yes");
+  sessionStorage.setItem(legacyKey,raw);
+  if(localStorage.getItem(legacyKey)===null)localStorage.setItem(legacyKey,raw);
+ },{legacyKey,raw});
+ const current=async()=> (await records(page)).find(row=>row.task.id===taskId);
+ await page.goto(home+"?listingRepository=1#/workbench/listing/missing?taskId="+taskId);
+ await page.getByRole("button",{name:"已关闭其他页面，确认迁移"}).click();
+ const missing=page.getByRole("dialog",{name:"查看并补全"});
+ await expect(missing).toBeVisible();
+ await expect.poll(async()=> (await current())?.version).toBe(1);
+ await missing.getByRole("button",{name:"提交检查",exact:true}).click();
+ await expect.poll(async()=> (await current())?.task.status).toBe("待补全");
+ const input=missing.getByRole("textbox",{name:field,exact:true});
+ await input.pressSequentially("Demo specification");
+ await expect(input).toHaveValue("Demo specification");
+ await input.fill("Reviewed demo specification");
+ await missing.getByRole("button",{name:"提交检查",exact:true}).click();
+ await expect.poll(async()=> (await current())?.task.status).toBe("待审核");
+ expect((await current())?.version).toBe(2);
+ expect((await current())?.task.textEdits?.legacyMissingValues?.[field]).toBe("Reviewed demo specification");
+ expect((await current())?.task.demoSubmission).toBeUndefined();
+ await page.goto(path("listing/review")+"?taskId="+taskId);
+ const review=page.getByRole("dialog",{name:"审核智能体建议"});
+ await expect(review).toBeVisible();
+ await review.getByLabel("商品标题",{exact:true}).fill("Reviewed cutover product");
+ await review.getByRole("button",{name:"审核通过",exact:true}).click();
+ await expect.poll(async()=> (await current())?.task.status).toBe("待平台提交");
+ const approved=(await current())!;
+ expect(approved.version).toBe(3);
+ expect(approved.task.demoProduct?.reviewedAt).toBeTruthy();
+ expect(approved.task.demoSubmission).toBeUndefined();
+ await page.goto(path("listing/review")+"?taskId="+taskId);
+ await expect(review).toBeVisible();
+ await review.getByRole("button",{name:"确认模拟提交",exact:true}).click();
+ await expect.poll(async()=> (await current())?.task.status).toBe("模拟已提交");
+ const submitted=(await current())!;
+ expect(submitted.version).toBe(4);
+ expect(submitted.task.demoSubmission).toMatchObject({reviewedAt:approved.task.demoProduct!.reviewedAt,externalReceiptId:null,listingStatus:"未上架",simulatedReceiptId:"SIM-RECEIPT-"+taskId});
+ expect(submitted.task.demoProduct?.sourceName).toBe(original.demoProduct.sourceName);
+ expect(submitted.task.demoProduct?.sourceDescription).toBe(original.demoProduct.sourceDescription);
+ expect(submitted.task.textEdits?.title).toBe("Reviewed cutover product");
+ expect(await page.evaluate(key=>[sessionStorage.getItem(key),localStorage.getItem(key)],legacyKey)).toEqual([raw,raw]);
+ await page.goto(path("listing/uploaded"));
+ const uploaded=page.locator("[data-showcase-uploaded]");
+ await expect(uploaded).toBeVisible();
+ await uploaded.getByRole("textbox",{name:"搜索已上传商品"}).fill("Reviewed cutover product");
+ await uploaded.getByRole("button",{name:"确认",exact:true}).click();
+ await expect(uploaded.getByText("未上架（演示）",{exact:true})).toBeVisible();
+});
