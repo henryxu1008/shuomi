@@ -413,12 +413,12 @@ test("36-image demo ZIP commits both original tasks or neither on version confli
 });
 
 test("legacy ZIP preserves edits made during extraction and rejects changes during photo preparation",async({page,context})=>{
- await context.route(origin+"/showcase-upload-tasks",route=>route.fulfill({status:200,contentType:"text/javascript",body:rolesSource+`
+ await context.route(origin+"/showcase-upload-tasks",route=>route.fulfill({status:200,contentType:"text/javascript",body:ts.transpileModule(rolesSource+`
  const key=(org,member)=>"shuomi:listing-upload-tasks-v1:"+org+":"+member;
  export const readShowcaseUploadTasks=(org,member)=>JSON.parse(sessionStorage.getItem(key(org,member))||"[]");
  export const persistShowcaseUploadTaskRecords=(org,member,rows)=>{const raw=JSON.stringify(rows);sessionStorage.setItem(key(org,member),raw);localStorage.setItem(key(org,member),raw)};
  export const showcaseUploadTasksEvent="legacy";
- `}));
+ `,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText}));
  await page.goto(origin);
  const fixture=(id:string,product:string,colors:string[])=>task(id,{productIds:[product],demoProduct:{sourceName:id,sourceDescription:"Original",sourceImages:[],optimizedName:"Draft",optimizedDescription:"Draft",optimizedImages:[],missingFields:[],agentRun:"模拟已优化",variantImageGroups:colors.map(color=>({id:color,color,skuIds:[id+"-"+color],originalImages:[],optimizedImages:[],version:1}))}});
  const initial=[fixture("crocs","SIM-AMZ-US-CROCS-10001",["black","white","navy"]),fixture("stanley","SIM-AMZ-US-STANLEY-Q40",["cream 2.0","black","rose quartz"])];
