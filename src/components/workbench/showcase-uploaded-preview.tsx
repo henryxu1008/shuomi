@@ -138,7 +138,7 @@ function UploadedContent({organizationId,memberId,tabNavigation,observedTasks}:U
    <div className={styles.listTitle}><h2>已上传商品</h2><span>共 {filtered.length} 条记录</span></div>
    <div className={styles.tableScroll}><div className={styles.table}>
     <div className={styles.columns}><span>商品 / SKU</span><span>所属批次 / 版本</span><span>平台 / 站点</span><span>目标店铺 / 类型</span><span>平台商品ID</span><span>上传时间</span><span>审核 / 接收 / 上架</span><span>操作</span></div>
-    {visible.map(item=><div className={styles.item} key={itemKey(item)}>
+    {visible.map(item=><div className={styles.item} key={itemKey(item)} data-submission-id={item.submissionId}>
       <div className={styles.productCell}><ProductThumb src={item.image} name={item.name}/><div className={styles.productText}><b title={item.name}>{item.name}</b><small title={item.sku}>{item.sku}</small></div></div>
       <div className={styles.stackCell}><b title={item.batch}>{item.batch}</b><small>{item.batchVersion}</small></div>
       <div className={styles.stackCell}><b>{item.platform}</b><small>{item.site}</small></div>
