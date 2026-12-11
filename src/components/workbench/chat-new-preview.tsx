@@ -3,7 +3,7 @@
 import {recordDemoAiCall} from "./showcase-metering";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import styles from "./chat-new-preview.module.css";
-import {reviewChatTaskPlan,reviewChatScheduledPlan} from "./chat-planning-review";
+import {reviewChatTaskPlan,reviewChatScheduledPlan,reviewChatProjectPlan} from "./chat-planning-review";
 import {useChatResources} from "./use-chat-resources";
 import {ChatReferencePicker} from "./chat-reference-picker";
 import {cleanResourceHeading,resourceSectionRole} from "./resource-reader-format";
@@ -14,7 +14,7 @@ import {buildProjectPlan} from "./showcase-project-plan";
 import {defaultLocalProductSteps} from "./task-local-outcome";
 import {isLocalProductHandoffPlan,localProductHandoffName,localProductHandoffSteps,stageOutputFields,type PreviewChatProjectStep} from "./showcase-chat-product-handoff";
 import {confirmPlannedProject,suggestStageResourceIds,freezeLinkedResourceSnapshots} from "./project-execution-plan";
-import {editableProjectTasks,lockedProjectTask,validateProjectRevision,confirmStartedProjectRevision} from "./project-plan-revision";
+import {editableProjectTasks,lockedProjectTask,confirmStartedProjectRevision} from "./project-plan-revision";
 import {ShowcaseChatNavigation} from "./showcase-chat-navigation";
 import {activeChatKey,readChatHistorySnapshot,recordChatHistory,type PreviewChatSource} from "./showcase-chat-history";
 import {evaluationNeedAccepts,openEvaluationNeed} from "./task-evaluation-gate";
@@ -653,22 +653,7 @@ function ChatNewPreviewContent({ organizationId="SM-ENT-000001",memberId="admin"
   const summaryPlanName=modeIndex===2?(projectName.trim()||projectPlan.goal||planningText):modeIndex===1?(scheduledName.trim()||planningText.split(/[，。；\\n]/)[0]):(taskTitle.trim()||planningText.split(/[，。；\\n]/)[0]);
   const editableProjectSteps:readonly PreviewChatProjectStep[]=projectSteps??projectPlan.stages;
   const projectCheckFingerprint=JSON.stringify({goal:planningText,name:projectName,stages:editableProjectSteps,resources:selectedResources,stores:selectedStores,storeScope:projectStoreScope});
-  const checkProjectPlan=()=>{
-    const issues:string[]=[];
-    const names=editableProjectSteps.map(stage=>stage.title.trim());
-    if(!editableProjectSteps.length)issues.push("请至少保留一项任务");
-    if(names.some(name=>!name)||editableProjectSteps.some(stage=>!stage.detail.trim()))issues.push("有任务缺少名称或执行内容");
-    if(new Set(names.filter(Boolean)).size<names.filter(Boolean).length)issues.push("存在重复任务，建议合并");
-    if(!projectStoreScope)issues.push("尚未核对项目是否需要店铺");else if(projectNeedsStore&&!validSelectedStores.length)issues.push("涉及店铺的任务尚未关联有权限的店铺");
-    if(missingProjectKinds.length)issues.push(missingProjectKinds.length+" 项执行资源尚未匹配");
-    const needsReview=/审核|确认|交付|提交/.test(planningText);
-    const hasReview=editableProjectSteps.some(stage=>/审核|确认|复核|交付/.test(stage.title+" "+stage.detail));
-    const suggestion=needsReview&&!hasReview?"核对执行成果并提交人工确认":null;
-    if(suggestion)issues.push("目标要求审核或确认，建议补充最终确认任务");
-    if(!projectName.trim()&&!planningText.trim())issues.push("项目目标不能为空");
-    if(lockedOriginalTasks.length){const error=validateProjectRevision(lockedOriginalTasks,editableProjectSteps);if(error)issues.push(error);}
-    setProjectPlanCheck({fingerprint:projectCheckFingerprint,issues,suggestion});
-  };
+  const checkProjectPlan=()=>setProjectPlanCheck(reviewChatProjectPlan({editableProjectSteps,projectStoreScope,validSelectedStores,missingProjectKinds,planningText,projectName,lockedOriginalTasks,projectCheckFingerprint}));
   const visibleProjectKinds=(["knowledge","skill","report"] as const).filter(kind=>
    projectSuggestedNames.some(item=>item.kind===kind)||projectLinks.some(link=>link.kind===kind)
    ||kind==="report"&&/已有报告|参考报告|历史报告/.test(planningText));
