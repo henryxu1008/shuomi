@@ -1,0 +1,75 @@
+import {test,expect,type Page} from "@playwright/test";
+import {readFileSync} from "node:fs";
+import ts from "typescript";
+import type {ShowcaseUploadTask} from "../src/components/workbench/listing/showcase-upload-tasks";
+
+const source=readFileSync("src/components/workbench/listing/listing-transaction-repository.ts","utf8");
+const moduleCode=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const origin="https://listing-repository.test";
+const scope={organizationId:"org-a",memberId:"member-a"};
+const task=(id:string,overrides:Partial<ShowcaseUploadTask>={}):ShowcaseUploadTask=>({
+ id,...scope,source:"采集批次",batchId:"batch",batchName:"batch",productIds:[id],productCount:1,missingCount:0,
+ storeId:"store",storeName:"store",platform:"SHEIN",region:"US",storeType:"全托管",rule:"demo",
+ agentId:null,agentName:null,templateId:null,mode:"平台草稿",status:"待审核",createdAt:"2026-12-11T00:00:00Z",demo:true,...overrides
+});
+type Repository=typeof import("../src/components/workbench/listing/listing-transaction-repository");
+test.beforeEach(async({context})=>{
+ await context.route(origin+"/**",route=>{
+  const isModule=route.request().url().endsWith("/repository.js");
+  return route.fulfill({status:200,contentType:isModule?"text/javascript":"text/html",body:isModule?moduleCode:"<!doctype html><title>IndexedDB test harness</title>"});
+ });
+});
+async function read(page:Page){
+ return page.evaluate(async scope=>{
+  const url="/repository.js";const repo=await import(url) as Repository;const db=await repo.openListingRepository();
+  try{return await repo.readListingRecords(db,scope)}finally{db.close()}
+ },scope);
+}
+test("real concurrent pages preserve independent records and reject stale same-task writes",async({page,context})=>{
+ await page.goto(origin);
+ const second=await context.newPage();await second.goto(origin);
+ await page.evaluate(async({scope,task})=>{
+  const url="/repository.js";const repo=await import(url) as Repository;const db=await repo.openListingRepository();
+  try{await repo.importLegacyListingRecords(db,scope,[[task]])}finally{db.close()}
+ },{scope,task:task("same")});
+ const commit=(p:Page,changes:{task:ShowcaseUploadTask;expectedVersion:number|null}[])=>p.evaluate(async({scope,changes})=>{
+  const url="/repository.js";const repo=await import(url) as Repository;const db=await repo.openListingRepository();
+  try{await repo.commitListingChanges(db,scope,changes);return {ok:true}}catch(error){return {ok:false,message:String(error)}}finally{db.close()}
+ },{scope,changes});
+ const independent=await Promise.all([commit(page,[{task:task("A"),expectedVersion:null}]),commit(second,[{task:task("B"),expectedVersion:null}])]);
+ expect(independent.every(r=>r.ok)).toBe(true);
+ const competing=await Promise.all([
+  commit(page,[{task:task("same",{rule:"edit A"}),expectedVersion:1}]),
+  commit(second,[{task:task("same",{rule:"edit B"}),expectedVersion:1}])
+ ]);
+ expect(competing.filter(r=>r.ok)).toHaveLength(1);
+ expect(competing.find(r=>!r.ok)?.message).toContain("版本冲突");
+ const failed=await commit(page,[{task:task("must-not-exist"),expectedVersion:null},{task:task("same"),expectedVersion:1}]);
+ expect(failed.ok).toBe(false);
+ await second.reload();
+ const state=await read(second);
+ expect(state.records.map(row=>row.task.id).sort()).toEqual(["A","B","same"]);
+ expect(state.records.find(row=>row.task.id==="same")?.version).toBe(2);
+});
+test("migration preserves conflicts, isolates scopes, and cannot overwrite committed records on retry",async({page})=>{
+ await page.goto(origin);
+ const result=await page.evaluate(async({scope,a,b,c,conflict})=>{
+  const url="/repository.js";const repo=await import(url) as Repository;const db=await repo.openListingRepository();
+  try{
+   await repo.importLegacyListingRecords(db,scope,[[a,b],[a,c,conflict]]);
+   const first=await repo.readListingRecords(db,scope);
+   const retry=await repo.importLegacyListingRecords(db,scope,[[a]]);
+   let rejected=false;
+   try{await repo.commitListingChanges(db,scope,[{task:b,expectedVersion:null}])}catch{rejected=true}
+   const other=await repo.readListingRecords(db,{...scope,memberId:"another"});
+   const after=await repo.readListingRecords(db,scope);
+   return {first,retry,rejected,other,after};
+  }finally{db.close()}
+ },{scope,a:task("A"),b:task("B"),c:task("C"),conflict:task("B",{rule:"conflicting edit"})});
+ expect(result.first.records.map(r=>r.task.id).sort()).toEqual(["A","C"]);
+ expect(result.first.conflicts[0].candidates.map(t=>t.rule)).toEqual(["demo","conflicting edit"]);
+ expect(result.retry.alreadyImported).toBe(true);
+ expect(result.rejected).toBe(true);
+ expect(result.other).toEqual({migrated:false,records:[],conflicts:[]});
+ expect(result.after).toEqual(result.first);
+});
