@@ -64,6 +64,15 @@ export function persistShowcaseUploadTaskRecords(org:string,member:string,tasks:
  try{localStorage.setItem(k,serialized)}catch{/* Session remains usable if local quota is exhausted. */}
 }
 
+/** Generate only absent, explicitly simulated apparel records. Storage is owned by the caller. */
+export function planApparelDemoListingTasks(organizationId:string,memberId:string,existing:readonly {id?:string}[]):ShowcaseUploadTask[]{
+ return apparelDemoEntries(organizationId,memberId).filter(e=>!existing.some(t=>t?.id===e.taskId)).map(e=>({
+   id:e.taskId,organizationId,memberId,source:"采集批次",batchId:apparelDemoBatchId,batchName:apparelDemoBatchName,sourceVersionId:"original",sourceVersionLabel:"原始版本",productIds:["SIM-COLLECT-"+e.product.id],productCount:1,missingCount:0,
+   storeId:e.store.id,storeName:e.store.name,platform:"SHEIN",region:e.store.region,storeType:e.store.type,rule:"演示固定售价 "+e.plan.price,agentId:null,agentName:null,templateId:null,mode:"直接上传到平台",status:"模拟已提交",createdAt:apparelDemoTime,demo:true,
+   demoSubmission:{reviewedAt:apparelDemoTime,submittedAt:apparelDemoTime,platform:"SHEIN",site:e.store.region,storeId:e.store.id,storeName:e.store.name,result:"模拟提交成功",externalReceiptId:null,listingStatus:"已上架",publishedAt:apparelDemoTime,simulatedPlatformProductId:e.platformProductId,simulatedReceiptId:e.receiptId}
+  }));
+}
+
 export function readShowcaseUploadTasks(organizationId:string,memberId:string):ShowcaseUploadTask[]{
  if(typeof window==="undefined")return [];
  try{
@@ -71,11 +80,7 @@ export function readShowcaseUploadTasks(organizationId:string,memberId:string):S
   const session=sessionStorage.getItem(k),durable=localStorage.getItem(k);
   let raw:unknown=JSON.parse(session||durable||"[]");
   const existing=Array.isArray(raw)?raw:[];
-  const seed:ShowcaseUploadTask[]=apparelDemoEntries(organizationId,memberId).filter(e=>!existing.some(t=>t?.id===e.taskId)).map(e=>({
-   id:e.taskId,organizationId,memberId,source:"采集批次",batchId:apparelDemoBatchId,batchName:apparelDemoBatchName,sourceVersionId:"original",sourceVersionLabel:"原始版本",productIds:["SIM-COLLECT-"+e.product.id],productCount:1,missingCount:0,
-   storeId:e.store.id,storeName:e.store.name,platform:"SHEIN",region:e.store.region,storeType:e.store.type,rule:"演示固定售价 "+e.plan.price,agentId:null,agentName:null,templateId:null,mode:"直接上传到平台",status:"模拟已提交",createdAt:apparelDemoTime,demo:true,
-   demoSubmission:{reviewedAt:apparelDemoTime,submittedAt:apparelDemoTime,platform:"SHEIN",site:e.store.region,storeId:e.store.id,storeName:e.store.name,result:"模拟提交成功",externalReceiptId:null,listingStatus:"已上架",publishedAt:apparelDemoTime,simulatedPlatformProductId:e.platformProductId,simulatedReceiptId:e.receiptId}
-  }));
+  const seed=planApparelDemoListingTasks(organizationId,memberId,existing);
   if(seed.length){raw=[...seed,...existing];persistShowcaseUploadTaskRecords(organizationId,memberId,raw as ShowcaseUploadTask[]);}
   if(!session&&durable)sessionStorage.setItem(k,durable);
   return Array.isArray(raw)?raw.filter((value):value is ShowcaseUploadTask=>Boolean(value&&typeof value==="object"&&"id"in value&&"organizationId"in value&&value.organizationId===organizationId&&"memberId"in value&&value.memberId===memberId&&"productIds"in value&&Array.isArray(value.productIds)&&"status"in value)).map(upgradeLegacyListingTask):[];
